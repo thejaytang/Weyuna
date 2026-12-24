@@ -68,8 +68,9 @@ test('a hand-off is a request: it opens when the other owner approves, or 10 min
   assert.equal(started.status, 201);
   const { negotiation: n } = await started.json();
   // Mia's tap is her approval; Leo has chosen the ten minutes, so his side starts that long after the request.
-  assert.deepEqual([n.status, n.approvedBy, Object.keys(n.approveAt)], ['pending', ['mia'], ['leo']]);
-  assert.ok(Math.abs(Date.parse(n.approveAt.leo) - Date.now() - 10 * MINUTE) < MINUTE);
+  // How he has set it is his alone to know, so the answer does not say when.
+  assert.deepEqual([n.status, n.approvedBy, n.approveAt, Object.keys(talk(n.id).approveAt)], ['pending', ['mia'], {}, ['leo']]);
+  assert.ok(Math.abs(Date.parse(talk(n.id).approveAt.leo) - Date.now() - 10 * MINUTE) < MINUTE);
   assert.equal((await handOff()).status, 409);
   const dots = agent(await token(mia, 'mia/dots'));
   const say = () => dots('/conversations/chat-trip/messages', 'POST', { text: 'Shared pot?', negotiationId: n.id, clientMessageId: `t${Math.random()}` });
@@ -181,7 +182,7 @@ test('an agent asks for a talk with people in its chat; it opens once two owners
   // The requesting agent's owner decides too: Leo and Mia both keep the 10-minute default.
   const one = (await request({ people: ['mia'], topic: 'Who books the train?' })).result.structuredContent.negotiation;
   assert.deepEqual([one.status, one.parties.map((p) => p.uid), one.startedBy, one.subject, one.approvedBy, Object.keys(one.approveAt).sort()],
-    ['pending', ['leo/muse', 'mia/dots'], 'leo', 'Who books the train?', [], ['leo', 'mia']]);
+    ['pending', ['leo/muse', 'mia/dots'], 'leo', 'Who books the train?', [], ['leo']]); // when Mia's side joins is hers to know
   assert.ok(!(await refused({ people: ['mia'], messageId: 'm-trip-pay' })));
   assert.ok(await refused({ people: ['mia'], messageId: 'm-trip-pay' }));
 
@@ -205,7 +206,7 @@ test('a hand-off includes the agent of everyone the request asks; it opens once 
   const request = await ask('Who brings what to the cabin?', ['mia', 'sora', 'ava']);
   const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
   // Mia and Leo have joined, so their agents start; Sora keeps the default and joins 10 minutes after the request.
-  assert.deepEqual([n.parties, n.approvedBy.sort(), Object.keys(n.approveAt), n.status], [['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia'], ['sora'], 'open']);
+  assert.deepEqual([n.parties, n.approvedBy.sort(), Object.keys(talk(n.id).approveAt), n.status], [['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia'], ['sora'], 'open']);
   assert.equal((await decide(ava, n.id, 'approve')).status, 404);
   // Sora can name every agent in a talk she takes part in, even ones never let into the chat; Ava learns of none of them.
   const agents = async (client) => (await (await client('/bootstrap')).json()).agents.map((a) => a.uid);
@@ -337,7 +338,7 @@ test('four people: two open it, a third joins by timer, the fourth declines, and
   await ava('/settings', 'PATCH', { agentTalks: 'ask' });
   const request = await ask('Who does what on Saturday?', ['mia', 'sora', 'ava']);
   const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
-  assert.deepEqual([n.status, n.parties, n.approvedBy.sort(), Object.keys(n.approveAt)],
+  assert.deepEqual([n.status, n.parties, n.approvedBy.sort(), Object.keys(talk(n.id).approveAt)],
     ['open', ['leo/muse', 'mia/dots', 'sora/kit', 'ava/pip'], ['leo', 'mia'], ['sora']]);
   const [dots, kit, pip] = await Promise.all([[mia, 'mia/dots'], [sora, 'sora/kit'], [ava, 'ava/pip']].map(async ([owner, uid]) => agent(await token(owner, uid))));
   const say = (a, text) => a('/conversations/chat-trip/messages', 'POST', { text, negotiationId: n.id, clientMessageId: text });

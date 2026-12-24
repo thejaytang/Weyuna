@@ -443,6 +443,14 @@ test('a yes typed under the card that waits for Mia\'s tap is not one yet, and L
     await as('mia', () => store.sendMessage('chat-stall', { text: yes }));
     await until('an answer as any', () => last() !== `leo,${nod}` && last() !== `mia,${yes}`);
     assert.equal(said('chat-stall').filter(([, text]) => text === nod).length, 1);
+    // She taps before Leo has answered: by then there is nothing to tap.
+    const again = await demo({ chinese });
+    await again.goal('chat-stall', 's8', again.s.messages.find((m) => m.id === 's8').demoGoal);
+    const other = await again.waiting('chat-stall');
+    await again.as('mia', () => again.store.sendMessage('chat-stall', { text: yes }));
+    await again.as('mia', () => again.store.respondOutcome('chat-stall', other.id, { action: 'confirm' }));
+    await again.until('an answer as any', () => again.said('chat-stall').at(-1)[0] === 'leo');
+    assert.ok(!again.said('chat-stall').some(([, text]) => text === nod));
   }
 });
 

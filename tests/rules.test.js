@@ -212,7 +212,7 @@ test('revoking an agent ends a talk nobody else could carry on, and one its owne
   const muse = await f.token('leo', 'leo/muse', 'writes');
   const asked = async (people, topic) => (await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people, topic })).result.structuredContent.negotiation;
   const alone = await asked(['sora'], 'Sledges'), three = await asked(['sora', 'mia'], 'Skis');
-  assert.deepEqual([alone.status, three.status, Object.keys(three.approveAt).sort()], ['pending', 'pending', ['leo', 'mia', 'sora']]);
+  assert.deepEqual([alone.status, three.status, Object.keys(f.talk(three.id).approveAt).sort()], ['pending', 'pending', ['leo', 'mia', 'sora']]);
   assert.equal((await revoke(f, 'sora', 'sora/fox')).status, 200);
   assert.deepEqual([f.talk(alone.id).status, f.talk(alone.id).declinedBy], ['declined', 'sora']);
   assert.deepEqual([f.talk(three.id).status, f.talk(three.id).parties, Object.keys(f.talk(three.id).approveAt).sort()], ['pending', ['leo/muse', 'mia/dots'], ['leo', 'mia']]);

@@ -348,7 +348,7 @@ export function simulate(store) {
     mine.add(key);
     later(seconds, async () => {
       try {
-        if (free()) await as(uid, () => store.sendMessage(c.id, { text: voice(s, uid, m.text).say(text ?? saysBack(m, turns++)), clientMessageId: `demo:${m.id}`, ...(replyToId && { replyToId }) }));
+        if (free()) await as(uid, () => store.sendMessage(c.id, { text: voice(s, uid, m.text).say((typeof text === 'function' ? text() : text) ?? saysBack(m, turns++)), clientMessageId: `demo:${m.id}`, ...(replyToId && { replyToId }) }));
       } finally { mine.delete(key); }
     });
   };
@@ -419,11 +419,13 @@ export function simulate(store) {
     }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), about = q?.missing?.includes(one) ? q.lines.map((v) => v.text).join('\n') : m.text;
-    // A yes under a card that waits for its writer's tap is not one yet, and whoever put the card up says so. After Ava's question which day
-    // suits Mia, one of two times is taken, and a yes gets a yes.
+    // A yes under a card that still waits for its writer when a friend answers has not counted, and whoever put the card up says so; not
+    // while it may yet count, once the others have said theirs. After Ava's question which day suits Mia, one of two times is taken, and a
+    // yes gets a yes.
     const text = m.text.trim(), card = YES.test(text) && c.outcomes?.findLast((o) => o.status === 'proposed' && !o.heldFor && o.required.includes(m.senderId) && !o.confirmedBy.includes(m.senderId));
     const suited = read.at(-1)?.id === 'a5' && !invites(text) && (STICKERS.times.test(text) ? STICKERS.says : (YES.test(text) || /随时|\bwhenever\b|\bany ?(day|time)\b/i.test(text) || (!asks(text) && whenTold(text).when)) && SURE);
-    if (card) answer(c, friends.find((uid) => uid === ownerOf(s, card.proposedBy)) ?? one ?? friends[0], m, NOD);
+    if (card) answer(c, friends.find((uid) => uid === ownerOf(s, card.proposedBy)) ?? one ?? friends[0], m,
+      () => (card.status === 'proposed' && (!store.typedYes || card.confirmedBy.length === card.required.length - 1) ? NOD : undefined));
     else if (one) answer(c, one, m, suited || (asks(about) ? saysTo(c, one, about) : has(c, one) ?? undefined));
   };
 
