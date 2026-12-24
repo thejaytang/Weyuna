@@ -416,12 +416,16 @@ async function request(path, options = {}) {
 
 // The same thing made again while the first is on its way, as by a double click on a slow line, is made once. After 5 seconds
 // without an answer (a phone that changed networks may never get one) it is another try.
+// Each has a name, by which the server does it once: also where the browser asks again by itself, or I do within a minute after the line was lost.
 let lastAsked;
+const unanswered = new Map(); // what was asked: { name, until }
 function api(path, options = {}) {
   const asked = options.method === 'POST' && !(options.body instanceof Blob) && JSON.stringify([path, options.body]);
   if (!asked) return request(path, options);
   if (lastAsked?.asked === asked && performance.now() - lastAsked.at < 5000) return lastAsked.answer;
-  const now = lastAsked = { asked, at: performance.now(), answer: request(path, options).finally(() => { if (lastAsked === now) lastAsked = null; }) };
+  const before = unanswered.get(asked), name = before?.until > performance.now() ? before.name : `${PAGE}${Math.random()}`, answer = request(path, { ...options, headers: { 'x-weyuna-once': name } });
+  const now = lastAsked = { asked, at: performance.now(), answer: answer.finally(() => { if (lastAsked === now) lastAsked = null; }) };
+  answer.then(() => unanswered.delete(asked), (error) => (error.offline ? unanswered.set(asked, { name, until: performance.now() + 60_000 }) : unanswered.delete(asked)));
   return now.answer;
 }
 
@@ -3545,7 +3549,7 @@ async function toggleReaction(messageId, emoji) {
     () =>
       api(`/api/messages/${encodeURIComponent(messageId)}/reactions`, {
         method: 'POST',
-        body: { emoji },
+        body: { emoji, on: !messageById(messageId)?.reactions?.some((v) => v.emoji === emoji && v.userIds.includes(app.data.currentUserId)) },
       }),
     'Could not update the reaction',
   );

@@ -179,6 +179,23 @@ test('the service worker opens Weyuna from what it kept when the computer it run
   assert.equal(waits.at(-1)[1], 4000); // awake again
 });
 
+test('what a page posts is done once, however often it is sent, and by another name again', async () => {
+  const post = (path, body, name) => request(path, { method: 'POST', body, headers: name && { 'x-weyuna-once': name } }), read = async (r) => [r.status, await r.json()];
+  const { message } = await (await post('/api/conversations/chat-mia/messages', { text: 'Seen this?' })).json(), copies = async () => (await (await request('/api/bootstrap')).json()).messages.filter((m) => m.forwardedFrom?.messageId === message.id).length;
+  const forward = (name) => post(`/api/messages/${message.id}/forward`, { conversationId: 'chat-studio' }, name), [one, two] = await Promise.all([forward('a'), forward('a')]);
+  assert.deepEqual([await read(two), await copies()], [await read(one), 1]);
+  assert.deepEqual([(await forward('a')).status, await copies()], [one.status, 1]);
+  await forward('b');
+  await forward();
+  assert.equal(await copies(), 3);
+  // What was refused may be tried again.
+  const group = (title) => post('/api/conversations', { type: 'group', title }, 'g');
+  assert.deepEqual([(await group('')).status, (await group('Saturday')).status], [400, 201]);
+  // A face stays on at the second tap, and goes when that is meant.
+  const faces = async (on) => (await (await post(`/api/messages/${message.id}/reactions`, { emoji: '👍', on })).json()).message.reactions.map((v) => v.userIds.length);
+  assert.deepEqual([await faces(true), await faces(true), await faces(false), await faces(false), await faces(), await faces()], [[1], [1], [], [], [1], []]);
+});
+
 test('no page gets files of two versions, and what is kept is replaced all at once', async () => {
   const { runInNewContext } = await import('node:vm');
   const of = (version, name) => ({ ok: true, status: 200, name, headers: { get: () => version }, clone() { return this; } }), listeners = {}, waits = [], whole = [];

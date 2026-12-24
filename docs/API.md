@@ -7,6 +7,7 @@ All application endpoints are under `/api`.
 - Requests and responses use JSON unless an endpoint returns static assets or an event stream.
 - `POST /api/login` takes `{ "key": "<sign-in key>" }` (the one in the sign-in file somebody saved, or the local key of a made-up person), or `{ "link": "<token>" }` from a link to come in with, and signs that person in with two HttpOnly, SameSite=Strict cookies: a session, which ends 12 hours after its last use and with the server, and one for this browser alone, which lasts 400 days. `GET /api/bootstrap` and `GET /api/oauth/request`, which pages ask first, begin a new session by the second one and renew it. `POST /api/logout` ends both, for every tab of that browser. A wrong key answers `401`. `POST /api/key` returns `{ "key" }` for my sign-in file and ends the one before; like the browser's secret it is stored only as a digest. Health is public; the other human routes require the cookie (`401` without it). Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
 - A request may say whom its page was loaded for in `x-weyuna-person: <uid>`, as the app does. If someone else is signed in by now it answers `409`, so nothing goes out under another name.
+- A `POST` of somebody who is signed in may carry a name of its own in `x-weyuna-once`, as the app's do. Sent again with that name within two minutes, by the app or by the browser itself where the answer got lost on the way, it is not done a second time and gets the first answer; what was refused may be tried again.
 - Validation failures use `400`, missing records use `404`, ownership failures use `403`, conflicts use `409`, limits use `429`, and oversized request bodies use `413`.
 - The prototype returns `{ "error": "..." }` for request failures.
 - Pages (`/`, `/devices.html`) are served with `content-security-policy: default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'` and `referrer-policy: same-origin`: the browser loads scripts, images, media and frames from this server only and connects only to it, whatever text a message holds, and no request to another site names the page it came from.
@@ -194,7 +195,7 @@ A call's line and the other lines a chat keeps about itself are not forwarded (`
 
 ### `POST /api/messages/:id/reactions`
 
-Toggles the current user's reaction:
+Toggles the current user's reaction; with `on` (`true` or `false`) it is put on or taken off, and stays as it is where it was so already:
 
 ```json
 { "emoji": "👍" }

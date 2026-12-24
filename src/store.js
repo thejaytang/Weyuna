@@ -800,10 +800,12 @@ export class Store {
     return { id: note.id };
   }
 
-  async toggleReaction(messageId, emojiInput) {
+  async toggleReaction(messageId, emojiInput, on) {
     const emoji = assertText(emojiInput, 'Emoji', 16);
     const message = this.getMessage(messageId);
     if (message.deleted) throw new HttpError(409, 'Deleted messages cannot receive reactions');
+    // `on` says which of the two is meant: a second tap, since nothing was to be seen yet on a slow line, does not take it off again.
+    if (on === Boolean(message.reactions?.some((v) => v.emoji === emoji && v.userIds.includes(this.viewer)))) return clone(message);
     return this.commit('reaction.updated', () => {
       message.reactions ||= [];
       let reaction = message.reactions.find((item) => item.emoji === emoji);
