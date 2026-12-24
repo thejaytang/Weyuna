@@ -160,7 +160,8 @@ test('two goals about one message: what was asked for the one is no matter of th
   // Ava's yes finds the one for which she was asked. Another goal that has come meanwhile stays, unless the result is its own.
   await dots.news();
   await f.say('ava', 'chat-mia', { text: 'Yes' });
-  assert.deepEqual((await dots.news()).map((e) => [e.delivery, e.goal?.id]), [['mentioned', one.id]]);
+  const [yes, ...more] = await dots.news();
+  assert.deepEqual([yes.delivery, yes.goal.id, yes.goal.later.map((m) => [m.content.text, m.fromOwner]), more], ['mentioned', one.id, [['Which picture is that?', true]], []]);
   const { message: three } = await f.goal({ text: 'Ask Ava for the frame too', messageId: ask.id });
   assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Saturday afternoon, the picture', sourceId: ask.id, goalId: one.id })).status, 202);
   assert.deepEqual([ended(one), ended(three)], ['proposed', undefined]);
