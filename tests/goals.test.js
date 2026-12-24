@@ -971,3 +971,21 @@ test('what the agents settle on my agent\'s question is what came of my goal; a 
   await two.muse(`${two.at}/conclude`, 'POST', { summary: 'Mia at four' });
   assert.deepEqual([two.goal().ended, two.goal().asked], [undefined, ['ava']]);
 });
+
+test('whoever keeps an agent away while it asks them something is told on by nobody but that agent\'s own card: the goal is back with its owner, in one sentence', async (t) => {
+  const waits = await asks(t, { mia: 'ask' }), { message } = await waits.ask(QUESTION), goal = () => waits.f.live(message.goalId ?? waits.f.live(message.id).goalId).assist;
+  await waits.f.mia('/blocks', 'POST', { uid: 'leo/muse' });
+  const notes = (w) => w.f.store.state.messages.filter((m) => m.privateTo === 'leo' && !m.assist).map((m) => [m.replyToId, m.text]);
+  assert.deepEqual([goal().ended, notes(waits)], ['returned', [[message.id, 'Mia would rather hear it from you.']]]);
+  assert.equal((await waits.muse.write('chat-studio', { text: 'And now, Mia?', replyToId: message.id, mentions: ['mia'] })).status, 403);
+  // While the agents talk the card of the talk says it, and nothing beside it.
+  const talking = await asks(t, { mia: 'now' });
+  await talking.ask(QUESTION);
+  await talking.f.mia('/blocks', 'POST', { uid: 'leo/muse' });
+  assert.deepEqual([(await talking.sees('leo')).map((n) => [n.status, n.wantsOwner]), notes(talking)], [[['stopped', 'mia']], []]);
+  // Of two whom it asks the other is still asked, and the first is left to its owner.
+  const two = await asks(t, { mia: 'ask' });
+  const { message: both } = await two.ask('Asking for Leo: Mia, Ava, and on Friday?', { mentions: ['mia', 'ava'] });
+  await two.f.mia('/blocks', 'POST', { uid: 'leo/muse' });
+  assert.deepEqual([two.f.live(two.f.live(both.id).goalId).assist.ended, notes(two)], [undefined, []]);
+});

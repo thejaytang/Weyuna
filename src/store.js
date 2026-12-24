@@ -905,7 +905,10 @@ export class Store {
       return { by: me, uid: a.uid };
     });
     for (const c of s.conversations.filter((v) => v.memberIds.includes(me))) {
-      for (const m of this.handOffsOf(a, c).filter((v) => v.assist.with === me)) this.sendBack(change, m);
+      for (const m of this.handOffsOf(a, c).filter((v) => askedOf(v.assist).every((uid) => uid === me))) {
+        if (m.assist.negotiationId) change('message.updated', () => this.endHandOff(m, 'returned')); // the card of the talk says so
+        else this.sendBack(change, m);
+      }
       for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid) && takesPart(s, v, me))) {
         this.leaveTalk(change, c, n, me);
         if (n.startedBy === a.ownerUid && !LIVE.includes(n.status)) n.wantsOwner = me;
@@ -1122,8 +1125,8 @@ export class Store {
   // Whoever asked wants the person who handed their request to an agent: it ends there, and that person is told privately, in
   // their language. Called inside commitAll.
   sendBack(change, request) {
-    const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId, with: by } = request.assist, owner = request.privateTo;
-    const asker = firstName(actor(this.state, by).displayName);
+    const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId } = request.assist, owner = request.privateTo;
+    const asker = firstName(actor(this.state, askedOf(request.assist)[0]).displayName);
     change('message.updated', () => this.endHandOff(request, 'returned'));
     change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId,
       text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想听你自己说。`.replace(/(?<=\p{sc=Han}) /u, '') : `${asker} would rather hear it from you.` }));
