@@ -4,7 +4,7 @@
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
 import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, takesOn, turnIn } from './agents.js';
-import { oneOffer } from './typed-yes.js';
+import { oneOffer, yesUnder } from './typed-yes.js';
 import { asksSomething, firstName, onClock, withNames } from '../public/chat-view.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -218,24 +218,33 @@ const REMARKS = [
   [/^[\p{Extended_Pictographic}\u{fe0f}\s]+$/u, ['😄', '👀']],
   [/^早(安|上好|啊|呀)?[~～!！]*$|^(good )?morning\b/i, [both('morning', '早'), both('morning ☀️', '早呀')]],
   [/晚安|先?睡(了|啦|觉去)|\b(good ?night|off to bed|going to bed)\b|^night\b/i, [both('night', '晚安'), both('sleep well', '早点睡')]],
-  [/迟到|堵(车|住)|晚(点|一点|会儿|几分钟)到|来晚|(running|be|bit) late\b/i, [both('no rush', '不急'), both('no worries, see you there', '没事 慢慢来')]],
+  [/迟到|堵(车|住)|晚(一?(点|会)儿?|.{1,3}分钟)到|来晚|(running|be|bit|minutes) late\b/i, [both('no rush', '不急'), both('no worries, see you there', '没事 慢慢来')]],
   [/累|好困|\b(tired|exhausted|sleepy)\b/i, [both('get some rest', '早点歇着'), both('same here', '我也是')]],
   [/谢|\bthank|\bthx\b/i, [both('any time', '客气啥'), '😄']],
+  [/(回|告诉|通知)你|准信|答复|再(说|看|定)吧?|我(先|再|去|得)?(看|问|确认)(一?下|看|问)|\b(let you know|get back to you|let me (check|ask|see))\b/i, [both('no rush', '不急')]],
+];
+// And what sounds like a yes. Under a card with a time that still waits for its reader nobody says that to anything but a yes.
+const CHEERS = [
   [/^(好(的|啊|呀|嘞|滴)?|行|可以|收到|嗯+|知道了|没问题|ok(ay)?|sure|got it|cool)[~～!！.。]*$/i, ['👌', both('cool', '嗯嗯')]],
   [/我(来|去|再|也|可以|能|负责)?(带|拿|买)|\b(i'll|i will|i can|let me) (bring|buy|get|take)\b/i, [both('great, thanks', '好嘞'), both("then I'll bring less", '那我少拿点')]],
   [/我(来|去|做|订|借|搬|开车|负责)|\b(i'll|i will|i can|let me)\b/i, [both('great', '好嘞'), both('you are the best', '辛苦啦')]],
 ];
 const CHAT = [both('ok!', '好呀'), both('cool', '嗯嗯'), both('sure', '行'), both('out right now, talk later', '在外面 晚点说')];
-const saysBack = ({ text, attachments }, turn) => {
-  const lines = !text && attachments?.some((v) => v.type.startsWith('image/')) ? PICTURE : REMARKS.find(([words]) => words.test(text.trim().replaceAll('’', "'")))?.[1] ?? CHAT;
+const saysBack = ({ text, attachments }, turn, waits) => {
+  const find = (list) => list.find(([words]) => words.test(text.trim().replaceAll('’', "'")))?.[1];
+  const lines = !text && attachments?.some((v) => v.type.startsWith('image/')) ? PICTURE : find(REMARKS) ?? (waits ? [STALL.typed.none] : find(CHEERS) ?? CHAT);
   return lines[turn % lines.length];
 };
 // A line that is a yes and nothing else: what a friend says to it while a card waits for the tap that counts.
 const YES = /^((好|行|(都|我)?可以|都行|没问题|没意见|同意|就这么定)(的|啊|呀|嘞|滴|吧|哒|了|哈)?)+(?=$|[^\p{L}\p{N}])|^(ok(ay)?|sure|yes|yep|yeah|fine|works|sounds good|deal|perfect)(?=$|[^\p{L}\p{N}])|^[👌👍🆗✅]+$/iu;
-const NOD = both('then tap “Works for me” 😂', '那你点下“可以”呀😂');
+const NOD = both('then tap “Works for me” 😂', '那你点下“可以”呀😂'), ANOTHER = both('then tap “Another time” 😂', '那你点下“换个时间”呀😂');
+// "可以但我九点前得走" is one as well, with something to it, and "算我一个".
+const YES_BUT = /^我?(可以|行|没问题|ok)(啊|呀|的)?(是可以)?[，,\s]*(但|不过|就是|只是)|^算上?我|^(走起|安排|没毛病|妥)/i;
+// What the app itself takes for a yes to a card (typed-yes.js), counted or not.
+const meansYes = (s, c, o, m) => yesUnder(o.text, m.text, { names: c.memberIds.flatMap((uid) => [actor(s, uid).displayName, first(s, uid)]), asked: o.at, typed: m.createdAt, due: o.due });
 // A line that is a no, and names no other time.
 const NEXT_TIME = both('oh, next time then', '啊 那下次');
-const refuses = (text) => /不(行|可以|方便|去了|来了)|[去来]不了|没(空|时间)|来不及|算了|下次吧|改天|\b(can't|cannot|won't work|doesn't work|nope|no way)\b|^no\b/i.test(aNotA(text)) && !/[吗么?？]\s*$/.test(text) && !whenTold(text).when;
+const refuses = (text) => /不(行|可以|方便|去了|来了)|[去来]不了|没(空|时间)|来不及|算了|下次吧|改天|\b(another|next) time\b|\b(can't|cannot|won't work|doesn't work|nope|no way)\b|^no\b/i.test(aNotA(text)) && !/[吗么?？]\s*$/.test(text) && !whenTold(text).when;
 const SURE = both('sure!', '行呀'), FRIDAY = both('Friday morning works', '周五上午可以'), DECIDE = both('up to you, fine with me', '你定 我都行');
 // The goal the message box suggests, a time that suits everybody: the agent asks them all, each says when they can, and what suits all goes up.
 const TIME = /约.{0,12}(时间|吃)|约一下|(哪天|周几|什么时候).{0,4}(有空|方便|可以|行)|\bfind (an?|some) (time|day|evening)\b|\bwhen\b.{0,30}\b(free|suits?|works?)\b/i, WHEN = /哪天|周几|什么时候|\b(which|what) (day|evening)\b|\bwhen\b/i;
@@ -459,17 +468,24 @@ export function simulate(store) {
     }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), about = q?.missing?.includes(one) ? q.lines.map((v) => v.text).join('\n') : m.text;
-    // A yes under a card that still waits for its writer when a friend answers has not counted, and whoever put the card up says so; not
-    // while it may yet count, once the others have said theirs, nor where they have said no to it since. A no gets no cheer. After Ava's
-    // question which day suits Mia, one of two times is taken, and a yes gets a yes.
-    const no = refuses(text), yes = YES.test(text) || (under?.sourceId === 's8' && !asks(text) && whenTold(text).when && !besides(text)); // "周三晚上可以", where the card says so
-    const card = under && (no || (yes && !read.some((v) => v.seq > under.seq && v.senderId === m.senderId && refuses(v.text)))) && under;
+    // A card that waits for its writer (`under`). A yes that has not counted by the time a friend answers, whoever put the card up says so; not
+    // while it may yet count, once the others have said theirs, nor where they have said no to it since. A no gets no cheer. Under one with a
+    // time nothing but a yes gets one, or it would sound agreed: another time they are told where to tap for, else they are asked which day.
+    const no = refuses(text), yes = YES.test(text) || YES_BUT.test(text) || (under && ((under.sourceId === 's8' && !asks(text) && !NOT_YET.test(text) && whenTold(text).when && !besides(text)) || meansYes(s, c, under, m)));
+    const timed = under && !isList(under.text), day = timed && daysIn(under.text, weekday(s.friends?.offset)).join(), back = read.some((v) => v.seq > under?.seq && v.senderId === m.senderId && refuses(v.text));
+    const card = under && (no || (yes && !back) || (timed && !yes && !asks(text.replace(/^[^，。,.!！?？]{0,8}[?？]\s*(?=[^\s?？])/, '').replace(/(我[^，。,.!！?？你]*)呢\P{L}*$/u, '$1')))) && under; // "周三？我在外地呢" asks nothing
     // Whoever has a line of their own on a list that is not agreed yet writes nothing beside it, or it would be no quotation any more.
     const bound = (uid) => c.outcomes?.some((o) => o.status === 'proposed' && o.typed?.[uid]), who = one && !called.length && !asks(about) && bound(one) ? friends.find((uid) => !bound(uid)) : one;
     const suited = read.at(-1)?.id === 'a5' && !invites(text) && (STICKERS.times.test(text) ? STICKERS.says : (YES.test(text) || /随时|\bwhenever\b|\bany ?(day|time)\b/i.test(text) || (!asks(text) && whenTold(text).when)) && SURE);
-    if (card) answer(c, friends.find((uid) => uid === ownerOf(s, card.proposedBy)) ?? one ?? friends[0], m,
-      () => (no ? (card.sourceId === 's8' && whenTold(text).no.length ? STALL.typed.none : NEXT_TIME) : card.status === 'proposed' && (!store.typedYes || card.confirmedBy.length === card.required.length - 1) ? NOD : undefined));
-    else if (who) answer(c, who, m, suited || (asks(about) ? saysTo(c, who, about) : has(c, who) ?? undefined));
+    if (card) answer(c, friends.find((uid) => uid === ownerOf(s, card.proposedBy)) ?? one ?? friends[0], m, () => {
+      if (card.status !== 'proposed') return undefined;
+      if (no) return card.sourceId === 's8' && whenTold(text).no.length ? STALL.typed.none : NEXT_TIME;
+      if (timed && namesOther(card, text)) return ANOTHER;
+      if (yes) return !store.typedYes || card.confirmedBy.length === card.required.length - 1 ? NOD : undefined;
+      return saysBack(m, turns++, true);
+    });
+    // About the day on the card no invitation is meant: "周三我得接娃，能带着一起去吗". And nobody says yes to another time while the card stays.
+    else if (who) answer(c, who, m, suited || (asks(about) ? timed && !invites(about) && namesOther(under, about, true) ? ANOTHER : saysTo(c, who, timed && daysIn(about, weekday(s.friends?.offset)).join() === day ? about.replace(dayWord(about), '') : about) : has(c, who) ?? undefined));
   };
 
   // What a friend says to a question, whoever asks it: whether the day it names suits them, what they think of what one of them started here,
@@ -644,7 +660,7 @@ const STARTS = 'demo:day:';
 const scriptWrote = (m) => !!m.clientMessageId?.startsWith('demo:');
 export const isZh = (text) => /[㐀-鿿]/.test(text ?? '');
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-const asks = (text) => asksSomething(text) || BRINGS.test(text);
+const asks = (text) => asksSomething(text) || BRINGS.test(text) || /咋|几[楼号层]|了没$|[要行能用有带][^，,。\s]{0,6}不$/.test(text.trim());
 export const forTime = (text) => WHEN.test(text) && !BRINGS.test(text);
 const findsTime = (text) => TIME.test(text) && !daysIn(text, 0).length, setsTime = (text) => /约/.test(text) && !!daysIn(text, 0).length;
 // What an agent asks yes or no to in its owner's words (passOn), and any question it puts, without for whom and to whom.
@@ -661,7 +677,7 @@ function tidy(text, me) {
     .replace(/[\s，,]*(行不行|[也都]行|行吗|[也都]?可以吗?|可不可以|好不好|好吗|怎么样|(?<!酒)吧|[呢啊呀嘛]|((would|does) (that|it) work|works?|is that ok(ay)?|is (ok(ay)?|fine)|instead)( for (you|them|her|him))?)?[\s。.!！?？]*$/i, '')
     .replace(/我们|咱们/g, '大家').replaceAll('我', me).replace(/\bI('m| am)\b/g, `${me} is`).replace(/\b(I|me)\b/g, me).replace(/\bmy\b/gi, `${me}'s`) || text.trim();
 }
-const LATER = /^再?晚(一个?小时|一?点儿?)$|^(an hour|a bit|a little) later$/i;
+const LATER = /^再?晚([一半]个?小时|一?点儿?)$|^((half )?an hour|a bit|a little) later$/i;
 const timed = (text) => !!daysIn(text, 0).length || /\d|[一二两三四五六七八九十]点|早|晚|中午|[上下]午|\b(morning|noon|afternoon|evening|night|later|earlier)\b/i.test(text);
 
 // The day a text names, in its own words, and the hour: what the evening is good for, where it names none.
@@ -684,11 +700,11 @@ const AT_EN = `(?:\\b(?:(?:at|after|before|from|around) (?:half past )?|half pas
 const MOMENT = new RegExp(`(?:[这下]?(?:周|星期|礼拜)[一二三四五六日天]|今[天晚]|明[天晚早]|(?<!大)后天|周末)\\s*${HALF}?\\s*(?:${AT_ZH})?|${HALF}?\\s*${AT_ZH}|${HALF}|再?晚(?:半|一)?个?(?:小时|点儿?)|` +
   `${DAY_EN}(?: ${HALF_EN})?(?: ${AT_EN})?|${AT_EN}(?: (?:on )?${DAY_EN}(?: ${HALF_EN})?)?|\\b${HALF_EN}|\\b(?:(?:half )?an hour|a (?:bit|little)) later\\b`, 'gi');
 const MOMENT_ALONE = new RegExp(`^(?:${MOMENT.source})$`, 'i'), HOUR_IN = new RegExp(`${CLOCK}|${AT_EN}`, 'i');
-const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|so)\b|或者?|还是|(?<=[㐀-鿿]) +(?=[㐀-鿿])/i;
-const KEPT_FROM = /(?<![不帮])忙|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|[要得]去|要陪|请假|医院|看病|手术|考试|(?<!特)别|除了|不(要|是|行|可以|方便|能|在)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment)\b|\b(i'm|am|is) out\b/i;
-const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧吗么呢啊呀哦嘛啦了的也都再还]|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
+const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|so)\b|或者?|还是|(?<!\w) +(?=[㐀-鿿])/i;
+const KEPT_FROM = /(?<![不帮])忙|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|够呛|悬|外地|[要得]去|要陪|请假|医院|看病|手术|考试|(?<!特)别|除了|不[太大得]?(要|是|行|可以|方便|能|在|成)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment)\b|\b(i'm|am|is) out\b/i;
+const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|(?<!可)能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧吗么呢啊呀哦嘛啦了的也都再还]|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
 const ELSE = /什么(?!时候)|(几点|什么时候)(到|来|走|出发|集合)|谁|哪(?!天)|怎么(?!样)|多少|提醒|通知|^(写|买|订|查|翻译|整理|画)|帮我(?![约问跟和定改回告把换找看说答确安])|\b(who|where|why|what(?! (day|time|about)\b)|how(?! (about|is)\b|'s\b)|remind)\b|^(please )?(write|draft|buy|book|order|look up|translate|list|send)\b/i;
-const aNotA = (text) => text.replaceAll('’', "'").replace(/([行好能成要去来])不\1|可不可以|方不方便/g, '行'); // whether it will do
+const aNotA = (text) => text.replaceAll('’', "'").replace(/([行好能成要去来])不\1|可不可以|方不方便|不(行|可以|方便)(?=[吗嘛么])/g, '行'); // whether it will do
 export function whenTold(text) {
   if (ELSE.test(text)) return { when: '', no: [] };
   const found = [];
@@ -704,16 +720,16 @@ export function whenTold(text) {
   const times = [];
   for (const v of found.filter((one) => !one.no)) {
     const last = times.at(-1), both = last?.day && `${last.when}${isZh(v.when) ? '' : ' '}${v.when}`;
-    if (v.day || !last?.day) times.push(v);
+    if (v.day || !last?.day || LATER.test(v.when)) times.push(v);
     else if (v.can && MOMENT_ALONE.test(both)) last.when = both;
   }
-  const good = times.filter((v) => v.day || HOUR_IN.test(v.when) || LATER.test(v.when)), one = good.findLast((v) => v.can) ?? good.at(-1);
+  const good = times.filter((v) => v.day || HOUR_IN.test(v.when) || LATER.test(v.when)), one = good.findLast((v) => v.can && !LATER.test(v.when)) ?? good.findLast((v) => v.can) ?? good.at(-1);
   return { when: (one?.when ?? '').toLowerCase().replace(/\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/g, (v) => v[0].toUpperCase() + v.slice(1)), no: found.filter((v) => v.no).flatMap((v) => daysIn(v.when, 0)) };
 }
 // The day and the hour of a card, as whoever it is for wants it now: an hour later, at another hour of that day, or on another day.
 function otherTime(was, when) {
   const [, day, hour, minute] = was?.match(/^(.+?) (\d+):(\d+)/) ?? [], at = hourIn(when), named = dayWord(when);
-  if (day && LATER.test(when)) return [day, `${Math.min(Number(hour) + 1, 22)}:${minute}`];
+  if (day && LATER.test(when)) return [day, /半|half/i.test(when) && minute === '00' ? `${hour}:30` : `${Math.min(Number(hour) + 1, 22)}:${/半|half/i.test(when) ? '00' : minute}`];
   const evening = !named && hour > 16 && parseInt(at) < 12 && !/早|上午|morning|\bam\b/i.test(when); // nine, where the card said eight in the evening
   return [named || day, evening ? `${parseInt(at) + 12}${at.slice(-3)}` : at];
 }
@@ -734,7 +750,7 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 function timeCard(s, text) {
   const offset = s.friends?.offset, part = (word) => (/晚|night/i.test(word) ? 1 : /早/.test(word) ? 2 : 0);
   const named = (word) => { const at = daysIn(word, weekday(offset))[0]; return isZh(word) ? `周${'日一二三四五六'[at]}${['', '晚上', '早上'][part(word)]}` : `${WEEKDAYS[at]}${part(word) ? ' evening' : ''}`; };
-  return { text: text.replace(RELATIVE, named).replace(WHOSE_WEEK, '').replace(/^[a-z]/, (v) => v.toUpperCase()), due: momentIn(text.match(/^.+? \d+:\d\d/)?.[0] ?? text, offset) };
+  return { text: text.replace(RELATIVE, named).replace(WHOSE_WEEK, '').replace(/(?:星期|礼拜)(?=[一二三四五六日天])/, '周').replace('周天', '周日').replace(/^[a-z]/, (v) => v.toUpperCase()), due: momentIn(text.match(/^.+? \d+:\d\d/)?.[0] ?? text, offset) };
 }
 // What a friend or an agent says of the days ahead: one that comes only after Sunday is next week's.
 function ahead(text, offset) {
@@ -770,18 +786,25 @@ function dayTyped(s, c, m, under) {
   if (good.length) return { says: 'other', word: dayWord(good[0]), at: at(good[0]) };
   return here && (named.length || NO.test(m.text) || YES.test(m.text.trim())) ? { says: 'none' } : null;
 }
-const clauses = (text) => text.split(/[，,。；;！!？?\n]+|\.\s|\bbut\b|(?<=[㐀-鿿]) +(?=[㐀-鿿])/).filter((v) => v?.trim());
+const clauses = (text) => text.split(/[，,。；;！!？?\n]+|\.\s|\bbut\b|(?<!\w) +(?=[㐀-鿿])/).filter((v) => v?.trim());
 // "周五晚上火锅吗": it asks for something else on that day than whether the day will do.
 const asksElse = (text) => clauses(text).some((v) => dayWord(v) && (/(吗|么|吧)\s*$/.test(v) || /^\s*[？?]/.test(text.slice(text.indexOf(v) + v.length))) && besides(v));
-// Whether what is written under a card about a time names another one than stands on it.
-function namesOther(card, text) {
-  const { when } = whenTold(text), [, day, hour] = card.text.match(/^(.+?) (\d+):/) ?? [];
-  if (!when || !day || asksElse(text) || (!dayWord(when) && besides(text))) return false; // "我晚点回你", "我八点下班"
+// Whether what is written under a card about a time names another one than stands on it, for what is planned there or, `anyhow`, at all.
+function namesOther(card, text, anyhow) {
+  const { when } = whenTold(text), [, day, hour, minute] = card.text.match(/^(.+?) (\d+):(\d+)/) ?? [];
+  if (!when || !day || (!anyhow && (asksElse(text) || !offers(text, when)))) return false;
   const [word, at] = otherTime(card.text, when), exact = HOUR_IN.test(when) || LATER.test(when), sameDay = daysIn(word, weekday()).join() === daysIn(day, weekday()).join();
-  return !sameDay || (exact ? parseInt(at) !== Number(hour) : timed(when.replace(dayWord(when), '')) && (parseInt(at) >= 18) !== hour >= 18);
+  return !sameDay || (exact ? at !== `${hour}:${minute}` : timed(when.replace(dayWord(when), '')) && (parseInt(at) >= 18) !== hour >= 18);
+}
+// Whether the time in a line is meant for what is planned: nothing else is said of it, or it is asked or offered. "明天给你准信" and "我八点下班" do neither.
+const OFFERS = /[行好成改挪换推搞约]|可以|方便|有空|要不|不如|过[去来]|怎么样|咋样|同一时间|[吗嘛么不吧呗]\s*$|\b(ok|works?|free|suits?|can|could|instead|rather|better|make it|let's|(how|what) about)\b/i;
+const NOT_YET = /再(说|看|议|定)|给你|告诉|回(你|复)|准信|知道|看看|问问|确认|通知|我.{0,6}晚一?(点|会)儿?[到来]|\b(let you know|tell you|get back|check|ask)\b/i;
+function offers(text, when) {
+  const part = clauses(text).findLast((v) => { const one = whenTold(v).when; return one && when.includes(one); }) ?? text;
+  return !NOT_YET.test(part) && (!besides(part) || OFFERS.test(aNotA(part).replace(/[^\p{L}\p{N}]+$/u, '')));
 }
 // What a clause has in it besides the time, whether it will do, and the practice run it is about.
-const besides = (clause) => aNotA(clause).replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家]|要不|不如|一下|一次|阿乐|怎么样|\b(leo|meet|practice|run)\b/gi, '').replace(AROUND, '');
+const besides = (clause) => aNotA(clause).replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家搞挪推成不呗诶欸哈]|要不|不如|一下|一次|阿乐|怎么样|咋样|同一时间|\b(leo|meet|practice|run|push|move|change|shift|really|better|instead|all)\b/gi, '').replace(AROUND, '');
 
 // What became of a message so far, when it is asked about once more.
 const results = (c, id) => (c.outcomes || []).filter((o) => o.sourceId === id && o.status !== 'proposed');
@@ -896,7 +919,7 @@ function scriptOf(s, c, n, turns) {
     line({ uid, ownerUid }, spoke) {
       const me = first(s, uid);
       if (spoke) return L.goAhead(me);
-      if (uid === starter && other) return later ? L.hourLater(me) : L.suits(me, when);
+      if (uid === starter && other) return later ? L.later(me, when) : L.suits(me, when);
       if (scene) return L.say((ownerUid === 'leo' ? last && !tuesday : (last || when) && !sorasOwn) ? STALL.again[ownerUid] : STALL.says[ownerUid]);
       return uid === starter && !turns.length ? L.fine(me, n.parties.filter((v) => v !== uid).map((v) => first(s, v))) : L.fineToo(me);
     },
@@ -913,7 +936,7 @@ const on = (day) => day && (/(?<!to)day$/i.test(day) ? ` on ${day}` : ` ${day}`)
 const WORDS = {
   en: { when: (me, them) => `Asking for ${me}: when would suit you, ${them}?`, passOn: (me, words) => `Asking for ${me}: ${words}, would that work?`, about: (words, what) => `${words[0].toUpperCase()}${words.slice(1)}${what ? `, ${what}` : ''}`,
     offer: (me, them, why) => `Asking for ${me}${why ? ', who is at the hospital on Wednesday' : ''}: Thursday at three or Friday at ten, which suits you, ${them}?`,
-    suits: (me, when) => `${when[0].toUpperCase()}${when.slice(1)} works for ${me}.`, would: (when) => `would ${when} work`, hourLater: (me) => `${me} would like it an hour later. Would that work?`,
+    suits: (me, when) => `${when[0].toUpperCase()}${when.slice(1)} works for ${me}.`, would: (when) => `would ${when} work`, later: (me, when) => `${me} would like it ${when}. Would that work?`,
     asksAll: (me, all, what) => `Asking for ${me}: ${all} ${what.join('? ')}?`, toThem: (words) => words.replace(/^(?!I\b)[A-Z](?=[a-z])/, (v) => v.toLowerCase()), brings: (day, when) => `what are you bringing${on(day)}${{ leave: ', and when do we leave', there: ', and when will you be there' }[when] ?? ''}`,
     broughtBy: (day, when) => `Who brings what${on(day)}${when ? ', and when' : ''}`, row: (name, words) => `${name}: ${words}`, and: ', ', unsaid: 'not said yet', also: 'Also',
     thing: (words) => words.replace(/^(ok(ay)?,? )?(i'll|i can|i will|i have|i've got) (bring |take |get )?(the |my |an? )?/i, ''),
@@ -932,7 +955,7 @@ const WORDS = {
     noWords: (name) => `${name} follows a script in this demo and can only translate the demo's own lines. Your own agent can translate anything.` },
   zh: { when: (me, them) => `帮${me}问一下：${them}什么时候方便？`, passOn: (me, words) => `帮${me}问一下：${words}，行吗？`, about: (words, what) => `${words}${what ? `，${what}` : ''}`,
     offer: (me, them, why) => `帮${me}问一下：${why ? `周三下午${me}要去医院，` : ''}周四下午三点或者周五上午十点，${them}哪个方便？`,
-    suits: (me, when) => `${me}${when}可以。`, would: (when) => `${when}行吗`, hourLater: (me) => `${me}想晚一小时，行吗？`,
+    suits: (me, when) => `${me}${when}可以。`, would: (when) => `${when}行吗`, later: (me, when) => `${me}想${when}，行吗？`,
     asksAll: (me, all, what) => `帮${me}问一下：${all} ${what.join('？')}？`, toThem: (words) => words.replace(/^(大家|你们|各位)都?/, ''), brings: (day, when) => `${day}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`,
     broughtBy: (day, when) => `${day}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`, row: (name, words) => `${name}：${words}`, and: '、', unsaid: '还没说', also: '另外', thing: (words) => words.replace(/^那?我[也来再去能]*(可以)?[带拿出买借有]?/, '').replace(/我[来去]?[带拿][吧了]?[。！!]?$/, '') || words,
     tryOut: (day = '周三', at, what = STALL.what) => `${day} ${at} ${ZH[what]}`, wednesday: '周三',
