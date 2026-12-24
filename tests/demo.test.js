@@ -34,6 +34,7 @@ test('Mia finds six chats among friends, with what waits for her, who has read w
   assert.deepEqual(of('ava').conversations.map((c) => [c.id, c.unread, c.muted]), [['chat-stall', 1, false], ['chat-ava', 0, false], ['chat-birthday', 0, false], ['chat-ski', 3, false]]);
   assert.deepEqual(of('nina').conversations.map((c) => c.id), ['chat-nina']);
   assert.ok(!JSON.stringify(of('nina')).includes('birthday'));
+  assert.ok(store.state.messages.filter((m) => m.assist?.kind === 'goal').every((m) => Date.parse(m.assist.deadline) > Date.now()), 'Leo\'s card says when they hear');
   // Beside what Mia wrote: read by everybody, by nobody yet, and apart from people the agents that did.
   const readers = (id) => { const m = mia.messages.find((v) => v.id === id), c = mia.conversations.find((v) => v.id === m.conversationId);
     return [c.memberIds.filter((uid) => uid !== 'mia' && c.reads[uid] >= m.seq), agentsWhoRead(c, m)]; };

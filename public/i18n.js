@@ -147,7 +147,7 @@ export const zh = {
   '{agent} thought of this for you, change it as you like. Once sent, these are your own words.': '{agent} 帮你想的，改改再发也行。发出去就是你自己的话。',
   'Change it as you like; once sent, these are your own words.': '改改再发也行，发出去就是你自己的话。',
   'Connect my agent': '接上我的 Agent',
-  '{uid} is on it': '{uid} 在办', 'offline, starts when it is back': '不在线，上线后再开始', '{name}: {text}': '{name}：{text}', 'Edit and send': '改改再发',
+  '{name}: {text}': '{name}：{text}', 'Edit and send': '改改再发',
   'Say it in 500 characters': '请写在 500 字以内', 'Your agent cannot open files. Send it in the chat instead.': '你的 Agent 打不开文件，请直接发到聊天里。',
   '{agent} cannot read this chat yet. That is up to {name}.': '{agent} 还看不到这个聊天，要 {name} 同意才行。', 'Not this time': '先不用', '{name} did not let {agent} in': '{name} 没让 {agent} 看这里', 'You did not let {agent} in': '你没让 {agent} 看这里', 'Waiting for {name} to let {agent} read this chat': '等 {name} 同意 {agent} 看这里',
   'Let {agent} read this chat?': '让 {agent} 看这个聊天吗？', 'From now on it sees every message here.': '从现在起，这里的消息它都看得到。', 'Waiting for {name} to agree': '等 {name} 同意',

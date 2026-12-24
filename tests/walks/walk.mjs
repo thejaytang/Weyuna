@@ -158,6 +158,7 @@ export async function play(walk, { browser, devices, lang, phone, pictures }) {
     const context = await browser.newContext({ ...(phone ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } }), locale: lang === 'zh' ? 'zh-CN' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'], ...own });
     contexts.push(context); if (walk.clock) await context.clock.install({ time: begins + moved }); if (uid) await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
     const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', (e) => pageErrors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && /(?:Type|Reference|Range)Error: (?!Failed to fetch)/.test(m.text())) pageErrors.push(m.text()); }); // a chat it could not draw, it says only there
     return new Me(page, lang, phone);
   };
   const me = await at(empty ? null : 'mia', walk.context), { page } = me, context = page.context(), friends = {};
