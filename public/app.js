@@ -2139,13 +2139,14 @@ function applyPreferences() {
 
 // Re-rendering the list, the messages, what a chat asks or the details replaces the focused control, or hides it.
 // Put focus back on its replacement, or on the composer when it is gone (an answered card), so keyboard users keep their place;
-// by touch on the card or the message it was in, since the composer would bring the keyboard up over what was just agreed.
+// by touch on the card or the message it was in, since the composer would bring the keyboard up over what was just agreed. Under Me, where a
+// row goes with the device it signs out, on the name of the page.
 function keepFocusAcrossRenders() {
   let last = null, region = null, row = '';
-  document.addEventListener('focusin', (event) => { last = event.target; row = last.closest?.('article')?.id ?? ''; region = last.closest?.('#conversation-list, #message-flow, #chat-notice, #details-pane'); });
+  document.addEventListener('focusin', (event) => { last = event.target; row = last.closest?.('article')?.id ?? ''; region = last.closest?.('#conversation-list, #message-flow, #chat-notice, #details-pane, #me-page'); });
   new MutationObserver(() => {
     if (!region || shown(last) || ![document.body, last].includes(document.activeElement)) return;
-    const rest = matchMedia('(pointer: coarse)').matches ? [element(row), element('chat-heading')] : [elements.messageInput];
+    const rest = region.id === 'me-page' ? [element('me-title')] : matchMedia('(pointer: coarse)').matches ? [element(row), element('chat-heading')] : [elements.messageInput];
     const next = [redrawn(last, region), ...(region !== elements.conversationList ? rest : [])].find(shown);
     region = null;
     focusAt(next);
@@ -3150,7 +3151,7 @@ function showArrival() {
   const line = device ? t('You are in on {device} now too', { device: nameOf(device) })
     : one && t(count ? '{agent} is connected and sees {count} of your chats' : '{agent} is connected and sees none of your chats yet', { agent: agentLabel(one.uid), count });
   const uid = escapeHtml(one?.uid ?? ''), had = box.contains(document.activeElement);
-  draw(box, one ? `<button type="button" data-told>${escapeHtml(line)}</button>${device ? mayEnd(device) ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>` : ''
+  draw(box, one ? `<button type="button" id="arrival-line" data-told>${escapeHtml(line)}</button>${device ? mayEnd(device) ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>` : ''
     : `<button type="button" data-not-me="${uid}">${t('Not you?')}</button><button type="button" data-agent-action="disconnect" data-agent-uid="${uid}" data-sure>${t('Disconnect')}</button>`}` : '');
   box.hidden = !one;
   if (device && element('device-link')) closeDialog(); // the link there is used up
@@ -3934,7 +3935,8 @@ function syncDraft() {
 }
 
 // Whatever changes whom the box writes to passes here. My fingers may still be busy with what was for my agent, or for the chat I was
-// in: the cursor leaves the field, and typing goes on only once I have looked and tapped it.
+// in: the cursor leaves the field, and typing goes on only once I have looked and tapped it. It goes to the frame around the box, whose name says
+// whom the box writes to now; on a computer the form itself has no place of its own that could take it.
 function restoreBox(draft) {
   const goal = draft?.goal && !draft.goal.aside ? draft.goal : null, held = goal ? { text: goal.leaving ? '' : goal.text } : draft ?? {};
   const to = `${app.activeConversationId} ${goal?.agentUid ?? ''}`;
@@ -5353,7 +5355,7 @@ function atTheDoor() {
 async function begin(opened) {
   // It stays in the address until it is used, so Try again still has it.
   const query = new URLSearchParams(location.search), invite = query.get('invite'), own = query.get('device'), taken = () => history.replaceState(history.state, '', location.pathname);
-  const ended = sessionStorage.getItem('weyuna.ended');
+  const ended = sessionStorage.getItem('weyuna.ended'), door = elements.boot.querySelector('button');
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
   // No answer at all, not even a no: a computer that is asleep. Should one come after all, the page begins again.
@@ -5400,7 +5402,10 @@ async function begin(opened) {
       localStorage.setItem('weyuna.demoGuideSeen', '1');
     } else tellMadeUp();
     // On a computer the field has no frame: the cursor in it says where to write.
-    if (matchMedia('(pointer: fine)').matches && !phoneLayout() && !elements.dialog.open && document.activeElement === document.body) elements.messageInput.focus({ preventScroll: true });
+    const from = document.activeElement, adrift = from === document.body || !shown(from); // a control of the door holds it until the next frame
+    if (adrift && matchMedia('(pointer: fine)').matches && !phoneLayout() && !elements.dialog.open) elements.messageInput.focus({ preventScroll: true });
+    // Where no chat has opened, whoever came through the door begins at the list.
+    if (adrift && door && !shown(document.activeElement.closest('.app-shell'))) focusAt(element('chats-heading'));
   } catch (error) {
     if (late && !error.offline) return location.reload();
     if (error.status === 401) {

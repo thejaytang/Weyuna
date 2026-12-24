@@ -29,7 +29,7 @@
     <!-- A minimised call shrinks to this bar; the time is left out of its name, and nothing here is live. -->
     <button class="call-return" id="call-return" type="button" hidden><span>Return to call</span> · <span id="call-return-name"></span><span aria-hidden="true"> · <span id="call-return-time"></span></span></button>
     <!-- One of my agents has come in: it stands here until I touch it. Said through #live-region when it comes. -->
-    <div class="arrival" id="arrival" hidden></div>
+    <div class="arrival" id="arrival" role="group" aria-labelledby="arrival-line" hidden></div>
     <div class="app-shell" id="app-shell" hidden>
       <aside class="nav-rail" aria-label="Primary navigation">
         <nav class="rail-nav">
@@ -67,7 +67,7 @@
       </main>
       <aside class="conversation-pane" id="chats-index" aria-label="Chats">
         <header class="conversation-header">
-          <h1>Chats</h1>
+          <h1 id="chats-heading">Chats</h1>
           <label class="search-box" for="conversation-search">
             <span data-icon="search"></span>
             <input
