@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
@@ -480,7 +480,7 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
-    const { preferences, negotiations: all, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, agentReads: _agentReads, ...shared } = c;
+    const { preferences, negotiations: all, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, agentReads: _agentReads, demoGoal, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0, news } = this.chatPrefs(c, uid);
     // Who shares no receipts, or everyone when this person shares none, has no entry: 0 is someone who has read nothing.
     // An agent goes by its owner's choice.
@@ -504,7 +504,7 @@ export class Store {
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
       .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), ...(typed && { typed }) }; });
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: results,
-      ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }) };
+      ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }), ...(demoGoal?.[uid] && { demoGoal: demoGoal[uid] }) };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
@@ -1820,18 +1820,22 @@ export class Store {
   }
 
   // Invite links are how new people arrive: a group link adds them to that group, a personal link opens a direct chat with the
-  // person who shared it. Joining needs only a name. shortcut: a link lasts 7 days for any number of people and cannot be taken
-  // back; list them in the app if people need to revoke one.
-  async createInvite(conversationId) {
+  // person who shared it. Joining needs only a name. A link lasts 7 days for any number of people. Sent to the wrong place, whoever
+  // made it has a new one `instead`: all they made for the same before end. `older`: there are some that still work.
+  async createInvite(conversationId, instead) {
     const c = conversationId == null ? null : this.getConversation(conversationId);
     if (c && c.type !== 'group') throw new HttpError(400, 'Only groups have invite links; share your personal link instead');
-    const token = secret(), now = Date.now(), expiresAt = new Date(now + 7 * 24 * HOUR).toISOString();
+    // 128 bits, which nobody guesses: twice as many letters look like an advertisement in the chat it is pasted into.
+    const token = randomBytes(16).toString('base64url'), now = Date.now(), expiresAt = new Date(now + 7 * 24 * HOUR).toISOString(), made = { conversationId: c?.id ?? null, by: this.viewer };
+    let older;
     await this.commit('invite.created', (s) => {
-      s.invites = s.invites.filter((v) => Date.parse(v.expiresAt) > now);
-      s.invites.push({ hash: digest(token), conversationId: c?.id ?? null, by: this.viewer, at: new Date(now).toISOString(), expiresAt });
+      const same = (v) => v.conversationId === made.conversationId && v.by === made.by;
+      s.invites = s.invites.filter((v) => Date.parse(v.expiresAt) > now && !(instead === true && same(v)));
+      older = s.invites.some(same);
+      s.invites.push({ hash: digest(token), ...made, at: new Date(now).toISOString(), expiresAt });
       return {};
     });
-    return { token, expiresAt };
+    return { token, expiresAt, older };
   }
 
   invite(token) {

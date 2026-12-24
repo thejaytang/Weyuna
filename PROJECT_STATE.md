@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 441. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-23, round 442. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## 1. Stage
 
@@ -31,10 +31,11 @@ All of it from language models that played people. Real friends may differ.
 
 Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODUCT_PLAN.md#8-open-decisions):
 
-1. **Which plan is their Claude on, and where is it paid?** It decides whether Duet or Muse is made ready first.
-2. **May the server wake a closed phone?** Until then nobody hears anything while Weyuna is closed.
-3. **Is a sentence my agent wrote and I sent myself marked as AI?** As built: no.
-4. **A door for agents.** The three live with their makers and can only open an https address on the internet. The owner has said not yet, so stand-ins are used.
+1. **How much of a chat does an agent read?** Everything from when it was let in (built, 442), only what it is given, or everything while one goal runs. Language models in a friend's place kept private things out of the chat in the first case, 10 of 10, and in none of 10 in the second.
+2. **Which plan is their Claude on, and where is it paid?** It decides whether Duet or Muse is made ready first.
+3. **May the server wake a closed phone?** Until then nobody hears anything while Weyuna is closed.
+4. **Is a sentence my agent wrote and I sent myself marked as AI?** As built: no.
+5. **A door for agents.** The three live with their makers and can only open an https address on the internet. The owner has said not yet, so stand-ins are used.
 
 ## 5. Known limits
 
@@ -46,7 +47,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 562 of 562 on round 441, and 58 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. About 40 new ones are being written for the present app.
+`npm test`: 568 of 568 on round 442, and 58 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. About 40 new ones are being written for the present app.
 
 ## 7. Next step
 

@@ -16,7 +16,7 @@ test('a demo opened in Chinese speaks Chinese, names and scripted agents too, ke
   const open = async (query) => (await fetch(`${base}/demo-login?${query}`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0];
   // Everything the demo itself says; a change of the seed without its Chinese shows here. What asks an agent for something is for it alone.
   const english = () => [...store.state.users.flatMap((u) => [u.name, u.bio]), ...store.state.messages.filter((m) => !m.assist).flatMap((m) => [m.text, m.demoGoal]),
-    ...store.state.conversations.flatMap((c) => [c.type === 'direct' ? '' : c.title, ...(c.negotiations || []).map((n) => n.summary), ...(c.outcomes || []).map((o) => o.text)])]
+    ...store.state.conversations.flatMap((c) => [c.type === 'direct' ? '' : c.title, ...Object.values(c.demoGoal ?? {}), ...(c.negotiations || []).map((n) => n.summary), ...(c.outcomes || []).map((o) => o.text)])]
     .filter((v) => /\p{L}/u.test((v ?? '').replace(/@[\w/]+/g, '')) && !isZh(v));
 
   await open('as=mia&lang=en');

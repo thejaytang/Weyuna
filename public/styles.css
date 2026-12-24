@@ -151,6 +151,7 @@ svg { stroke-width: 1.6; }
 }
 :is(.form-input, .form-textarea, .outcome-form :is(textarea, select, input[type="datetime-local"])):focus-visible { outline-offset: -1px; } /* in the place of its edge, not a second one around it */
 textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
+.form-textarea[readonly] { resize: none; field-sizing: content; } /* as high as its words, where a browser can */
 .agent-choice { display: flex; align-items: center; gap: 10px; min-height: 40px; }
 .agent-choice :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 18px; height: 18px; margin: 0; }
 .agent-choice small { color: var(--text-soft); font-size: var(--type-note); }
@@ -295,6 +296,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell:is(button, a, :has([type="file"])):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 0 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell:has(small)::after { margin-left: -5px; }
 .cell.is-act { justify-content: center; gap: 8px; color: var(--accent); }
+.cell.is-act:not(.is-left)::before { left: 0; } /* the word stands in the middle, and so does the line */
 .cell.is-act > span { text-align: center; }
 .cell.is-act small { display: block; color: var(--text-soft); font-size: var(--type-small); }
 .cell.is-plain { color: var(--text); }
@@ -320,6 +322,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 #me-index { overflow-y: auto; }
 #me-index > * { flex: none; }
 #me-open .list-section-label { padding: 16px 16px 0; font-weight: 400; }
+#me-open .cells-note + .list-section-label { padding-top: 28px; } /* both are grey: the one belongs to what stands above it, the other to what comes */
 #me-index .person { color: inherit; text-decoration: none; }
 #me-index .person::after { flex: none; width: 7px; height: 7px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell.is-act svg { width: 20px; height: 20px; }
@@ -634,6 +637,7 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .dialog-content h3 { margin: 28px 0 4px; }
 .dialog-content > p { margin: 8px 0; }
 .dialog-kicker { display: block; color: var(--text-soft); font-size: var(--type-note); }
+.new-link { margin-top: 8px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-align: center; }
 .dialog-subtitle, .dialog-content > .dialog-subtitle { margin: 6px 0 16px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-wrap: pretty; }
 .qr { display: block; margin: 0 auto 16px; background: #ffffff; shape-rendering: crispEdges; } /* black on white in the dark too: not every camera reads it the other way round */
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
@@ -649,7 +653,7 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .member-option-check { display: grid; place-items: center; width: 22px; height: 22px; color: transparent; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--field-edge); }
 .member-option-check svg { width: 14px; height: 14px; stroke-width: 2.6; }
 .is-selected .member-option-check { color: var(--on-accent); background: var(--accent); box-shadow: none; }
-#new-conversation-form .dialog-actions { position: sticky; z-index: 1; bottom: 0; margin-top: 8px; padding: 12px 0; background: var(--surface-raised); } /* in reach while the form above it is taller than the screen */
+#new-group-form .dialog-actions { position: sticky; z-index: 1; bottom: 0; margin-top: 8px; padding: 12px 0; background: var(--surface-raised); } /* in reach while the form above it is taller than the screen */
 .contact-grid { margin: 0 -10px; }
 .contact-grid .contact-card { min-height: 56px; padding-inline: 10px; border-radius: var(--radius-m); }
 .contact-grid .avatar { --size: 38px; }
