@@ -7,3 +7,12 @@ function applyTheme() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111312' : '#efefef');
 }
 applyTheme();
+
+// The app's files did not all come, or are of two versions: the line dropped, or was slow just after an update and the browser had an old one.
+// Nothing of it runs then, so this loads the page once more, later each time.
+addEventListener('error', ({ target, error }) => {
+  if (window.started || !document.getElementById('boot-screen') || !(target.tagName === 'SCRIPT' || error instanceof SyntaxError)) return;
+  const tries = Number(sessionStorage.getItem('weyuna.tries')) + 1;
+  sessionStorage.setItem('weyuna.tries', tries);
+  setTimeout(() => location.reload(), Math.min(1000 * 2 ** tries, 60_000));
+}, true);
