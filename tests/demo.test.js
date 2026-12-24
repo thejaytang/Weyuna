@@ -57,9 +57,9 @@ test('what happened in the night was last night, by the clock of whoever the dem
 
 test('scene 1: three agents find a time from what Mia wrote, and nothing counts until she says yes', async () => {
   for (const [chinese, talk, result, later, again, resultLater] of [
-    [false, ['Mia is free on Tuesday evening, or on Wednesday after five.', 'Tuesday is no good for Sora. Wednesday from six is.', "Leo says Wednesday at six is fine, and you are welcome at Leo's: the living room is big enough."],
+    [false, ['Mia is free on Tuesday evening, or on Wednesday after five.', 'Sora can make it on Wednesday from six.', "Come to Leo's, the living room is big enough."],
       "Wednesday 18:00, trying the stall out at Leo's", 'An hour later?', ['Mia would like it an hour later. Would that work?', 'That works for Sora.', "That works for Leo too, still at Leo's."], "Wednesday 19:00, trying the stall out at Leo's"],
-    [true, ['米粒周二晚上，或者周三五点以后有空。', '苏苏周二不行，周三六点以后可以。', '阿乐说周三六点可以，来家里也行，客厅摆得下。'],
+    [true, ['米粒周二晚上，或者周三五点以后有空。', '苏苏周三六点以后可以。', '来阿乐家吧，客厅摆得下。'],
       '周三 18:00 在阿乐家试摆一次', '晚一小时行吗？', ['米粒想晚一小时，行吗？', '苏苏可以。', '阿乐也行，还是来阿乐家。'], '周三 19:00 在阿乐家试摆一次'],
   ]) {
     const { store, as, chat, goal, waiting, s } = await demo({ chinese }), topic = s.messages.find((m) => m.id === 's8');
@@ -83,7 +83,7 @@ test('scene 1 in other words: they are passed on as they are, and once the first
   let last = await waiting('chat-stall');
   assert.deepEqual([spoke(0)[0], last.text], ['米粒说：“周四晚上，来我家”。', '周三 18:00 在阿乐家试摆一次']);
   for (const [i, [words, result, says]] of [['周四晚上七点以后行不行', '周四晚上七点以后，在阿乐家试摆一次', '阿乐也行，还是来阿乐家。'], ['周四晚上七点，来我家', '周四晚上七点，来米粒家，试摆一次', '阿乐也行。'], ['能不能来我家？', '周三 18:00，来米粒家，试摆一次', '阿乐也行。'],
-    ['周二晚上呢', '周三 18:00 在阿乐家试摆一次', '阿乐说周三六点可以，来家里也行，客厅摆得下。']].entries()) {
+    ['周二晚上呢', '周三 18:00 在阿乐家试摆一次', '来阿乐家吧，客厅摆得下。']].entries()) {
     await as('mia', () => store.respondOutcome('chat-stall', last.id, { action: 'decline', text: words }));
     last = await waiting('chat-stall', i + 1);
     assert.deepEqual([last.text, spoke(-1).includes(`米粒说：“${words}”。`), spoke(-1).includes(says)], [result, true, true], words);

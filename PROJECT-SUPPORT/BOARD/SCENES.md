@@ -89,8 +89,8 @@ People answer after 3 to 8 seconds, agents after 2. The made-up people say yes b
 ```js
 // The talk about s8. Sora woke her agent a moment after you.
 ['mia/dots', both('Mia is free on Tuesday evening, or on Wednesday after five.', '米粒周二晚上，或者周三五点以后有空。')],
-['sora/duet', both('Tuesday is no good for Sora. Wednesday from six is.', '苏苏周二不行，周三六点以后可以。')],
-['leo/muse', both('Leo says Wednesday at six is fine, and you are welcome at Leo\'s: the living room is big enough.', '阿乐说周三六点可以，来家里也行，客厅摆得下。')],
+['sora/duet', both('Sora can make it on Wednesday from six.', '苏苏周三六点以后可以。')],
+['leo/muse', both('Come to Leo\'s, the living room is big enough.', '来阿乐家吧，客厅摆得下。')],
 // The result, for Leo, Mia and Sora. Leo says yes after 2 seconds, Sora after 5. Then it waits for you.
 both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐家试摆一次')
 ```

@@ -169,8 +169,8 @@ export async function speakChinese(store) {
 const HOUR_LATER = both('An hour later?', '晚一小时行吗？');
 const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚上或周三五点后'), joins: 'sora/duet',
   says: { mia: both('Mia is free on Tuesday evening, or on Wednesday after five.', '米粒周二晚上，或者周三五点以后有空。'),
-    sora: both('Tuesday is no good for Sora. Wednesday from six is.', '苏苏周二不行，周三六点以后可以。'),
-    leo: both("Leo says Wednesday at six is fine, and you are welcome at Leo's: the living room is big enough.", '阿乐说周三六点可以，来家里也行，客厅摆得下。') },
+    sora: both('Sora can make it on Wednesday from six.', '苏苏周三六点以后可以。'),
+    leo: both("Come to Leo's, the living room is big enough.", '来阿乐家吧，客厅摆得下。') },
   again: { sora: both('That works for Sora.', '苏苏可以。'), leo: both("That works for Leo too, still at Leo's.", '阿乐也行，还是来阿乐家。') },
   results: [18, 19, 20, 21].map((h) => both(`Wednesday ${h}:00, trying the stall out at Leo's`, `周三 ${h}:00 在阿乐家试摆一次`)),
   when: both('Wednesday 18:00', '周三 18:00'), what: both("trying the stall out at Leo's", '在阿乐家试摆一次'), elsewhere: both('trying the stall out', '试摆一次'),
