@@ -11,6 +11,10 @@ import { zh } from '../public/i18n.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// For a test in which it matters who is quicker, dots or the friends: at 2 ms for a second of the demo a computer that stands still for 15 ms has lost
+// seven seconds, and the list is put up before they have answered.
+const UNHURRIED = 20;
+
 async function demo({ chinese = false, replyDelay = 2, ...more } = {}) {
   const store = new Store({ replyDelay, ...more }), as = (uid, work) => store.requestUser.run(uid, work);
   if (chinese) await speakChinese(store);
@@ -307,7 +311,7 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
     [true, '周六谁带什么？', '帮米粒问一下：@sora @ava 周六谁带什么？', '周六谁带什么？\n阿乐：桌子有 灯也拿上 九点到\n苏苏：蜡烛够了😂 袋子也带 九点到\n小雅：贴纸来得及 小黑板也带 九点到', '桌子我来带吧', '周六带什么\n阿乐：灯，9:00\n苏苏：蜡烛、袋子，9:00\n小雅：贴纸、小黑板，9:00\n米粒：桌布、桌子'],
     [false, 'Who brings what on Saturday?', 'Asking for Mia: @sora @ava, who brings what on Saturday?', "Who brings what on Saturday?\nLeo: table yes, I'll bring the lamp too. nine\nSora: 30 candles, plenty 😂 and some bags. nine\nAva: the stickers will be ready! chalkboard too. nine", "I'll bring the table.", 'Who brings what on Saturday\nLeo: lamp, 9:00\nSora: candles, bags, 9:00\nAva: stickers, chalkboard, 9:00\nMia: tablecloth, table'],
   ]) {
-    const d = await demo({ chinese }), { store, as, said, until } = d, before = said('chat-stall').length, made = await own(d, text, 5);
+    const d = await demo({ chinese, replyDelay: UNHURRIED }), { store, as, said, until } = d, before = said('chat-stall').length, made = await own(d, text, 5);
     assert.deepEqual([made.first.senderId, made.asks.text, made.asks.mentions, made.plan.text, made.plan.heldFor], ['leo', asks, ['sora', 'ava'], list, 'mia']);
     assert.deepEqual(said('chat-stall').slice(before).map(([uid]) => uid), ['mia', 'leo', 'mia/dots', 'sora', 'ava']);
     // The list holds their own words. Wanted otherwise it is put in order, and comes back without asking anybody again; once it is sent, they are asked.
@@ -319,21 +323,21 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
     assert.deepEqual(made.c.outcomes.map((o) => o.id), [again.id]); // and nothing else was put up
   }
   // With the later one of the two times the last of them keeps quiet; and what the list has no row for gets one.
-  const d = await demo({ chinese: true }), late = await own(d, '周六谁带什么？', 20);
+  const d = await demo({ chinese: true, replyDelay: UNHURRIED }), late = await own(d, '周六谁带什么？', 20);
   assert.deepEqual([late.plan.text.split('\n')[3], late.asks.mentions.at(-1)], ['小雅：还没说', 'ava']);
   await d.as('mia', () => d.store.respondOutcome('chat-stall', late.plan.id, { action: 'decline', text: '九点半集合吧' }));
   assert.equal((await d.until('the row', () => late.c.outcomes.find((o) => o.text.includes('另外')))).text.split('\n').at(-1), '另外：九点半');
   // In the other groups, once dots reads them; and an hour she adds is asked at once.
-  assert.equal((await own(await demo({ chinese: true }), '周五谁带啥？', 5, '', 'chat-birthday')).plan.text, '周五谁带啥？\n方舟：音箱 六点半\n阿乐：位子订好了 花也我买 六点半到\n苏苏：蜡烛当然归我 七点到\n小雅：蛋糕 还有卡片 你们都要签名 六点半');
+  assert.equal((await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '周五谁带啥？', 5, '', 'chat-birthday')).plan.text, '周五谁带啥？\n方舟：音箱 六点半\n阿乐：位子订好了 花也我买 六点半到\n苏苏：蜡烛当然归我 七点到\n小雅：蛋糕 还有卡片 你们都要签名 六点半');
   for (const [adds, asked] of [['七点出发吧', '帮米粒问一下：@ava @leo 带什么？七点行吗？'], ['有没有车', '帮米粒问一下：@ava @leo 带什么？']]) {
-    const more = await own(await demo({ chinese: true }), '都带什么呀？', 5, adds, 'chat-ski');
+    const more = await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '都带什么呀？', 5, adds, 'chat-ski');
     assert.deepEqual([more.asks.text, more.plan.text.split('\n')[0]], [asked, '都带什么呀？']);
   }
 });
 
 test('a list that quotes what each of them typed is agreed once Mia sends it; one that dots has put in order asks them all', async () => {
   for (const chinese of [true, false]) {
-    const words = chinese ? '周六谁带什么？' : 'Who brings what on Saturday?', world = () => demo({ chinese, saidYes: true }), send = ({ as, store }, o) => as('mia', () => store.respondOutcome('chat-stall', o.id, { action: 'confirm' }));
+    const words = chinese ? '周六谁带什么？' : 'Who brings what on Saturday?', world = () => demo({ chinese, saidYes: true, replyDelay: UNHURRIED }), send = ({ as, store }, o) => as('mia', () => store.respondOutcome('chat-stall', o.id, { action: 'confirm' }));
     const d = await world(), { plan } = await own(d, words, 5), sent = await send(d, plan), text = (uid) => d.said('chat-stall').findLast(([who]) => who === uid)[1];
     assert.deepEqual([sent.status, sent.confirmedBy.toSorted()], ['agreed', ['ava', 'leo', 'mia', 'sora']]);
     assert.deepEqual(d.store.snapshot('sora').conversations.find((c) => c.id === 'chat-stall').outcomes.at(-1).typed, Object.fromEntries(['ava', 'leo', 'sora'].map((uid) => [uid, text(uid)])));
@@ -427,10 +431,37 @@ test('dots explains and translates the demo\'s own lines for Mia alone, and says
   const { store, as, goal, answer } = await demo(), tell = async (chat, id, text) => (await answer(await goal(chat, id, text, { alone: true }))).text;
   assert.equal(await tell('chat-stall', 's7', 'What does this mean?'), 'Sora is joking: whatever is left over, Leo has to buy.');
   assert.equal(await tell('chat-stall', 's8', 'Help me reply'), 'Wednesday evening works. what time?');
+  // Without a message it is about the last one: the app offers to edit and send what comes back, so it must be a sentence to send.
+  assert.equal(await tell('chat-ava', undefined, 'Help me reply'), 'yes! thursday at three or friday at ten, which is better for you');
+  assert.equal(await tell('chat-stall', undefined, 'What does this mean?'), 'Leo is asking something and waits for an answer.');
   assert.equal(await tell('chat-stall', 's8', 'Translate'), '帮阿乐问一下：周六出摊前先来阿乐家试摆一次？一小时就够，@Mia @Sora 哪天有空');
   const own = await as('ava', () => store.sendMessage('chat-stall', { text: 'Vi ses på lørdag' }));
   assert.match(await tell('chat-stall', own.id, 'Translate'), /follows a script/);
   assert.match(await tell('chat-stall', undefined, 'Order the pizza'), /follows a script/);
+});
+
+test('what Ava answers belongs to the goal for which dots asked her, also when Mia has given it another one since; and nothing goes wrong in the log', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  for (const [other, card, ended, asks] of [
+    ['帮我起草回复', '周四下午三点，看贴纸', ['proposed', 'answered'], ['周四下午三点']], ['帮我写个收摊的通知', '周四下午三点，看贴纸', ['proposed', 'answered'], ['周四下午三点']],
+    // Another time: her yes was to the first one, so she is asked about this one too, and the card has the one she was asked last.
+    ['周五上午十点', '周五上午十点，看贴纸', ['continued', 'proposed'], ['周四下午三点', '周五上午十点']]]) for (const late of [false, true]) {
+    const { said, until, goal, first, s } = await demo({ chinese: true, replyDelay: 8 }), before = said('chat-ava').length, asked = () => said('chat-ava').slice(before).filter(([uid]) => uid === 'mia/dots').map(([, text]) => text);
+    const one = await goal('chat-ava', 'a5', '周四下午三点');
+    await until('dots to ask her', () => asked().length);
+    if (late) await until('her answer', () => said('chat-ava').at(-1)[0] === 'ava'); // and dots has yet to make a card of it
+    const two = await goal('chat-ava', 'a5', other), state = () => [one, two].map(({ id }) => s.messages.find((m) => m.id === id).assist.ended);
+    if (late && ended[0] === 'continued') {
+      // She had answered: the first time is a card already, and the second one takes its place.
+      await until(`the card for ${other}`, () => s.conversations.find((c) => c.id === 'chat-ava').outcomes?.some((o) => o.text === card));
+      assert.deepEqual([asked().length, state()[1]], [2, 'proposed']);
+      continue;
+    }
+    await first('chat-ava', card);
+    await until(`both over, with ${other}`, () => state().every(Boolean));
+    assert.deepEqual([state(), asked()], [ended, asks.map((time) => `帮米粒问一下：${time}，行吗？`)], `${other} ${late}`);
+  }
+  assert.deepEqual(log.mock.calls.map(({ arguments: v }) => v), []);
 });
 
 test('a friend answers the line Mia writes, whatever stands above it: only a yes gets a yes, and a question of hers is no answer to that of Leo\'s agent', async () => {
