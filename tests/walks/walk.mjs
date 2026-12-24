@@ -123,12 +123,13 @@ class Me {
   // At a computer the words go in by the keys, to where the cursor stands: a cursor in the wrong box is then seen by every walk. A phone has the box under the finger.
   async write(text) { const box = this.field(); if (this.phone) return box.fill(text); if (!await box.evaluate((e) => e === document.activeElement)) await box.click(); await this.page.keyboard.press('ControlOrMeta+a'); if (text) await this.page.keyboard.type(text); else await this.page.keyboard.press('Delete'); }
   field(name = this.word('box')) { return this.page.getByRole('textbox', { name, exact: true }); }
-  // A goal for my agent: its sign beside the box, my words in the box that is now for it, Start.
-  async wake(text, agent = 'dots') {
-    await this.tap('agent');
-    if (this.phone) { await this.field(this.word('forAgent', { name: agent })).fill(text); return this.tap('start'); }
+  // A goal for my agent: its sign beside the box, my words in the box that is now for it, Start. In a chat of two they end in one of two buttons: what it writes
+  // is for me to see ('writeIt', as with Enter), or it goes and asks the friend whose name stands there ('ava').
+  async wake(text, ends = 'start', agent = 'dots') {
+    await this.tap('agent'); const asks = !['start', 'writeIt'].includes(ends), end = () => (asks ? this.tap('goAsk', { name: this.word(ends) }) : this.tap(ends));
+    if (this.phone) { await this.field(this.word('forAgent', { name: agent })).fill(text); return end(); }
     // At a computer fingers go on for a moment once the goal is off. What they write then must land in no box for my friends.
-    const on = 'zz', { keyboard } = this.page; await sleep(LOOK); await keyboard.type(text); await keyboard.press('Enter'); await this.field().waitFor({ state: 'visible' }); await sleep(300); await keyboard.type(on);
+    const on = 'zz', { keyboard } = this.page; await sleep(LOOK); await keyboard.type(text); await (asks ? end() : keyboard.press('Enter')); await this.field().waitFor({ state: 'visible' }); await sleep(300); await keyboard.type(on);
     if ((await this.field().inputValue()).includes(on)) throw new Error('What my fingers still type after a goal lands in the box for the others');
   }
   async say(text) { await this.write(text); if (this.phone) await this.tap('send'); else await this.page.keyboard.press('Enter'); }
