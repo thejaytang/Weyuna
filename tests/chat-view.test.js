@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, voiceSeconds, voiceWidth, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -261,4 +261,9 @@ test('a voice message is as long as its name says, in seconds as one reads them,
   const widths = [1, 2, 5, 15, 60, 120, 300, 9999].map(voiceWidth);
   assert.deepEqual([widths[0], widths.at(-2), widths.at(-1)], [76, 200, 200]);
   assert.ok(widths.slice(1, -1).every((w, i) => w > widths[i]), String(widths));
+});
+
+test('the red number leaves out what I muted or hid, and on the way back the chat I am in', () => {
+  const chats = [{ id: 'stall', unread: 3 }, { id: 'ski', unread: 40, muted: true }, { id: 'old', unread: 5, archived: true }, { id: 'ava', unread: 2 }, { id: 'nina' }];
+  assert.deepEqual([unreadIn(chats), unreadIn(chats, 'stall'), unreadIn(chats, 'ski'), unreadIn([])], [5, 2, 5, 0]);
 });

@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, voiceSeconds, voiceWidth, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -796,13 +796,12 @@ function renderConversationList() {
         <button class="secondary-button" type="button" data-new-group>${t('New group')}</button>
       </div>`);
   element('empty-chat').querySelector('button').hidden = !conversations.length; // the list has the same one then
-  // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
-  const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
+  const unread = unreadIn(app.data.conversations);
   const badge = elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
   elements.navUnread.parentElement.setAttribute('aria-label', badge ? `${t('Chats')}, ${t('{count} unread', { count: badge })}` : t('Chats'));
   app.unreadTotal = unread;
   // On a phone the list hides behind Back, so Back carries the count of the other chats (a chat that asks me is unread too).
-  const elsewhere = unread - (app.data.conversations.find((c) => c.id === app.activeConversationId && !c.archived)?.unread || 0);
+  const elsewhere = unreadIn(app.data.conversations, app.activeConversationId);
   elements.backUnread.textContent = elsewhere ? (elsewhere > 99 ? '99+' : String(elsewhere)) : '';
   elements.mobileBack.setAttribute('aria-label', elsewhere ? t('Back to chats, {count} unread', { count: elements.backUnread.textContent }) : t('Back to chats'));
   syncBadge();

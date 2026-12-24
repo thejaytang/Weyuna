@@ -182,6 +182,9 @@ export function openQuestion(said, me, people, { id, now = Date.now(), since, al
 
 // Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came. `alone`: the
 // last one that whoever made the group wrote before anybody had, which is for all who come.
+// What the red number counts: not a chat I muted, whose dot in the list is enough, nor one I hid. `but`: the chat I am in.
+export const unreadIn = (chats, but) => chats.reduce((n, c) => n + (c.archived || c.muted || c.id === but ? 0 : c.unread || 0), 0);
+
 // How long a voice message is, which its name says ("Voice message 0:05.webm"; an audio file somebody chose has its own name and says
 // nothing), how one reads that, and how wide its bubble gets: a second 76, a minute 165, five minutes, the longest there is, 200.
 export function voiceSeconds({ type, name }) {
