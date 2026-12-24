@@ -14,7 +14,7 @@ const LOOK = () => {
 };
 const SCREENS = [['small', { width: 320, height: 568 }], ['sideways', { width: 740, height: 360 }], ['with letters twice as large', { width: 390, height: 800 }, '200%'], ['dark', { width: 390, height: 800 }, '100%', 'dark']];
 export default {
-  n: 39, title: 'A small phone, one held sideways, large letters, the dark: nothing runs out of the screen, every button can be pressed, all words can be read', home: ['zh', 'phone'],
+  n: 39, title: 'A small phone, one held sideways, large letters, the dark: nothing runs out of the screen, every button can be pressed, all words can be read', home: ['zh', 'phone'], only: 'phone',
   evening: (lang) => ({ agents: { mia: ['dots'], leo: ['muse'] }, said: [['stall', 'sora', lang === 'zh' ? '试摆哪天呀，我这边周三周四都行，周五要带孩子去打疫苗，周末两天全天都可以' : 'Which day for the try-out? I can do Wednesday and Thursday, on Friday I take the child to the doctor, and the weekend is free', 60], ['stall', 'leo', 'https://example.org/a/very/long/address/that/does/not/break/anywhere/at/all?and=a&long=query', 50]] }),
   async run({ me, friend, agent, also, step, zh, word }) {
     const dots = agent('mia/dots'), plan = zh ? '周四晚上六点在阿乐家试摆，桌布和灯苏苏带' : 'Try-out at Leo\'s on Thursday at 6 pm; Sora brings the tablecloth and the lamps';

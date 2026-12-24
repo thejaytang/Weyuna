@@ -23,7 +23,7 @@ them against the code of another checkout.
 - `NN-what-it-is-about.mjs`: one walk. `n`, `title`, `home` (language and device), `evening` (who has which agent, what was
   said before it begins, `typed: true` if a yes that somebody types counts; or `nobody: true` for a server that nobody is on
   yet, with `wifi: true` one that phones on the same Wi-Fi can open, `web: true` one with addresses that agents can reach,
-  `demo: true` for the demo) and `run`. With `clock: 15` it begins at three in
+  `demo: true` for the demo) and `run`. `only: 'phone'` or `'computer'` for what the other does not have. With `clock: 15` it begins at three in
   the afternoon, and `later(minutes)` moves the server's clock and every screen's.
 - `words.mjs`: every word a walk taps or looks for, once, Chinese and English. A word that changes in the app changes here.
 - `walk.mjs`: the one helper. The person at the screen is `me`; friends act through the server like someone at their own
