@@ -141,7 +141,7 @@ test('the service worker never caches anything under /api/', async () => {
   const { runInNewContext } = await import('node:vm');
   const listeners = {};
   const self = { addEventListener: (type, fn) => { listeners[type] = fn; } };
-  runInNewContext(await (await request('/sw.js')).text(), { self, URL, location: { origin: 'http://x' }, caches: {}, fetch: () => new Promise(() => {}) });
+  runInNewContext(await (await request('/sw.js')).text(), { self, URL, location: { origin: 'http://x' }, caches: {}, fetch: () => new Promise(() => {}), setTimeout: () => {} });
   const answers = (path) => {
     let answered = false;
     listeners.fetch({ request: { method: 'GET', url: `http://x${path}` }, respondWith: () => { answered = true; } });
@@ -149,6 +149,34 @@ test('the service worker never caches anything under /api/', async () => {
   };
   assert.deepEqual(['/app.js', '/', '/assets/mark.svg'].map(answers), [true, true, true]);
   assert.deepEqual(['/api/messages/m/files/f.png', '/api/bootstrap', '/api/x.js', '/api/a.svg'].map(answers), [false, false, false, false]);
+});
+
+test('the service worker opens Weyuna from what it kept when the computer it runs on sleeps, is off, or a proxy answers for it', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const listeners = {}, waits = [], cache = new Map([['/', 'kept']]);
+  let net = null;
+  const caches = { match: async (key) => cache.get(key), open: async () => ({ put: (key, v) => cache.set(key, v) }) };
+  runInNewContext(await (await request('/sw.js')).text(), { self: { addEventListener: (type, fn) => { listeners[type] = fn; } }, URL, location: { origin: 'http://x' }, caches, fetch: () => net,
+    Response: { error: () => 'the browser says so' }, setTimeout: (fn, ms) => { waits.push([fn, ms]); } });
+  const open = (path) => { let answer; listeners.fetch({ request: { method: 'GET', url: `http://x${path}` }, respondWith: (v) => { answer = v; } }); return answer; };
+  const comes = (status) => Promise.resolve({ ok: status === 200, status, clone: () => `new ${status}` });
+  net = new Promise(() => {}); // asleep: not a word
+  const asleep = open('/');
+  assert.equal(waits[0][1], 4000);
+  waits[0][0]();
+  assert.equal(await asleep, 'kept');
+  open('/');
+  assert.equal(waits[1][1], 0); // it is not waited for a second time
+  net = Promise.reject(new TypeError('refused'));
+  assert.deepEqual([await open('/'), await open('/other.js')], ['kept', 'the browser says so']);
+  net = comes(502);
+  assert.equal(await open('/'), 'kept');
+  net = comes(200);
+  assert.equal((await open('/')).status, 200);
+  await new Promise(setImmediate);
+  assert.equal(cache.get('/'), 'new 200');
+  open('/');
+  assert.equal(waits.at(-1)[1], 4000); // awake again
 });
 
 test('creates, edits, reacts to, saves, and deletes an owned message', async () => {

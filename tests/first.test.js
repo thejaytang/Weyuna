@@ -40,7 +40,9 @@ test('nobody is on a new server; the printed link brings in the first one, once,
   const made = await zhou('/conversations', 'POST', { type: 'group', title: '周六摆摊', memberIds: [] }), { id } = made.body.conversation ?? {};
   assert.deepEqual([made.status, made.body.error, made.body.conversation?.memberIds], [201, undefined, [uid]]);
   const invite = (await zhou('/invites', 'POST', { conversationId: id })).body, friend = await dawei(`/invites/${new URL(invite.url).searchParams.get('invite')}/accept`, 'POST', { name: '大伟', device: 'Android' });
-  assert.deepEqual([friend.status, friend.body.conversationId, (await dawei('/bootstrap')).body.conversations[0].memberIds.length], [200, id, 2]);
+  const theirs = (await dawei('/bootstrap')).body;
+  assert.deepEqual([friend.status, friend.body.conversationId, theirs.conversations[0].memberIds.length], [200, id, 2]);
+  assert.deepEqual([theirs.host, me.host], ['小周', null]); // whose computer it is, for when that one sleeps; null: mine
   assert.equal((await zhou('/conversations', 'POST', { type: 'direct', title: 'x', memberIds: [] })).status, 400);
 });
 
@@ -70,4 +72,9 @@ test('a printed link that comes in as somebody ends after ten minutes; one for w
   assert.equal((await late(`/devices/link/${token}`)).body.name, '小周');
   t.mock.timers.setTime(Date.now() + 2000);
   assert.deepEqual([(await late(`/devices/link/${token}`)).status, (await late('/login', 'POST', { link: token })).status], [404, 404]);
+});
+
+test('a typed yes counts in the demo, and on a server of one\'s own only when it is switched on', async (t) => {
+  const made = async (options) => { const dir = await mkdtemp(join(tmpdir(), 'weyuna-yes-')), server = await createApp({ loginKeys: {}, dataFile: join(dir, 'weyuna-state.json'), ...options }); t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 })); return server.store.typedYes; };
+  assert.deepEqual([await made({ demo: true }), await made({ nobody: true }), await made({ friends: true }), await made({ nobody: true, typedYes: true })], [true, false, false, true]);
 });
