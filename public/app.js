@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1000,10 +1000,17 @@ async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } 
 
 // When it happens: today, tomorrow, or its date with the weekday, so that an agent which wrote the wrong date beside "Friday" is caught by
 // whoever says yes. Opened, it names the zone where my clock is not the one it was agreed by, and nobody takes their own hour for the one its
-// words give. The card leaves it out where its title says the date and the hour.
+// words give. The card says the day alone where its title has the weekday and the hour of my clock, and nothing where it has the date too.
 const dueInFull = (due) => formatFullDate(due, { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
-const formatDue = (due) => { const days = daysTo(due); return days === undefined ? formatFullDate(due, { weekday: 'short' }) : `${t(days ? 'Tomorrow' : 'Today')} ${formatTime(due)}`; };
-const whenOf = (o) => (!o.due || [new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric' }).format(new Date(o.due)), formatTime(o.due)].every((v) => o.text.includes(v)) ? '' : formatDue(o.due));
+function formatDue(due, alone) {
+  const days = daysTo(due), day = days !== undefined && t(days ? 'Tomorrow' : 'Today');
+  return day ? [day, !alone && formatTime(due)].filter(Boolean).join(' ') : formatFullDate(due, alone ? { hour: undefined, minute: undefined } : { weekday: 'short' });
+}
+function whenOf(o) {
+  if (!o.due) return '';
+  const title = headOf(o), says = (more) => title.includes(new Intl.DateTimeFormat(language, more).format(new Date(o.due))), hour = saysHour(title, o.due);
+  return hour && says({ month: 'short', day: 'numeric' }) ? '' : formatDue(o.due, hour && (says({ weekday: 'short' }) || says({ weekday: 'long' })));
+}
 
 // What the agents said in the talk behind it.
 const turnsOf = (c, talk) => (talk ? (indexed().byChat.get(c.id) || []).filter((m) => m.negotiationId === talk && !m.privateTo && !m.deleted) : []);

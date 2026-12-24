@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -277,6 +277,12 @@ test('a plan keeps the clock it was agreed by, and only whoever has another one 
   assert.equal(onMyClock(onClock(at)), true); // on this machine's clock, whichever it is
   // The same hour in Shanghai and Singapore needs no zone; in Tokyo it does, and one that came in UTC does everywhere, as nobody said by whose clock.
   assert.deepEqual([['2027-01-08T19:00:00+08:00', -480], ['2027-01-08T19:00:00+08:00', -540], ['2027-01-08T11:00:00.000Z', -480], ['2027-01-08T11:00:00.000Z', 0], ['2027-01-08T11:00:00+00:00', 0]].map((v) => onMyClock(...v)), [true, false, false, false, true]);
+});
+
+test('a title that has the hour of my own clock is known, and one that has another is not', () => {
+  const at = (h, m = 0) => new Date(2026, 11, 30, h, m).toISOString();
+  for (const [title, due] of [['周三 18:00 在阿乐家试摆一次', at(18)], ['Wednesday 18:00, trying the stall out', at(18)], ['Wednesday, 6 pm', at(18)], ['Wed 06:00\u202fPM', at(18)], ['周六 9:00 出发', at(9)], ['Sat 09:00 AM', at(9)], ['周五 18:30 吃饭', at(18, 30)]]) assert.equal(saysHour(title, due), true, title);
+  for (const [title, due] of [['周四 19:00 视频碰一下', at(11)], ['周三 18:30 试摆', at(18)], ['周三下午六点试摆', at(18)], ['周三 19:00 出发', at(9)], ['Sat 9:00 pm', at(9)], ['周六晚上 9:00', at(9)], ['周三试摆', at(18)]]) assert.equal(saysHour(title, due), false, title);
 });
 
 test('what I have heard stays heard, however much I listen to, and what I have not stays new', () => {
