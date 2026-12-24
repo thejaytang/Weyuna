@@ -3288,10 +3288,16 @@ function startEdit(message) {
   elements.messageInput.focus();
 }
 
+// What my words go with, if it is still there. A note of my agent's that was closed leaves nothing in its place.
+function stillThere(id) {
+  const m = messageById(id);
+  return m && !m.deleted ? id : null;
+}
+
 // The message I answer, edit or forward was edited or deleted meanwhile. What I wrote in an edit outlives the message.
 function followMessages() {
   const deleted = messageById(app.replyToId ?? app.editingMessageId)?.deleted, words = app.editingMessageId ? elements.messageInput.value : '';
-  if (messageById(app.goal?.messageId)?.deleted) app.goal.messageId = null;
+  if (app.goal) app.goal.messageId = stillThere(app.goal.messageId);
   if (deleted) {
     cancelComposerContext();
     addToBox(words);
@@ -3869,13 +3875,14 @@ function syncDraft() {
 // Whatever changes whom the box writes to passes here. My fingers may still be busy with what was for my agent, or for the chat I was
 // in: the cursor leaves the field, and typing goes on only once I have looked and tapped it.
 function restoreBox(draft) {
-  const goal = draft?.goal && !draft.goal.aside ? draft.goal : null, held = goal ? { text: goal.leaving ? '' : goal.text } : draft ?? {}, reply = messageById(held.replyToId);
+  const goal = draft?.goal && !draft.goal.aside ? draft.goal : null, held = goal ? { text: goal.leaving ? '' : goal.text } : draft ?? {};
   const to = `${app.activeConversationId} ${goal?.agentUid ?? ''}`;
+  if (goal) goal.messageId = stillThere(goal.messageId);
   app.goal = goal;
   elements.messageInput.value = held.text || '';
   elements.messageInput.readOnly = Boolean(goal?.leaving);
   app.answering = held.answering ?? null;
-  app.replyToId = reply && !reply.deleted ? reply.id : null;
+  app.replyToId = stillThere(held.replyToId);
   app.attachment = held.attachment || null;
   elements.fileInput.value = '';
   if (to !== app.writesTo && elements.messageForm.contains(document.activeElement)) {
