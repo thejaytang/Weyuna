@@ -842,7 +842,7 @@ function attachmentMarkup(attachment) {
     return `<div class="message-attachment"><video controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></video></div>`;
   }
   if (type.startsWith('image/') && !type.includes('svg')) {
-    return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open')} ${name}"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
+    return `<button class="message-attachment" type="button" data-photo="${escapeHtml(attachment.url)}" aria-haspopup="dialog" aria-label="${t('Open')} ${name}"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></button>`;
   }
   // The file name already ends in its type, so the line under it is only the size, as in the composer.
   return fileChip(`href="${escapeHtml(attachment.url)}" download="${name}"`, 'file', attachment.name, formatSize(attachment.size));
@@ -2108,7 +2108,7 @@ function renderDetails() {
       <button class="cell is-act is-plain is-left" type="button" data-details-action="archive">${t('Hide this chat')}</button></div>
     ${sharedImages.length ? `<section class="details-section"><h2>${t('Photos')}</h2>
       <div class="shared-media">${sharedImages.slice(0, 8).map((attachment) =>
-        `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
+        `<button class="shared-media-item" type="button" data-photo="${escapeHtml(attachment.url)}" aria-haspopup="dialog" aria-label="${t('Open')} ${escapeHtml(attachment.name)}"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></button>`).join('')}</div>
     </section>` : ''}
     ${files.length ? `<section class="details-section"><h2>${t('Files')}</h2>
       <div class="details-files">${files.map(fileRow).join('')}</div>
@@ -2185,7 +2185,7 @@ const markRead = (id, more) => api(`/api/conversations/${encodeURIComponent(id)}
 // A chat is read once someone looks at it: one left open in a hidden or covered window, or behind Contacts, a call or,
 // on a phone, a dialog or its details, stays unread, for me and for whoever wrote, until I am back at it.
 const watching = () => !document.hidden && document.hasFocus() && onChats() && elements.callScreen.hidden &&
-  !(phoneLayout() && (elements.dialog.open || app.detailsOpen));
+  !(phoneLayout() && (elements.dialog.open || app.detailsOpen)) && !elements.dialogContent.querySelector('.photo');
 function backAtChat() {
   const conversation = app.data && activeConversation();
   if (!conversation?.unread || !watching() || !chatOnScreen(conversation.id)) return;
@@ -2650,6 +2650,12 @@ function openDialog(markup, again = null) {
   else if (picked) elements.dialogContent.querySelector('.member-picker')?.scrollTo(0, picked);
   syncDialogBand();
   hydrateIcons(elements.dialogContent);
+}
+
+// A photo on the whole screen, until a tap anywhere: that is the dialog's own Close, as large as the screen.
+function openPhoto(from) {
+  from.focus({ preventScroll: true }); // some phones give no focus to what one taps, and closing leads back to it
+  openDialog(`<h2 class="sr-only">${t('Photo')}</h2><img class="photo" src="${escapeHtml(from.dataset.photo)}" alt="">`);
 }
 
 function followDialog() {
@@ -4730,6 +4736,8 @@ function bindStaticEvents() {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void goToMessage(jumpButton.dataset.jumpMessage);
     if (event.target.closest('[data-agents-here]')) return openRoomAgents();
+    const photo = event.target.closest('[data-photo]');
+    if (photo) return openPhoto(photo);
     if (event.target.closest('[data-bring-friends]')) return void openInvite(activeConversation());
     // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
@@ -4775,7 +4783,7 @@ function bindStaticEvents() {
   // Held for a moment, or with the right button, a message opens its menu. Words one has marked, a link and a player keep the browser's.
   let held = false; // the finger that opened it is down, or was just now: what lifting it presses is no tap, also where the menu came under it
   document.addEventListener('pointerdown', () => { held = false; }, true);
-  const pressed = ({ target }) => !target.closest('button, .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
+  const pressed = ({ target }) => !target.closest('button:not([data-photo]), .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
   const moreOf = (bubble) => bubble.closest('.message-row').querySelector('.message-more');
   elements.messageFlow.addEventListener('pointerdown', (event) => {
     const bubble = event.pointerType !== 'mouse' && event.isPrimary && pressed(event);
@@ -4804,6 +4812,8 @@ function bindStaticEvents() {
   for (const moves of ['wheel', 'touchmove']) elements.messageScroller.addEventListener(moves, () => { if (!held && !elements.menu.hidden) closePopover(); }, { passive: true });
 
   elements.details.addEventListener('click', (event) => {
+    const photo = event.target.closest('[data-photo]');
+    if (photo) return openPhoto(photo);
     // A voice note or a video: the pane steps aside for its message, which it would cover.
     const jump = event.target.closest('[data-jump-message]');
     if (jump) {
