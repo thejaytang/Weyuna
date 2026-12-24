@@ -87,7 +87,7 @@ export function typedYeses(s, c, o) {
     const meant = (m) => !theirs(m) && (m.call || m.attachments?.length || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, ''))) && (c.type === 'direct' || m.call || asksSomething(m.text) || by.includes(nameOf(m.senderId)) || m.mentions?.includes(uid) || hers.some((name) => m.text.includes(name)));
     const waited = before.slice(before.findLastIndex(theirs) + 1).some((m) => m.senderId !== o.proposedBy && Date.parse(at) - Date.parse(m.createdAt) < 600_000 && meant(m) && (m.call || asksSomething(m.text) || WANTS.test(m.text)));
     if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || (m.replyToId ? m.replyToId !== q?.id : (waited || since.slice(0, since.indexOf(m)).some(meant))))) return null;
-    const about = { names, asker: by, asked: at, typed: said.at(-1).createdAt, zone, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
+    const about = { names, hers, asker: by, asked: at, typed: said.at(-1).createdAt, zone, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
     const words = said.map((m) => m.text).join('\n');
     return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };

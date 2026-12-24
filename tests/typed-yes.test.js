@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { oneOffer, ownLines, sameTime, yesTo } from '../src/typed-yes.js';
+import { oneOffer, ownLines, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
 const { lines, offers, noOffers, cards } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
@@ -106,6 +106,14 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
   const elsewhere = await run({ earlier: ['I still have your drill'], said: [] });
   await elsewhere.say('ava', 'sure!', { replyToId: elsewhere.s.messages.find((m) => m.text === 'I still have your drill').id });
   assert.equal(elsewhere.card('ava').status, 'proposed', 'said to the drill');
+});
+
+test('under a card a yes waits for the tap where money stands on it, or the home of whoever types; somebody else\'s home gives nothing of theirs away', () => {
+  for (const [counts, card, hers = ['米粒', 'Mia']] of [[true, '周三 18:00 在阿乐家试摆一次'], [true, '周三晚上在阿乐的家试摆'], [true, "Wednesday 18:00 at Leo's place"], [true, '周六谁带什么\n阿乐：桌子'], [true, '大家都来'],
+    [false, '周三 18:00 在阿乐家试摆一次', ['阿乐', 'Leo']], [false, "Wednesday 18:00 at Leo's place", ['阿乐', 'Leo']], [false, '周三 18:00 在米粒家试摆一次'], [false, '周三在家试摆一次'], [false, 'Wednesday at your place'],
+    [false, '每人 200 块，周五前给阿乐'], [false, '在阿乐家吃饭，每人付 50'], [false, 'Everybody pays Leo 20 euros'], [false, 'Mia owes Leo for the train'], [false, '每人 50'], [false, '定金 300 元转给阿乐'], [true, '元旦在阿乐家吃饭'], [false, '周三 18:00 在小阿乐家', ['小阿乐']]]) {
+    assert.equal(yesUnder(card, '行呀', { names: [...names, '小阿乐'], hers }), counts, `${card} (${hers[0]})`);
+  }
 });
 
 // What Leo's and Mia's agents settled in a talk, about something Leo's asked the group: its card has the time in words, and a home on it.

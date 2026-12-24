@@ -4,7 +4,7 @@
 //   yesTo(question, answer, about)    what an agent asked, and everything the person has sent in this chat since, joined with "\n"
 //   sameTime(question, card, about)   whether the card holds what that yes was given to
 //   yesUnder(card, answer, about)     the same yes under a card that asks nothing else of them (typedYeses in src/agents.js)
-//   about: { names, asker, asked, typed, zone, due, matter }   all names shown in this chat; those of whoever asks and of the agent; when each
+//   about: { names, hers, asker, asked, typed, zone, due, matter }   all names shown in this chat; hers; those of whoever asks and of the agent; when each
 //   was written, and the time zone of whoever asks; the card's `due`; what was said before the question. A name is taken out first (周一鸣 is no Monday); in the answer only the
 //   asker's and the agent's are.
 //
@@ -24,7 +24,8 @@
 // 4. If her line may be meant for something else that was written, 照片发我一下 or 算了，改周五吧, she answered dots' message itself (回复).
 // 5. When I tap, the time is still ahead.
 // The same for 可以 typed under a card that waits for her: the card is the question. Where it waits for her alone and is the last thing in the
-// chat, a yes can mean nothing else, whatever the card is about: then 1 and 2 do not matter, and the rest holds.
+// chat, a yes can mean nothing else, whatever the card is about: then 1 and 2 do not matter, and the rest holds. Money still waits for the tap,
+// and so does a home, unless it is somebody else's: 在阿乐家 gives nothing of hers away.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
 const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
@@ -51,7 +52,7 @@ const PARTS = /早上|早晨|上午|中午|下午|傍晚|晚上|(?<=[今明后])
 
 const swap = (text, names = [], put = ' ') => names.filter(Boolean).toSorted((a, b) => b.length - a.length).reduce((s, n) => s.replace(new RegExp(`(?<![a-z])${n.replace(/[^\p{L}\p{N}\s]/gu, '\\$&')}(?![a-z])`, 'gi'), put), text.replaceAll('’', "'"));
 const FOR = /^\s*(?:帮[^:：]{0,24}问一下|asking for [^:：]{0,40})[:：]/i, plain = (text, names) => swap(text.replace(FOR, ' '), names).replace(/@\S*/g, ' ');
-const PRIVATE = /(?<![大这那哪一几两每])家|钱|[百千万\d两]块|付|转账|地址|[¥€£$]|\b(?:home|house|your place|my place|address|pay|money|cash|euros?|dollars?|quid|bucks)\b/i;
+const PRIVATE = /(?<![大这那哪一几两每])家|钱|元(?!旦|宵)|[百千万\d两]\s*块|每人\s*\d|付|转[账给]|红包|[定押]金|地址|[¥€£$]|\b(?:home|house|your place|my place|address|pay(?:s|ing)?|paid|owes?|money|cash|euros?|dollars?|quid|bucks)\b/i;
 const VAGUE = /还是|或|以[后前]|之[后前]|前后|左右|大概|每|天天|整天|全天|点半?[前后]|[\d点]\s*[-–~～到至]\s*[\d一二两三四五六七八九十]|\b(?:or|before|after|around|(?<!(?:how|what) )about|by|until|till|from|every|each|weekly|daily|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|\d\s?ish\b/i;
 const AGAINST = /[不没别改换挪撤退停免]|取消|推迟|提前|延后|\b(?:not|out|off|cancel\w*|skip|without|too|no|bad|busy|late|move|push|delay|postpone|reschedule|change|instead)\b|n't\b/i, WHETHER = /(.)[不没]\1/g;
 // What asks for a yes: 行吗, does that suit you. To "are you busy" a yes says no, and nobody can list all of those either.
@@ -107,8 +108,9 @@ const IF = /(?:有空|没(?:别的)?事|没课|没安排|不忙|不上班|休息
 // What stands in the question may be brought: 你能带桌子吗 and 桌子我带.
 const named = (question, v) => { for (let n = v.length; n > 1; n--) for (const part of [v.slice(0, n), v.slice(-n)]) if (question.includes(part) && !/[吗么呢你能]/.test(part)) return v.replace(part, K); return v; };
 export const yesTo = (question, answer, about = {}) => saysYes(question, oneOffer(question, about), answer, about);
+const homes = (names = []) => names.filter(Boolean).flatMap((n) => [`${n}家`, `${n}的家`, `${n}'s place`, `${n}'s house`, `${n}'s home`]);
 // Under a list what somebody brings is a line of their own, and no yes to the others'.
-export const yesUnder = (card, answer, about = {}) => !(card.includes('\n') && /带|拿|\bbring/i.test(answer)) && saysYes(card, timesIn(plain(card, about.names), about.asked, about.zone), answer, about);
+export const yesUnder = (card, answer, about = {}) => !(card.includes('\n') && /带|拿|\bbring/i.test(answer)) && !PRIVATE.test(swap(swap(card, homes(about.hers), '家'), homes(about.names))) && saysYes(card, timesIn(plain(card, about.names), about.asked, about.zone), answer, about);
 function saysYes(question, offer, answer, { names, asker, asked, typed, zone }) {
   const said = swap(swap(answer, asker), names, '\ue001').replaceAll('@', ' ').trim(); // another's name stays, and waits
   if (!offer || !said || said.length > 80 || PRIVATE.test(said) || unhappy(said) || IF.test(said) || TRAILS.test(said) || THRICE.test(said)) return false;
