@@ -782,6 +782,31 @@ test('what I want to say myself stays mine once I have said it, or closed the se
   }
 });
 
+test('a question of hers that I left out of my wish is still my agent\'s to go and ask about, and her answer to an earlier errand is answered as it is heard', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), own = { alone: true, ownerSends: true }, write = async (body) => (await dots.write('chat-mia', { text: 'Asking for Mia: Saturday at three?', ...body })).status;
+  // The box brings along what asks me something. Without it my wish is about something else, and the errand I gave before goes on.
+  const birthday = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), show = await f.say('ava', 'chat-mia', { text: 'Shall we see the show on Saturday?' });
+  await f.goal({ text: 'The afternoon is fine, settle it', messageId: show.id });
+  await f.goal({ text: 'And a line for her birthday', ...own });
+  assert.equal(await write({ replyToId: show.id }), 201);
+  const answer = await f.say('ava', 'chat-mia', { text: 'Three is fine, where?' });
+  await f.goal({ text: 'Funnier', messageId: birthday.id, ...own });
+  assert.deepEqual([(await dots('/sync?duty=test')).waiting.some((w) => w.messageId === answer.id), await write({ replyToId: answer.id, text: 'At the usual place?' })], [true, 201]);
+  // That answer taken on myself, neither way leads to her.
+  const again = await f.say('ava', 'chat-mia', { text: 'Which one is that?' }), errand = f.store.state.messages.find((m) => m.text === 'The afternoon is fine, settle it').id;
+  await f.goal({ text: 'The one by the river', messageId: again.id, ...own });
+  assert.deepEqual([(await dots('/sync?duty=test')).waiting.some((w) => w.messageId === again.id), await write({ replyToId: again.id }), await write({ goalId: errand })], [false, 403, 403]);
+  // Right after a confidence the box brings nothing along either, whatever she asks then: I answer it myself.
+  await f.say('ava', 'chat-mia', { text: "Don't tell anyone, but I am ill" });
+  await f.say('ava', 'chat-mia', { text: 'Can we stay at home instead?' });
+  await f.goal({ text: 'Of course, get well', ...own });
+  assert.equal(await write({ goalId: errand }), 403);
+  // Where my own words ask her something the box brings nothing along, so without a message they may well be my answer.
+  const last = await f.say('ava', 'chat-mia', { text: 'By the river, when?' });
+  await f.goal({ text: 'Is three fine?', ...own });
+  assert.deepEqual([await write({ replyToId: last.id }), await write({ goalId: errand })], [403, 403]);
+});
+
 test('she wants what my agent proposed otherwise: with my wish about something else it hears that and goes on, with one about her words it does not', async (t) => {
   for (const [about, status] of [[false, 201], [true, 403]]) {
     const f = await fixture(t), dots = await f.agent('mia/dots'), before = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), hers = await f.say('ava', 'chat-mia', { text: 'When do we look at the flat?' });
@@ -794,6 +819,16 @@ test('she wants what my agent proposed otherwise: with my wish about something e
     const waits = (await dots('/sync?duty=test')).waiting.some((w) => w.messageId === words.id);
     assert.deepEqual([waits, (await dots.write('chat-mia', { text: 'Asking for Mia: Friday at three?', replyToId: hers.id })).status], [!about, status], String(about));
   }
+});
+
+test('what I want otherwise my agent goes and asks about, whatever else I want to say myself meanwhile', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), birthday = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), hers = await f.say('ava', 'chat-mia', { text: 'When do we look at the flat?' });
+  await f.goal({ text: 'Settle a time', messageId: hers.id });
+  const { outcome } = await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Thursday at three', sourceId: hers.id });
+  await f.mia(`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday' });
+  const goalId = f.store.state.messages.findLast((m) => m.assist?.replaces === outcome.id).id, ask = async () => (await dots.write('chat-mia', { goalId, text: 'Asking for Mia: Friday at three?', replyToId: hers.id })).status;
+  await f.goal({ text: 'A line for her birthday', messageId: birthday.id, alone: true, ownerSends: true });
+  assert.equal(await ask(), 201);
 });
 
 test('I send my agent to ask, and then say it myself after all: what it had not begun about that message is over, also when she writes again', async (t) => {
