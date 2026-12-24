@@ -378,7 +378,7 @@ test('everything the timer finds due is one save and one event, and each talk st
   assert.deepEqual([seen.saves, seen.events, now('handoff').status, now('notDue').status], [1, ['batch'], 'expired', 'expired']);
 
   // So with proposed results a day after their time.
-  const plan = (id) => ({ id, kind: 'plan', status: 'proposed', text: `Plan ${id}`, required: ['leo', 'mia'], confirmedBy: ['leo'], due: new Date(Date.now() - 2 * 864e5).toISOString() });
+  const plan = (id) => ({ id, status: 'proposed', text: `Plan ${id}`, required: ['leo', 'mia'], confirmedBy: ['leo'], due: new Date(Date.now() - 2 * 864e5).toISOString() });
   trip.outcomes = [...(trip.outcomes || []), plan('p1'), plan('p2')];
   clear();
   await store.expireOutcomes();

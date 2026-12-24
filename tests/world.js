@@ -1,4 +1,5 @@
 // The people and chats the tests are written about. The demo has others (src/demo.js) and can change without them.
+import { accessible, agentConversation, authenticate, digest, readNegotiation } from '../src/agents.js';
 import { Store as Weyuna, initials } from '../src/store.js';
 
 const PEOPLE = [
@@ -68,15 +69,14 @@ export function seed() {
   return {
     version: 1, currentUserId: 'ava', updatedAt: ago(0),
     users: PEOPLE.map(([id, name, username, color, bio]) => ({ id, name, username, bio, avatar: initials(name), picture: `/assets/people/${id}.jpg`, color })),
-    // Muse asks unasked, so it has the tier that allows that.
-    agents: [agent('mia', 'dots'), agent('mia', 'duvet'), agent('leo', 'muse', { tier: 'speak' })],
+    agents: [agent('mia', 'dots'), agent('mia', 'duvet'), agent('leo', 'muse')],
     delegates: { mia: 'mia/dots' },
     conversations: CHATS.map((c) => ({ ...UNMARKED, ...structuredClone(c), ...(c.color && { avatar: initials(c.title) }),
       // A finished talk. Leo already confirmed what it settled; the plan waits for Mia.
       ...(c.id === 'chat-trip' && {
         negotiations: [{ id: 'n-trip', topicId: 'm-trip-ask', parties: ['leo/muse', 'mia/dots'], startedBy: 'mia', status: 'concluded', turns: 3,
           summary: SETTLED, confirmedBy: ['leo'], at: ago(93), concludedBy: 'mia/dots', endedAt: ago(88), outcomeId: 'o-trip' }],
-        outcomes: [{ id: 'o-trip', kind: 'plan', text: SETTLED, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
+        outcomes: [{ id: 'o-trip', text: SETTLED, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
           required: ['leo', 'mia'], confirmedBy: ['leo'], confirmedAt: { leo: ago(86) }, status: 'proposed', at: ago(88) }] }) })),
     messages: MESSAGES.map(([conversationId, id, senderId, minutes, text, more]) => ({ id, conversationId, senderId, text, createdAt: ago(minutes), ...structuredClone(more) })),
     // Everyone here has chosen the ten minutes, so that a test sees what the timer does.
@@ -88,4 +88,38 @@ export function seed() {
 
 export class Store extends Weyuna {
   constructor(options) { super({ seed, ...options }); }
+}
+
+// An agent writes to people, or puts something up, for a goal of its owner or to answer somebody. A test about what becomes of it wakes the
+// agent first: once (`woken`), or, for one it lets write on (`letWrite`), before each message and result (`forGoal`), as `asAgent` and `asTool` do.
+let wakes = 0; // each time in other words: the same twice within an hour are one goal
+export const woken = (store, uid, chatId = 'chat-trip', text = `Ask them, ${++wakes}`) => store.requestUser.run(uid.split('/')[0], () => store.giveGoal(chatId, { agentUid: uid, text }));
+const writing = new WeakMap(); // by store: the agents that write on, and by what they called a message the goal it is for
+export const letWrite = (store, uid) => { if (!writing.has(store)) writing.set(store, { uids: new Set(), goals: new Map() }); writing.get(store).uids.add(uid); };
+const uidOf = (store, token) => store.state.agents.find((v) => v.hash === digest(token))?.uid;
+export async function forGoal(store, uid, chatId, body) {
+  const a = store.state.agents.find((v) => v.uid === uid), c = store.state.conversations.find((v) => v.id === chatId), key = `${uid} ${chatId} ${body?.clientMessageId}`, { uids, goals } = writing.get(store) ?? {};
+  if (!uids?.has(uid) || !accessible(c, a) || !body || typeof body !== 'object' || body.private || body.negotiationId != null || body.goalId) return body;
+  if (store.state.messages.find((m) => m.id === body.replyToId)?.privateTo === a.ownerUid) return body;
+  const goalId = (body.clientMessageId && goals.get(key)) || (await woken(store, uid, chatId)).id; // a retry is the same message
+  goals.set(key, goalId);
+  return { ...body, goalId };
+}
+export const asAgent = (store, token, call) => async (path, method, body) => {
+  const [, chatId] = (method === 'POST' && /^\/conversations\/([^/]+)\/(?:messages|outcomes)$/.exec(path)) || [];
+  return call(path, method, chatId ? await forGoal(store, uidOf(store, token), chatId, body) : body);
+};
+export const toolArgs = async (store, token, name, args) => (['send_message', 'propose_outcome'].includes(name) ? forGoal(store, uidOf(store, token), args?.chatId, args) : args);
+export const asTool = (store, call) => async (token, name, args = {}) => call(token, name, await toolArgs(store, token, name, args));
+
+// No agent asks for a talk by itself. A test about talks has the server do it, for the agent with this token, and gets what a tool would answer.
+export async function askTalk(store, token, { chatId = 'chat-trip', ...input }) {
+  const a = authenticate(store, `Bearer ${token}`);
+  try {
+    const result = { negotiation: readNegotiation(store, a, chatId, (await store.agentRequestTalk(a, agentConversation(store, a, chatId), input)).id).negotiation };
+    return { isError: false, structuredContent: result, content: [{ type: 'text', text: JSON.stringify(result) }] };
+  } catch (error) {
+    if (!error.status) throw error;
+    return { isError: true, content: [{ type: 'text', text: error.message }] };
+  }
 }

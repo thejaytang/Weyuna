@@ -99,7 +99,7 @@ function agentOf(server, uid) {
   const forGoal = (goal) => (goal.assist.targetId ? { replyToId: goal.assist.targetId } : { goalId: goal.id });
   agent.asks = (chatId, goal, text, more = {}) => agent.call('send_message', { chatId, text, ...forGoal(goal), ...more });
   // What came of a goal. `said`: the message that says it, where the goal is about none.
-  agent.brings = (chatId, goal, text, said, more = {}) => agent.call('propose_outcome', { chatId, kind: 'plan', text, sourceId: goal.assist.targetId ?? said.id, ...(goal.assist.targetId ? {} : { goalId: goal.id }), ...more });
+  agent.brings = (chatId, goal, text, said, more = {}) => agent.call('propose_outcome', { chatId, text, sourceId: goal.assist.targetId ?? said.id, ...(goal.assist.targetId ? {} : { goalId: goal.id }), ...more });
   // Waits until something is there for it. No agent answers within the same moment, so it takes one.
   agent.gets = async (what, wanted) => { for (const until = Date.now() + 4000; ;) { const found = (await agent.inbox()).waiting.findLast(wanted); if (found) { await sleep(600); return found.message ?? found.outcome ?? found; } if (Date.now() > until) throw new Error(`${uid} was not given ${what}`); await sleep(100); } };
   agent.goal = () => agent.gets('a goal', (w) => w.message?.fromOwner && w.message.assist);
@@ -160,6 +160,7 @@ export async function play(walk, { browser, devices, lang, phone, pictures }) {
     const context = await browser.newContext({ ...(phone ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } }), locale: lang === 'zh' ? 'zh-CN' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'], ...own });
     contexts.push(context); if (walk.clock) await context.clock.install({ time: begins + moved }); if (uid) await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
     const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', (e) => pageErrors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && /(?:Type|Reference|Range)Error: (?!Failed to fetch)/.test(m.text())) pageErrors.push(m.text()); }); // a chat it could not draw, it says only there
     return new Me(page, lang, phone);
   };
   const me = await at(empty ? null : 'mia', walk.context), { page } = me, context = page.context(), friends = {};

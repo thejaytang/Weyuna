@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { accessible, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, openDirect, participants, recordChange, sync, turnIn, validateMentions } from '../src/agents.js';
+import { accessible, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, participants, recordChange, sync, turnIn, validateMentions } from '../src/agents.js';
 import { connectionsOf, decide, handleMcp, lastUse, register, token } from '../src/mcp.js';
-import { Store } from './world.js';
+import { Store, forGoal, letWrite } from './world.js';
 
 // Rules found by breaking the server one condition at a time: with any of these gone, no other test noticed.
 async function world() {
@@ -94,7 +94,7 @@ test('an agent answers a message once: an edit, or one its owner was back for, a
 test('an agent that can read a chat no more gets nothing said there before, and nothing of a deleted message is kept for any', async () => {
   const { store, s, as, reader } = await world(), dots = await reader('mia/dots'), duvet = await reader('mia/duvet');
   const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'The door code is on the fridge' }));
-  await as('ava', () => store.proposeOutcome('chat-mia', { kind: 'plan', text: 'Meet at the cabin', sourceId: id }));
+  await as('ava', () => store.proposeOutcome('chat-mia', { text: 'Meet at the cabin', sourceId: id }));
   await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/duvet'] }));
   const { events, conversations } = await dots.next();
   assert.deepEqual([[...new Set(events.map((e) => e.type))], events.at(-1).accessible, conversations], [['access.changed'], false, []]);
@@ -161,7 +161,7 @@ test('a turn asks an answer of the other agent only, a note to an owner is no tu
   assert.equal(n.status, 'open');
 });
 
-test('what an agent writes has a length, a chat it reads, and a result of a kind there is', async () => {
+test('what an agent writes has a length and a chat it reads, and a result is no task', async () => {
   const w = await world(), { c, n, send, turn, conclude } = await talk(w);
   for (const text of ['', '  ', 'x'.repeat(4001), 7, undefined]) await assert.rejects(turn('leo/muse', text), refused(400), String(text).slice(0, 9));
   // dots takes part in this talk and is not in its chat.
@@ -169,10 +169,10 @@ test('what an agent writes has a length, a chat it reads, and a result of a kind
   await assert.rejects(send('mia/dots', { text: 'Hello all' }), refused(404));
   await turn('leo/muse', 'x'.repeat(4000));
   for (const summary of ['', ' ', 'x'.repeat(501), null]) await assert.rejects(conclude('mia/dots', { summary }), refused(400), String(summary).slice(0, 9));
-  for (const kind of ['task', 'party', 1]) await assert.rejects(conclude('mia/dots', { summary: 'Mia pays on Friday', kind }), refused(400), String(kind));
+  for (const task of [{ kind: 'task' }, { assignee: 'mia' }]) await assert.rejects(conclude('mia/dots', { summary: 'Mia pays on Friday', ...task }), refused(400), JSON.stringify(task));
   assert.equal(n.status, 'open');
-  await conclude('mia/dots', { summary: 'x'.repeat(500), kind: 'decision' });
-  assert.deepEqual([n.status, c.outcomes.at(-1).kind], ['concluded', 'decision']);
+  await conclude('mia/dots', { summary: 'x'.repeat(500) });
+  assert.deepEqual([n.status, c.outcomes.at(-1).text.length], ['concluded', 500]);
   // A note stands on the card for as long as its reader has not answered it: another result still open does not count.
   const note = (uid, text) => send(uid, { text, negotiationId: n.id, private: true }), o = c.outcomes.at(-1);
   await note('mia/dots', 'It is what you asked for.');
@@ -186,8 +186,8 @@ test('what an agent writes has a length, a chat it reads, and a result of a kind
 test('what an agent posts names itself once, cites its own chat, and answers a message it can read there', async () => {
   const { store, s, as, chat, agent } = await world(), c = chat('chat-mia'), dots = agent('mia/dots');
   let sent = 0;
-  const post = (input, a = dots, where = c) => agentSend(store, a, where, { text: 'Fine.', clientMessageId: `p${++sent}`, ...input });
-  await as('mia', () => manageAgent(store, 'mia', { action: 'tier', uid: 'mia/dots', tier: 'speak' }));
+  const post = async (input, a = dots, where = c) => agentSend(store, a, where, await forGoal(store, a.uid, where.id, { text: 'Fine.', clientMessageId: `p${++sent}`, ...input }));
+  letWrite(store, 'mia/dots');
   for (const clientMessageId of [7, '', ' ', 'x'.repeat(129), null]) await assert.rejects(post({ clientMessageId }), refused(400), String(clientMessageId));
   await post({ clientMessageId: 'x'.repeat(128) });
   const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Friday, then?' })), { id: elsewhere } = await as('ava', () => store.sendMessage('chat-studio', { text: 'Another chat' }));
@@ -202,7 +202,7 @@ test('what an agent posts names itself once, cites its own chat, and answers a m
   assert.deepEqual([message.private, message.draft, message.knownFrom], [true, true, 'From your calendar.']);
   // The same clientMessageId is a message of its own from another agent, or in another chat.
   await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/dots', 'mia/duvet'] }));
-  await as('mia', () => manageAgent(store, 'mia', { action: 'tier', uid: 'mia/duvet', tier: 'speak' }));
+  letWrite(store, 'mia/duvet');
   const same = { text: 'Same words.', clientMessageId: 'same' };
   assert.deepEqual([(await post(same)).replay, (await post(same)).replay, (await post(same, agent('mia/duvet'))).replay, (await post(same, dots, chat('chat-studio'))).replay], [false, true, false, false]);
   // Sent again after its owner discarded it, a held message is no longer said to wait for them.
@@ -264,18 +264,15 @@ test('a note on a talk is short, and goes to its owner also while their answer t
   await assert.rejects(note('x'.repeat(301)), refused(400));
 });
 
-test('an agent asks into a direct chat once, with a short note, and never someone who blocked it, also where it is already in', async () => {
-  const { store, as, chat, agent } = await world(), duvet = agent('mia/duvet'), c = chat('chat-mia');
-  await as('mia', () => manageAgent(store, 'mia', { action: 'tier', uid: 'mia/duvet', tier: 'contact' }));
+test('an agent is asked into a direct chat once, however often its owner asks, and is in once the other agrees', async () => {
+  const { store, as, chat } = await world(), c = chat('chat-mia');
   await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/dots'] }));
-  for (const note of [7, 'x'.repeat(281), ['x']]) await assert.rejects(openDirect(store, duvet, { peerUid: 'ava', note }), refused(400), String(note).slice(0, 9));
-  const ask = () => openDirect(store, duvet, { peerUid: 'ava', note: 'x'.repeat(280) }), { unread } = store.chatPrefs(c, 'ava');
-  assert.deepEqual([(await ask()).status, (await ask()).status, c.agentRequests.length, store.chatPrefs(c, 'ava').unread], ['pending', 'pending', 1, unread + 1]);
-  assert.equal(c.agentRequests[0].note.length, 280);
+  const ask = () => as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/dots', 'mia/duvet'] })), { unread } = store.chatPrefs(c, 'ava');
+  await ask();
+  await ask();
+  assert.deepEqual([c.agentRequests.map((r) => [r.uid, r.status]), store.chatPrefs(c, 'ava').unread], [[['mia/duvet', 'pending']], unread + 1]);
   await as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/duvet', decision: 'accept' }));
-  assert.equal((await ask()).status, 'open');
-  store.state.agentBlocks = { ava: [{ uid: 'mia/duvet' }] };
-  await assert.rejects(ask(), refused(403));
+  assert.deepEqual(c.openAgents, ['mia/dots', 'mia/duvet']);
 });
 
 const ORIGIN = 'http://127.0.0.1:4173', VERIFIER = 'v'.repeat(43), CALLBACK = 'https://app.example/cb';

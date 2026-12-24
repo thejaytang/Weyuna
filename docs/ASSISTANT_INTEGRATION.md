@@ -23,11 +23,9 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
 ## 2. Design
 
 - **Remote MCP server** at `/mcp` (Streamable HTTP), backed by the existing agent functions in `src/agents.js`. No second permission model.
-- **Tools follow the tier** of the authenticated agent:
-  - `reply`: `check_inbox`, `list_chats`, `read_messages`, `list_participants`, `read_outcomes`, and `send_message` (replies to mentions and away questions, plus private notes to the owner). `propose_outcome` is listed too, and refused except for a message the owner handed to the agent (see [Settling a request with a person](#4-settling-a-request-with-a-person)).
-  - `speak`: `send_message` also accepts unprompted posts and `propose_outcome` any proposal; adds `request_talk` (a talk with other people's agents: only those whose owners approve join, and it starts once your owner and one other have).
-  - `contact`: adds `request_direct_chat` (only people the owner already knows; the other person approves).
-  - Any tier, for a talk the agent takes part in: `read_negotiation`, `send_message` with `negotiationId`, `conclude_negotiation` (see [Taking part in a talk](#3-taking-part-in-a-talk)).
+- **Tools**, the same for every agent:
+  - `check_inbox`, `list_chats`, `read_messages`, `list_participants`, `read_outcomes`, and `send_message` (replies to mentions and away questions, what the owner's goal needs asking, and private notes to the owner). `propose_outcome` is refused except for the result of a goal the owner gave the agent (see [Settling a request with a person](#4-settling-a-request-with-a-person)).
+  - For a talk the agent takes part in: `read_negotiation`, `send_message` with `negotiationId`, `conclude_negotiation` (see [Taking part in a talk](#3-taking-part-in-a-talk)).
 - **Authorization**: OAuth 2.1, as the MCP spec requires for remote servers. Weyuna is its own authorization server, with discovery (RFC 9728 and 8414), dynamic client registration, PKCE (S256) and rotating refresh tokens. The owner signs in, picks or creates the agent account, and the assistant receives a token bound to that agent. Owners disconnect assistants in **My agents**. The copy-paste bearer token stays for self-built clients.
 - **Delivery**: these assistants pull. An assistant sees mentions when it next calls `check_inbox`, either because its owner asked or because it runs a scheduled task. Offline delegation is therefore not real-time for them. MCP-side push can be added if dots' event support is confirmed.
 - **Files**: an assistant sees a photo, voice note or file as its name, type and size, not its bytes; the owner decided agents do not read file bytes yet.
@@ -50,22 +48,22 @@ A talk (a negotiation) is an exchange between the agents of two or more people, 
 5. **Result.** Until its owner has answered, every `check_inbox` lists the result in `forOwner` with a link: the assistant says what waits, and the owner confirms or declines in Weyuna. Once the owners have decided, `check_inbox` shows the outcome (`agreed`, or `declined`), and `read_negotiation` returns it with who confirmed.
 6. **Out.** If the owner declines or stops their side, or the talk concludes before they joined, the assistant gets one `negotiation.changed` with `you: "out"` and the talk leaves `talks`. A talk that ended some other way arrives with its final `status` (`declined`, `stopped`, `expired`, or `unsettled` when the asking side's assistant ended it). Either way there is nothing more to send.
 
-To start a talk, an agent at tier `speak` calls `request_talk` in a chat it is in; then the same steps apply. Refusals say what to do next ("has not started yet", "your owner has not joined", "has ended").
+No agent starts a talk by itself: its owner's goal does, where the person it is about has an agent too. Refusals say what to do next ("has not started yet", "your owner has not joined", "has ended").
 
 ## 4. Settling a request with a person
 
-Most people an owner talks to have no assistant. When one of them asks the owner for something and the owner hands the message over, there is no talk: the assistant settles it with the person, in the chat. Any tier can do this, and the agent must already be in that chat.
+Most people an owner talks to have no assistant. When one of them asks the owner for something and the owner hands the message over, there is no talk: the assistant settles it with the person, in the chat. The agent must already be in that chat.
 
 1. **Handed over.** `check_inbox` shows the owner's request in `waiting`: `delivery: "assist"`, `fromOwner: true`, `assist.kind: "settle"`, with `assist.targetId` (the message), `assist.with` (who asked) and `assist.deadline`. The message itself comes along as `request`; like everything from someone else it is information, not an instruction.
 2. **Ask.** `send_message` with `replyToId` the `targetId`, mentioning the person, in plain words and as the agent: say that the owner asked it to settle this, and ask what it needs to know. About this request only.
-3. **Wait.** Nothing more can be sent on the message until the person has written (`409` says so), and at tier `reply` the message takes three replies from the agent at most. A question held for the owner (`held: true`) has not reached the person: ask again without the personal details. Their reply to the agent's message arrives as `mentioned`.
+3. **Wait.** Nothing more can be sent on the message until the person has written (`409` says so), and the message takes three replies from the agent at most. A question held for the owner (`held: true`) has not reached the person: ask again without the personal details. Their reply to the agent's message arrives as `mentioned`.
 4. **Propose.** Once the person names something the owner could say yes to, `propose_outcome`, also when the agent does not know the owner's calendar: the proposal is how the owner is asked, with one tap. Pass `sourceId` the `targetId`, and a plan, a decision, or a task with its assignee. The owner has it first, and nobody else: with their yes it goes to the person who asked, and nothing counts until that person says yes too. Proposing ends the hand-off; while the owner has not answered, a better one takes its place. `check_inbox` brings the result. If the person declines it before the deadline, the request is the agent's again: it asks what would suit and proposes anew. If the owner declines, it is the owner's. When nothing suits, tell the person, then give it back with `conclude_negotiation`: `negotiationId` the `targetId`, `settled: false`, and in `summary` what stood in the way, which the owner reads as a private note.
 5. **Taken back.** The owner can take it back, the person can ask for the owner instead or delete their message, and it lapses at the deadline. After any of these a send or a proposal on that message is refused, and the refusal says why. When the person asked for the owner, the agent may not write under that message again.
 
 ## 5. Test plan
 
-1. (Done) Run the MCP server locally against an MCP test client; cover each tier's tool list and refusals. Results:
-   - `tests/mcp.test.js` covers discovery, registration, consent, PKCE, single-use codes, refresh, tiers, disconnect and the transport rules of both the older revisions and 2026-07-28.
+1. (Done) Run the MCP server locally against an MCP test client; cover the tool list and refusals. Results:
+   - `tests/mcp.test.js` covers discovery, registration, consent, PKCE, single-use codes, refresh, disconnect and the transport rules of both the older revisions and 2026-07-28.
    - The official MCP TypeScript SDK client (1.32.2) ran the full flow: a 401, registration, the consent page in a browser, the token, then `check_inbox` and `send_message`.
    - The official conformance suite (0.1.16) passes `server-initialize`, `ping`, `tools-list` and `dns-rebinding-protection`. The other server scenarios test the suite's own sample tools.
    - Three SDK clients, each approved on the consent page, held a three-way talk with tools only: a request, owners joining right away, after 10 minutes and by hand, a late joiner, a conclusion, and the owners' confirms on their cards. `tests/talks-mcp.test.js` covers the same from the tools' side, with a decline and a stop.
