@@ -13,6 +13,7 @@ import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesOf, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, standIn, through, token, waysIn } from './src/mcp.js';
 import { setLanguage, t } from './public/i18n.js';
+import { qrCode } from './public/qr.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -34,6 +35,13 @@ const contentTypes = {
 const EVERYWHERE = '0.0.0.0', LOOPBACK = /^(localhost|127\..*|\[::1\])$/;
 const addresses = () => Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
 const homeAddress = () => [/^192\.168\./, /^10\./, /^172\.(1[6-9]|2\d|3[01])\./, /./].map((home) => addresses().find((a) => home.test(a))).find(Boolean);
+
+// A code for a phone's camera, two rows of it to a line of text. Black on white with a white edge, whatever colours the terminal has.
+export function inTerminal(text) {
+  const code = qrCode(text), dark = (x, y) => code[y]?.[x] ?? false;
+  return !code ? '' : Array.from({ length: Math.ceil(code.length / 2) + 2 }, (_, line) => `\x1b[38;5;16;48;5;231m${Array.from({ length: code.length + 4 }, (_, i) =>
+    ' ▀▄█'[dark(i - 2, 2 * line - 2) + 2 * dark(i - 2, 2 * line - 1)]).join('')}\x1b[0m`).join('\n');
+}
 
 // A page loads scripts, images, media and frames from this server only and connects only to it, whatever ends up in its
 // HTML: text an agent or anyone else wrote can make the browser ask no other server for anything. Photos and voice notes
@@ -576,7 +584,11 @@ export async function createApp(options = {}) {
     return { token, name: user?.name };
   };
   // Of every tab there, also one whose cookie another tab has replaced since.
-  const endDevice = (device) => { for (const [id, session] of sessions) if (session.device === device) endSession(id); };
+  const endDevice = (device) => { for (const [id, session] of sessions) if (session.device === device) endSession(id); heard(device); };
+  // Who was let in by a page that may never hear of it: on a bad line the answer gets lost, and then they stand at the door again, where their
+  // own name is taken and the link used up. So that page brings a word of its own (`once`), and with the same link and name gets the same
+  // answer. Until it asks for the first thing as somebody who is in, or for an hour. shortcut: a restart ends them.
+  const unheard = new Map(), heard = (device) => { for (const [word, v] of unheard) if (v.id === device || v.at < Date.now() - 3_600_000) unheard.delete(word); };
 
   // A sign-in ends 12 hours after it was last used, not in the middle of being used.
   const keep = (response, id, session) => {
@@ -608,14 +620,13 @@ export async function createApp(options = {}) {
     ['GET', '/api/demo-login', null, 0, here((given) => demoSignIn(given, given.url.searchParams.get('as') ?? demoAutoLogin, given.url.searchParams.get('lang')))],
     // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
     ...(demo && options.phoneCode ? [['GET', `/api/phone/${options.phoneCode}`, null, 0, (given) => demoSignIn(given, 'mia', /^zh/i.test(given.request.headers['accept-language'] ?? '') && 'zh-CN')]] : []),
-    ['POST', '/api/login', 200, 512, async ({ body, comeIn }) => {
+    ['POST', '/api/login', 200, 512, async ({ body, comeIn, letIn }) => ({ uid: await letIn(body, body.link, async () => {
       const saved = !body.link && store.keyOwner(body.key), uid = body.link ? madeBy(body.link)?.id ?? store.comeFirst(body.name) : Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? saved;
       if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
       links.delete(body.link);
       if (store.state.friends && !store.state.friends.told) await meetFriends(store, body);
-      await comeIn(uid, body.device, { link: !!body.link, ...(saved && { file: true }) });
-      return { uid };
-    }],
+      return comeIn(uid, body.device, { link: !!body.link, ...(saved && { file: true }) });
+    }) })],
     // Whose link it is, and who is in on this browser until they tap there: `last` says that it is the only one that person is in on.
     ['GET', '/api/devices/link/:token', 200, 0, ({ token, who, known }) => {
       const user = madeBy(token);
@@ -632,18 +643,19 @@ export async function createApp(options = {}) {
       return store.inviteInfo(token, uid);
     }],
     ['GET', '/api/invites/:token/photo/:file', null, 0, async ({ token, file, request, response }) => serveFile(request, response, await store.doorPhoto(token, file))],
-    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, known, comeIn }) => {
+    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, known, comeIn, letIn }) => {
       // A page that was at the door since before somebody came in here, and whose sign-in has ended: a new person would take their place
       // on this browser, and whoever joined by a link has no other way back.
-      const inside = who(), current = inside ?? known()?.uid ?? null;
-      if (!current) {
+      const inside = who(), current = inside ?? known()?.uid ?? null, uid = current ?? await letIn(body, token, async () => {
         while (joins.length && joins[0] < Date.now() - 3_600_000) joins.shift();
         if (joins.length >= JOINS_PER_HOUR) throw new HttpError(429, 'Too many people joined in the last hour; try again later');
-      }
-      const joined = await store.acceptInvite(token, current, body.name);
-      // Counted once the account exists, so dead links cannot use up the hour.
-      if (!current) joins.push(Date.now());
-      if (!inside) await comeIn(joined.uid, body.device);
+        const made = await store.acceptInvite(token, null, body.name);
+        // Counted once the account exists, so dead links cannot use up the hour.
+        joins.push(Date.now());
+        return comeIn(made.uid, body.device);
+      });
+      const joined = await store.acceptInvite(token, uid, body.name);
+      if (current && !inside) await comeIn(uid, body.device);
       return { conversationId: joined.conversationId };
     }],
   ]);
@@ -716,9 +728,23 @@ export async function createApp(options = {}) {
     // By a key, a link or a name of their own. Whoever was in on this browser before is not any more.
     const comeIn = async (uid, name, how) => {
       const before = known(), key = secret();
-      if (before?.uid === uid) return stay(how?.link ? before : Object.assign(before, how), cookieOf(deviceCookie())); // a link brings in, and nobody who is
+      if (before?.uid === uid) { stay(how?.link ? before : Object.assign(before, how), cookieOf(deviceCookie())); return { uid }; } // a link brings in, and nobody who is
       for (const device of [before, store.lastOfMany(uid)]) if (device) { endDevice(device.id); await store.dropDevice(device.id); }
-      stay(await store.addDevice(uid, key, name, how), key);
+      const device = await store.addDevice(uid, key, name, how);
+      stay(device, key);
+      return { uid, id: device.id, key };
+    };
+    const letIn = async ({ once, name }, link, work) => {
+      const word = typeof once === 'string' && once.length > 20 && digest(JSON.stringify([once, link, String(name).trim().toLowerCase()])), before = word && unheard.get(word);
+      if (before) {
+        const { uid, id, key } = await before.made;
+        if (key) stay({ uid, id }, key);
+        return uid;
+      }
+      const made = work(), waits = { made, at: Date.now() };
+      if (word) unheard.set(word, waits);
+      try { waits.id = (await made).id; } catch (error) { unheard.delete(word); throw error; }
+      return (await made).uid;
     };
     // A page says whom it was loaded for: someone else may have signed in in another tab since.
     const who = () => {
@@ -729,12 +755,12 @@ export async function createApp(options = {}) {
       }
       return uid;
     };
-    const given = { store, request, response, url, origin, linkTo: linkFrom(home), agentOrigin, demo, signIn, comeIn, known, who, page: url.searchParams.get('page') };
+    const given = { store, request, response, url, origin, linkTo: linkFrom(home), agentOrigin, demo, signIn, comeIn, letIn, known, who, page: url.searchParams.get('page') };
     if (await answer(OPEN_ROUTES, path, given)) return;
     // What a page asks first signs it in again by that cookie, which gets another 400 days. One that was open when its sign-in ended
     // asks for something else, is refused and loads again: that brings it the app that belongs to the server of now.
     const back = ['/api/bootstrap', '/api/oauth/request'].includes(path) && known();
-    if (back && (who() ?? back.uid) === back.uid) stay(back, cookieOf(deviceCookie()));
+    if (back && (who() ?? back.uid) === back.uid) { stay(back, cookieOf(deviceCookie())); heard(back.id); }
     const session = who() && sessions.get(cookie), signedIn = { ...given, cookie, session };
     if (!session) throw new HttpError(401, 'Human sign-in required');
     // Not on an upload: its answer can come after someone signed in again here, and would put this cookie back over theirs.
@@ -818,6 +844,8 @@ if (isMain) {
     const at = process.env.WEYUNA_PUBLIC_URL?.replace(/\/$/, '') || `http://${everywhere ? homeAddress() ?? '127.0.0.1' : host}:${own}`;
     console.log(`${name ? (zh ? `换了手机，十分钟内用这个进来（${name}）；过了就重开一次。` : `On a new phone, come in as ${name} by this within ten minutes. Later, start again.`)
       : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${at}/?device=${token}`);
+    // For the phone's camera, where a phone can open it and somebody looks on: a log has no use for it.
+    if (process.stdout.isTTY && !LOOPBACK.test(new URL(at).hostname)) console.log(`${name ? '' : zh ? '拿手机扫一下，第一个进来：\n' : 'Scan this with your phone to come in first:\n'}${inTerminal(`${at}/?device=${token}`)}`);
     console.log(zh ? '别让这台电脑睡着，也别合上盖子。' : 'Keep this computer awake and its lid open.');
     if (process.platform === 'darwin') console.log(zh ? '在 Mac 上可以这样开，它就不睡：caffeinate -is npm start' : 'On a Mac, start it like this and it stays awake: caffeinate -is npm start');
   });

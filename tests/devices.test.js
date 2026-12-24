@@ -131,6 +131,37 @@ test('a page left at the door makes no second person of whoever came in on that 
   assert.deepEqual([(await phone('/session')).status, await phone.me(), state.users.length, state.devices.map((d) => d.uid)], [204, 'kailee', people, ['kailee']]);
 });
 
+test('whoever was let in and never heard of it is let in again by the word that their page has, as the same person, until they have heard', async (t) => {
+  const f = await fixture(t), { state } = f.server.store, { token } = await f.server.store.requestUser.run('ava', () => f.server.store.createInvite('chat-studio'));
+  const word = 'a'.repeat(32), join = (page, body) => page(`/invites/${token}/accept`, 'POST', { name: 'Kai Lee', device: 'Phone', ...body });
+  // The answer to the first is lost, and with it the cookie; so is the one to the second, which came in at the same moment.
+  const people = state.users.length, [first, second] = await Promise.all([join(f.browser(), { once: word }), join(f.browser(), { once: word })]);
+  assert.deepEqual([first.status, second.status], [200, 200]);
+  const here = f.browser();
+  assert.deepEqual([(await join(here, { once: word })).body, state.users.length, state.devices.filter((d) => d.uid === 'kailee').length], [{ conversationId: 'chat-studio' }, people + 1, 1]);
+  // Nobody else is let in for them: not by the name alone, nor somebody of another name on that browser.
+  assert.equal((await join(f.browser(), { once: 'b'.repeat(32) })).status, 409);
+  assert.equal((await join(f.browser(), {})).status, 409);
+  const brother = f.browser();
+  await join(brother, { once: word, name: 'Tom Lee' });
+  assert.deepEqual([await brother.me(), state.users.length], ['tomlee', people + 2]);
+  // Once the page asks for something as somebody who is in, it has heard, and the word is worth nothing.
+  assert.equal(await here.me(), 'kailee');
+  assert.equal((await join(f.browser(), { once: word })).status, 409);
+
+  // The same for a link to come in on a second device, which works once.
+  const { body: { url } } = await here('/devices/link', 'POST'), link = url.split('=')[1], laptop = f.browser();
+  assert.equal((await f.browser()('/login', 'POST', { link, once: word, device: 'Laptop' })).status, 200);
+  assert.equal((await f.browser()('/login', 'POST', { link, device: 'Laptop' })).status, 404);
+  assert.equal((await laptop('/login', 'POST', { link, once: word, device: 'Laptop' })).status, 200);
+  assert.deepEqual([await laptop.me(), state.devices.filter((d) => d.uid === 'kailee').map((d) => d.name)], ['kailee', ['Phone', 'Laptop']]);
+  // Signed out from afar before it was heard of, it does not come back.
+  const { body: { url: more } } = await here('/devices/link', 'POST'), next = { link: more.split('=')[1], once: word };
+  await f.browser()('/login', 'POST', next);
+  await here(`/devices/${state.devices.at(-1).id}`, 'DELETE');
+  assert.equal((await f.browser()('/login', 'POST', next)).status, 404);
+});
+
 test('a program that comes in again and again piles up nothing without end, and puts out nobody who was there before', async (t) => {
   const f = await fixture(t), hers = f.browser(), laptop = f.browser(), first = f.browser(), { state } = f.server.store;
   const inside = async (b) => (await b('/session')).status, link = async (b) => (await b('/devices/link', 'POST')).body.url.split('=')[1], open = async (token) => (await first(`/devices/link/${token}`)).status;
