@@ -25,7 +25,7 @@ private=false; [[ "$url" =~ \.ts\.net(:|$) ]] && private=true
 if $private; then command -v tailscale >/dev/null || { echo "Install Tailscale first: https://tailscale.com/download/linux"; exit 1; }
 else command -v caddy >/dev/null || { echo "Install Caddy first: https://caddyserver.com/docs/install"; exit 1; }; fi
 
-# Code in /opt/weyuna (replaced on every run), data and sign-in files in /var/lib/weyuna (kept).
+# Code in /opt/weyuna (replaced on every run), data in /var/lib/weyuna (kept).
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 id weyuna >/dev/null 2>&1 || useradd --system --home-dir /var/lib/weyuna --shell /usr/sbin/nologin weyuna
 install -d -o weyuna -g weyuna -m 700 /var/lib/weyuna
@@ -76,7 +76,8 @@ else
 fi
 
 echo "Weyuna runs at $url"
-echo "Sign-in files: sudo ls /var/lib/weyuna/*.key"
+echo "To come in, open the link the server prints: journalctl -u weyuna -o cat | grep device= | tail -1"
+echo "With the made-up friends it is a file instead: sudo ls /var/lib/weyuna/*.key"
 if [[ -n "$agents" ]]; then
   echo "Agents get $agents, which leads nowhere yet. Lead it to port 3001 here, never to port 3000: from then on it is open to the internet, with nothing behind it but their way in."
   port="${agents##*[!0-9]}"; port="${port:-443}"

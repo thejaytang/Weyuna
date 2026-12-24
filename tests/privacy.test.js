@@ -325,8 +325,8 @@ test('someone who declines or never joins gets nothing further, and their agent 
   assert.ok(invited.messages.some((m) => m.id === turn) && invited.agents.some((a) => a.uid === 'mia/quill'));
   const before = await unread();
   assert.equal((await f.sora(`/conversations/chat-trip/negotiations/${sauna.id}`, 'PATCH', { action: 'decline' })).status, 200);
-  // The others go on; whoever asked hears of it, nobody outside the talk does.
-  assert.deepEqual((await unread()).map((n, i) => n - before[i]), [0, 0, 1]);
+  // The others go on, and nothing is unread for that.
+  assert.deepEqual(await unread(), before);
   for (const member of [f.mia, f.leo]) {
     const talk = (await f.trip(member)).negotiations.find((n) => n.id === sauna.id);
     assert.deepEqual([talk.status, talk.parties, talk.declinedBy], ['open', ['leo/muse', 'mia/quill'], 'sora']);
@@ -362,7 +362,7 @@ test('someone who stops their side of a talk that goes on sees nothing further o
   const unread = async () => Promise.all([f.ava, f.mia, f.leo].map(async (client) => (await f.trip(client)).unread));
   const before = await unread();
   assert.equal((await f.sora(`/conversations/chat-trip/negotiations/${talk.id}`, 'PATCH', { action: 'stop' })).status, 200);
-  assert.deepEqual((await unread()).map((n, i) => n - before[i]), [0, 0, 1]);
+  assert.deepEqual(await unread(), before);
   for (const member of [f.mia, f.leo]) {
     const live = (await f.trip(member)).negotiations.find((n) => n.id === talk.id);
     assert.deepEqual([live.status, live.parties, live.stoppedBy], ['open', ['leo/muse', 'mia/dots'], 'sora']);

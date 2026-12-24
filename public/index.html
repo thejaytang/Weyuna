@@ -78,7 +78,7 @@
               aria-label="Search chats and messages"
             />
           </label>
-          <button class="icon-button new-chat-button" id="new-chat-button" aria-label="Start a chat" title="New chat">
+          <button class="icon-button new-chat-button" id="new-chat-button" aria-haspopup="menu" aria-label="Start a chat" title="New chat">
             <span data-icon="add"></span>
           </button>
         </header>
@@ -88,7 +88,7 @@
       <main class="chat-pane" id="chat-pane">
         <section class="empty-chat" id="empty-chat">
           <img src="/assets/mark.svg" alt="" />
-          <button class="secondary-button" data-open-new-chat>New chat</button>
+          <button class="secondary-button" data-new-group>New group</button>
         </section>
 
         <section class="active-chat" id="active-chat" hidden>

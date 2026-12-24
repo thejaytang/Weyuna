@@ -339,10 +339,12 @@ test('a direct chat is made once, with one person there is', async (t) => {
   const { id } = await create({ type: 'direct', memberIds: ['mia'] }), had = count();
   assert.equal((await create({ type: 'direct', memberIds: ['mia', 'nobody', 'leo'] })).id, id);
   assert.equal(count(), had);
-  for (const body of [{ type: 'direct', memberIds: 'mia' }, { type: 'direct', memberIds: ['mia', 'ava'] }, { type: 'group', memberIds: ['nobody'] }, { type: 'group' }]) await assert.rejects(create(body), refused(400), JSON.stringify(body));
+  for (const body of [{ type: 'direct', memberIds: 'mia' }, { type: 'direct', memberIds: ['mia', 'ava'] }, { type: 'direct' }]) await assert.rejects(create(body), refused(400), JSON.stringify(body));
   // A group of the same two is another chat.
   const group = await create({ type: 'group', memberIds: ['mia'], description: 7 });
   assert.deepEqual([group.id === id, group.description], [false, '']);
+  // One may also begin with whoever makes it: the others come by its link.
+  for (const memberIds of [undefined, [], ['nobody']]) assert.deepEqual((await create({ type: 'group', memberIds })).memberIds, ['leo']);
 });
 
 test('an avatar shows whole letters of the name someone has now', async (t) => {

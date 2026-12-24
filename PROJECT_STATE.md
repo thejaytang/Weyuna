@@ -1,12 +1,12 @@
 # Project State
 
-Updated 2026-12-23, round 436. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-23, round 439. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## 1. Stage
 
 **A complete prototype that runs on one computer. No real person has used it yet, and nothing is released.** Its owner tries it first, alone; then one circle of friends they make projects with, for two weeks. The work is on branch `claude/gifted-rubin-y70fsp`, draft pull request 3.
 
-To see it: the owner's private page (made-up friends, opens on a phone), `npm run demo` on a computer, `npm run demo:phone` for a phone beside it, `npm run friends` for a server to keep ([README](./README.md#2-run)).
+To see it: the owner's private page (made-up friends, opens on a phone), `npm run demo` on a computer, `npm run demo:phone` for a phone beside it, `npm start` for a server of one's own ([README](./README.md#2-run)).
 
 ## 2. What stands
 
@@ -15,10 +15,10 @@ To see it: the owner's private page (made-up friends, opens on a phone), `npm ru
 | **The look the owner chose:** light, close to WeChat, photographs as faces | In every screen, on phone and computer | |
 | **The chat:** one writer is one face and one name, with **AI · muse** beside it where an agent wrote; a tap on the tick shows which people and, apart from them, which agents have read | Built; one menu for a message (433) | |
 | **Goals at the message box,** the only way to an agent | Built; my own question that somebody has not answered comes along (432), and my agent asks me with answers to tap (433) | Calling it by name without @ |
-| **One card for each goal,** its result first to whoever gave it | Built; says who is missing (434), and the box says before the tap who is reminded, when and how (436) | A typed yes that settles it, behind a switch until it is tried |
+| **One card for each goal,** its result first to whoever gave it | Built; says who is missing (434), and the box says before the tap who is reminded, when and how (436) | A typed yes that settles it: built, off until a sealed set of lines has passed (438) |
 | **Me:** settings by direction, a second phone or computer by a link that works once | Built (432); whoever joins a group reads from then on (434), and a group can be left (436) | |
 | **Connecting Dots, Duet or Muse** in a few taps | Built, tried against stand-ins only; an address for them alone is ready and off (434) | See section 4 |
-| **A server for friends** | With made-up friends on it: `npm run friends` | One without them ([the first ten minutes](./docs/FIRST_MINUTES.md)) |
+| **A server for friends** | `npm start` begins with nobody and prints a link for whoever comes first (439); `npm run friends` has made-up friends on it | A computer that falls asleep, the message with the link for WeChat ([the first ten minutes](./docs/FIRST_MINUTES.md)) |
 
 ## 3. What was learned
 
@@ -46,7 +46,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 541 of 541 on round 436, and 56 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. About 40 new ones are being written for the present app.
+`npm test`: 555 of 555 on round 439, and 58 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. About 40 new ones are being written for the present app.
 
 ## 7. Next step
 

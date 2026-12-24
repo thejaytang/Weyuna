@@ -126,6 +126,15 @@ export function openQuestion(said, me, people, { id, now = Date.now(), since } =
 // Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came.
 export const thereAt = (chat, m) => chat.memberIds.filter((uid) => !(chat.since?.[uid] > m?.seq));
 
+// My question within a sentence, and as it is sent in my name to those who have not answered it: these words and no others.
+const QUESTION_WORD = /^(?:who|whose|what|when|where|which|how|can|could|is|are|do|does|did|will|would|shall|should|any(?:one|body)?)\b(?!,)/i;
+export const inOneLine = (lines, nameOf) => lines.map((m) => bareQuestion(m.text, m.mentions, nameOf)).join(' ')
+  .replace(QUESTION_WORD, (v) => v.toLowerCase()).replace(/[\p{L}\p{N}]$/u, (v) => v + (/\p{sc=Han}/u.test(v) ? '？' : '?'));
+export function reminder(question, name, uids) {
+  const to = uids.map((uid) => `@${uid}`).join(' '), zh = /\p{sc=Han}/u.test(question);
+  return zh ? `帮${name}问一下：${to && `${to} `}${question}` : `Asking for ${name}: ${to && `${to}, `}${question}`;
+}
+
 // When my agent reminds whoever has not answered by then: halfway to the time I named, or three hours after I asked if that is sooner, by the
 // full hour and never at night by my clock (22 to 9). Now where those three hours are over, null where my time comes first.
 export function remindAt(asked, until, now = new Date()) {
