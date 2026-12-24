@@ -178,6 +178,12 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 | a plain 不行, 去不了 | 啊 那下次 / oh, next time then |
 | anything else: 周三我加班 · 得带娃，没人接手 | 那你哪天行 / so which day works for you? |
 
+A day or an hour counts, here and as the answer to 哪天有空, only where it stands alone or with nothing but that it will do: 周日, 周日可以, 我周四下班后有空, 改到周日吧. With anything else in the line, 周日我要去爬山, 我周日要加班, 今天好冷啊, or in a question, 周六几点集合呀, it is none.
+
+**After the plan is agreed** no typed word moves it. To 改到周日吧 or 我去不了了 a friend says 那你点下“换个时间”呀😂 / then tap “Another time” 😂.
+
+**Whether an agent may read a chat** a friend answers after 4 seconds, 让它看. Not while you have that friend's phone before you: there the answer is yours, for as long as you look at it.
+
 **A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 
 **dots, on a message that has no scene,** asks: 帮米粒问一下：{name}什么时候方便？ / Asking for Mia: when would suit you, {name}? They answer 周五上午可以 / Friday morning works.

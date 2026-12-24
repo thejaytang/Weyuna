@@ -111,6 +111,7 @@ async function start() {
   await leave?.();
   for (const device of devices) hangUp(Object.assign(device, { streams: device.streams ?? new Map() }));
   store = new Store({ typedYes: true }); // as `npm run demo` has it
+  store.shown = (uid) => devices.some((v) => v.as === uid && v.frame?.getClientRects().length); // one phone or both, by the width
   server = await createApp({ demo: true, store });
   for (const device of devices) {
     Object.assign(device, { cookie: '', local: { 'weyuna.demoGuideSeen': '1' }, session: {} });
