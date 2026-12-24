@@ -1043,6 +1043,20 @@ test('an agent taken out of a chat reads nothing more by way of a talk it had th
   }
 });
 
+test('what I ask my agent for me alone about its question does not take the place of the goal it asked that for', async (t) => {
+  for (const mia of ['now', '10m']) {
+    const { f, dots, muse, ask, talks } = await asks(t, { mia }), { message } = await ask(QUESTION), about = { agentUid: 'leo/muse', messageId: message.id };
+    const { message: more } = await f.leo('/conversations/chat-studio/goals', 'POST', { ...about, text: 'And on Saturday?' }), { message: alone } = await f.leo('/conversations/chat-studio/goals', 'POST', { ...about, alone: true, text: 'What did you ask her?' });
+    assert.equal((await muse.write('chat-studio', { private: true, replyToId: alone.id, text: 'Whether Friday suits her.' })).status, 201);
+    assert.deepEqual([talks().map((n) => n.status), f.live(more.id).assist.ended, f.live(alone.id).assist.ended], [[mia === 'now' ? 'open' : 'pending'], undefined, 'answered']);
+    // Another one is open while hers says how it ends.
+    await f.leo('/conversations/chat-studio/goals', 'POST', { ...about, alone: true, text: 'And what did she say?' });
+    await f.mia(`/conversations/chat-studio/negotiations/${talks()[0].id}`, 'PATCH', { action: 'approve' });
+    assert.equal((await dots(`/conversations/chat-studio/negotiations/${talks()[0].id}/conclude`, 'POST', { summary: 'Mia comes at four.' })).status, 200);
+    assert.deepEqual([f.live(more.id).assist.ended, f.live(more.id).assist.outcomeId], ['proposed', talks()[0].outcomeId]);
+  }
+});
+
 test('what a question stands on can go while it is being saved: it was sent, and no talk comes of it', async (t) => {
   for (const [what, happens] of [
     ['its owner takes it out', ({ c }) => { c.openAgents = ['mia/dots']; }],
