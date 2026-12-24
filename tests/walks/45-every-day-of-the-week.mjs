@@ -14,15 +14,18 @@ function named(text, now) {
 }
 // The weekdays in a line with no date beside them, and each day that one can be taken for: the next of that name, and on that very day the one after as well. A weekend is its Saturday.
 const taken = (line, now) => (/\d月\d{1,2}[日号]|今天|明天|后天/.test(line) ? [] : [...line.matchAll(/(?<!下)(?:(?:周|星期|礼拜)([一二三四五六日天])|周(末))/g)].map(([word, day, end]) => { const n = ahead(now, end ? 6 : DAYS.indexOf(day === '天' ? '日' : day)); return [word, n ? [later(now, n)] : [later(now, 0), later(now, 7)]]; }));
-// What stands in the chat, line by line, without its clock (周二 15:20) and its name; the day that a card has under its title stands beside it.
-const linesOf = async ({ page }, name) => (await page.locator('body').innerText()).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith(name) && !/^(昨天|前天|(周|星期)[一二三四五六日])( \d{1,2}:\d{2})?$/.test(l)).map((l, i, all) => (/^(\d{1,2}月\d{1,2}日|今天|明天|后天)/.test(all[i + 1] ?? '') && /\d:\d\d/.test(l) ? `${l} ${all[i + 1]}` : l));
+// What stands in the chat, line by line, without its clock (周二 15:20, 12月19日 15:20) and its name; the day that a card has under its title stands beside it.
+const linesOf = async ({ page }, name) => (await page.locator('body').innerText()).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith(name) && !/^((昨天|前天|(周|星期)[一二三四五六日])( \d{1,2}:\d{2})?|\d{1,2}月\d{1,2}日 \d{1,2}:\d{2})$/.test(l)).map((l, i, all) => (/^(\d{1,2}月\d{1,2}日|今天|明天|后天)/.test(all[i + 1] ?? '') && /\d:\d\d/.test(l) ? `${l} ${all[i + 1]}` : l));
+
+// From Sunday on: on a Wednesday the hour that I name is still to come, on a Friday evening the next noon is Saturday's, and at night the last hour of today is over.
+const AT = [[22, 40], [8, 10], [16, 30], [16, 30], [23, 40], [20, 0], [0, 20]];
 
 export default {
-  n: 45, title: 'The demo opened on each day of the week, at half past four: no card and no line for my box names an hour that is over or a day after the stall, and no weekday can be taken for another day than the one that is meant', home: ['zh', 'phone'], speaks: 'zh',
+  n: 45, title: 'The demo opened on each day of the week, early, in the afternoon or late at night: no card and no line for my box names an hour that is over or a day after the stall, and no weekday can be taken for another day than the one that is meant', home: ['zh', 'phone'], speaks: 'zh',
   async run({ visitor, step, word }) {
     const wrong = [];
     for (let day = 0; day < 7; day += 1) {
-      const time = new Date(); time.setDate(time.getDate() + day); time.setHours(16, 30, 0, 0); const today = `周${DAYS[time.getDay()]}`;
+      const time = new Date(); time.setDate(time.getDate() + day); time.setHours(...AT[time.getDay()], 0, 0); const today = `周${DAYS[time.getDay()]}`;
       await step(today, async () => {
         const { mia, page, quick, soon, now, leave } = await visitor({ time }), box = mia.field(word('forAgent', { name: 'dots' })), problem = (v) => wrong.push(`${today}: ${v}`);
         await page.getByRole('button', { name: '试什么' }).click(); const steps = await page.getByRole('dialog').getByRole('listitem').allInnerTexts(); await page.getByRole('button', { name: '知道了' }).click();
