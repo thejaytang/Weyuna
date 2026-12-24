@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
+import { DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, linesFor, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
 import { isZone } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -490,7 +490,7 @@ export class Store {
     // `may`: what I can do about a result, `goesTo`: the agent that takes what I want otherwise, and `wantsOwner`: who would rather hear from
     // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send.
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
-      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(!o.heldFor && o.status === 'proposed' && may.includes('confirm') && typedOtherwise(this.state, c, o, uid) && { otherwise: true }) }; });
+      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(!o.heldFor && o.status === 'proposed' && may.includes('confirm') && typedOtherwise(this.state, c, o, uid) && { otherwise: true }) }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
@@ -1426,12 +1426,23 @@ export class Store {
     // Without a message it may ask everybody here: until when, and when it reminds them, counts from its question on (asksAround).
     const kept = !until && last && !last.assist.ended ? last.assist : {};
     if (!topic && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
-    if (nobody) return this.commit('message.created', () => ask(goal));
+    let made;
+    if (nobody) {
+      // What I want to say myself my agent does not take up by my setting either, once ten minutes are over; where I named no message it can be any.
+      const waiting = ownerSends ? (c.negotiations ?? []).filter((n) => n.bySetting && (!topic || n.topicId === topic.id) && LIVE.includes(n.status) && takesPart(s, n, me) && !n.approvedBy.includes(me)) : [];
+      // And what I had asked one of mine to do about this message, and it has not begun, goes on as this.
+      const unbegun = ownerSends && topic ? this.goalsAsking(null, c).filter((m) => m.privateTo === me && m.assist.targetId === topic.id && !m.assist.negotiationId && !linesFor(s, m).length) : [];
+      await this.commitAll((change) => {
+        for (const n of waiting) this.leaveTalk(change, c, n, me, 'decline');
+        for (const m of unbegun) change('message.updated', () => this.endGoal(m, 'continued'));
+        made = change('message.created', () => ask(goal));
+      });
+      return clone(made);
+    }
     if (!theirs) return this.commit('message.created', () => ask({ ...goal, with: by, deadline }));
     // Where a scripted agent has nothing to settle with what I wrote, no talk begins that could only come to nothing.
     const apart = a.demo && this.script.apart(topic, text);
     if (apart) return this.commit('message.created', () => ask({ ...goal, ...apart }));
-    let made;
     await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: accessible(c, theirs) && onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
       (change, n) => { made = change('message.created', () => ask({ ...goal, negotiationId: n.id })); });
     return clone(made);
@@ -1494,6 +1505,7 @@ export class Store {
           confirmedBy: agent ? Object.keys(own) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(own).length && { typed: own }), status: 'proposed', at, seq: c.lastSeq || 0,
           ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
         c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
+        if (!agent) this.confirm(c, o, [], at, [proposer]); // it may be at the time that one of them has asked for
         for (const uid of agent ? [proposer] : required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
         return { ...o, conversationId: c.id };
       });
@@ -1514,11 +1526,12 @@ export class Store {
   // agreed waits for them again. shortcut: for a week; whoever tidies up later is asked nothing about what is long over.
   takeBackTyped(change, m) {
     const c = this.state.conversations.find((v) => v.id === m.conversationId), uid = m.senderId, seqOf = (id) => this.state.messages.find((v) => v.id === id)?.seq;
-    const stood = (o) => o.typed?.[uid] && !o.heldFor && ['proposed', 'agreed'].includes(o.status) && Date.parse(o.at) + 7 * DAY > Date.now() && (o.typed[uid] === m.id || (m.seq > seqOf(o.sourceId) && m.seq <= o.seq));
-    for (const o of m.privateTo || m.negotiationId ? [] : (c.outcomes ?? []).filter(stood)) change('outcome.changed', () => {
+    const mine = (o) => (m.privateTo ? m.assist?.counted === o.id && o.confirmedBy.includes(uid) : o.typed?.[uid] && (o.typed[uid] === m.id || (m.seq > seqOf(o.sourceId) && m.seq <= o.seq)));
+    const stood = (o) => !o.heldFor && ['proposed', 'agreed'].includes(o.status) && Date.parse(o.at) + 7 * DAY > Date.now() && mine(o);
+    for (const o of m.negotiationId ? [] : (c.outcomes ?? []).filter(stood)) change('outcome.changed', () => {
       if (o.status === 'agreed') for (const other of o.confirmedBy) if (other !== uid) this.bumpResult(c, other, o);
-      delete o.typed[uid];
-      if (!Object.keys(o.typed).length) delete o.typed;
+      delete o.typed?.[uid];
+      if (o.typed && !Object.keys(o.typed).length) delete o.typed;
       delete o.confirmedAt?.[uid];
       delete o.agreedAt;
       const talk = negotiationOf(c, o.negotiationId);
@@ -1551,20 +1564,28 @@ export class Store {
     return result;
   }
 
-  // The words that stand for a yes, given or about to count once its owner sends it: { uid: text }.
-  typed(c, o) {
-    const said = Object.entries({ ...o.typed, ...(this.typedYes && o.heldFor && typedYeses(this.state, c, o)) });
-    const texts = said.map(([uid, m]) => [uid, (m.id ? m : this.state.messages.find((v) => v.id === m && !v.deleted))?.text]).filter(([, text]) => text);
+  // Whose words stand for a yes to this result: { uid: message }.
+  yeses(c, o) { return { ...(this.typedYes && typedYeses(this.state, c, o)), ...ownTimes(this.state, c, o, this.typedYes) }; }
+
+  // Those words, given or about to count once its owner sends it, as this person may read them: { uid: text }. What somebody told their agent alone,
+  // about what a talk came to, nobody else has (`assist.counted`, the result it stands for).
+  typed(c, o, me) {
+    const told = o.negotiationId && o.replaces && o.confirmedBy.includes(me) && this.state.messages.find((m) => m.assist?.counted === o.id && m.privateTo === me && !m.deleted), said = Object.entries({ ...o.typed, ...(o.heldFor && this.yeses(c, o)), ...(told && { [me]: told }) });
+    const texts = said.map(([uid, m]) => [uid, m.id ? m : this.state.messages.find((v) => v.id === m && !v.deleted)]).filter(([, m]) => m?.text && [undefined, me].includes(m.privateTo)).map(([uid, m]) => [uid, m.text]);
     return texts.length ? Object.fromEntries(texts) : null;
   }
 
-  // Inside commitAll: whoever typed their yes gives it, at the time they typed it.
+  // Inside a commit: whoever typed their yes gives it, at the time they typed it.
   takeTyped(c, o) {
-    const typed = this.typedYes ? typedYeses(this.state, c, o) : {}, uids = Object.keys(typed);
+    const typed = this.yeses(c, o), uids = Object.keys(typed);
     if (!uids.length) return uids;
     o.confirmedBy.push(...uids);
     negotiationOf(c, o.negotiationId)?.confirmedBy.push(...uids);
-    for (const uid of uids) Object.assign(o, { confirmedAt: { ...o.confirmedAt, [uid]: typed[uid].createdAt }, typed: { ...o.typed, [uid]: typed[uid].id } });
+    for (const [uid, m] of Object.entries(typed)) {
+      o.confirmedAt = { ...o.confirmedAt, [uid]: m.createdAt };
+      if (m.privateTo) m.assist.counted = o.id;
+      else o.typed = { ...o.typed, [uid]: m.id };
+    }
     return uids;
   }
 

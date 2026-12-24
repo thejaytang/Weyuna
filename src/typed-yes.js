@@ -4,6 +4,7 @@
 //   yesTo(question, answer, about)    what an agent asked, and everything the person has sent in this chat since, joined with "\n"
 //   sameTime(question, card, about)   whether the card holds what that yes was given to
 //   yesUnder(card, answer, about)     the same yes under a card that asks nothing else of them (typedYeses in src/agents.js)
+//   ownTime(was, card, words, about)  whether the card that came in its place is at the very moment they had asked for (ownTimes)
 //   otherwise(card, answer, about)    whether it is a no there, or names another time: then the card says what to tap (typedOtherwise)
 //   about: { names, hers, asker, asked, typed, zone, due, matter }   all names shown in this chat; hers; those of whoever asks and of the agent; when each
 //   was written, and the time zone of whoever asks; the card's `due`; what was said before the question. A name is taken out first (周一鸣 is no Monday); in the answer only the
@@ -41,7 +42,7 @@ const minutes = (m) => (number(m[1] ?? m[3] ?? m[5] ?? m[6]) % 12) * 60 + ({ 半
 // 3 am is not 3 pm, where both are said.
 const halfOf = (m) => /([ap])\.?m\b/i.exec(m[0])?.[1].toLowerCase() ?? (number(m[1] ?? m[3] ?? m[5] ?? m[6]) > 12 ? 'p' : null), apart = (one, two) => Boolean(one && two && one !== two);
 // Thursday, thurs, 周四 and, on a Wednesday, 明天 are one day.
-const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], DAY = /(下下?|这|本|上)?(?:周|星期|礼拜)([一二三四五六日天末])|(大后|后|明|今)(?:天|日|儿|晚上?|早上?)|(\d{1,2})[号日]|\b(?:(next) |this )?(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b|\b(today|tonight|tomorrow|tmrw?)\b/gi;
+const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], DAY = /(下下?|这|本|上)?(?:周|星期|礼拜)([一二三四五六日天末])|(大后|后|明|今)(?:天|日|儿|晚上?|早上?)|(\d{1,2})[号日](?![线楼门口馆厅院机车棚柜位]|桌(?!子))|\b(?:(next) |this )?(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b|\b(today|tonight|tomorrow|tmrw?)\b/gi;
 // What the clock of whoever asks says at a moment; without a zone, this computer's.
 const clock = (at, timeZone) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(at)).map((v) => [v.type, v.value]));
   return { day: p.weekday.toLowerCase(), date: Number(p.day), days: Date.UTC(p.year, p.month - 1, p.day) / 864e5, half: p.hour < 12 ? 'a' : 'p', at: (p.hour % 12) * 60 + Number(p.minute) }; };
@@ -142,12 +143,43 @@ function saysYes(question, offer, answer, { names, asker, asked, typed, zone }) 
 // clause, and what asks something is neither: 周三不行，周五行吗？ is a no by its first half.
 const NO = /不(?:行|可以|能|去|来|想|方便|合适|太|在|到|成|约|参加)|不了|没(?:空|时间|法|戏)|(?<!没)有(?:事(?!没)|课|约了|安排)|加班|上班|出差|冲突|改(?:天|期|个|到|成|一?下)|换(?:个|到|成|一?[天下])|取消|算了|推(?:迟|到)|延[后期]|下次|👎|\b(?:can(?:'|no)?t|cannot|won'?t|doesn'?t|don'?t|not|no|nope|busy|another|instead|reschedul\w*|postpone|cancel|unable)\b/iu;
 const NOT_NO = /不(?:好意思|见不散|客气|错|用谢|知道|过|能再|太好|得了|上班|加班)|没(?:问题|关系|毛病|错)|\b(?:no (?:problem|worries)|not (?:bad|at all)|can'?t wait|why not|don'?t worry)\b/gi;
-const CLAUSES = /(?:(?!\p{sc=Han}\s+\p{sc=Han}|\p{Extended_Pictographic})[^，,。！!？?；;\n])+(?:\p{sc=Han}(?=\s))?[？?]*|👎/gu;
+const CLAUSES = /(?:(?!\p{sc=Han}\s+\p{sc=Han}|\p{Extended_Pictographic})[^，,。！!？?；;\n])+(?:\p{sc=Han}(?=\s))?[？?]*|\p{sc=Han}(?=\s)|👎/gu; // one letter by itself too: 他 周五七点有空
 export function otherwise(card, answer, { names, asked, typed, zone, due } = {}) {
   const on = due && clock(due, zone), offer = timesIn(plain(card, names), asked, zone), at = offer.at ?? on?.at, half = offer.half ?? on?.half, now = typed ?? asked;
   const day = (d) => (on ? isThat(d, on, clock(now, zone)) : !offer.days.length || offer.days.some((v) => v.day === d.day && (!d.far || d.far === v.far))), part = (p) => (p === 'morning') === (half === 'a') && (!offer.parts.length || offer.parts.includes(p));
   return (plain(answer, names).match(CLAUSES) ?? []).some((v) => { const said = timesIn(v, now, zone);
     return !asksSomething(v) && ((at != null && said.times.some((m) => minutes(m) !== at || apart(halfOf(m), half))) || !said.days.every(day) || (half && !said.parts.every(part)) || NO.test(v.replace(NOT_NO, ' '))); });
+}
+
+// Whether the card that came in place of another (`was`) stands at the very moment whoever wanted that otherwise had named, day and hour, and is the
+// same to the letter but for that: nobody nods to their own words. They are that moment and how one offers it, and nothing more: 周五晚上七点吧 and
+// 周三不行，周五七点行吗？, not 周五晚上, 周五七点左右 or 周五七点在我家. An hour without its half of the day is in that of the card before
+// (`before`, its `due`). `at`: when the card came. Money and a home of theirs wait for the tap here as well.
+const OFFERS = new RegExp(['那就?|要不|不如|还是|最好|[改换](?:[到成在]|一?下)?|[定约]在?|能不能|可不可以|可以[吗么]?|行不行|行[吗么]?|好不好|好[吗么]|怎么样|咋样|如何|我|有空|方便[吗么]?|[吧呢呀啊哈哦嘛]',
+  "\\b(?:how about|what about|(?:can|could) (?:we|i|you)(?: do)?|i (?:can|could)(?: do)?|i'?m free|make it|rather|better|instead|works?(?: for me)?|suits?(?: me)?|(?:would|does) (?:that|it)|would be|let'?s (?:do|say)|please|on|at|ok|okay|fine|good)\\b"].join('|'), 'gi');
+// What a card says beside its time, as it is written and in its order: Leo brings the table and Mia the lamps is not the other way round. Where the time
+// stands between two things a mark stays, and a date stays that is not the day it is due (`on`): 长乐路5号 is no date.
+const MONTHS = 'january february march april may june july august september october november december'.split(' '), GAP = '[ ,，。、:：·]', TIMES = new RegExp(`(?:(?:\\b(?:on|at) |${GAP})*${T})+${GAP}*`, 'gi'); // one space at a time, or 80 letters take seconds
+const isDate = (w, on) => { const d = new Date(on.days * 864e5), numbers = w.match(/\d+|[一二三四五六七八九十]+/g) ?? []; // Declan is no December, and Jane no January
+  return numbers.every((v) => [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()].includes(number(v))) && (w.toLowerCase().match(/[a-z]+/g) ?? []).every((v) => /^(?:st|nd|rd|th)$/.test(v) || (v.length > 2 && MONTHS[d.getUTCMonth()].startsWith(v))); };
+const BY_TIME = new RegExp(`(?<=${T}\\s*)(?:${PARTS.source})|(?:${PARTS.source})(?=\\s*${T})`, 'gi'); // 晚上 beside its hour; 晚上的照片 is another thing than 下午的
+const beside = (text, on) => text.replace(/(?<=[路街弄巷]\s*\d{1,4}\s*)号/g, '#').replace(TIME, T).replace(DATE, (w) => (on && isDate(w, on) ? T : w)).replace(DAY, (w) => (/^\d/.test(w) && !(on && isDate(w, on)) ? w : T)).replace(BY_TIME, T).replace(/\s+/g, ' ').replace(TIMES, T).replace(new RegExp(`^${T}|${T}$`, 'g'), '').trim();
+// One hour and one day: of a card that had more nobody knows which of them I would have otherwise.
+const oneTime = ({ times, days }) => times.length < 2 && [true, false].every((dated) => new Set(days.filter((d) => /^d\d/.test(d.day) === dated).map((d) => d.far + d.day)).size < 2);
+// What asks twice, trails off or stands in quotation marks is in doubt, or not mine; 约七点 is about seven.
+const DOUBT = /[?？][!！?？]|[!！][?？]|["“”「」『』«»]|^\s*>|约\s*[\d一二两三四五六七八九十]/m;
+export function ownTime(was, card, words, { names, hers, typed, at, zone, due, before }) {
+  const alone = swap(words, names.map((n) => `@${n}`)).replace(/@[\w-]+(?:\/[\w-]+)?/g, ' '); // whom I call, but not what I say of them: @苏苏没空
+  // 苏苏周五晚上七点有空 says when 苏苏 can, not that I can: a line that names somebody else is no yes of mine.
+  if (DOUBT.test(words) || TRAILS.test(words) || swap(alone, names.filter((n) => !hers.includes(n)), '\0').includes('\0')) return false;
+  const on = clock(due, zone), from = clock(typed, zone), next = (d) => (/^next/i.test(d.far) ? { ...d, far: '下' } : d); // next Friday is next week's
+  const that = (text, when) => { const read = timesIn(text, when, zone), said = { ...read, days: read.days.map(next) }; return { ...said, other: said.times.some((m) => minutes(m) !== on.at || apart(halfOf(m), on.half)) || !said.days.every((d) => isThat(d, on, clock(when, zone))) }; };
+  // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
+  const said = (swap(alone, names).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上').match(CLAUSES) ?? []).filter((v) => { const w = that(v, typed); return !(w.other && NO.test(v.replace(NOT_NO, ' ')) && !w.days.some((d) => isThat(d, on, from))); }).join(' ');
+  const mine = that(said, typed), its = that(swap(card, names), at), half = mine.half ?? (before && clock(before, zone).half);
+  // Friday, said on a Friday, is today or in a week.
+  return mine.times.length > 0 && mine.days.length > 0 && !mine.days.some((d) => !d.far && d.ahead == null && d.day === from.day) && mine.parts.every((p) => (p === 'morning') === (on.half === 'a')) && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !unhappy(words) && !waitsForTap(card, { names, hers }) && was !== card && Date.parse(before) !== Date.parse(due) && [was, card].every((v) => oneTime(timesIn(v, at, zone))) && beside(was, before && clock(before, zone)) === beside(card, on) &&
+    !/[\p{L}\p{N}]/u.test(said.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ').replace(LAUGH, ' ').replace(OFFERS, ' '));
 }
 
 // A list in everyone's own words (`said` in proposeOutcome): what somebody typed is their yes to it as it stands, so the list is nothing but
