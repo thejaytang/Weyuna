@@ -1,8 +1,11 @@
 // npm run walks [-- numbers] [--en|--zh] [--phone|--computer] [--pictures folder]
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { browsers, play } from './walk.mjs';
 
 const args = process.argv.slice(2), has = (flag) => args.includes(flag), pictures = has('--pictures') ? args[args.indexOf('--pictures') + 1] : null;
+// Several people write in words.mjs, and of a word that stands there twice only the second counts, for every walk.
+const words = [...readFileSync(new URL('words.mjs', import.meta.url), 'utf8').matchAll(/(?:[{,]|^)\s*([a-zA-Z]+): \[/gm)].map((m) => m[1]), twice = words.filter((w, i) => words.indexOf(w) !== i);
+if (twice.length) { console.log(`words.mjs has twice: ${twice.join(', ')}`); process.exit(1); }
 const wanted = args.filter((a) => /^\d+$/.test(a)).map(Number);
 const files = readdirSync(new URL('.', import.meta.url)).filter((f) => /^\d\d-.*\.mjs$/.test(f)).sort();
 const walks = (await Promise.all(files.map(async (f) => (await import(`./${f}`)).default))).filter((w) => !wanted.length || wanted.includes(w.n));

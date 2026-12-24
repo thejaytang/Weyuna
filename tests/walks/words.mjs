@@ -44,9 +44,9 @@ export const WORDS = {
   // calls
   voiceCall: ['语音通话', 'Voice call'], videoCall: ['视频通话', 'Video call'], pickUp: ['接受', 'Accept'], refuse: ['拒绝', 'Decline'], hangUp: ['挂断', 'End call'], micOff: ['麦克风静音', 'Mute microphone'], micOn: ['打开麦克风', 'Unmute microphone'], refused: ['对方已拒接', 'Call declined'], missedCall: ['未接语音通话', 'Missed voice call'], refusedVideo: ['已拒绝的视频通话', 'Declined video call'], inTheCall: ['通话中：', 'In the call:'], joinCall: ['加入', 'Join'],
   // a voice note
-  record: ['录制语音消息', 'Record voice message'], sendVoice: ['发送语音', 'Send voice note'], cancel: ['取消', 'Cancel'], voiceNote: ['语音消息', 'Voice message'],
+  record: ['录制语音消息', 'Record voice message'], sendVoice: ['发送语音', 'Send voice note'], cancel: ['取消', 'Cancel'],
   // photos and files
-  photo: ['照片', 'Photos'], file: ['文件', 'File'], openIt: ['打开 {name}', 'Open {name}'], tooBig: ['请选择小于 10 MB 的文件', 'Choose a file smaller than 10 MB'],
+  file: ['文件', 'File'], tooBig: ['请选择小于 10 MB 的文件', 'Choose a file smaller than 10 MB'],
   // the page about my agent
   myAgents: ['我的 Agent', 'My agents'], maySay: ['关于我，它可以说什么', 'What it may say about me'], disconnect: ['断开', 'Disconnect'], tookBackMine: ['你撤回了一条消息', 'You took back a message'],
   // the demo
