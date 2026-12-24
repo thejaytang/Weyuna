@@ -24,7 +24,7 @@ export async function browsers() {
 const freePort = () => new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
 /** The state of the evening before it begins: who is there, which agents, what was said. */
-function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {} } = {}, begins = Date.now()) {
+function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {}, free = [] } = {}, begins = Date.now()) {
   const settings = { theme: 'light', sound: true, demoReplies: false, language: lang === 'zh' ? 'zh-CN' : 'en' };
   const now = new Date(begins).toISOString(), people = ['mia', 'leo', 'sora', 'ava'], name = (uid) => say(lang, uid);
   const own = Object.entries(agents).flatMap(([uid, list]) => list.map((a) => `${uid}/${a}`));
@@ -35,7 +35,7 @@ function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {} } = {}
     version: 1, currentUserId: 'mia', conversations: chats, messages, calls: [], invites: [], agentJournal: [], agentCursor: 0, updatedAt: now,
     users: people.map((id, i) => ({ id, name: name(id), username: `${id}-stall`, bio: '', avatar: [...name(id)][0], color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1'][i], keyHash: digest(`key-${id}`), joinedAt: '2026-11-01T09:00:00.000Z' })),
     settings, preferences: Object.fromEntries(people.map((id) => [id, settings])),
-    agents: own.map((uid) => ({ uid, ownerUid: uid.split('/')[0], name: uid.split('/')[1], revoked: false, tier: 'speak', hash: digest(tokenOf(uid)), tokenMadeAt: now, tokenUsedAt: now })),
+    agents: own.map((uid) => ({ uid, ownerUid: uid.split('/')[0], name: uid.split('/')[1], revoked: false, ...(free.includes(uid) && { tier: 'speak' }), hash: digest(tokenOf(uid)), tokenMadeAt: now, tokenUsedAt: now })),
     delegates: Object.fromEntries(Object.entries(agents).map(([uid, list]) => [uid, `${uid}/${list[0]}`])),
   };
 }
@@ -47,20 +47,28 @@ const CLOCK = `let ahead = 0; const Real = Date, every = setInterval; process.on
 globalThis.Date = class extends Real { constructor(...given) { if (given.length) super(...given); else super(Real.now() + ahead); } static now() { return Real.now() + ahead; } };
 globalThis.setInterval = (act, ms, ...more) => every(act, Math.min(ms, 300), ...more);`;
 
+// A yes that somebody types counts as their tap: on in the demo, off on a server of one's own. A walk that is about it turns it on.
+const TYPED = `const { Store } = await import(${JSON.stringify(pathToFileURL(join(ROOT, 'src/store.js')).href)});
+for (const one of ['typedYes', 'saidYes']) Object.defineProperty(Store.prototype, one, { get: () => true, set() {} });`;
+const before = (code) => ['--import', `data:text/javascript,${encodeURIComponent(code)}`];
+
+const running = new Set(); // none is left behind, also when a run is stopped in the middle
+process.on('exit', () => { for (const { child } of running) child?.kill('SIGKILL'); });
+
 /** A server of its own on a folder of its own. */
-async function startServer(state, ahead) {
+async function startServer(state, ahead, typed) {
   const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), port = await freePort(), base = `http://127.0.0.1:${port}`;
   mkdirSync(join(dir, 'files')); writeFileSync(join(dir, 'weyuna-state.json'), JSON.stringify(state));
   const server = { base, dir, log: '', agents: state.agents };
   server.start = async () => {
-    server.child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(CLOCK)}`, join(ROOT, 'server.js')], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js')], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     if (ahead) server.child.send(ahead);
     for (const stream of [server.child.stdout, server.child.stderr]) stream.on('data', (d) => { server.log += d; });
     for (let i = 0; i < 200; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* not yet */ } await sleep(30); }
     throw new Error(`The server did not start: ${server.log}`);
   };
-  server.stop = () => new Promise((done) => { if (server.child.exitCode !== null || server.child.signalCode) return done(); server.child.once('exit', done); server.child.kill('SIGKILL'); });
-  process.on('exit', () => { server.child?.kill('SIGKILL'); });
+  server.stop = () => new Promise((done) => { running.delete(server); if (server.child.exitCode !== null || server.child.signalCode) return done(); server.child.once('exit', done); server.child.kill('SIGKILL'); });
+  running.add(server);
   await server.start();
   return server;
 }
@@ -87,6 +95,11 @@ function agentOf(server, uid) {
   const agent = { uid };
   agent.call = async (name, args = {}) => { const r = await (await fetch(`${server.base}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${tokenOf(uid)}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json(), text = r.result?.content?.[0]?.text ?? JSON.stringify(r.error); if (r.error || r.result.isError) throw new Error(`${uid} ${name}: ${text}`); try { return JSON.parse(text); } catch { return text; } };
   agent.inbox = () => agent.call('check_inbox');
+  // What it writes for a goal: an answer to the message the goal is about, or, without one, a word to the chat for that goal.
+  const forGoal = (goal) => (goal.assist.targetId ? { replyToId: goal.assist.targetId } : { goalId: goal.id });
+  agent.asks = (chatId, goal, text, more = {}) => agent.call('send_message', { chatId, text, ...forGoal(goal), ...more });
+  // What came of a goal. `said`: the message that says it, where the goal is about none.
+  agent.brings = (chatId, goal, text, said, more = {}) => agent.call('propose_outcome', { chatId, text, sourceId: goal.assist.targetId ?? said.id, ...(goal.assist.targetId ? {} : { goalId: goal.id }), ...more });
   // Waits until something is there for it. No agent answers within the same moment, so it takes one.
   agent.gets = async (what, wanted) => { for (const until = Date.now() + 4000; ;) { const found = (await agent.inbox()).waiting.findLast(wanted); if (found) { await sleep(600); return found.message ?? found.outcome ?? found; } if (Date.now() > until) throw new Error(`${uid} was not given ${what}`); await sleep(100); } };
   agent.goal = () => agent.gets('a goal', (w) => w.message?.fromOwner && w.message.assist);
@@ -108,7 +121,7 @@ class Me {
   async wake(text, agent = 'dots') { await this.tap('agent'); await this.field(this.word('forAgent', { name: agent })).fill(text); await this.tap('start'); }
   async say(text) { await this.write(text); await this.tap('send'); }
   async home() { const back = this.page.getByRole('button', { name: this.word('back'), exact: true }); if (this.phone && await back.isVisible()) { this.taps += 1; await back.tap(); } }
-  async open(chat) { await this.home(); this.taps += 1; const row = this.page.getByRole('button').filter({ hasText: this.word(chat) }).first(); await (this.phone ? row.tap() : row.click()); await this.sees(this.word(chat)); }
+  async open(chat) { await this.home(); this.taps += 1; const row = this.page.getByRole('button', { name: new RegExp(`^${this.word(chat)}( |$)`) }).first(); await (this.phone ? row.tap() : row.click()); await this.sees(this.word(chat)); }
   // A tap on something that is no button: a card opens.
   async press(text) { await this.sees(text); await sleep(LOOK); this.taps += 1; const it = await this.inView(text); await (this.phone ? it.tap() : it.click()); }
   // A message's menu: a long press on a phone, the right button on a computer. Then the word in it.
@@ -138,16 +151,16 @@ export function must(condition, otherwise) { if (!condition) throw new Error(oth
 export async function play(walk, { browser, devices, lang, phone, pictures }) {
   // A walk with a clock begins today at that hour, whatever the hour is here.
   const begins = walk.clock ? new Date().setHours(walk.clock, 0, 0, 0) : Date.now();
-  const server = await startServer(evening(lang, walk.evening?.(lang) ?? {}, begins), begins - Date.now()), notes = [], pageErrors = [];
+  const tonight = walk.evening?.(lang) ?? {}, server = await startServer(evening(lang, tonight, begins), begins - Date.now(), tonight.typed), notes = [], pageErrors = [];
   // Somebody's own phone or computer, signed in as that person.
-  const contexts = [], at = async (uid, own = {}) => {
+  const contexts = []; let moved = 0; const at = async (uid, own = {}) => {
     const context = await browser.newContext({ ...(phone ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } }), locale: lang === 'zh' ? 'zh-CN' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'], ...own });
-    contexts.push(context); if (walk.clock) await context.clock.install({ time: begins }); await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
+    contexts.push(context); if (walk.clock) await context.clock.install({ time: begins + moved }); await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
     const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', (e) => pageErrors.push(e.message));
     return new Me(page, lang, phone);
   };
   const me = await at('mia', walk.context), { page } = me, context = page.context(), friends = {};
-  const later = async (minutes) => { server.child.send(minutes * 60_000); await sleep(400); for (const c of contexts) await c.clock.fastForward(minutes * 60_000); await sleep(400); };
+  const later = async (minutes) => { moved += minutes * 60_000; server.child.send(minutes * 60_000); await sleep(400); for (const c of contexts) await c.clock.fastForward(minutes * 60_000); await sleep(400); };
   const stage = { later, me, server, context, lang, zh: lang === 'zh', word: (key, fill) => say(lang, key, fill), friend: (uid) => friends[uid], agent: (uid) => agentOf(server, uid), also: async (uid, own) => { const other = await at(uid, own); await other.page.goto(server.base); await other.sees(say(lang, 'stall')); return other; } };
   let trouble = null, n = 0;
   stage.step = async (what, act) => { const began = Date.now(), taps = me.taps; await act(); await sleep(250); notes.push({ what, taps: me.taps - taps, seconds: (Date.now() - began - 250) / 1000 }); if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-${String(n += 1).padStart(2, '0')}.png`) }); } };
