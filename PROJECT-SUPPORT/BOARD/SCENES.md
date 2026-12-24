@@ -129,7 +129,7 @@ both('Who brings what on Saturday, and when\nLeo: table, lamp, 9:00\nSora: candl
 ```
 
 - You may also ask the group yourself, 周六谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and its list quotes everybody, letter for letter, under your question: 周六谁带什么？ / 阿乐：桌子有 灯也拿上 九点到 / 苏苏：蜡烛够了😂 袋子也带 九点到 / 小雅：贴纸来得及 小黑板也带 九点到. What they typed is their yes, so after 发给大家 it says 大家自己说的 / In their own words, and nobody taps. Wanted otherwise, dots puts it in order, and they are asked.
-- In a chat of two the example is 帮我约小雅这周吃个饭 / find an evening for dinner with Ava this week. dots asks 帮米粒问一下：小雅哪天晚上有空？一起吃个饭 / Asking for Mia: which evening would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots asks for that: 周四下午三点，行吗？
+- In a chat of two the example is 帮我约小雅吃个饭 / find an evening for dinner with Ava. dots asks 帮米粒问一下：小雅哪天晚上有空？一起吃个饭 / Asking for Mia: which evening would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots asks for that: 周四下午三点，行吗？
 
 - **The demo's clock is quick, and says so.** The box names real hours, 今晚 8 点 for the reminder and the one you tap for the list, and both come within seconds. A grey line in the middle, for you alone, comes before each: 演示快进：今晚 8 点 / Demo, fast forward: 8 tonight, in the words the box had for it. Before the list only if you tapped an hour, or if somebody is still missing at it.
 
