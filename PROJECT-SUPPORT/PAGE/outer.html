@@ -19,6 +19,12 @@ p{margin:0}
 ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:16px}
 li{counter-increment:n;padding-inline-start:30px;position:relative}
 li b{display:block;font-weight:500}
+p,li{text-wrap:pretty}.whole{white-space:nowrap} /* no line of one character, and no quoted name on two */
+.about ol{gap:4px}.about li::before{top:8px}
+summary{display:flex;align-items:center;justify-content:space-between;min-height:36px;font-weight:500;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:7px;height:7px;margin-inline:12px 3px;flex:none;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+[open]>summary::after{transform:translateY(2px) rotate(225deg)}
 li::before{content:counter(n);position:absolute;inset-inline-start:0;top:2px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;line-height:20px;text-align:center;font-weight:600}
 .soft{color:var(--soft);font-size:14px}.soft a{color:inherit}
 iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
@@ -34,7 +40,8 @@ iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
 .who[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 .who[hidden]{display:none}
 .again{justify-self:start;min-height:44px;padding:0;color:var(--soft);font-size:14px;text-decoration:underline;text-underline-offset:3px}
-@media(max-height:760px){.about{gap:14px}h1{font-size:28px}ol{gap:10px}}
+.about{grid-template-columns:auto 1fr}.about>*{grid-column:1/-1}.about>.who{grid-column:1}.who:not([hidden])+.again{grid-column:2;margin-inline-start:18px} /* the two on one row */
+@media(max-height:760px){.about{gap:12px}h1{font-size:28px}ol{gap:10px}.about ol{gap:2px}summary{min-height:32px}.about li::before{top:6px}}
 .stage{display:flex;gap:28px;justify-content:center}
 @media(min-width:701px){:root:not([data-show=desk]) .stage{position:sticky;top:16px;bottom:16px}} /* the phones stay whole on the screen beside a longer list */
 .device{display:grid;gap:10px;justify-items:center}
@@ -93,11 +100,11 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
       <button type="button" data-choose="desk" aria-pressed="false">电脑</button>
     </div>
     <h2>先试这几步</h2>
-    <!--STEPS-->
-    <p class="soft">你写的只留在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像和聊天里的照片是 Flickr 上的真照片（CC BY 2.0，裁剪过），作者：<!--AUTHORS-->。</p>
+    <!--STEPS, ONE OPEN-->
     <button type="button" class="who" id="who" hidden aria-haspopup="dialog">让 Claude 来答</button>
     <button type="button" class="again" id="again" data-again>从头再来</button>
     <button type="button" class="more" id="more">试什么</button>
+    <p class="soft">你写的只留在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像和聊天里的照片是 Flickr 上的真照片（CC BY 2.0，裁剪过），作者：<!--AUTHORS-->。</p>
   </section>
   <section class="stage">
     <div class="device"><h2>米粒</h2><div class="phone" id="at-mia"></div></div>

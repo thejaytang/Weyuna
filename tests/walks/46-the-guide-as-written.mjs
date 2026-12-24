@@ -7,7 +7,7 @@ export default {
     for (const wide of [false, true]) {
       const { page, mia, ava, soon, quick, leave } = await visitor({ time: later(1, 10), wide }), on = wide ? 'both phones: ' : 'one phone: ';
       // The step as it stands there. On one phone it lies over the app, so it is read, remembered and closed.
-      const read = async (n) => { if (wide) return page.getByRole('main').getByRole('listitem').nth(n - 1).innerText(); await page.getByRole('button', { name: '试什么' }).click(); const text = await page.getByRole('dialog').getByRole('listitem').nth(n - 1).innerText(); await page.getByRole('button', { name: '知道了' }).click(); return text; };
+      const read = async (n) => { if (wide) { const it = page.getByRole('main').getByRole('listitem').nth(n - 1); if (!/。/.test(await it.innerText())) await it.click(); return it.innerText(); } /* beside the phones one step is open at a time: I open the next by its title */ await page.getByRole('button', { name: '试什么' }).click(); const text = await page.getByRole('dialog').getByRole('listitem').nth(n - 1).innerText(); await page.getByRole('button', { name: '知道了' }).click(); return text; };
       const toPhone = async (whose) => { if (!wide) await page.getByRole('button', { name: whose, exact: true }).click(); await quick(1); };
       let text; const says = (v) => text.includes(v), row = async (who, name) => { await who.home(); await quick(0.5); await who.page.getByRole('button', { name: new RegExp(`^${name}( |$)`) }).first().tap(); await quick(1); };
       // I press what the step names, and nothing else; and what it gives me to write, I write.
