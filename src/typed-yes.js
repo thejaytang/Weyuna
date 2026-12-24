@@ -159,11 +159,13 @@ const OFFERS = new RegExp(['那就?|要不|不如|还是|最好|[改换](?:[到�
   "\\b(?:how about|what about|(?:can|could) (?:we|i|you)(?: do)?|i (?:can|could)(?: do)?|i'?m free|make it|rather|better|instead|works?(?: for me)?|suits?(?: me)?|(?:would|does) (?:that|it)|would be|let'?s (?:do|say)|please|on|at|ok|okay|fine|good)\\b"].join('|'), 'gi');
 const bareOf = (text) => new Set(wordsOf(text.replace(TIME, ' ').replace(DATE, ' ').replace(DAY, ' ').replace(PARTS, ' '))), alike = (one, two) => one.size === two.size && [...one].every((w) => two.has(w));
 export function ownTime(was, card, words, { names, hers, typed, at, zone, due, before }) {
+  // 苏苏周五晚上七点有空 says when 苏苏 can, not that I can: a line that names somebody else is no yes of mine.
+  if (swap(words.replace(/@\S*/g, ' '), names.filter((n) => !hers.includes(n)), '\0').includes('\0')) return false;
   const on = clock(due, zone), that = (text, when) => { const said = timesIn(text, when, zone); return { ...said, other: said.times.some((m) => minutes(m) !== on.at || apart(halfOf(m), on.half)) || !said.days.every((d) => isThat(d, on, clock(when, zone))) }; };
   // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
   const said = (swap(words, names).replace(/@\S*/g, ' ').replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上').match(CLAUSES) ?? []).filter((v) => !(that(v, typed).other && NO.test(v.replace(NOT_NO, ' ')))).join(' ');
   const mine = that(said, typed), its = that(plain(card, names), at), half = mine.half ?? (before && clock(before, zone).half);
-  return mine.times.length > 0 && mine.days.length > 0 && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !unhappy(said) && !waitsForTap(card, { names, hers }) && alike(bareOf(was), bareOf(card)) &&
+  return mine.times.length > 0 && mine.days.length > 0 && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !unhappy(words) && !waitsForTap(card, { names, hers }) && alike(bareOf(was), bareOf(card)) &&
     !/[\p{L}\p{N}]/u.test(said.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ').replace(LAUGH, ' ').replace(OFFERS, ' '));
 }
 
