@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, confides, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1776,15 +1776,7 @@ function goToMessage(messageId) {
 
 // What everyone in a chat reads there, but for the lines the chat keeps itself.
 const saidIn = (c) => conversationMessages(c.id).filter((m) => !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
-// The newest message that asks me, by name or as the last word of the other in a chat of two, as long as nothing came from my side since,
-// nor my yes to a result on it.
-function unanswered(c) {
-  const me = app.data.currentUserId, mine = (m) => ownerOf(m.senderId) === me, said = saidIn(c);
-  const at = said.findLastIndex((m) => !mine(m) && (c.type === 'direct' || m.mentions?.includes(me)));
-  return at >= 0 && !said.slice(at + 1).some(mine) && !c.outcomes.some((o) => o.sourceId === said[at].id && o.confirmedBy.includes(me)) ? said[at] : null;
-}
-
-// Else what I asked this group myself and somebody has yet to answer: the latest, or the line with this ID. Not once an agent of mine is
+// What I asked this group myself and somebody has yet to answer: the latest, or the line with this ID. Not once an agent of mine is
 // on it or a result came of it.
 function myQuestion(c, id) {
   const me = app.data.currentUserId, q = c.type === 'direct' || (id && messageById(id)?.senderId !== me) ? null : openQuestion(saidIn(c), me, c.memberIds.filter((uid) => uid !== me), { id, now: serverNow(), since: c.since, alone: c.alone });
@@ -1792,11 +1784,12 @@ function myQuestion(c, id) {
   return q?.missing.length && !conversationMessages(c.id).some((m) => m.assist && !m.assist.ended && !m.deleted && about(m.assist.targetId)) &&
     !c.outcomes.some((o) => ['proposed', 'agreed'].includes(o.status) && about(o.sourceId)) ? q : null;
 }
-// What comes along by itself: what asks me, else my own question. What a friend confides in me, there or in the ten minutes before, I bring
+// What comes along by itself: what asks me, unless I said yes to a result on it, else my own question. What a friend confides in me I bring
 // on purpose, or not at all.
 function comesAlong(c) {
-  const asks = unanswered(c), before = asks && saidIn(c).filter((m) => m.seq <= asks.seq && ownerOf(m.senderId) === ownerOf(asks.senderId) && Date.parse(asks.createdAt) - Date.parse(m.createdAt) <= 6e5);
-  return !asks ? myQuestion(c)?.lines.at(-1).id ?? null : before.some((m) => confides(m.text)) ? null : asks.id;
+  const me = app.data.currentUserId, found = questionToMe(saidIn(c), me, c.type === 'direct');
+  if (!found || c.outcomes.some((o) => o.sourceId === found.asks.id && o.confirmedBy.includes(me))) return myQuestion(c)?.lines.at(-1).id ?? null;
+  return found.confided ? null : found.asks.id;
 }
 // The one that stands on top of the box now, if one does.
 const boxAsks = () => (app.goal?.messageId ? myQuestion(activeConversation(), app.goal.messageId) : null);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -206,6 +206,21 @@ test('what a friend confides in me is not put before my agent by itself', () => 
   for (const text of ['我跟他分手了', '他们在闹离婚', '昨天又吵架了，睡不着', '好难受 想哭', '我怀孕了，先别告诉别人', '我爸住院了', '外婆去世了', '这事我只跟你说', '能不能借我点钱', '借我五千行吗',
     'We broke up last night', "They're getting a divorce", "I can’t sleep", "She's in hospital", 'Grandpa died', "don't tell anyone, ok?", 'just between us', 'could you lend me 200?']) assert.equal(confides(text), true, text);
   for (const text of ['周六谁带什么？', '下班一起走吗', '买到了 好吃哭了😭', '贴纸画好了！想当面给你看', '桌子能借到吗', '卖得完吗哈哈哈', '告诉我几点到', 'which day can you come?', 'can you bring the lamp?', 'tell me when you are there', 'I will be up at nine']) assert.equal(confides(text), false, text);
+});
+
+test('what comes along when I turn to my agent is a line that asks me something, and nothing I am told in confidence', () => {
+  let n = 0;
+  const line = (senderId, text, minutes, more) => ({ id: String(++n), senderId, text, createdAt: new Date(Date.parse('2026-12-24T20:00:00Z') + minutes * 6e4).toISOString(), ...more }), found = (said, alone = true) => { const f = questionToMe(said, 'mia', alone); return f && [f.asks.text, f.confided]; };
+  // Good night of the evening before is no question; one asked before the last word still is.
+  assert.equal(found([line('mia', '到家了', 0), line('ava', '好呀 早点睡', 1)]), null);
+  assert.deepEqual(found([line('mia', '到家了', 0), line('ava', '你周四有空吗', 1), line('ava', '想给你看贴纸', 2)]), ['你周四有空吗', false]);
+  assert.equal(found([line('ava', '你周四有空吗', 1), line('mia/dots', '帮米粒问一下：下午三点行吗？', 2)]), null, 'something came from my side');
+  // In a group only what asks me by name.
+  assert.equal(found([line('leo', '周六谁带灯？', 0), line('leo', '@mia 看这个', 1, { mentions: ['mia'] })], false), null);
+  assert.deepEqual(found([line('leo/muse', '@mia 哪天有空', 0, { mentions: ['mia'] }), line('sora', '周六几点？', 1)], false), ['@mia 哪天有空', false]);
+  // Around the question, before it or after; not what they told me an hour ago.
+  for (const said of [[line('ava', '我跟他分手了', 0), line('ava', '你今晚在吗？', 3)], [line('ava', '你今晚在吗？', 0), line('ava', '我爸住院了', 1)]]) assert.deepEqual(found(said), ['你今晚在吗？', true]);
+  assert.deepEqual(found([line('ava', '昨天又吵架了', -60), line('ava', '你今晚在吗？', 0)]), ['你今晚在吗？', false]);
 });
 
 // Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.

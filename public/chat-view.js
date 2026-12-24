@@ -156,6 +156,13 @@ export const silentSince = (said, id, uids) => {
   return uids.filter((uid) => !answered.includes(uid));
 };
 
+// The newest message that asks me something, by name or, in a chat of two (`alone`), at all, as long as nothing came from my side since:
+// "good night" of the evening before is nothing that a wish of mine goes on. `confided`: around it they told me what is for me to answer.
+export function questionToMe(said, me, alone) {
+  const since = said.slice(said.findLastIndex((m) => personOf(m) === me) + 1), asks = since.findLast((m) => (alone || m.mentions?.includes(me)) && asksSomething(m.text));
+  return asks ? { asks, confided: said.some((m) => personOf(m) === personOf(asks) && Date.parse(asks.createdAt) - Date.parse(m.createdAt) <= 6e5 && confides(m.text)) } : null;
+}
+
 // What I last asked this group within a day, or the line with this `id`, and with it what else I asked in the ten minutes before, as long
 // as nobody else wrote in between: these are one question. It asks whoever I name in it, or else everybody (`people`, without me) who
 // had come by then. What my agent asked them for me, by its `id`, is one message and stands alone.
