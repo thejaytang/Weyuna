@@ -1932,7 +1932,7 @@ function goalNote(text) {
   const c = activeConversation();
   // What a friend asks me there I answer myself: without a word my agent only thinks of a sentence for me.
   if (twoWays()) return !text && by === decides(c) ? t('Only {agent} sees what you write here. It puts its answer into your message box, and you send it.', { agent })
-    : t('Only {agent} sees what you write here, and it asks you before anything is settled.', { agent });
+    : t('Only {agent} sees what you write here, and it asks you before anything is settled. When it asks {name}, it says it is your AI.', { agent, name: calledBy(decides(c)) });
   if (!app.goal.messageId && !readyMade(text) && c.memberIds.length > 1) {
     const others = c.memberIds.filter((uid) => uid !== app.data.currentUserId), some = goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
     if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });

@@ -137,7 +137,7 @@ export const zh = {
   '{agent} can no longer read this chat, so it did not get this. Your words are kept.': '{agent} 看不到这个聊天了，所以没交给它。你写的还留着。',
   "What should it do? Such as: I'm off to bed, ask who brings what and when we meet": '想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐', 'What should it do? Such as: find an evening for dinner with {name} this week': '想让它办什么？比如：帮我约{name}这周吃个饭',
   'For my agent {name}': '交给我的 Agent {name}', 'For my AI assistant {name}': '交给我的 AI 助手 {name}', 'Back to typing': '回到打字', 'Leave this message out': '不带这条消息',
-  'Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问{name}，定下来之前先问你。', 'Only {agent} sees what you write here, and it asks you before anything is settled.': '这里写的只有它看得到，定下来之前先问你。', 'Only {agent} sees what you write here.': '这里写的只有它看得到。',
+  'Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问{name}，定下来之前先问你。', 'Only {agent} sees what you write here, and it asks you before anything is settled. When it asks {name}, it says it is your AI.': '这里写的只有它看得到，定下来之前先问你。它去问时会说是 AI 帮你问的。', 'Only {agent} sees what you write here.': '这里写的只有它看得到。',
   'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.': '它在群里问{names}，{others}也看得到。定下来之前先问你。',
   'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.': '它在群里问{names}，{others}也看得到。定下来之前先问你。',
   'Only {agent} sees what you write here. It asks the others for you, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问大家，定下来之前先问你。',
