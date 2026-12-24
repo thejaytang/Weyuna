@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 441. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-23, round 443. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## 1. Stage
 
@@ -14,8 +14,8 @@ To see it: the owner's private page (made-up friends, opens on a phone), `npm ru
 |---|---|---|
 | **The look the owner chose:** light, close to WeChat, photographs as faces | In every screen, on phone and computer | |
 | **The chat:** one writer is one face and one name, with **AI · muse** beside it where an agent wrote; a tap on the tick shows which people and, apart from them, which agents have read | Built; one menu for a message (433) | |
-| **Goals at the message box,** the only way to an agent | Built; my own question that somebody has not answered comes along (432), and my agent asks me with answers to tap (433); a goal without a message asks the others for me (440) | Calling it by name without @ |
-| **One card for each goal,** its result first to whoever gave it | Built; says who is missing (434), and the box says before the tap who is reminded, when and how (436) | A typed yes: switched on in the demo (440), where the script's cards do not show it yet; off on a server of one's own until its owner says |
+| **Goals at the message box,** the only way to an agent | Built; my own question that somebody has not answered comes along (432), and my agent asks me with answers to tap (433); a goal without a message asks the others for me (440), and its name at the start of a line is enough to call it (443) | |
+| **One card for each goal,** its result first to whoever gave it | Built; says who is missing (434), and the box says before the tap who is reminded, when and how (436) | What people typed themselves counts as their yes in the demo (one time: 443; their row of a list: 441); off on a server of one's own until its owner says |
 | **Me:** settings by direction, a second phone or computer by a link that works once | Built (432); whoever joins a group reads from then on (434), and a group can be left (436) | |
 | **Connecting Dots, Duet or Muse** in a few taps | Built, tried against stand-ins only; an address for them alone is ready and off (434) | See section 4 |
 | **A server for friends** | `npm start` begins with nobody and prints a link for whoever comes first (439); `npm run friends` has made-up friends on it | The app says when that computer sleeps (440). Next: the message with the link for WeChat ([the first ten minutes](./docs/FIRST_MINUTES.md)) |
@@ -31,10 +31,11 @@ All of it from language models that played people. Real friends may differ.
 
 Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODUCT_PLAN.md#8-open-decisions):
 
-1. **Which plan is their Claude on, and where is it paid?** It decides whether Duet or Muse is made ready first.
-2. **May the server wake a closed phone?** Until then nobody hears anything while Weyuna is closed.
-3. **Is a sentence my agent wrote and I sent myself marked as AI?** As built: no.
-4. **A door for agents.** The three live with their makers and can only open an https address on the internet. The owner has said not yet, so stand-ins are used.
+1. **How much of a chat does an agent read?** Everything from when it was let in (built, 442), only what it is given, or everything while one goal runs. Language models in a friend's place kept private things out of the chat in the first case, 10 of 10, and in none of 10 in the second.
+2. **Which plan is their Claude on, and where is it paid?** It decides whether Duet or Muse is made ready first.
+3. **May the server wake a closed phone?** Until then nobody hears anything while Weyuna is closed.
+4. **Is a sentence my agent wrote and I sent myself marked as AI?** As built: no.
+5. **A door for agents.** The three live with their makers and can only open an https address on the internet. The owner has said not yet, so stand-ins are used.
 
 ## 5. Known limits
 
@@ -46,7 +47,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 562 of 562 on round 441, and 58 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. About 40 new ones are being written for the present app.
+`npm test`: 576 of 576 on round 443, and 58 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. About 40 new ones are being written for the present app.
 
 ## 7. Next step
 
