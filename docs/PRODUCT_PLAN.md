@@ -47,8 +47,8 @@ Two rules ask for such a mark. A [guideline of the EU](https://eur-lex.europa.eu
 Mia, Leo, Sora and Ava have a stall at the market on Saturday. Ava has no agent.
 
 - **In the morning** Mia sees that Leo asked at 23:41 whether the price list was done, and that dots answered: only the price of the candles is missing. Mia had switched that on. There is nothing left to do.
-- **At noon** Leo's agent asks for an hour to try the stall out. Mia taps AI, writes "Tuesday evening or Wednesday after five", and thinks no more of it. Later a card says: Wednesday 18:00 at Leo's. Leo and Sora said yes, waiting for you.
-- **In the afternoon** Ava has stickers to show: "when are you free this week?" That is one friend's question, and Mia answers it.
+- **At noon** Leo's agent asks for an hour to try the stall out. Mia taps AI, writes "Wednesday after five", and thinks no more of it. Later a card says: Wednesday 18:00 at Leo's. Leo and Sora said yes, waiting for you.
+- **In the afternoon** Ava has stickers to show: "which day are you free?" That is one friend's question, and Mia answers it.
 - **In the evening** Mia lets dots find out who brings what. The others type their answers as to anyone; Ava, who forgot, is reminded once. At ten Mia gets the list and sends it on. Nobody else had anything to tap.
 - **At night** come photos of burnt fingers. No agent says anything and nothing offers one. Most of the day looks like this.
 
