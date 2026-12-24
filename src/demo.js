@@ -482,7 +482,7 @@ export function simulate(store) {
     // A card that waits for its writer (`under`). A yes that has not counted by the time a friend answers, whoever put the card up says so; not
     // while it may yet count, once the others have said theirs, nor where they have said no to it since. A no gets no cheer. Under one with a
     // time nothing but a yes gets one, or it would sound agreed: another time they are told where to tap for, else they are asked which day.
-    const no = refuses(text), yes = YES.test(text) || YES_BUT.test(text) || (under && ((under.sourceId === 's8' && !asks(text) && !NOT_YET.test(text) && whenTold(text).when && !besides(text)) || meansYes(s, c, under, m)));
+    const no = refuses(text), yes = YES.test(text) || YES_BUT.test(text) || (under && (anyDay(text) || (under.sourceId === 's8' && !asks(text) && !NOT_YET.test(text) && whenTold(text).when && !besides(text)) || meansYes(s, c, under, m)));
     const timed = under && !isList(under.text), day = timed && daysIn(under.text, weekday(s.friends?.offset)).join(), back = read.some((v) => v.seq > under?.seq && v.senderId === m.senderId && refuses(v.text));
     const card = under && (no || (yes && !back) || (timed && !yes && !asks(text.replace(/^[^，。,.!！?？]{0,8}[?？]\s*(?=[^\s?？])/, '').replace(/(我[^，。,.!！?？你]*)呢\P{L}*$/u, '$1')))) && under; // "周三？我在外地呢" asks nothing
     // Whoever has a line of their own on a list that is not agreed yet writes nothing beside it, or it would be no quotation any more.
@@ -823,7 +823,7 @@ function dayTyped(s, c, line, under) {
   const at = (v) => { const rest = parts.slice(parts.indexOf(v)).filter((w) => !besides(w)), next = rest.findIndex((w, i) => i && dayWord(w)); return hourIn(rest.slice(0, next < 0 ? undefined : next).join(' ')); };
   const wednesday = good.find((v) => /[周期拜]三|\bwed/i.test(v)), tuesday = good.find((v) => /[周期拜]二|\btue/i.test(v));
   if (was && !good.length && here && parts.some((v) => HOUR_NAMED.test(v) && !besides(v))) return other(m.text); // the same day at another hour
-  const any = here && !dayWord(m.text) && !NO.test(m.text) && !besides(m.text) && (ANY_DAY.test(m.text) || (timed(m.text) && !asks(m.text)));
+  const any = here && !dayWord(m.text) && !NO.test(m.text) && (anyDay(m.text) || (!besides(m.text) && (ANY_DAY.test(m.text) || (timed(m.text) && !asks(m.text)))));
   if (wednesday || tuesday || any) { // Sora comes from six on Wednesday
     const hour = wednesday ? at(wednesday) : any ? hourIn(m.text) : '';
     return { says: tuesday || any ? 'tuesday' : 'wednesday', word: wednesday ? dayWord(wednesday) : voice(s, m.senderId, m.text).wednesday, at: parseInt(hour) >= 18 ? hour : '18:00' };
@@ -872,7 +872,7 @@ function offers(text, when) {
   return !NOT_YET.test(part) && !besides(part);
 }
 // What a clause has in it besides the time, whether it will do, and the practice run it is about.
-const besides = (clause) => aNotA(clause).replace(/\bi'm\b/gi, 'i').replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家搞挪推成不呗诶欸哈]|要不|不如|一下|一次|阿乐|怎么样|咋样|同一时间|应该|下班(以|之)?后|\bafter (work|class|school)\b|\b(leo|meet|practice|run|push|move|change|shift|really|better|instead|all|me|do|should|probably)\b/gi, '').replace(AROUND, '');
+const besides = (clause) => aNotA(clause).replace(/\bi'm\b/gi, 'i').replace(/(?<=[一二三四五六日天])好的?$/, '').replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家搞挪推成不呗诶欸哈]|要不|不如|一下|一次|阿乐|怎么样|咋样|同一时间|应该|下班(以|之)?后|\bafter (work|class|school)\b|\b(leo|meet|practice|run|push|move|change|shift|really|better|instead|all|me|do|should|probably)\b/gi, '').replace(AROUND, '');
 
 // What became of a message so far, when it is asked about once more.
 const results = (c, id) => (c.outcomes || []).filter((o) => o.sourceId === id && o.status !== 'proposed');

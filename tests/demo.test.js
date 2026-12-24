@@ -719,7 +719,7 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
       ['6号不行，7号晚上七点吧', '周四 19:00'], ['1月8号可以吗', '周五 18:00']].map(([v, time]) => [v, null, time]),
     // Neither: it is not settled yet, or a yes with something to it, or a question. A day on which something else happens is no wish.
     ...['等我看下排班哈，晚上回你', '先别算我死的，明天给你准信', '我问下我对象，她那天好像也约了我', '周四再说', '明天再定吧', '我得再想想', '让我想想', '你们先摆，我晚点到', "I'll think about it", "I'll let you know tomorrow"].map((v) => [v, LATER]),
-    ...['可以是可以，但我九点前得走🥲', '行啊 不过阿乐你家猫得关起来，我过敏😂', '我没问题，就是得有人来地铁站捞我一下', '可以但别指望我搬重的，腰还没好', '算我一个'].map((v) => [v, TAP]),
+    ...['可以是可以，但我九点前得走🥲', '行啊 不过阿乐你家猫得关起来，我过敏😂', '我没问题，就是得有人来地铁站捞我一下', '可以但别指望我搬重的，腰还没好', '算我一个', '我都可以', '随便哪天'].map((v) => [v, TAP]),
     ['2月20号可以吗', '那你点下“换个时间”呀😂'], // a date too far off for the script: it says yes to none that the card does not have
     ['试摆是要摆啥呀，我需要带东西不', '我家 人来就行'], ['大概要弄多久啊？', '我想想'], ['emmm周三我得接娃，能带着一起去吗', '我想想'], ['周五晚上火锅吗', '行 几点'], ['哈哈哈', '哈哈哈'],
     // A time with anything else in the line is none for the plan, and small talk is small talk.
@@ -760,7 +760,7 @@ test('the practice run comes before the stall: a day that does not Leo turns dow
 test('a day that Mia names is an answer to which day suits her only where she says that she can, and nothing else', async () => {
   itIs('2027-01-05T10:00'); // a Tuesday: this weekend comes before the stall
   try { await Promise.all([['周日我要去爬山', '那你哪天行'], ['我周日要加班', '那你哪天行'], ['周六几点集合呀', '九点到'], ['今天好冷啊', '是啊'], ['晚上好', '嗨'], ['周五我请大家喝奶茶', '那你哪天行'], ['周六我去不了', '那你哪天行'],
-    ['周日', null, '周日 18:00'], ['周日可以', null, '周日 18:00'], ['我周日下午有空', null, '周日 15:00'], ['周四晚上都行', null, '周四 18:00'], ['周四七点以后', null, '周四 19:00'], ['周日我要去爬山，周六可以', null, '周六 18:00'], ['周日行吗', null, '周日 18:00'], ['周四吧，三点我有个会', null, '周四 18:00'], ['我周四下班后可以', null, '周四 18:00'], ['周四应该可以', null, '周四 18:00'],
+    ['周日', null, '周日 18:00'], ['周日可以', null, '周日 18:00'], ['我周日下午有空', null, '周日 15:00'], ['周四晚上都行', null, '周四 18:00'], ['周四七点以后', null, '周四 19:00'], ['周日我要去爬山，周六可以', null, '周六 18:00'], ['周日行吗', null, '周日 18:00'], ['周四吧，三点我有个会', null, '周四 18:00'], ['我周四下班后可以', null, '周四 18:00'], ['周四应该可以', null, '周四 18:00'], ['周四好', null, '周四 18:00'], ['随便哪天', null, '周三 18:00'], ['周四好像要下雨', '那你哪天行'], ['周日店开门吗', '我想想'],
   ].map(async ([text, reply, time]) => {
     const { store, as, chat, said, until } = await demo({ chinese: true });
     await as('mia', () => store.sendMessage('chat-stall', { text }));
