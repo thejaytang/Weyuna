@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asMyOwn, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -84,6 +84,7 @@ const elements = {
   messageScroller: element('message-scroller'),
   messageInput: element('message-input'),
   messageForm: element('message-form'),
+  composer: element('composer'),
   sendButton: element('send-button'),
   chatTab: element('chat-tab'),
   replyBanner: element('reply-banner'),
@@ -1263,7 +1264,7 @@ function openChange(id) {
   const [c, o] = outcomeById(id), others = o && peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId));
   if (!o?.may.includes('decline')) return;
   const friend = askedAlone(c, o), asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks));
-  const note = o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) }) : o.goesTo ? t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: others }) : '';
+  const note = o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) }) : o.goesTo ? t('Nobody has seen this yet. Sending it asks {names} again.', { names: others }) : '';
   openDialog(`<h2>${asks}</h2>
     <form id="change-form" data-outcome="${escapeHtml(id)}" data-goes-to="${escapeHtml(o.goesTo ?? '')}">
       <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${asks}" aria-describedby="change-note">${escapeHtml(messageById(o.sourceId)?.demoGoal ?? '')}</textarea>
@@ -1552,7 +1553,7 @@ const composerAnswers = (c = activeConversation()) =>
 function syncComposerHint() {
   const { goal } = app, box = elements.messageInput;
   box.maxLength = goal ? 500 : 4000;
-  box.setAttribute('aria-label', goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : t('Message'));
+  for (const named of [box, elements.composer]) named.setAttribute('aria-label', goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : t('Message'));
   if (goal) {
     const c = activeConversation(), about = messageById(goal.messageId), agent = agentLabel(goal.agentUid);
     return void (box.placeholder = goal.leaving ? t('Sending…')
@@ -1694,7 +1695,7 @@ function renderMessages({ scroll = false } = {}) {
   const touched = elements.messageFlow.querySelector('.is-touched')?.id, decisions = decisionsShown();
   if (opened) elements.messageFlow.innerHTML = '';
   const alone = conversation.type === 'group' && conversation.memberIds.length < 2;
-  draw(elements.messageFlow, flowMarkup(conversation, all, from) + (alone ? `<div class="conversation-empty"><span>${t('Only you are here so far')}<br>${t('What you write now, friends who come in will read.')}</span><button class="primary-button" type="button" data-bring-friends>${t('Bring your friends in')}</button></div>` : ''));
+  draw(elements.messageFlow, flowMarkup(conversation, all, from) + (alone ? `<div class="conversation-empty"><span>${t('Only you are here so far')}${nobodyYet(conversation, all) ? `<br>${t('What you write now, friends who come in will read.')}` : ''}</span><button class="primary-button" type="button" data-bring-friends>${t('Bring your friends in')}</button></div>` : ''));
   // What a tap or a jump put on a message stays, whoever writes meanwhile.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (touched) element(touched)?.classList.add('is-touched');
@@ -1868,9 +1869,12 @@ function wake(uid, about, asked) {
     if (called !== undefined) draft.text = '';
   }
   draftsFor().set(c.id, draft);
+  const inField = document.activeElement === elements.messageInput;
   restoreBox(draft);
-  boxTurned();
+  boxChanged();
   elements.messageInput.focus();
+  // Whoever was in the field already hears nowhere else that it is another's now, and what becomes of the words in it.
+  if (inField) say([elements.messageInput.getAttribute('aria-label'), element('goal-note').textContent].join(' · '));
   void askHere(); // the box says when it was last here, and what the app knows of that may be a minute old
 }
 
@@ -1880,13 +1884,7 @@ function closeGoal() {
   if (goal.text.trim() && ![draft.text, forAgent(draft.text), readyWords(goal.messageId)].includes(goal.text)) goal.aside = true;
   else delete draft.goal; // nothing in it, or only the copy of what I had typed for the chat
   restoreBox(draft);
-  boxTurned();
-}
-
-// Whoever is in the field already is told that it is another's now, and what becomes of the words in it.
-function boxTurned() {
   boxChanged();
-  if (document.activeElement === elements.messageInput) say([elements.messageInput.getAttribute('aria-label'), app.goal && element('goal-note').textContent].filter(Boolean).join(' · '));
 }
 
 // What a line in the chat's box says to my agent, without its name where it asks it something by that.
@@ -2157,13 +2155,14 @@ function applyPreferences() {
 
 // Re-rendering the list, the messages, what a chat asks or the details replaces the focused control, or hides it.
 // Put focus back on its replacement, or on the composer when it is gone (an answered card), so keyboard users keep their place;
-// by touch on the card or the message it was in, since the composer would bring the keyboard up over what was just agreed.
+// by touch on the card or the message it was in, since the composer would bring the keyboard up over what was just agreed. Under Me, where a
+// row goes with the device it signs out, on the name of the page.
 function keepFocusAcrossRenders() {
   let last = null, region = null, row = '';
-  document.addEventListener('focusin', (event) => { last = event.target; row = last.closest?.('article')?.id ?? ''; region = last.closest?.('#conversation-list, #message-flow, #chat-notice, #details-pane'); });
+  document.addEventListener('focusin', (event) => { last = event.target; row = last.closest?.('article')?.id ?? ''; region = last.closest?.('#conversation-list, #message-flow, #chat-notice, #details-pane, #me-page'); });
   new MutationObserver(() => {
     if (!region || shown(last) || ![document.body, last].includes(document.activeElement)) return;
-    const rest = matchMedia('(pointer: coarse)').matches ? [element(row), element('chat-heading')] : [elements.messageInput];
+    const rest = region.id === 'me-page' ? [element('me-title')] : matchMedia('(pointer: coarse)').matches ? [element(row), element('chat-heading')] : [elements.messageInput];
     const next = [redrawn(last, region), ...(region !== elements.conversationList ? rest : [])].find(shown);
     region = null;
     focusAt(next);
@@ -3180,7 +3179,7 @@ function showArrival() {
   const line = device ? t('You are in on {device} now too', { device: nameOf(device) })
     : one && t(count ? '{agent} is connected and sees {count} of your chats' : '{agent} is connected and sees none of your chats yet', { agent: agentLabel(one.uid), count });
   const uid = escapeHtml(one?.uid ?? ''), had = box.contains(document.activeElement);
-  draw(box, one ? `<button type="button" data-told>${escapeHtml(line)}</button>${device ? mayEnd(device) ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>` : ''
+  draw(box, one ? `<button type="button" id="arrival-line" data-told>${escapeHtml(line)}</button>${device ? mayEnd(device) ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>` : ''
     : `<button type="button" data-not-me="${uid}">${t('Not you?')}</button><button type="button" data-agent-action="disconnect" data-agent-uid="${uid}" data-sure>${t('Disconnect')}</button>`}` : '');
   box.hidden = !one;
   if (device && element('device-link')) closeDialog(); // the link there is used up
@@ -3964,7 +3963,8 @@ function syncDraft() {
 }
 
 // Whatever changes whom the box writes to passes here. My fingers may still be busy with what was for my agent, or for the chat I was
-// in: the cursor leaves the field, and typing goes on only once I have looked and tapped it.
+// in: the cursor leaves the field, and typing goes on only once I have looked and tapped it. It goes to the frame around the box, whose name says
+// whom the box writes to now; on a computer the form itself has no place of its own that could take it.
 function restoreBox(draft) {
   const goal = draft?.goal && !draft.goal.aside ? draft.goal : null, held = goal ? { text: goal.leaving ? '' : goal.text } : draft ?? {};
   const to = `${app.activeConversationId} ${goal?.agentUid ?? ''}`;
@@ -3976,8 +3976,8 @@ function restoreBox(draft) {
   app.replyToId = stillThere(held.replyToId);
   app.attachment = held.attachment || null;
   elements.fileInput.value = '';
-  if (to !== app.writesTo && elements.messageForm.contains(document.activeElement)) {
-    focusAt(elements.messageForm);
+  if (to !== app.writesTo && elements.composer.contains(document.activeElement) && document.activeElement !== element('agent-button')) {
+    focusAt(elements.composer);
     getSelection().removeAllRanges(); // an input method or an emoji window writes where the caret was, wherever the focus is
   }
   app.writesTo = to;
@@ -5404,7 +5404,7 @@ function atTheDoor() {
 async function begin(opened) {
   // It stays in the address until it is used, so Try again still has it.
   const query = new URLSearchParams(location.search), invite = query.get('invite'), own = query.get('device'), taken = () => history.replaceState(history.state, '', location.pathname);
-  const ended = sessionStorage.getItem('weyuna.ended');
+  const ended = sessionStorage.getItem('weyuna.ended'), door = elements.boot.querySelector('button');
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
   // No answer at all, not even a no: a computer that is asleep. Should one come after all, the page begins again.
@@ -5451,7 +5451,10 @@ async function begin(opened) {
       localStorage.setItem('weyuna.demoGuideSeen', '1');
     } else tellMadeUp();
     // On a computer the field has no frame: the cursor in it says where to write.
-    if (matchMedia('(pointer: fine)').matches && !phoneLayout() && !elements.dialog.open && document.activeElement === document.body) elements.messageInput.focus({ preventScroll: true });
+    const from = document.activeElement, adrift = from === document.body || !shown(from); // a control of the door holds it until the next frame
+    if (adrift && matchMedia('(pointer: fine)').matches && !phoneLayout() && !elements.dialog.open) elements.messageInput.focus({ preventScroll: true });
+    // Where no chat has opened, whoever came through the door begins at the list.
+    if (adrift && door && !shown(document.activeElement.closest('.app-shell'))) focusAt(element('chats-heading'));
   } catch (error) {
     if (late && !error.offline) return location.reload();
     if (error.status === 401) {

@@ -4,10 +4,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { asksSomething, firstName, isAnswer, withNames } from '../public/chat-view.js';
+import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
+import { ASSIST_KINDS, DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -15,8 +15,6 @@ const HOUR = 60 * MINUTE;
 const TALK_POLICIES = ['now', '10m', 'ask'];
 // A talk is requested (pending) until two owners approve; it is live until it ends.
 export const LIVE = ['pending', 'open'];
-// A talk that somebody's setting is to bring about (takeUp) and nobody has begun.
-const waitsUnbegun = (n) => n.bySetting && !n.openedAt;
 // The line a call leaves is stored as the caller's message, but it is the chat's record of the call: nobody edits or deletes it,
 // the caller included.
 const CALL_RECORD = "A call's line is its record in the chat. It cannot be edited or deleted.";
@@ -499,7 +497,7 @@ export class Store {
       .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
-    return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map(waits), outcomes: results,
+    return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
       ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }), ...(demoGoal?.[uid] && { demoGoal: demoGoal[uid] }) };
   }
 
@@ -1218,8 +1216,12 @@ export class Store {
   // scripted ones have no lines for it: what theirs ask is a list, with a row in each person's own words.
   async takeUp(c, m) {
     const s = this.state, a = s.agents.find((v) => v.uid === m.senderId), asked = m.mentions.length || c.type !== 'direct' ? m.mentions : c.memberIds;
-    const theirs = asked.filter((uid) => uid !== a.ownerUid && c.memberIds.includes(uid) && (this.setting(uid, 'agentTalks') ?? 'ask') !== 'ask').map((uid) => this.talkAgentOf(uid, c)).filter((v) => v && !(v.demo && a.demo) && !keptAway(s, a.ownerUid, v.uid));
-    if (!theirs.length || !asksSomething(m.text) || !onOwnersWord(s, m, a) || this.talksAskedBy(c, a.uid) >= 3) return;
+    const theirs = asked.filter((uid) => uid !== a.ownerUid && c.memberIds.includes(uid) && !keptAway(s, uid, a.uid) && (this.setting(uid, 'agentTalks') ?? 'ask') !== 'ask').map((uid) => this.talkAgentOf(uid, c)).filter((v) => v && !(v.demo && a.demo) && !keptAway(s, a.ownerUid, v.uid));
+    // While the question was being saved the agent can have been taken out, or its goal stopped.
+    if (!accessible(c, a) || this.goalOf({ topicId: m.id }) === null) return;
+    // Three for each person, however many agents they have ask me.
+    const asking = s.agents.filter((v) => v.ownerUid === a.ownerUid).reduce((sum, v) => sum + this.talksAskedBy(c, v.uid), 0);
+    if (!theirs.length || !asksSomething(m.text) || !onOwnersWord(s, m, a) || asking >= 3) return;
     await this.requestTalk(c, { parties: [a.uid, ...theirs.map((v) => v.uid)], startedBy: a.ownerUid, askedBy: a.uid, topicId: m.id, approvedBy: [a.ownerUid], bySetting: true });
   }
 
@@ -1285,7 +1287,7 @@ export class Store {
   // The goal on which an agent asked what this talk is about, as it goes on: null once it is over, undefined where it asked on none.
   goalOf(n) {
     const s = this.state, of = (id) => id && s.messages.find((m) => m.id === id), first = of(of(n.topicId)?.goalId);
-    const goal = first?.assist.ended !== 'continued' ? first : s.messages.findLast((m) => m.assist?.kind === 'goal' && m.assist.agentUid === first.assist.agentUid && m.assist.targetId === first.assist.targetId && !m.deleted);
+    const goal = first?.assist.ended !== 'continued' ? first : s.messages.findLast((m) => m.assist?.kind === 'goal' && m.assist.agentUid === first.assist.agentUid && m.assist.targetId === first.assist.targetId && askedOf(m.assist) && !m.deleted); // what I ask it about that for me alone is another
     return goal?.assist.ended || goal?.deleted ? null : goal;
   }
   // Where the agents of all whom it asks are in the talk, that is the goal's matter until its time: one card, and nobody is asked beside it. A
@@ -2036,8 +2038,7 @@ export class Store {
           chat = { id: randomUUID(), type: 'direct', title: inviter.name, memberIds: [v.by, uid], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
           st.conversations.unshift(chat);
         } else {
-          // Nobody else has come yet, nor come and gone again: whoever did left a line of their own.
-          if (s.messages.every((m) => m.conversationId !== chat.id || ownerOf(s, m.senderId) === chat.memberIds[0]) && chat.memberIds.length === 1) chat.alone = chat.lastSeq || 0;
+          if (nobodyYet(chat, s.messages.filter((m) => m.conversationId === chat.id))) chat.alone = chat.lastSeq || 0;
           chat.memberIds.push(uid);
           (chat.since ||= {})[uid] = (chat.lastSeq || 0) + 1; // the line below
         }

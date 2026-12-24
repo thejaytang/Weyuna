@@ -184,7 +184,8 @@ test('an agent taken out of a chat leaves its talk there; one it has in another 
   (other.negotiations ||= []).push({ ...structuredClone(f.talk(n.id)), id: 'n-elsewhere', topicId: null });
   assert.equal((await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: [] })).status, 200);
   assert.deepEqual([f.talk(n.id).status, f.talk(n.id).stoppedBy, f.talk('n-elsewhere', other.id).status], ['stopped', 'sora', 'open']);
-  assert.equal(await turn(f, kit, n.id, 'Still here?'), 409);
+  // It is told that it is out, and reads nothing more of the talk either.
+  assert.equal(await turn(f, kit, n.id, 'Still here?'), 404);
 });
 
 test('revoking an agent ends a talk nobody else could carry on, and one its owner asked for; a talk that already ended is left as it is', async (t) => {
@@ -212,7 +213,7 @@ test('revoking an agent ends a talk nobody else could carry on, and one its owne
   const muse = await f.token('leo', 'leo/muse', 'writes');
   const asked = async (people, topic) => (await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people, topic })).result.structuredContent.negotiation;
   const alone = await asked(['sora'], 'Sledges'), three = await asked(['sora', 'mia'], 'Skis');
-  assert.deepEqual([alone.status, three.status, Object.keys(three.approveAt).sort()], ['pending', 'pending', ['leo', 'mia', 'sora']]);
+  assert.deepEqual([alone.status, three.status, Object.keys(f.talk(three.id).approveAt).sort()], ['pending', 'pending', ['leo', 'mia', 'sora']]);
   assert.equal((await revoke(f, 'sora', 'sora/fox')).status, 200);
   assert.deepEqual([f.talk(alone.id).status, f.talk(alone.id).declinedBy], ['declined', 'sora']);
   assert.deepEqual([f.talk(three.id).status, f.talk(three.id).parties, Object.keys(f.talk(three.id).approveAt).sort()], ['pending', ['leo/muse', 'mia/dots'], ['leo', 'mia']]);

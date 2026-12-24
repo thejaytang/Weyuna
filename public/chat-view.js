@@ -211,6 +211,8 @@ export function nowHeard({ from, at }, m) {
 }
 
 export const thereAt = (chat, m) => chat.memberIds.filter((uid) => m?.seq <= chat.alone || !(chat.since?.[uid] > m?.seq));
+// Whoever is alone in a group is the only one who ever was: anybody else left a line of their own, or the one that they were taken out.
+export const nobodyYet = (chat, said) => chat.memberIds.length === 1 && said.every((m) => personOf(m) === chat.memberIds[0] && m.system?.kind !== 'took');
 
 // My question within a sentence, and as it is sent in my name to those who have not answered it: these words and no others.
 const QUESTION_WORD = /^(?:who|whose|what|when|where|which|how|can|could|is|are|do|does|did|will|would|shall|should|any(?:one|body)?)\b(?!,)/i;
