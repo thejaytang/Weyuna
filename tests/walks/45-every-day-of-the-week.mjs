@@ -5,7 +5,7 @@ const DAYS = '日一二三四五六', HOUR = 36e5, hours = { 一: 1, 二: 2, 两
 function named(text, now) {
   const at = (days, h, m) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d.getTime(); }, out = [];
   for (const [all, month, date, word, day, part, h, m, half] of text.matchAll(/(?:(\d{1,2})月(\d{1,2})[日号]\s*(?:周.)?|(今天|明天|后天)|周([一二三四五六日]))\s*(早上|上午|中午|下午|晚上)?\s*(\d{1,2}|十[一二]?|[一二两三四五六七八九])(?::(\d{2})|点(半)?)/g)) {
-    let hour = hours[h] ?? Number(h); if (/下午|晚上/.test(part) && hour < 12) hour += 12; const minute = half ? 30 : Number(m ?? 0);
+    let hour = hours[h] ?? Number(h); if (hour < 12 && (/下午|晚上/.test(part) || (!part && hour && hour < 8 && !m))) hour += 12; /* 五点 alone is five in the afternoon */ const minute = half ? 30 : Number(m ?? 0);
     if (month) { const d = new Date(now); d.setMonth(month - 1, date); d.setHours(hour, minute, 0, 0); if (d.getTime() < now - 180 * 24 * HOUR) d.setFullYear(d.getFullYear() + 1); out.push([all, d.getTime()]); } else out.push([all, at(word ? ['今天', '明天', '后天'].indexOf(word) : (DAYS.indexOf(day) - new Date(now).getDay() + 7) % 7, hour, minute)]);
   }
   return out;
