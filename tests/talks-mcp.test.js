@@ -126,7 +126,7 @@ test('a talk\'s result reaches its agents, in the chat or not; whoever was only 
   const asked = (await muse('request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Who books the sauna?' })).negotiation;
   const talk = { chatId: 'chat-trip', negotiationId: asked.id };
   await dots('send_message', { ...talk, text: 'Mia books it for six.' });
-  const ended = (await dots('conclude_negotiation', { ...talk, summary: 'Mia books the sauna for six.', kind: 'decision' })).negotiation;
+  const ended = (await dots('conclude_negotiation', { ...talk, summary: 'Mia books the sauna for six.' })).negotiation;
   assert.deepEqual([ended.status, ended.you, ended.maySpeak, ended.parties.map((p) => p.uid)], ['concluded', 'joined', false, ['leo/muse', 'mia/dots']]);
   assert.match((await muse('send_message', { ...talk, text: 'One more thing.' })).refused, /^This talk has ended \(concluded\) and takes no more turns/);
   const concluded = await inbox(muse);
@@ -158,7 +158,7 @@ test('the results of talks an agent concluded do not use up its three waiting pr
     assert.equal((await muse('conclude_negotiation', { chatId: 'chat-trip', negotiationId: negotiation.id, summary: `${topic}: settled.` })).negotiation.status, 'concluded');
   }
   // Three results wait for Leo and Mia. muse still has three proposals of its own, and only the fourth of those is refused.
-  const propose = (sourceId) => muse('propose_outcome', { chatId: 'chat-trip', kind: 'plan', text: `About ${sourceId}`, sourceId, people: ['mia'] });
+  const propose = (sourceId) => muse('propose_outcome', { chatId: 'chat-trip', text: `About ${sourceId}`, sourceId, people: ['mia'] });
   for (const id of ['m-trip-1', 'm-trip-2', 'm-trip-ask']) assert.equal((await propose(id)).outcome?.status, 'proposed', id);
   assert.match((await propose('m-trip-pay')).refused, /^Three proposals from you still wait for answers/);
 });
@@ -201,7 +201,7 @@ test('the tools stand still, and whoever changes one does it on purpose', async 
   titled(chinese);
   assert.ok(chinese.every((v) => /\p{sc=Han}/u.test(v.title)));
   assert.deepEqual(chinese.map(({ description, inputSchema }) => [description, inputSchema]), tools.map(({ description, inputSchema }) => [description, inputSchema]));
-  assert.equal(createHash('sha256').update(JSON.stringify(tools)).digest('hex').slice(0, 16), 'c1e7073c401bf74d');
+  assert.equal(createHash('sha256').update(JSON.stringify(tools)).digest('hex').slice(0, 16), 'eb54e20b5a20afcc');
 });
 
 test('when a result happens is one moment for everyone: its time zone is asked for, kept and shown', async () => {
@@ -209,7 +209,7 @@ test('when a result happens is one moment for everyone: its time zone is asked f
   s.agents.find((v) => v.uid === 'mia/dots').tier = 'speak';
   const as = (uid) => s.agents.find((v) => v.uid === uid);
   const tool = async (uid, name, args = {}) => (await handleMcp(store, as(uid), { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, 'http://localhost')).result;
-  const studio = s.conversations.find((c) => c.id === 'chat-studio'), plan = { chatId: 'chat-studio', kind: 'plan', text: 'Keyboard test', sourceId: 'm-studio-nina', people: ['nina'] };
+  const studio = s.conversations.find((c) => c.id === 'chat-studio'), plan = { chatId: 'chat-studio', text: 'Keyboard test', sourceId: 'm-studio-nina', people: ['nina'] };
   for (const due of ['2099-01-09T19:00:00', '2027-01-08', 'Friday', 5, '2027-13-08T19:00:00Z']) {
     const refused = await tool('mia/dots', 'propose_outcome', { ...plan, due });
     assert.match(refused.content[0].text, /due must be a date and time with its time zone, such as/, String(due));

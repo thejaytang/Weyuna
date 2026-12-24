@@ -221,7 +221,7 @@ test('an agent I keep away reaches me in no chat until I undo it, and toward eve
     { text: 'Noted.', replyToId: fromPip.id }, { text: 'pip, at three.', mentions: ['ava/pip'] }]) {
     assert.match(await text(await post(dots, 'chat-studio', body), 403), WANTS_OWNER);
   }
-  assert.match(await text(await dots('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Meet at three', sourceId: 'm-studio-3' }), 403), WANTS_OWNER);
+  assert.match(await text(await dots('/conversations/chat-studio/outcomes', 'POST', { text: 'Meet at three', sourceId: 'm-studio-3' }), 403), WANTS_OWNER);
   // A message dots cannot read is refused exactly as before, so the refusal never tells it who wrote one.
   assert.equal(await text(await post(dots, 'chat-studio', { text: 'About that.', replyToId: secret.id }), 400), hidden);
   // In the chat of two, where she is the only one to hear it, it says nothing at all; what Mia writes there herself changes nothing of it.
@@ -234,7 +234,7 @@ test('an agent I keep away reaches me in no chat until I undo it, and toward eve
     { text: 'Ava asked when you are free.', replyToId: mention.id, private: true }]) {
     assert.equal((await post(dots, 'chat-studio', body)).status, 201, JSON.stringify(body));
   }
-  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Ship on Friday', sourceId: 'm-studio-4' })).status, 202);
+  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', { text: 'Ship on Friday', sourceId: 'm-studio-4' })).status, 202);
   assert.equal((await post(duvet, 'chat-studio', { text: 'Ava, the room is free.', mentions: ['ava'] })).status, 201);
 
   // Nobody undoes it for her; once she does, it reaches her again.
@@ -258,7 +258,7 @@ test('keeping an agent away reaches nobody else\'s page, not its owner\'s either
 
 test('only where its agent has something for me does its owner read, alone, that I would rather hear it from them; the agent is told that and no more', async (t) => {
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'speak'));
-  const propose = async (body) => (await (await dots('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Meet at three', ...body })).json()).outcome.id;
+  const propose = async (body) => (await (await dots('/conversations/chat-studio/outcomes', 'POST', { text: 'Meet at three', ...body })).json()).outcome.id;
   const write = async (body) => (await (await post(dots, 'chat-studio', body)).json()).message.id;
   // Mia has yet to send each of these: two for Ava, one of them with a number in it, and the same for Leo.
   const forAva = [await propose({ sourceId: 'm-studio-3', people: ['ava'] }), await write({ text: 'Ava, call Mia on 555 123 4567.', mentions: ['ava'] })];

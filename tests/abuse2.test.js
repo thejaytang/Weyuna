@@ -111,7 +111,7 @@ test('what is held goes out once, however often its owner clicks and on however 
   const message = (await f.post(dots, 'chat-studio', { text: 'Leo, call Mia on 555 123 4567.', mentions: ['leo'] })).body.message;
   assert.deepEqual((await answer(message.id, 'send', 'send', 'send')).sort(), [200, 404, 404]);
   assert.deepEqual([f.posted('mia/dots', 'chat-studio').length, f.unread('leo', 'chat-studio').unread - unread], [1, 1]);
-  const path = '/conversations/chat-studio/outcomes', { outcome } = (await f.agent(dots)(path, 'POST', { kind: 'plan', text: 'Call 555 123 4567 at nine', sourceId: 'm-studio-4' })).body;
+  const path = '/conversations/chat-studio/outcomes', { outcome } = (await f.agent(dots)(path, 'POST', { text: 'Call 555 123 4567 at nine', sourceId: 'm-studio-4' })).body;
   assert.deepEqual((await Promise.all([f.mia, other].map((as) => as(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' }).then((r) => r.status)))).sort(), [200, 409]);
   assert.deepEqual([f.chat('chat-studio').outcomes.map((o) => o.confirmedBy), f.unread('leo', 'chat-studio').unread - unread], [[['mia']], 2]);
   // Discarded on one device as the other sends: one of them is the answer, and what the agent is told is what happened.
@@ -269,16 +269,16 @@ test('a word every object knows is no action, and a value that is no text is ref
   const f = await fixture(t), dots = await f.token('mia', 'dots', 'speak'), logged = [], error = console.error;
   console.error = (...v) => logged.push(v);
   t.after(() => { console.error = error; });
-  const plan = (await f.mia('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'We leave at nine', sourceId: 'm-trip-1', people: ['leo'] })).body.outcome;
+  const plan = (await f.mia('/conversations/chat-trip/outcomes', 'POST', { text: 'We leave at nine', sourceId: 'm-trip-1', people: ['leo'] })).body.outcome;
   const nothing = { toString: 1, valueOf: 1 }, events = [], stop = f.store.subscribe((e) => events.push(e.type));
   // Sora reads the plan but is asked nothing; Leo is.
   for (const who of ['sora', 'leo']) for (const action of ['constructor', 'toString', '__proto__', nothing, ['confirm']]) {
     assert.equal((await f[who](`/conversations/chat-trip/outcomes/${plan.id}`, 'PATCH', { action })).status, 400, `${who} ${JSON.stringify(action)}`);
   }
   for (const due of [nothing, 2027, ['2027-01-01T10:00:00Z']]) {
-    assert.equal((await f.mia('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'x', sourceId: 'm-trip-1', people: ['leo'], due })).status, 400);
+    assert.equal((await f.mia('/conversations/chat-trip/outcomes', 'POST', { text: 'x', sourceId: 'm-trip-1', people: ['leo'], due })).status, 400);
   }
-  for (const [name, args] of [['read_messages', { before: nothing }], ['read_messages', { limit: nothing }], ['propose_outcome', { kind: 'plan', text: 'x', sourceId: 'm-studio-4', due: nothing }]]) {
+  for (const [name, args] of [['read_messages', { before: nothing }], ['read_messages', { limit: nothing }], ['propose_outcome', { text: 'x', sourceId: 'm-studio-4', due: nothing }]]) {
     assert.equal((await f.tool(dots, name, { chatId: 'chat-studio', ...args })).isError, true, name);
   }
   assert.equal((await f.tool(dots, 'list_participants', { chatId: 'chat-studio', query: nothing })).structuredContent.participants.length, 0);

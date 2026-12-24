@@ -25,7 +25,7 @@ async function world() {
 
 test('what was written, sent, agreed and called before is in nothing that reaches them', async () => {
   const { store, s, c, as, join } = await world(), before = await as('leo', () => store.sendMessage(CHAT, { text: 'EARLIER words', attachments: [{ name: 'EARLIER.png', type: 'image/png', url: 'data:image/png;base64,iVBORw0KGgo=' }] }));
-  const plan = await as('leo', () => store.proposeOutcome(CHAT, { kind: 'plan', text: 'EARLIER plan', sourceId: before.id, people: ['mia'] }));
+  const plan = await as('leo', () => store.proposeOutcome(CHAT, { text: 'EARLIER plan', sourceId: before.id, people: ['mia'] }));
   await as('mia', () => store.respondOutcome(CHAT, plan.id, { action: 'confirm' }));
   const call = await as('leo', () => store.startCall(CHAT, 'voice'));
   await as('leo', () => store.endCall(call.id));
@@ -44,7 +44,7 @@ test('what was written, sent, agreed and called before is in nothing that reache
   await fails(() => kim(() => store.toggleReaction(before.id, '🎉')), 404);
   await fails(() => kim(() => store.forwardMessage(before.id, CHAT)), 404);
   await fails(() => kim(() => store.sendMessage(CHAT, { text: 'What was it?', replyToId: before.id })), 404);
-  await fails(() => kim(() => store.proposeOutcome(CHAT, { kind: 'plan', text: 'That', sourceId: before.id, people: ['leo'] })), 400);
+  await fails(() => kim(() => store.proposeOutcome(CHAT, { text: 'That', sourceId: before.id, people: ['leo'] })), 400);
   await fails(() => kim(() => store.respondOutcome(CHAT, plan.id, { action: 'decline' })), 404);
   assert.ok(['EARLIER words', 'EARLIER plan'].every((words) => JSON.stringify(as('sora', () => store.snapshot())).includes(words)));
   // Nor are they told that something of before changed, while the others are.
@@ -55,7 +55,7 @@ test('what was written, sent, agreed and called before is in nothing that reache
   await as('mia', () => store.respondOutcome(CHAT, plan.id, { action: 'decline' }));
   assert.deepEqual(told, [['message.updated', false, true], ['reaction.updated', false, true], ['outcome.changed', false, true]]);
   // From then on it is all theirs, a result about something of before too, and the others lose nothing.
-  const later = await as('leo', () => store.proposeOutcome(CHAT, { kind: 'plan', text: 'We go at nine', sourceId: before.id, people: ['mia', uid] }));
+  const later = await as('leo', () => store.proposeOutcome(CHAT, { text: 'We go at nine', sourceId: before.id, people: ['mia', uid] }));
   assert.deepEqual([mine().conversations[0].outcomes.map((o) => o.id), here().map((m) => m.id).includes(answer.id)], [[later.id], true]);
   // Whoever was there keeps it all; so does whoever had come before there was this rule.
   assert.deepEqual(Object.keys(c.since), [uid]);
@@ -64,7 +64,7 @@ test('what was written, sent, agreed and called before is in nothing that reache
 
 test('nor does an agent that comes with them, by any of its ways, and one it talks with hears of it only what it is asked about', async () => {
   const { store, s, c, as, agent, join, letIn } = await world(), [before, other] = await as('leo', async () => [await store.sendMessage(CHAT, { text: 'EARLIER words' }), await store.sendMessage(CHAT, { text: 'EARLIER, too' })]);
-  const old = await as('leo', () => store.proposeOutcome(CHAT, { kind: 'plan', text: 'EARLIER plan', sourceId: other.id, people: ['mia'] }));
+  const old = await as('leo', () => store.proposeOutcome(CHAT, { text: 'EARLIER plan', sourceId: other.id, people: ['mia'] }));
   const { uid } = await join(), kit = await letIn(uid, 'kit'), read = () => JSON.stringify([history(store, kit, c, new URLSearchParams()), delta(store, kit, 0), forOwner(s, kit, 'https://weyuna.example')]);
   assert.deepEqual(history(store, kit, c, new URLSearchParams()).messages.map((m) => [m.seq, m.system]), [[c.agentSince[kit.uid], { kind: 'reads', uid: kit.uid }]]);
   await as('leo', () => store.editMessage(before.id, 'EARLIER, and changed'));
@@ -74,7 +74,7 @@ test('nor does an agent that comes with them, by any of its ways, and one it tal
   kit.tier = 'speak';
   await fails(() => agentSend(store, kit, c, { text: 'About that', replyToId: before.id, clientMessageId: 'k1' }), 400);
   await fails(() => agentSend(store, kit, c, { text: 'As it said', cites: [before.id], clientMessageId: 'k2' }), 400);
-  await fails(() => store.proposeOutcome(CHAT, { kind: 'plan', text: 'That', sourceId: before.id, people: ['leo'] }, kit), 400);
+  await fails(() => store.proposeOutcome(CHAT, { text: 'That', sourceId: before.id, people: ['leo'] }, kit), 400);
   await fails(() => store.agentRequestTalk(kit, c, { people: ['leo'], messageId: before.id }), 400);
   await fails(() => store.agentRequestTalk(agent('leo/muse'), c, { people: [uid], messageId: before.id }), 400); // which would give it to theirs
   // The agents of the others go on reading everything.
@@ -101,7 +101,7 @@ test('an agent reads from when it was let in: of twenty messages before it has t
   const { store, s, c, as, agent, letIn } = await world(), old = [];
   // The seventh, Leo's, quotes the third. A plan that waits for Mia and a talk her other agent is in are about two others.
   for (let i = 1; i <= 20; i++) old.push(await as(['mia', 'sora', 'ava', 'leo'][i % 4], () => store.sendMessage(CHAT, { text: `OLD ${i}.`, ...(i === 7 && { replyToId: old[2].id }) })));
-  await as('sora', () => store.proposeOutcome(CHAT, { kind: 'plan', text: 'OLD plan', sourceId: old[4].id, people: ['mia'] }));
+  await as('sora', () => store.proposeOutcome(CHAT, { text: 'OLD plan', sourceId: old[4].id, people: ['mia'] }));
   await store.agentRequestTalk(agent('leo/muse'), c, { people: ['mia'], messageId: old[5].id });
   const pal = await letIn('mia', 'pal'), texts = (v) => [...new Set(JSON.stringify(v).match(/OLD[^"\\]*/g))];
   pal.tier = 'speak';
@@ -125,13 +125,13 @@ test('an agent reads from when it was let in: of twenty messages before it has t
   assert.deepEqual(texts(await readsAll()), ['OLD 7.']);
   assert.deepEqual(c.agentReads['mia/pal'], [[old[6].seq, old[6].seq], [c.agentSince['mia/pal'], c.lastSeq]]);
   // Nor by naming another; the one it was given it answers, and settles.
-  const names = (id) => [['send_message', { text: 'About that', replyToId: id }], ['send_message', { text: 'As it said', cites: [id] }], ['request_talk', { people: ['leo'], messageId: id }], ['propose_outcome', { kind: 'plan', text: 'That', sourceId: id, people: ['leo'] }]];
+  const names = (id) => [['send_message', { text: 'About that', replyToId: id }], ['send_message', { text: 'As it said', cites: [id] }], ['request_talk', { people: ['leo'], messageId: id }], ['propose_outcome', { text: 'That', sourceId: id, people: ['leo'] }]];
   for (const m of old) if (m !== old[6]) for (const [name, args] of names(m.id)) {
     const r = await tool(name, { chatId: CHAT, ...args });
     assert.deepEqual([r.isError, texts(r)], [true, []], `${name} on ${m.text}`);
   }
   assert.equal((await tool('send_message', { chatId: CHAT, text: 'When?', replyToId: old[6].id, mentions: ['leo'] })).isError, false);
-  assert.equal((await tool('propose_outcome', { chatId: CHAT, kind: 'plan', text: 'On Friday', sourceId: old[6].id })).isError, false);
+  assert.equal((await tool('propose_outcome', { chatId: CHAT, text: 'On Friday', sourceId: old[6].id })).isError, false);
   assert.deepEqual(texts(await readsAll()), ['OLD 7.']);
 });
 
@@ -172,7 +172,7 @@ test('let in again an agent begins anew, but for the talks it was in; one that w
   // What lies between the two, and what it put up, stays with it.
   await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/pal', text: 'Whatever comes, tell me' }));
   pal.tier = 'speak';
-  const { outcome } = await store.proposeOutcome(CHAT, { kind: 'plan', text: 'At nine', sourceId: one.id, people: ['leo'] }, pal);
+  const { outcome } = await store.proposeOutcome(CHAT, { text: 'At nine', sourceId: one.id, people: ['leo'] }, pal);
   await as('mia', () => store.respondOutcome(CHAT, outcome.id, { action: 'confirm' }));
   await open([]);
   await say('leo', 'TWO');

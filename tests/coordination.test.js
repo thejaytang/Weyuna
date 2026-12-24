@@ -97,7 +97,7 @@ test('demo: two scripted agents settle a hand-off and the made-up person confirm
   const c = await settled(), deal = c.negotiations.find((v) => v.id === n.id), outcome = c.outcomes.find((o) => o.id === deal.outcomeId);
   assert.equal(deal.status, 'concluded');
   assert.deepEqual((await state(mia)).messages.filter((m) => m.negotiationId === n.id).map((m) => m.text), ['That works for Mia. Does it for Leo?', 'It works for Leo too.']);
-  assert.deepEqual([outcome.kind, outcome.text, outcome.status, outcome.confirmedBy], ['plan', deal.summary, 'proposed', ['leo']]);
+  assert.deepEqual([outcome.text, outcome.status, outcome.confirmedBy], [deal.summary, 'proposed', ['leo']]);
   assert.match(outcome.text, /^As suggested: "Leo asked me to settle the cabin split/);
   const leoUnread = () => store.chatPrefs(store.state.conversations.find((v) => v.id === 'chat-trip'), 'leo').unread;
   const before = [leoUnread(), c.unread];
@@ -164,7 +164,7 @@ test('demo: a scripted agent answers a real one in a talk, from either side, and
   await until('muse answers', async () => (await talkIn(mia, 'chat-trip', handed.id)).turns === 2);
   await wait(40);
   assert.equal((await talkIn(mia, 'chat-trip', handed.id)).turns, 2); // one answer to one turn
-  assert.equal((await dots(`/conversations/chat-trip/negotiations/${handed.id}/conclude`, 'POST', { kind: 'plan', summary: 'Split it evenly' })).status, 200);
+  assert.equal((await dots(`/conversations/chat-trip/negotiations/${handed.id}/conclude`, 'POST', { summary: 'Split it evenly' })).status, 200);
 
   // The other way round: the scripted agent's owner handed the request over, so it speaks first and ends the talk.
   const { token } = await (await ava('/agents', 'POST', { action: 'create', name: 'scout' })).json();

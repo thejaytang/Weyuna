@@ -76,7 +76,7 @@ export function seed() {
       ...(c.id === 'chat-trip' && {
         negotiations: [{ id: 'n-trip', topicId: 'm-trip-ask', parties: ['leo/muse', 'mia/dots'], startedBy: 'mia', status: 'concluded', turns: 3,
           summary: SETTLED, confirmedBy: ['leo'], at: ago(93), concludedBy: 'mia/dots', endedAt: ago(88), outcomeId: 'o-trip' }],
-        outcomes: [{ id: 'o-trip', kind: 'plan', text: SETTLED, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
+        outcomes: [{ id: 'o-trip', text: SETTLED, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
           required: ['leo', 'mia'], confirmedBy: ['leo'], confirmedAt: { leo: ago(86) }, status: 'proposed', at: ago(88) }] }) })),
     messages: MESSAGES.map(([conversationId, id, senderId, minutes, text, more]) => ({ id, conversationId, senderId, text, createdAt: ago(minutes), ...structuredClone(more) })),
     // Everyone here has chosen the ten minutes, so that a test sees what the timer does.

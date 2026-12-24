@@ -478,7 +478,7 @@ test('an agent has at most three results waiting in a chat, with its owner or wi
   const { store, mia, leo, token, agent } = await fixture(t);
   await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
   const muse = agent(await token(leo, 'leo/muse'));
-  const body = (text, sourceId = 'm-trip-pay') => ({ kind: 'plan', text, sourceId, people: ['mia'] });
+  const body = (text, sourceId = 'm-trip-pay') => ({ text, sourceId, people: ['mia'] });
   const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = (uid) => store.chatPrefs(c, uid).unread, before = [unread('leo'), unread('mia')];
   const propose = async (text, sourceId) => (await muse('/conversations/chat-trip/outcomes', 'POST', body(text, sourceId))).status;
   for (const id of ['m-trip-1', 'm-trip-2', 'm-trip-ask']) assert.equal(await propose(`About ${id}`, id), 202);

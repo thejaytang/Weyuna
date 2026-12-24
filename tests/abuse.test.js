@@ -95,7 +95,7 @@ async function personAttempts(f, client, ownAgent, { talks, turns, outcomes, wor
     for (const kind of ['explain', 'translate', 'draft']) {
       await tryIt(`${kind} ${m}`, '/conversations/chat-trip/assist', 'POST', { agentUid: ownAgent, kind, targetId: m });
     }
-    await tryIt(`outcome on ${m}`, '/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'We agreed', sourceId: m, people: ['leo'] });
+    await tryIt(`outcome on ${m}`, '/conversations/chat-trip/outcomes', 'POST', { text: 'We agreed', sourceId: m, people: ['leo'] });
     await tryIt(`hand off ${m}`, '/conversations/chat-trip/negotiations', 'POST', { messageId: m, agentUid: ownAgent });
     await tryIt(`file of ${m}`, `/messages/${m}/files/${fileOf(f, m)}`, 'GET');
   }
@@ -135,10 +135,10 @@ async function agentAttempts(f, secret, { talks, turns, outcomes, words }) {
   for (const m of turns) {
     await http(`reply to ${m}`, '/conversations/chat-trip/messages', 'POST', { text: 'As you said', clientMessageId: `re-${m}`, replyToId: m });
     await http(`cite ${m}`, '/conversations/chat-trip/messages', 'POST', { text: 'See this', clientMessageId: `cite-${m}`, cites: [m] });
-    await http(`outcome on ${m}`, '/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'We agreed', sourceId: m, people: ['leo'] });
+    await http(`outcome on ${m}`, '/conversations/chat-trip/outcomes', 'POST', { text: 'We agreed', sourceId: m, people: ['leo'] });
     await tool(`send_message reply ${m}`, 'send_message', { text: 'As you said', replyToId: m });
     await tool(`request_talk on ${m}`, 'request_talk', { people: ['leo'], messageId: m });
-    await tool(`propose_outcome on ${m}`, 'propose_outcome', { kind: 'plan', text: 'We agreed', sourceId: m, people: ['leo'] });
+    await tool(`propose_outcome on ${m}`, 'propose_outcome', { text: 'We agreed', sourceId: m, people: ['leo'] });
     // Agents read no file bytes in this version: no agent route serves them, and a token never opens a person's route.
     await http(`file of ${m}`, `/conversations/chat-trip/messages/${m}/files/${fileOf(f, m)}`, 'GET');
     const r = await f.send(`/api/messages/${m}/files/${fileOf(f, m)}`, 'GET', undefined, { authorization: `Bearer ${secret}` });
@@ -263,7 +263,7 @@ test('consent is each owner\'s own: nobody approves for another, rejoins after l
   assert.equal((await f.mia(`/conversations/chat-trip/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' })).status, 404);
   assert.equal((await f.ava(`/conversations/chat-trip/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' })).status, 404);
   // A plan the chat can see still needs the people it names: Sora was not asked.
-  const shared = (await (await f.leo('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'Leo books the sledges.', sourceId: 'm-trip-ask', people: ['mia'] })).json()).outcome;
+  const shared = (await (await f.leo('/conversations/chat-trip/outcomes', 'POST', { text: 'Leo books the sledges.', sourceId: 'm-trip-ask', people: ['mia'] })).json()).outcome;
   assert.equal((await f.sora(`/conversations/chat-trip/outcomes/${shared.id}`, 'PATCH', { action: 'confirm' })).status, 403);
 });
 
@@ -287,9 +287,9 @@ test('an agent cannot consent for its owner: no approval, setting or hand-off th
   assert.equal(f.chat().negotiations.find((n) => n.id === asked.id).status, 'pending');
   // Tiers: a reply-tier agent has no tool to start a talk or propose a plan; a speak-tier agent cannot open a direct chat.
   assert.ok(refusedTool(await f.mcp(a.pip, 'request_talk', { chatId: 'chat-trip', people: ['leo'], topic: 'Hi' })));
-  assert.ok(refusedTool(await f.mcp(a.pip, 'propose_outcome', { chatId: 'chat-trip', kind: 'plan', text: 'x', sourceId: 'm-trip-ask' })));
+  assert.ok(refusedTool(await f.mcp(a.pip, 'propose_outcome', { chatId: 'chat-trip', text: 'x', sourceId: 'm-trip-ask' })));
   const said = await (await f.leo('/conversations/chat-trip/messages', 'POST', { text: 'Who drives?' })).json();
-  assert.equal((await f.agent(a.pip)('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'x', sourceId: said.message.id })).status, 403);
+  assert.equal((await f.agent(a.pip)('/conversations/chat-trip/outcomes', 'POST', { text: 'x', sourceId: said.message.id })).status, 403);
   assert.ok(refusedTool(await f.mcp(a.muse, 'request_direct_chat', { peerUid: 'noah' })));
 });
 
@@ -563,7 +563,7 @@ test("handing off a person's request shows their agent the request and the talk,
   // The chat itself stays closed to it.
   for (const [route, method, body] of [['/conversations/chat-studio/messages?limit=100'], ['/conversations/chat-studio/participants'], ['/conversations/chat-studio/outcomes'],
     ['/conversations/chat-studio/messages', 'POST', { text: 'Hello all', clientMessageId: 's2' }],
-    ['/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Mia writes them', sourceId: ask.id, people: ['mia'] }]]) {
+    ['/conversations/chat-studio/outcomes', 'POST', { text: 'Mia writes them', sourceId: ask.id, people: ['mia'] }]]) {
     assert.equal((await muse(route, method, body)).status, 404, route);
   }
   const all = JSON.stringify([read, await synced(f, a.muse), await f.mcp(a.muse, 'check_inbox'), await f.mcp(a.muse, 'read_messages', { chatId: 'chat-studio' })]);

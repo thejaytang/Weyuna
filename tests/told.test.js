@@ -17,7 +17,7 @@ const since = (before, after) => after.map((n, i) => n - before[i]);
 
 test('a decline or a withdrawal turns the chat unread for whoever had confirmed, and for nobody else', async () => {
   const { store, as, unread } = setup(), all = () => unread('chat-trip', 'ava', 'leo', 'sora', 'mia');
-  const propose = () => as('ava', () => store.proposeOutcome('chat-trip', { kind: 'plan', text: 'Dinner at eight', sourceId: 'm-trip-pay', people: ['leo', 'sora', 'mia'] }));
+  const propose = () => as('ava', () => store.proposeOutcome('chat-trip', { text: 'Dinner at eight', sourceId: 'm-trip-pay', people: ['leo', 'sora', 'mia'] }));
   const answer = (uid, id, action) => as(uid, () => store.respondOutcome('chat-trip', id, { action }));
   const first = await propose();
   await answer('leo', first.id, 'confirm');
@@ -125,7 +125,7 @@ test('a pasted token not used for 30 days ends, one in use never does, and one f
 
 test('a message people are asked to confirm something about keeps its words until they have answered; nobody else is told why', async () => {
   const { store, as } = setup(), say = await as('ava', () => store.sendMessage('chat-trip', { text: 'The taxi is 12 euros each.', mentions: [] }));
-  const plan = await as('leo', () => store.proposeOutcome('chat-trip', { kind: 'decision', text: 'We share the taxi', sourceId: say.id, people: ['ava'] }));
+  const plan = await as('leo', () => store.proposeOutcome('chat-trip', { text: 'We share the taxi', sourceId: say.id, people: ['ava'] }));
   const edit = () => as('ava', () => store.editMessage(say.id, 'The taxi is 1200 euros each.'));
   await assert.rejects(edit, { status: 409, message: /^People are asked to confirm something about this message/ });
   await as('ava', () => store.respondOutcome('chat-trip', plan.id, { action: 'confirm' }));

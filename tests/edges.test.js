@@ -94,7 +94,7 @@ test('an agent answers a message once: an edit, or one its owner was back for, a
 test('an agent that can read a chat no more gets nothing said there before, and nothing of a deleted message is kept for any', async () => {
   const { store, s, as, reader } = await world(), dots = await reader('mia/dots'), duvet = await reader('mia/duvet');
   const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'The door code is on the fridge' }));
-  await as('ava', () => store.proposeOutcome('chat-mia', { kind: 'plan', text: 'Meet at the cabin', sourceId: id }));
+  await as('ava', () => store.proposeOutcome('chat-mia', { text: 'Meet at the cabin', sourceId: id }));
   await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/duvet'] }));
   const { events, conversations } = await dots.next();
   assert.deepEqual([[...new Set(events.map((e) => e.type))], events.at(-1).accessible, conversations], [['access.changed'], false, []]);
@@ -161,7 +161,7 @@ test('a turn asks an answer of the other agent only, a note to an owner is no tu
   assert.equal(n.status, 'open');
 });
 
-test('what an agent writes has a length, a chat it reads, and a result of a kind there is', async () => {
+test('what an agent writes has a length and a chat it reads, and a result is no task', async () => {
   const w = await world(), { c, n, send, turn, conclude } = await talk(w);
   for (const text of ['', '  ', 'x'.repeat(4001), 7, undefined]) await assert.rejects(turn('leo/muse', text), refused(400), String(text).slice(0, 9));
   // dots takes part in this talk and is not in its chat.
@@ -169,10 +169,10 @@ test('what an agent writes has a length, a chat it reads, and a result of a kind
   await assert.rejects(send('mia/dots', { text: 'Hello all' }), refused(404));
   await turn('leo/muse', 'x'.repeat(4000));
   for (const summary of ['', ' ', 'x'.repeat(501), null]) await assert.rejects(conclude('mia/dots', { summary }), refused(400), String(summary).slice(0, 9));
-  for (const kind of ['task', 'party', 1]) await assert.rejects(conclude('mia/dots', { summary: 'Mia pays on Friday', kind }), refused(400), String(kind));
+  for (const task of [{ kind: 'task' }, { assignee: 'mia' }]) await assert.rejects(conclude('mia/dots', { summary: 'Mia pays on Friday', ...task }), refused(400), JSON.stringify(task));
   assert.equal(n.status, 'open');
-  await conclude('mia/dots', { summary: 'x'.repeat(500), kind: 'decision' });
-  assert.deepEqual([n.status, c.outcomes.at(-1).kind], ['concluded', 'decision']);
+  await conclude('mia/dots', { summary: 'x'.repeat(500) });
+  assert.deepEqual([n.status, c.outcomes.at(-1).text.length], ['concluded', 500]);
   // A note stands on the card for as long as its reader has not answered it: another result still open does not count.
   const note = (uid, text) => send(uid, { text, negotiationId: n.id, private: true }), o = c.outcomes.at(-1);
   await note('mia/dots', 'It is what you asked for.');

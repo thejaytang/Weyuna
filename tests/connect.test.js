@@ -301,14 +301,14 @@ test('with an address for agents alone the three come in there, and what they sh
     if (name !== 'dots') continue;
     // What waits for Mia's yes: she opens it in her Weyuna, not where agents come in.
     const { message } = await (await f.ava('/api/conversations/chat-mia/messages', 'POST', { text: 'Lunch?', clientMessageId: 'lunch' })).json();
-    assert.equal((await f.ava('/api/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Lunch', sourceId: message.id })).status, 201);
+    assert.equal((await f.ava('/api/conversations/chat-mia/outcomes', 'POST', { text: 'Lunch', sourceId: message.id })).status, 201);
     const [waits] = (await (await f.post(address, renewed.access_token, 'tools/call', { name: 'check_inbox', arguments: {} })).json()).result.structuredContent.forOwner;
     assert.equal(waits.link, `${HOME}/?open=chat-mia`);
   }
   // Without a public address of its own Weyuna is on this computer.
   const g = await fixture(t, { publicUrl: undefined, agentUrl: DOOR }), app = await g.app(await g.tap('mia', 'dots'), COMPANIES.dots), { access_token: token } = await app.exchange((await app.open()).code);
   const { message } = await (await g.ava('/api/conversations/chat-mia/messages', 'POST', { text: 'Lunch?', clientMessageId: 'lunch' })).json();
-  await g.ava('/api/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Lunch', sourceId: message.id });
+  await g.ava('/api/conversations/chat-mia/outcomes', 'POST', { text: 'Lunch', sourceId: message.id });
   assert.equal((await (await g.post(`${DOOR}/mcp`, token, 'tools/call', { name: 'check_inbox', arguments: {} })).json()).result.structuredContent.forOwner[0].link, `http://127.0.0.1:${g.ports.people}/?open=chat-mia`);
 });
 

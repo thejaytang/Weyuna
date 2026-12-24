@@ -5012,7 +5012,7 @@ function bindStaticEvents() {
     event.preventDefault();
     if (event.target.id === 'outcome-form') {
       const form = new FormData(event.target), c = activeConversation();
-      const body = { kind: 'plan', text: form.get('text'), sourceId: event.target.dataset.messageId, ...(form.get('due') ? { due: new Date(form.get('due')).toISOString() } : {}),
+      const body = { text: form.get('text'), sourceId: event.target.dataset.messageId, ...(form.get('due') ? { due: new Date(form.get('due')).toISOString() } : {}),
         ...(c.type === 'group' ? { people: form.getAll('people') } : {}) };
       const at = whereIAm();
       return void safely(async () => {

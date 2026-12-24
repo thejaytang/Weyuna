@@ -290,7 +290,7 @@ test('refusals tell an agent client what to do: what is left to it, and which cu
   const dots = agent(await credential('mia/dots'));
   const error = async (response, status) => { assert.equal(response.status, status); return (await response.json()).error; };
   assert.match(await error(await dots('/conversations/chat-mia/messages', 'POST', { text: 'Hi', clientMessageId: 'x' }), 403), /Anything else goes to your owner, as a note/);
-  assert.match(await error(await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'x', sourceId: 'm-mia-1' }), 403), /only the result of a request your owner handed to you/);
+  assert.match(await error(await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'x', sourceId: 'm-mia-1' }), 403), /only the result of a request your owner handed to you/);
   assert.match(await error(await dots('/direct', 'POST', { peerUid: 'noah' }), 403), /You may not start conversations/);
   for (const cursor of ['nope', 'u99999']) assert.match(await error(await dots(`/sync?cursor=${cursor}`), 400), /pass the nextCursor of your last sync, or sync without a cursor/);
   assert.equal(await error(await dots('/sync?wait=99'), 400), 'Invalid wait: a whole number from 0 to 30');
@@ -414,7 +414,7 @@ test('a person delegates a negotiation to their agent; it stays scoped, capped, 
   const done = (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === id).negotiations[0];
   assert.deepEqual([done.status, done.summary, done.confirmedBy], ['concluded', 'Thursday 16:30, video call.', ['noah', 'mia']]);
   const agreed = (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === id).outcomes[0];
-  assert.deepEqual([agreed.kind, agreed.status, agreed.negotiationId, agreed.required], ['plan', 'agreed', nid, ['mia', 'noah']]);
+  assert.deepEqual([agreed.status, agreed.negotiationId, agreed.required], ['agreed', nid, ['mia', 'noah']]);
 
   // Either owner can stop an open negotiation; then nobody can add to it.
   const again = await (await dots(`/conversations/${id}/messages`, 'POST', { text: 'Also lunch?', clientMessageId: 'lunch' })).json();
@@ -647,9 +647,9 @@ test('asked in the owner\'s own words, a scripted agent says what is new and wha
 test('asked what is open, a scripted agent lists what waits and what is agreed, not what is over, and cites the messages', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-mia');
   const source = s.messages.findLast((m) => m.conversationId === c.id && !m.privateTo && m.senderId === 'ava');
-  c.outcomes = [{ id: 'o1', kind: 'decision', text: 'Book the venue', sourceId: source.id, required: ['ava', 'mia'], status: 'agreed' },
-    { id: 'o2', kind: 'plan', text: 'Dinner at eight', sourceId: source.id, required: ['ava', 'mia'], status: 'proposed' },
-    { id: 'o3', kind: 'decision', text: 'Old idea', sourceId: source.id, required: ['ava', 'mia'], status: 'declined' }];
+  c.outcomes = [{ id: 'o1', text: 'Book the venue', sourceId: source.id, required: ['ava', 'mia'], status: 'agreed' },
+    { id: 'o2', text: 'Dinner at eight', sourceId: source.id, required: ['ava', 'mia'], status: 'proposed' },
+    { id: 'o3', text: 'Old idea', sourceId: source.id, required: ['ava', 'mia'], status: 'declined' }];
   const ask = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'ask' } });
   assert.deepEqual(ask('What is still open?'), { text: 'Still waiting for a yes: Dinner at eight.\nAgreed: Book the venue.', cites: [source.id] });
   assert.equal(ask('还有什么待确认的').text, '还等点头：Dinner at eight。\n说好了：Book the venue。');
@@ -663,20 +663,19 @@ test('outcomes are agreed only when every required person confirms, and there ar
   const path = '/conversations/chat-studio/outcomes';
   const propose = async (client, body) => client(path, 'POST', { sourceId: 'm-studio-1', ...body });
   const respond = (client, oid, action) => client(`${path}/${oid}`, 'PATCH', { action });
-  for (const body of [{ kind: 'vote', text: 'x' }, 
-    { kind: 'decision', text: 'x', sourceId: 'missing' }, { kind: 'decision', text: '' }, { kind: 'decision', text: 'x', people: ['ava'] },
-    { kind: 'plan', text: 'x', due: 'soon' }, { kind: 'plan', text: 'x', due: new Date(Date.now() - 365 * 864e5).toISOString() }]) {
+  for (const body of [{ text: 'x', sourceId: 'missing' }, { text: '' }, { text: 'x', people: ['ava'] },
+    { text: 'x', due: 'soon' }, { text: 'x', due: new Date(Date.now() - 365 * 864e5).toISOString() }]) {
     assert.equal((await propose(ava, body)).status, 400, JSON.stringify(body));
   }
 
-  const decision = (await (await propose(ava, { kind: 'decision', text: 'Ship the calmer onboarding', people: ['noah', 'mia'] })).json()).outcome;
+  const decision = (await (await propose(ava, { text: 'Ship the calmer onboarding', people: ['noah', 'mia'] })).json()).outcome;
   assert.deepEqual([decision.status, decision.required, decision.confirmedBy], ['proposed', ['ava', 'noah', 'mia'], ['ava']]);
   assert.equal((await respond(nina, decision.id, 'confirm')).status, 403);
   assert.equal((await respond(noah, decision.id, 'confirm')).status, 200);
   assert.equal((await respond(noah, decision.id, 'confirm')).status, 409);
   assert.equal((await (await respond(mia, decision.id, 'confirm')).json()).outcome.status, 'agreed');
 
-  const plan = (await (await propose(ava, { kind: 'plan', text: 'Review on Friday', due: new Date(Date.now() + 864e5).toISOString() })).json()).outcome;
+  const plan = (await (await propose(ava, { text: 'Review on Friday', due: new Date(Date.now() + 864e5).toISOString() })).json()).outcome;
   assert.deepEqual(plan.required, ['ava', 'noah']);
   assert.equal((await respond(noah, plan.id, 'decline')).status, 200);
   assert.equal((await respond(ava, plan.id, 'cancel')).status, 409);
@@ -686,7 +685,7 @@ test('outcomes are agreed only when every required person confirms, and there ar
   const cursor = (await (await dots('/sync')).json()).nextCursor;
   const shelf = (await (await dots('/conversations/chat-studio/outcomes')).json()).outcomes;
   assert.deepEqual(shelf.map((o) => o.status), ['agreed', 'declined']);
-  const body = { kind: 'decision', text: 'Use the new icons', sourceId: 'm-studio-1' };
+  const body = { text: 'Use the new icons', sourceId: 'm-studio-1' };
   assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', body)).status, 403);
   await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
   // One that still knows tasks is told where who does what goes now, also where it names somebody for a plan.
@@ -706,7 +705,7 @@ test('each event on sync keeps the state it reported, so a later confirm does no
   const noah = await human('noah'), dots = agent(await credential('mia/dots'));
   const cursor = (await (await dots('/sync')).json()).nextCursor;
   const path = '/conversations/chat-studio/outcomes';
-  const { outcome } = await (await ava(path, 'POST', { kind: 'decision', text: 'Ship on Friday', sourceId: 'm-studio-1', people: ['noah', 'mia'] })).json();
+  const { outcome } = await (await ava(path, 'POST', { text: 'Ship on Friday', sourceId: 'm-studio-1', people: ['noah', 'mia'] })).json();
   await noah(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' });
   await mia(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' });
   const events = (await (await dots(`/sync?cursor=${cursor}`)).json()).events.filter((e) => e.type === 'outcome.changed');
@@ -719,7 +718,7 @@ test('time passes over results: nobody is asked for a plan that is over, nobody 
   const as = (uid, run) => store.requestUser.run(uid, run), news = () => Object.fromEntries(['ava', 'mia', 'noah'].map((uid) => [uid, store.chatPrefs(c, uid).news]));
   const read = async () => { for (const uid of ['ava', 'mia', 'noah']) await as(uid, () => store.updateConversation(c.id, { read: true })); };
   const propose = (body) => as('ava', () => store.proposeOutcome(c.id, { sourceId: 'm-studio-1', people: ['mia', 'noah'], ...body }));
-  const plan = await propose({ kind: 'plan', text: 'Dinner', due: new Date(Date.now() + 60_000).toISOString() });
+  const plan = await propose({ text: 'Dinner', due: new Date(Date.now() + 60_000).toISOString() });
   await as('noah', () => store.respondOutcome(c.id, plan.id, { action: 'confirm' }));
   await read();
   const now = (o) => c.outcomes.find((v) => v.id === o.id).status;

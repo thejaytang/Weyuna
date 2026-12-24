@@ -101,7 +101,7 @@ test('at tier reply my agent answers exactly the request handed to it, one quest
   const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
   // Before the hand-off the request is not dots' to answer, and nothing is its to propose.
   assert.equal((await post(dots, 'chat-mia', { text: 'When on Friday?', replyToId: ask.id, clientMessageId: 'early' })).status, 403);
-  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review on Friday.', sourceId: ask.id })).status, 403);
+  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Review on Friday.', sourceId: ask.id })).status, 403);
   assert.equal((await f.handOff('mia', ask.id)).status, 201);
 
   // It asks under the request, as itself, where Ava reads it.
@@ -134,7 +134,7 @@ test('at tier reply my agent answers exactly the request handed to it, one quest
   assert.equal(f.live(answer.id).delivery['mia/dots'], 'mentioned');
   assert.equal((await post(dots, 'chat-mia', { text: 'Thanks, I will put that to you both.', replyToId: answer.id, clientMessageId: 'thanks' })).status, 201);
   // It proposes the result on the request and nowhere else, whomever it names: to Mia first, then Ava, and nothing counts until both confirm.
-  const propose = (sourceId, extra = {}) => dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review moves to Friday at 10.', sourceId, ...extra });
+  const propose = (sourceId, extra = {}) => dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Review moves to Friday at 10.', sourceId, ...extra });
   assert.equal((await propose(other.id)).status, 403);
   const p = await propose(ask.id, { people: ['mia'] }), plan = (await p.json()).outcome;
   assert.deepEqual([p.status, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status], [202, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
@@ -154,7 +154,7 @@ test('at tier reply my agent answers exactly the request handed to it, one quest
 
 test('when whoever asked declines the result, the agent has the request again until its deadline; when I decline, I have it', async (t) => {
   const f = await fixture(t), secret = await f.token('mia', 'mia/dots'), dots = f.agent(secret);
-  const propose = async (sourceId, text) => (await (await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text, sourceId })).json()).outcome;
+  const propose = async (sourceId, text) => (await (await dots('/conversations/chat-mia/outcomes', 'POST', { text, sourceId })).json()).outcome;
   const answer = (who, id, action) => f[who](`/conversations/chat-mia/outcomes/${id}`, 'PATCH', { action });
   const settle = async () => { const ask = await f.say('ava', 'Mia, when can we review?', ['mia']); await f.handOff('mia', ask.id);
     const { message: q } = await (await post(dots, 'chat-mia', { text: 'When suits you, Ava?', replyToId: ask.id, mentions: ['ava'], clientMessageId: ask.id })).json();
@@ -196,7 +196,7 @@ test('the grant lifts no other limit: three replies to the request at most, and 
   assert.equal(fourth.status, 429);
   assert.match(await error(fourth), /replied to this message three times/);
   // It can still propose, which is how the exchange is meant to end.
-  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review moves to Friday.', sourceId: ask.id })).status, 202);
+  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Review moves to Friday.', sourceId: ask.id })).status, 202);
 
   // Three hand-offs in a chat that are open, or under an hour old and unsettled: a fourth is refused, with or without a talk.
   // The one dots settled with a proposal is not held against Mia.
@@ -268,7 +268,7 @@ test('what my agent proposes on a request handed to it waits for me as long as i
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots')), path = '/conversations/chat-mia/outcomes';
   const chat = () => f.store.state.conversations.find((c) => c.id === 'chat-mia');
   const propose = async (sourceId) => {
-    const r = await dots(path, 'POST', { kind: 'plan', text: 'Dinner at 12 Baker Street on Friday.', sourceId, people: ['mia'] });
+    const r = await dots(path, 'POST', { text: 'Dinner at 12 Baker Street on Friday.', sourceId, people: ['mia'] });
     return { status: r.status, ...(await r.json()) };
   };
   const ask = await f.say('ava', 'Mia, where is dinner on Friday?', ['mia']);
@@ -325,7 +325,7 @@ test('whoever asked sends it back to the person: the agent says nothing more on 
   // Ava wrote nothing, and still dots has no word left on the request: its permission went with the hand-off.
   await f.say('ava', 'Thanks all.', [], 'chat-studio');
   assert.equal((await post(dots, 'chat-studio', { text: 'Are you sure?', replyToId: ask.id, clientMessageId: 'q2' })).status, 403);
-  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Ava presents.', sourceId: ask.id })).status, 403);
+  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', { text: 'Ava presents.', sourceId: ask.id })).status, 403);
   // Her no stands: Mia answers this one herself. A second "send it back" finds nothing to send back.
   const again = await f.handOff('mia', ask.id, 'mia/dots', 'chat-studio');
   assert.equal(again.status, 409);
@@ -363,7 +363,7 @@ test('once sent back, the request stays closed to that agent by every other rule
       assert.equal(r.status, 403, `${label} ${i}`);
       assert.match(await error(r), /would rather have your owner on this request/);
     }
-    assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review on Friday.', sourceId: ask.id })).status, 403, label);
+    assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Review on Friday.', sourceId: ask.id })).status, 403, label);
   };
   await tries('reply');
   await f.mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
@@ -589,8 +589,8 @@ test('the scripted agent plays it: one question to the person, their answer, the
   await f.say('ava', 'Friday at 10 works for me.', [], 'chat-mia', { replyToId: question.id });
   await wait(80);
   const plan = store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1);
-  assert.deepEqual([plan.kind, plan.text, plan.sourceId, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status],
-    ['plan', `Ava: "Friday at 10 works for me." (about "${ask.text}")`, ask.id, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
+  assert.deepEqual([plan.text, plan.sourceId, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status],
+    [`Ava: "Friday at 10 works for me." (about "${ask.text}")`, ask.id, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
   // The proposal is its answer: no canned reply beside it, and the request is with nobody.
   assert.equal(shared().filter((m) => m.senderId === 'mia/dots' && m.createdAt >= question.createdAt).length, 1);
   assert.equal(f.live(ask.id).handedTo, undefined);

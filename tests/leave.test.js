@@ -41,7 +41,7 @@ test('whoever leaves reads nothing of it, what they wrote stays, and a link brin
 
 test('what waited for them goes on among the others, or ends with too few; what was agreed stands', async () => {
   const { store, as, result, sees } = await world(), topic = async (text) => (await as('leo', () => store.sendMessage(CHAT, { text }))).id;
-  const plan = async (text, people) => (await as('leo', async () => store.proposeOutcome(CHAT, { kind: 'plan', text, sourceId: await topic(text), people }))).id, yes = (uid, id) => as(uid, () => store.respondOutcome(CHAT, id, { action: 'confirm' }));
+  const plan = async (text, people) => (await as('leo', async () => store.proposeOutcome(CHAT, { text, sourceId: await topic(text), people }))).id, yes = (uid, id) => as(uid, () => store.respondOutcome(CHAT, id, { action: 'confirm' }));
   const three = await plan('Boat', ['mia', 'sora']), two = await plan('Map', ['mia']), done = await plan('Tent', ['mia']), open = await plan('Food', ['mia', 'sora']);
   await yes('sora', three);
   await yes('mia', done);

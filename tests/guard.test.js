@@ -149,9 +149,9 @@ test('a turn with personal details waits for its owner inside the talk: the othe
 test('the result an agent concludes a talk with passes through the hold: the talk stays open and waits for its owner, who sends it as the result or discards it', async (t) => {
   const f = await fixture(t), { muse, dots } = f, n = await f.talk();
   await dots.turn(n.id, 'Where shall they meet?');
-  const result = await muse.conclude(n.id, { summary: `They meet at ${ADDRESS} at 19:00.`, kind: 'decision' });
+  const result = await muse.conclude(n.id, { summary: `They meet at ${ADDRESS} at 19:00.` });
   assert.deepEqual([result.status, result.held, result.negotiation.status, result.negotiation.waitingFor, result.message.held],
-    [202, true, 'open', 'leo', { reason: 'an address', concludes: 'decision' }]);
+    [202, true, 'open', 'leo', { reason: 'an address', concludes: true }]);
   assert.match(result.notice, /do not send it again/);
   // No card exists and Mia's side reads nothing of it; her card says the talk waits for Leo.
   assert.ok(!(await f.sees('mia')).includes('Baker'));
@@ -166,12 +166,12 @@ test('the result an agent concludes a talk with passes through the hold: the tal
   assert.deepEqual([(await f.card('mia', n.id)).status, (await dots.read(n.id)).negotiation.waitingFor], ['open', 'leo/muse']);
 
   // Sending it concludes the talk with it: a decision both owners confirm, proposed by the agent.
-  const again = await muse.conclude(n.id, { summary: `They meet at ${ADDRESS} at 19:00.`, kind: 'decision' });
+  const again = await muse.conclude(n.id, { summary: `They meet at ${ADDRESS} at 19:00.` });
   assert.equal((await f.mia(`/messages/${again.message.id}/held`, 'POST', { action: 'send' })).status, 404, 'only its owner releases it');
   assert.equal((await f.leo(`/messages/${again.message.id}/held`, 'POST', { action: 'send' })).status, 200);
   const done = await dots.read(n.id);
-  assert.deepEqual([done.negotiation.status, done.outcome.kind, done.outcome.text, done.outcome.proposedBy, done.outcome.required, done.outcome.confirmedBy],
-    ['concluded', 'decision', `They meet at ${ADDRESS} at 19:00.`, 'leo/muse', ['leo', 'mia'], []]);
+  assert.deepEqual([done.negotiation.status, done.outcome.text, done.outcome.proposedBy, done.outcome.required, done.outcome.confirmedBy],
+    ['concluded', `They meet at ${ADDRESS} at 19:00.`, 'leo/muse', ['leo', 'mia'], []]);
   assert.equal(held(f, n.id).length, 0);
 });
 
@@ -197,7 +197,7 @@ test('what an agent proposes its owner has first, and nobody else: sent, which i
   const reads = async (a) => JSON.stringify(await Promise.all([a.api('/sync?cursor=u0'), a.api(path), a.tool('check_inbox'), a.api('/conversations/chat-trip/messages')]));
   const mine = async (id) => (await f.leo('/bootstrap')).conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === id);
   const answer = (who, id, body) => f[who](`${path}/${id}`, 'PATCH', body), before = await others();
-  const body = { kind: 'plan', text: 'Dinner at the hut on Friday at 19:00.', sourceId: 'm-trip-ask', people: ['mia'], due: '2099-01-09T19:00:00.000Z' };
+  const body = { text: 'Dinner at the hut on Friday at 19:00.', sourceId: 'm-trip-ask', people: ['mia'], due: '2099-01-09T19:00:00.000Z' };
   const first = await muse.api(path, 'POST', body);
   assert.deepEqual([first.status, first.held, first.outcome.heldFor, first.outcome.required, first.outcome.confirmedBy], [202, true, 'leo', ['leo', 'mia'], []]);
   assert.match(first.notice, /tell nobody that you proposed it/);
@@ -342,8 +342,8 @@ test('what wrote a message is on the message, for a person and for another agent
   assert.deepEqual([synced.message.sender.uid, synced.message.releasedBy], ['leo/muse', 'leo']);
 
   // The same on a card: an outcome is proposedBy the agent, and releasedBy its owner, who had it first.
-  const plain = await muse.api('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'Mia takes the 10:05.', sourceId: 'm-trip-pay', people: ['mia'] });
-  const kept = await muse.api('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: `Meet at ${ADDRESS}.`, sourceId: person.id, people: ['mia'] });
+  const plain = await muse.api('/conversations/chat-trip/outcomes', 'POST', { text: 'Mia takes the 10:05.', sourceId: 'm-trip-pay', people: ['mia'] });
+  const kept = await muse.api('/conversations/chat-trip/outcomes', 'POST', { text: `Meet at ${ADDRESS}.`, sourceId: person.id, people: ['mia'] });
   for (const { outcome } of [plain, kept]) await f.leo(`/conversations/chat-trip/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
   const n = await f.talk();
   const result = await muse.conclude(n.id, { summary: `The taxi leaves from ${ADDRESS}.` });

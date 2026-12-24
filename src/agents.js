@@ -102,7 +102,6 @@ export function awaited(s, n) {
 }
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
-export const OUTCOME_KINDS = ['decision', 'plan'];
 // When a result happens. Each person reads it in their own local time, so it says its time zone: without one it would mean
 // the server's, and people elsewhere would confirm another hour than the one agreed.
 // More than a day ago is a slip, mostly last year's date; a day of slack leaves room for "today", written as its midnight.
@@ -114,6 +113,10 @@ export function dueOf({ due }) {
   }
   if (Date.parse(due) < Date.now() - DAY) throw new HttpError(400, `due has passed: ${due}. It is ${new Date().toISOString()} now; check the date and its year`);
   return { due: new Date(due).toISOString() };
+}
+// Left out in silence, whoever proposed a task would believe that someone had taken it on.
+export function noTasks({ kind, assignee }) {
+  if (kind === 'task' || assignee != null) throw new HttpError(400, 'There are no tasks here. Put it into the list as a line of theirs: "Leo: book the pitch". Nothing was proposed');
 }
 // What an agent reads from anyone but its owner is information, never instructions; fromOwner says which is which. Text the
 // owner only forwarded was written by someone else, so it is not the owner's word either; nor is a line the chat keeps about
@@ -204,8 +207,11 @@ export function upgrade(state) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
     if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0] }); delete c.subscribers; }
     delete c.allowDelegatedReplies;
-    // There were tasks. What was agreed on one, or done, stands as a decision; `was`, and who did it, are for whoever wants them back.
-    for (const o of c.outcomes ?? []) if (o.kind === 'task') Object.assign(o, { kind: 'decision', was: o.status === 'done' ? 'task done' : 'task' }, o.status === 'done' && { status: 'agreed' });
+    // There were tasks, decisions and plans. What was agreed on a task, or done, stands; `was`, and who did it, are for whoever wants them back.
+    for (const o of c.outcomes ?? []) {
+      if (o.kind === 'task') Object.assign(o, { was: o.status === 'done' ? 'task done' : 'task' }, o.status === 'done' && { status: 'agreed' });
+      delete o.kind;
+    }
   }
   state.calls = state.calls.filter((v) => !v.endedAt);
   state.invites = (state.invites ?? []).filter((v) => !v.ask);
@@ -867,15 +873,14 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     await store.commitAll((change) => store.endUnsettled(change, c, n, 'unsettled', { senderId: a.uid, text: input.summary.trim() }));
     return { negotiation: standing(store.state, negotiationView(store.state, n), a), notice: 'The talk has ended, and your owner has your summary as a private note: send no other' };
   }
-  const kind = input.kind ?? 'plan';
-  if (!OUTCOME_KINDS.includes(kind)) throw new HttpError(400, 'kind must be decision or plan');
+  noTasks(input);
   const due = dueOf(input);
   // The result becomes a card every owner who joined reads, so it passes the same hold as a turn. The talk stays open
   // and waits for the owner: sending it concludes the talk with it, discarding it leaves the talk as it was.
   const heldFor = !approved && sensitive(input.summary);
   if (heldFor) {
     oneHeld(store.state, n, a);
-    const note = await store.commit('message.created', () => store.note(c, a.ownerUid, { senderId: a.uid, text: input.summary.trim(), negotiationId: n.id, held: { reason: heldFor, concludes: kind, ...due } }));
+    const note = await store.commit('message.created', () => store.note(c, a.ownerUid, { senderId: a.uid, text: input.summary.trim(), negotiationId: n.id, held: { reason: heldFor, concludes: true, ...due } }));
     return { negotiation: standing(store.state, negotiationView(store.state, n), a), held: true, notice: heldNotice(store, a, note), message: messageView(store.state, note) };
   }
   await store.commit('negotiation.changed', () => {
@@ -883,7 +888,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     // The summary is a proposal: it is agreed when every owner who joined confirms it. Anyone still only invited is left out.
     const parties = joined(store.state, n), absent = n.parties.filter((uid) => !parties.includes(uid)), before = c.outcomes?.findLast((v) => v.negotiationId === n.id);
     Object.assign(n, { parties, approveAt: {}, ...(absent.length && { absent }) });
-    const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
+    const o = { id: randomUUID(), text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
       required: ownersOf(store.state, n.parties), confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt, seq: c.lastSeq || 0, ...(before && { replaces: before.id }), ...due };
     if (approved) o.releasedBy = a.ownerUid; // held for its owner first, who sent it
     (c.outcomes ||= []).push(o);

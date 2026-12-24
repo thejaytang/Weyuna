@@ -38,7 +38,7 @@ async function asked({ typedYes = true, saidYes, chat = 'chat-mia' } = {}) {
   const as = (uid, f) => store.requestUser.run(uid, f), say = (uid, text, more) => as(uid, () => store.sendMessage(chat, { text, ...more }));
   let n = 0;
   const write = (text, more) => agentSend(store, dots, c, { text, clientMessageId: `d${++n}`, ...more }), card = (uid) => as(uid, () => store.snapshot()).conversations.find((v) => v.id === chat).outcomes.at(-1);
-  const propose = (input) => store.proposeOutcome(chat, { kind: 'plan', ...input }, dots), yes = (uid, o) => as(uid, () => store.respondOutcome(chat, o.id, { action: 'confirm' }));
+  const propose = (input) => store.proposeOutcome(chat, { ...input }, dots), yes = (uid, o) => as(uid, () => store.respondOutcome(chat, o.id, { action: 'confirm' }));
   return { store, s, c, dots, as, say, write, propose, yes, card };
 }
 // Thursday next week at three, by this computer's clock.

@@ -172,7 +172,7 @@ test('what an agent had proposed and its owner had yet to send, a note to them b
   const ask = await as('ava', () => store.sendMessage('chat-mia', { text: 'Where is dinner on Friday?' }));
   const goal = await as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: ask.id, text: 'At mine' }));
   s.messages.push({ ...s.messages.at(-1), id: 'old', senderId: 'mia/dots', text: 'Dinner at 12 Baker Street.', assist: undefined, replyToId: ask.id, privateTo: 'mia',
-    held: { reason: 'a street address', proposes: { kind: 'plan', sourceId: ask.id, people: ['mia', 'ava'], due: '2099-01-09T19:00:00.000Z' } } });
+    held: { reason: 'a street address', proposes: { sourceId: ask.id, people: ['mia', 'ava'], due: '2099-01-09T19:00:00.000Z' } } });
   upgrade(s);
   upgrade(s); // and only once
   const mine = store.snapshot('mia'), [result] = mine.conversations.find((c) => c.id === 'chat-mia').outcomes;
@@ -299,14 +299,14 @@ test('state-with-data-urls.json: a start stopped before its save leaves the data
   assert.equal((await readdir(join(dir, 'files'))).length, 3);
 });
 
-test('tasks of a state from before open as decisions: what was agreed or done stands, what waited waits, and nothing of them is lost', () => {
+test('tasks of a state from before open like any result: what was agreed or done stands, what waited waits, and nothing of them is lost', () => {
   const task = (id, more) => ({ id, kind: 'task', text: `Send ${id}`, sourceId: 'm1', proposedBy: 'ava', assignee: 'mia', required: ['ava', 'mia'], confirmedBy: ['ava', 'mia'], ...more });
   const state = { users: [{ id: 'ava' }, { id: 'mia' }], agents: [], calls: [], agentJournal: [], agentCursor: 0, settings: {}, conversations: [{ id: 'c', type: 'direct', memberIds: ['ava', 'mia'],
     outcomes: [task('done', { status: 'done', doneBy: 'mia', doneAt: 'x', remindedAt: 'x' }), task('agreed', { status: 'agreed' }), task('asked', { status: 'proposed', confirmedBy: ['ava'] })] }],
   messages: [{ id: 'm1', conversationId: 'c', senderId: 'ava', text: 'Who sends it?', seq: 1 }, { id: 'm2', conversationId: 'c', senderId: 'mia', privateTo: 'mia', reminder: 'done', text: 'Reminder: "Send done" was due x.', seq: 1 }] };
   upgrade(state);
   const [c] = state.conversations;
-  assert.deepEqual(c.outcomes.map((o) => [o.kind, o.status, o.was, o.assignee, o.doneBy]), [['decision', 'agreed', 'task done', 'mia', 'mia'], ['decision', 'agreed', 'task', 'mia', undefined], ['decision', 'proposed', 'task', 'mia', undefined]]);
+  assert.deepEqual(c.outcomes.map((o) => [o.kind, o.status, o.was, o.assignee, o.doneBy]), [[undefined, 'agreed', 'task done', 'mia', 'mia'], [undefined, 'agreed', 'task', 'mia', undefined], [undefined, 'proposed', 'task', 'mia', undefined]]);
   assert.deepEqual(mayDo(state, c, c.outcomes[2], 'mia'), ['confirm', 'decline', 'leave']);
   assert.equal(state.messages[1].text, 'Reminder: "Send done" was due x.');
 });

@@ -112,7 +112,7 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   assert.ok(names.includes('check_inbox') && !names.includes('request_talk') && !names.includes('request_direct_chat'));
   assert.equal((await rpc(token, 'tools/call', { name: 'request_talk', arguments: {} })).error.code, -32602);
   // Proposing is listed at every tier, for a request the owner hands to the agent; anything else is refused.
-  const proposed = await call(token, 'propose_outcome', { chatId: 'chat-mia', kind: 'plan', text: 'x', sourceId: 'm-mia-1' });
+  const proposed = await call(token, 'propose_outcome', { chatId: 'chat-mia', text: 'x', sourceId: 'm-mia-1' });
   assert.ok(names.includes('propose_outcome') && proposed.isError);
   assert.match(proposed.content[0].text, /only the result of a request your owner handed to you.*a note \(private: true\)/);
   const { self: me, now } = (await call(token, 'list_chats')).structuredContent;
