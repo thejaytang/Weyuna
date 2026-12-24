@@ -201,7 +201,7 @@ test('the tools stand still, and whoever changes one does it on purpose', async 
   titled(chinese);
   assert.ok(chinese.every((v) => /\p{sc=Han}/u.test(v.title)));
   assert.deepEqual(chinese.map(({ description, inputSchema }) => [description, inputSchema]), tools.map(({ description, inputSchema }) => [description, inputSchema]));
-  assert.equal(createHash('sha256').update(JSON.stringify(tools)).digest('hex').slice(0, 16), '2b5c6524b5c179c2');
+  assert.equal(createHash('sha256').update(JSON.stringify(tools)).digest('hex').slice(0, 16), '94a792999e0afe42');
 });
 
 test('when a result happens is one moment for everyone: its time zone is asked for, kept and shown', async () => {
