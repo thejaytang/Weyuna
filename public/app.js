@@ -1832,6 +1832,7 @@ function wake(uid, about, asked) {
   restoreBox(draft);
   boxChanged();
   elements.messageInput.focus();
+  void askHere(); // the box says when it was last here, and what the app knows of that may be a minute old
 }
 
 // Another mind: the box is the chat's again, with what it held, and what I had written for my agent waits for the next time.
@@ -1989,8 +1990,9 @@ function renderComposerBanner() {
   to.hidden = !goal;
   if (goal) {
     const name = escapeHtml(agentLabel(goal.agentUid)), known = app.data.messages.some((m) => m.assist?.kind === 'goal');
-    const looksIn = ownedAgents().find((a) => a.uid === goal.agentUid)?.connections.length, at = looksIn && lastHere(goal.agentUid).at; // an app that does is never offline
-    const away = gone(goal.agentUid) && (looksIn ? at && t('looked in {ago}', { ago: agoText(at) }) : t('offline, starts when it is back'));
+    // One that looks in now and then is never offline, whether an app or a program of my own.
+    const looksIn = ownedAgents().find((a) => a.uid === goal.agentUid)?.connections.length, at = lastHere(goal.agentUid).at;
+    const away = gone(goal.agentUid) && (at ? t('looked in {ago}', { ago: agoText(at) }) : !looksIn && t('offline, starts when it is back'));
     draw(to, `${t(known ? 'For my agent {name}' : 'For my AI assistant {name}', { name: ownedAgents().length > 1
       ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : `<b>${name}</b>` })}${away ? ` <small>${away}</small>` : ''}`);
   }
@@ -2820,6 +2822,7 @@ async function askHere() {
   if (document.hidden) return; // it is asked once I am back
   app.hereAsked = Date.now();
   app.agentUse = await api('/api/agents').then((r) => r.agents, () => app.agentUse);
+  clearTimeout(app.hereTimer);
   app.hereTimer = null;
   renderAll();
 }
