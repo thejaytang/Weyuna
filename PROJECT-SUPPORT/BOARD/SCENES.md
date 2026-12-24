@@ -184,7 +184,7 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 
 **With the practice run on a card**, waiting or agreed, 几点集合呀 is answered with its hour (三点) and 要带什么吗 with 我家 人来就行. Where the stall is named, 出摊要带什么, it is the stall's answer.
 
-**Whether an agent may read a chat** a friend answers after 4 seconds, 让它看. Not while you have that friend's phone before you: there the answer is yours, for as long as you look at it.
+**Whether an agent may read a chat** a friend answers after 4 seconds, 让它看; on the shared page after 15, so that there is time to change to their phone. Not while you have that phone before you: there the answer is yours, for as long as you look at it.
 
 **A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 

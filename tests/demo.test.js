@@ -851,6 +851,15 @@ test('a yes typed under the card that waits for Mia\'s tap is not one yet, and L
     await until('an answer as any', () => last() !== `leo,${nod}` && last() !== `mia,${yes}`);
     assert.equal(said('chat-stall').filter(([, text]) => text === nod).length, 1);
     // She taps before Leo has answered: by then there is nothing to tap.
+  // With one phone to be seen there is time to change to hers.
+  for (const [shown, soon] of [[undefined, true], [() => false, false]]) {
+    const { store, as, chat, until } = await demo({ chinese: true, replyDelay: 20 }), isIn = () => Boolean(chat('chat-ski').openAgents?.includes('mia/dots'));
+    if (shown) store.shown = shown;
+    await as('mia', () => store.setAccess('chat-ski', { openAgents: ['mia/dots'] }));
+    await wait(9 * 20);
+    assert.equal(isIn(), soon);
+    await until('dots to be in', isIn);
+  }
     const again = await demo({ chinese });
     await again.goal('chat-stall', 's8', free);
     const other = await again.waiting('chat-stall');

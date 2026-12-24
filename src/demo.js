@@ -637,7 +637,7 @@ export function simulate(store) {
     for (const c of store.state.conversations) for (const r of c.agentRequests || []) if (r.status === 'pending' && store.madeUp(r.approver)) {
       const key = `${c.id} ${r.uid}`, waits = () => c.agentRequests.some((v) => v.uid === r.uid && v.status === 'pending');
       const answers = () => waits() && (inHand(r.approver) ? later(2, answers, key) : as(r.approver, () => store.answerRequest(c.id, { uid: r.uid, decision: 'accept' })));
-      later(4, answers, key);
+      later(store.shown ? 15 : 4, answers, key); // on a page with one phone to be seen it takes a while to change to hers
     }
   };
 
