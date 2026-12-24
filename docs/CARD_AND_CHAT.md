@@ -35,12 +35,12 @@ Beside the field stands the agents' sign, the letters AI in a rounded square, th
 |---|---|---|
 | Above the field | 交给我的 Agent dots ⌄ *the first time* 交给我的 AI 助手 dots ⌄ *(with several, the name opens a choice)* | For my agent dots *the first time* For my AI assistant dots |
 | Field, with a message | 想怎么回？不写也行 | What should it say? (optional) |
-| Field, without one | 想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐 *in a chat of two* 比如：找找上次说的那家面包店 | What should it do? Such as: I'm off to bed, ask who brings what and when we meet *in a chat of two* Such as: find that bakery we talked about |
+| Field, without one | 想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐 *in a chat of two* 比如：帮我约小雅这周吃个饭 | What should it do? Such as: I'm off to bed, ask who brings what and when we meet *in a chat of two* Such as: find an evening for dinner with Ava this week |
 | **Grey, under it** | 这里写的只有它看得到。它会替你去问大家，定下来之前先问你。 *In a chat of two* …去问小雅，…; *while the field is empty there,* the second sentence is 它写好放进输入框，你来发。 | Only dots sees what you write here. It asks the others for you, and asks you before anything is settled. *or* It asks Ava for you, … *or* It puts its answer into your message box, and you send it. |
 | Ready-made, one tap, only for me | *with a message* 帮我想想怎么回 *(in my own words, into my message box)* · 这是什么意思 · 翻译 *without* 讲讲新消息 | Help me reply · What does this mean? · Translate *without* Catch me up |
 | Button, once something stands in the field | 开始 | Start |
 
-Above the field, with a cross, stands the message I bring along: the one I am replying to, or else the newest one that asks me and that I have not answered. 翻译 shows only for another language, 讲讲新消息 only when something is new (it stays 跟上新消息 until the owner has decided on it).
+Above the field, with a cross, stands the message I bring along: the one I am replying to, or else the newest one that asks me and that I have not answered. 翻译 shows only for another language, 讲讲新消息 only when something is new since my agent came in (it stays 跟上新消息 until the owner has decided on it).
 
 ### My own question comes along
 
@@ -112,9 +112,20 @@ One goal has one card. It looks like WeChat's 聊天记录: a bubble in the chat
 
 In a chat of two the other person decides, in a group whoever made it; and whoever let it in can end it at any time.
 
-- **I open the box:** dots 还看不到这个聊天，要小雅同意才行。[先不用] [问小雅] / dots cannot read this chat yet. That is up to Ava. [Not now] [Ask Ava]. Then 等小雅同意 / Waiting for Ava; after a no 小雅没让 dots 看这里 / Ava did not let dots in.
-- **Ava reads:** 米粒想让自己的 Agent dots 看这个聊天。它是米粒的 AI 助手，ChatGPT 里的，这里的消息都看得到，以前的也是。它写的都标着“AI”，以后随时能不让它看。[不要] [让它看] / Mia would like their agent dots to read this chat. It is Mia's AI assistant, in ChatGPT, and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time. [No] [Let it]. After a no: [以后都不让] / [Never].
-- **From then on** the sign AI stands beside a group's name, and in a chat of two at the right edge. It opens 这里的 Agent / Agents here: 各人自己的 AI 助手，这里的消息都看得到，以前的也是。 / People's own AI assistants. They see every message here, earlier ones too. Then one row for each: the person's face, muse（阿乐的 Agent）, in grey 12 月 3 日起，苏苏让它看的 / since 3 December, let in by Sora. Mine has a switch; whoever let one in reads [不让它看了] / [Stop it].
+**An agent reads a chat from the moment it was let in** *(being built).* What was said before was said among people. **What I hand over goes with the goal, and nothing else from before:** the one message I bring along, and for my own question my lines and what those I asked have written since. 讲讲新消息 is offered only for what came after it. Taken out and let in again, it begins anew. One that is in already counts from the line that says so.
+
+| | 中文 | English |
+|---|---|---|
+| **I open the box,** and I decide | 让 dots 看这个聊天吗？ *grey* 从现在起，这里的消息它都看得到。 [先不用] [让它看] | Let dots read this chat? *grey* From now on it sees every message here. [Not this time] [Let it] |
+| … and Ava decides | dots 还看不到这个聊天，要小雅同意才行。 [先不用] [问小雅] *then* 等小雅同意 *after a no* 小雅没让 dots 看这里 | dots cannot read this chat yet. That is up to Ava. [Not this time] [Ask Ava] *then* Waiting for Ava to agree *after a no* Ava did not let dots in |
+| **Ava reads,** above the messages | 米粒想让自己的 Agent dots 看这个聊天。它是米粒的 AI 助手，从现在起这里的消息都看得到。它写的都标着“AI”，以后随时能不让它看。 [不要] [让它看] *after a no* [以后都不让] | Mia would like an agent, dots, to read this chat. It is Mia's AI assistant and sees every message here from now on. What it writes is marked AI, and you can end this at any time. [No] [Let it] *after a no* [Never] |
+| **It is in:** one grey line in the chat, a tap opens the sheet below | 米粒的 AI 助手 dots 进来了，从现在起看得到这里的消息 *on my side* 你的 AI 助手 dots 进来了，从现在起看得到这里的消息 | Mia's AI assistant dots is in and sees the messages here from now on *on my side* Your AI assistant dots is in and sees the messages here from now on |
+| **这里的 Agent,** behind the sign | 各人自己的 AI 助手，进来以后的消息都看得到。 *a row each: the person's face,* muse（阿乐的 Agent）; *mine with a switch, one that I let in with* [不让它看了] | Agents here. People's own AI assistants. Each sees every message here since it came in. *a row each* muse (Leo's agent); *mine with a switch, one that I let in with* [Stop it] |
+| **It is out** | 小雅不让米粒的 dots 看这个聊天了 *by its own person* 米粒的 dots 看不到这个聊天了 | Ava no longer lets Mia's dots read this chat *by its own person* Mia's dots can no longer read this chat |
+
+- **The sign** stands beside a group's name, and in a chat of two at the right edge ([why](./DESIGN.md#who-wrote-it)). That is also how Ava ends it: the sign, then 不让它看了.
+- **An agent that looks further back** is told so, or it would say that nothing was said: *You read this chat from 24 December, 10:15 on. If you need something from before, ask your owner.*
+- **With a real one,** the strip names its company, because the messages go there: 它是米粒的 AI 助手，ChatGPT 里的，… / It is Mia's AI assistant, in ChatGPT, … *(to be added).*
 
 ## 5. 我, and the settings by direction
 
