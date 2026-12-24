@@ -601,8 +601,9 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 :is(.face-row, details) { position: relative; }
 .face-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px; color: inherit; text-align: left; border: 0; background: none; }
 .face-row .avatar { --size: 40px; }
-.face-row > span:not(.avatar, .switch) { display: grid; flex: 1; min-width: 0; }
-.face-row > .text-button { flex: none; font-weight: 400; }
+.face-row > span:not(.avatar, .switch) { display: grid; flex: 1 1 5em; min-width: 0; }
+.face-row:has(> .text-button) { flex-wrap: wrap; } /* what one can do goes under a name that large text leaves no room */
+.face-row > .text-button { flex: none; margin-left: auto; font-weight: 400; }
 .face-row strong { font-weight: 400; overflow-wrap: anywhere; }
 .face-row small { color: var(--text-soft); font-size: var(--type-note); }
 :is(.face-row, details) + :is(.face-row, details)::before { position: absolute; top: 0; right: 0; left: 60px; content: ''; border-top: .5px solid var(--line); } /* it starts where the name does */
