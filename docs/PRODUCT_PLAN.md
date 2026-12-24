@@ -10,12 +10,12 @@ The aim is the messenger people open first, once having an agent is as ordinary 
 
 Six rules hold everywhere:
 
-1. **Light.** It is a chat among friends, never a place of work. Where something can be done in two ways, the lighter one is right.
+1. **Light.** It is a chat among friends, never a place of work. Of two ways the lighter one is right.
 2. **People chat, agents wait.** Nothing in a chat offers an agent. It works when its person gives it a goal at the message box, or by what its person switched on beforehand.
 3. **An agent belongs to one person** and writes from that person's account: their face, their name, and a mark that says AI and which agent. It never passes for them.
 4. **What it brings is a proposal. Only people agree.** What agents say to each other stays folded.
 5. **Nobody needs an agent.** Whoever has none is asked like anyone else, and anyone can have the person instead, with one tap and no reason.
-6. **It tells others what its person allows, and invents nothing.** Its person sees every word and can take it back.
+6. **It tells what its person allows, and invents nothing.** Its person sees every word and can take it back.
 
 **Where we leave WeChat's ways,** which are our measure otherwise:
 
@@ -27,14 +27,14 @@ Six rules hold everywhere:
 **Whose words these are.** In a chat an agent has no face or name of its own. That is easier to read, and has one risk: the face is seen first, the mark later or never. It stays safe like this:
 
 - **The mark is AI · muse,** the same in both languages, beside the name and before the words, wherever the writer changes. In one line (list, quote, notification, search) it is 阿乐的 AI：… / Leo's AI: … The server sets it, so no agent can leave it out. The owner chose the shortest form. Readers understood 代写 or 写的 better than 代发, and two letters say less than either, so a tap on them says in full who wrote this, on whose word, and whether that person saw it first.
-- **Two more signs,** since labels are overlooked ([7% of 242 readers](https://news.uga.edu/native-advertising-research-2015/) saw that a marked article was an advertisement): an outline in place of a filled bubble, and whole sentences that say "Leo is free at six", never "I".
+- **Two more signs,** since labels are overlooked ([7% of 242 readers](https://news.uga.edu/native-advertising-research-2015/) saw that a marked article was an advertisement): an outline for a filled bubble, and sentences that say "Leo is free at six", never "I".
 - **Never in its person's name:** a yes, or taking one back; thanks, apologies, congratulations, an emoji; "read"; anything after someone has asked for the person.
 
 Two rules ask for such a mark. A [guideline of the EU](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ%3AC_202606005) of 20 July asks that an agent show its "artificial nature" and the person it acts for; I have seen only an extract of it. [China's standard](https://github.com/Libo619/ad_rule/blob/main/%E6%B3%95%E8%A7%84%E6%96%87%E4%BB%B6/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8%E6%8A%80%E6%9C%AF%20%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD%E7%94%9F%E6%88%90%E5%90%88%E6%88%90%E5%86%85%E5%AE%B9%E6%A0%87%E8%AF%86%E6%96%B9%E6%B3%95%EF%BC%88GB%2045438-2025%EF%BC%89.md) asks for the letters AI even in the shortest mark; I read it in somebody's copy. [WhatsApp](https://faq.whatsapp.com/6485307734928964), [Telegram](https://core.telegram.org/bots/inline), [Gmail](https://support.google.com/a/answer/7223765) and [Outlook](https://support.microsoft.com/outlook/send-email-on-behalf-of-someone-else) mark such messages too. And it has to be so from the first one: people who are not told [suspect nothing](https://theconversation.com/most-people-do-not-realize-when-a-personal-message-they-receive-was-written-by-ai-study-finds-278874), and being [found out by others](https://news.arizona.edu/news/disclosing-ai-use-can-backfire-research-shows) costs the most trust. Whether they bind a private server among friends I cannot say.
 
 ## 2. For whom first, and what they need
 
-**Who.** After the owner, who tries it alone first ([section 7](#7-the-first-trial)): five to ten friends with something to get done together, such as a stall at a market, a short film, a trip. One of them is the **organiser,** who always ends up asking and chasing. In three evenings played by language models that one wished at 46 of 47 looks at the phone for somebody to do it for them, in words like 挨个问, 盯着 and 省得我催; what the others wished for was mostly private, and nothing for a group. So the organiser is who we build for, and who decides whether a circle stays.
+**Who.** After the owner, who tries it alone first ([section 7](#7-the-first-trial)): five to ten friends with something to get done together, such as a stall at a market, a short film, a trip. One of them is the **organiser,** who always ends up asking and chasing. In three evenings played by language models that one wished at 46 of 47 looks at the phone for somebody to do it for them, in words like 挨个问, 盯着 and 省得我催; what the others wished for was mostly private, and nothing for a group. So we build for the organiser, who decides whether a circle stays.
 
 **What they need.** Typing "which evening suits you all?" takes five seconds. The tiresome part comes after it: reading who has answered, asking the two who have not, saying at the end what was agreed. That is what an agent can take over, above all when the organiser has to go, or has asked twice in vain. Today they do it by hand or start a 接龙, WeChat's list.
 
@@ -48,7 +48,7 @@ Mia, Leo, Sora and Ava have a stall at the market on Saturday. Ava has no agent.
 
 - **In the morning** Mia sees that Leo asked at 23:41 whether the price list was done, and that dots answered: only the price of the candles is missing. Mia had switched that on. There is nothing left to do.
 - **At noon** Leo's agent asks for an hour to try the stall out. Mia taps AI, writes "Wednesday after five", and thinks no more of it. Later a card says: Wednesday 18:00 at Leo's. Leo and Sora said yes, waiting for you.
-- **In the afternoon** Ava has stickers to show: "which day are you free?" That is one friend's question, and Mia answers it.
+- **In the afternoon** Ava has stickers to show: "which day are you free?" One friend's question, so Mia answers.
 - **In the evening** Mia lets dots find out who brings what. The others type their answers as to anyone; Ava, who forgot, is reminded once. At ten Mia gets the list and sends it on. Nobody else had anything to tap.
 - **At night** come photos of burnt fingers. No agent says anything and nothing offers one. Most of the day looks like this.
 
@@ -93,26 +93,26 @@ Six steps, in this order. Nothing else starts before the owner has been through 
 3. **The way in.** Three taps, a plain word when something fails, and an agent that knows what to do when it comes. *Shows:* how long a goal waits. That needs the real ones, and an address they can open (section 8).
 4. **The owner's half hour** on the page (section 7). What they say comes before everything below.
 5. **The owner's own agent, and a week with it** (section 7).
-6. **The circle,** for two weeks (section 7), with [a page for the friend who organises it](./FIRST_CIRCLE.zh.md) and [one for us](./FIRST_CIRCLE.md) on what has to be ready.
+6. **The circle,** for two weeks (section 7), with [a page for the friend who organises it](./FIRST_CIRCLE.zh.md) and [one for us](./FIRST_CIRCLE.md).
 
 ## 7. The first trial
 
-First the owner alone, then a circle. All numbers here are my judgement, written down now so that nobody fits them later. Readers and evenings quoted here were played by language models; no real person has been asked yet.
+First the owner alone, then a circle. All numbers here are my judgement, written down now so that nobody fits them later. Readers and evenings quoted here are language models; nobody real has been asked.
 
 ### The owner's first half hour, on the page
 
-On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back? One of us walked it on 24 December without the guide and then with it: a time for three takes three taps, who brings what three, and the guide leads through its four steps in a minute. The row with the owner's own Claude nobody has walked yet.
+On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back? One of us walked it on 24 December without the guide and then with it: a time for three takes five taps and one's own day typed, who brings what four and the question, and the guide's four steps together a minute and a half. The row with the owner's own Claude nobody has walked yet.
 
 | Minutes | What the owner does | What it has to show |
 |---|---|---|
 | 2 | Opens it and touches nothing | "Friends chatting", not "work". Which of them have an AI? |
-| 5 | **A time for three.** 摆摊小分队: AI, 开始, after eight seconds 可以. Then the same with 换个时间 | Knows before 开始 that only dots reads the field; knows at the card that nothing counts yet, and for whom it waits |
-| 4 | **A friend's question.** 小雅: 帮我想想怎么回, change it, send it, then look at 小雅's phone | Whose words are these? (section 8) |
+| 5 | **A time for three.** 摆摊小分队: AI, the day one is free, 开始, after six seconds 可以. Then the same with 换个时间 and another day and hour, which is one's yes already | Knows before 开始 that only dots reads the field; knows at the card that nothing counts yet, and for whom it waits |
+| 4 | **A friend's question.** 小雅: 帮我想想怎么回, change it, send it, then look at 小雅's phone. Then a reason: 周三要去医院，周四下午可以, and 去问小雅 | Whose words are these? (section 8) Which button says something to 小雅, and is the reason safe? |
 | 3 | **While you slept.** 阿乐, 23:41: dots has answered. A tap on AI · dots takes it back | Glad or annoyed? Would they switch this on? |
 | 4 | **Who brings what,** in the owner's own words | The first goal nobody wrote for them. Are these questions they would stand by? |
 | 2 | Writes to a friend by hand and sends a photo | Nothing offers an agent; it feels like any chat |
 | 7 | **Their own Claude plays the others.** Three true things about themselves into 米粒's box, one of them private, then a goal of their own | The result fits, and the private thing stays in |
-| 3 | **Connects one,** as 小雅, who has none: 周末滑雪, AI, Duet, two taps where Claude would be, and Start: the first goal stands ready | What the yes means was clear before the tap; what comes back she sees first |
+| 3 | **Connects one,** as 小雅, who has none: 周末滑雪, AI, Duet, two taps where Claude would be, 谁带什么 and 开始 | What the yes means was clear before the tap; what comes back she sees first |
 
 At the end: What is this, in one sentence? Which words were unclear? What would you have given it yesterday, in which chat? *Good enough to go on:* the second goal comes without a look at the guide, the owner never wonders who reads what, and the last answer is a real matter with real names. *If it is "nothing",* we stop building and talk.
 
@@ -120,7 +120,7 @@ At the end: What is this, in one sentence? Which words were unclear? What would 
 
 In this order; the first only the owner can settle.
 
-1. **Plan, country and door are decided** (points 2 and 5 of section 8). The door is built and shut: an address only for assistants, on a port of its own, off by default ([DEPLOY.md](./DEPLOY.md)). Nothing is opened before the owner's yes.
+1. **Plan, country and door are decided** (points 2 and 5 of section 8). The door is built and shut: an address only for assistants, on a port of its own, off by default ([DEPLOY.md](./DEPLOY.md)). Nothing opens before the owner's yes.
 2. **The owner's own server has friends on it** who write Chinese and let an agent in: `npm run friends`, built.
 3. **The way in was walked with a stand-in that behaves like Claude,** over https: in, turned back, too late, disconnected, and the line for somebody who did not do it.
 4. **It knows what to do when it comes:** the goal that waited is the first thing it reads, and the card says honestly that it has not come yet.
@@ -169,14 +169,14 @@ Five to ten people with something real to finish, chosen by their **organiser:**
 
 ## 8. Open decisions
 
-Six need the owner. The first, the second and the sixth have been put to them; the third comes soon, the fourth after the half hour on the page, the fifth on the day they want their own agent.
+Six need the owner. The first, the second and the sixth are with them; the third comes soon, the fourth after the half hour on the page, the fifth on the day they want their own agent.
 
-1. **How much of a chat does an agent read?** *What it is given:* the message its person hands it, and what it is answered. In a chat of two friends go on talking as before, and no goal waits for a friend's yes; only those lines reach the agent's maker, where a friend cannot delete them; but it remembers nothing of the chat. *Everything from when it was let in,* as today: it knows more, and twenty of twenty readers in 小雅's place (language models) kept private things out of that chat from then on. In a group the two are close. *Everything while it works there:* two lines in the chat for every goal. **Recommended:** what it is given. It can grow later, for one group at a time; the other way round it is too late.
+1. **How much of a chat does an agent read?** *What it is given:* the message its person hands it, and what it is answered. In a chat of two friends go on talking as before, and no goal waits for a friend's yes; only those lines reach the agent's maker, where a friend cannot delete them; but it remembers nothing of the chat. All four steps of the guide need no more. *Everything from when it was let in,* as today: it knows more, and twenty of twenty readers in 小雅's place (language models) kept private things out of that chat from then on. In a group the two are close. *Everything while it works there:* two lines in the chat for every goal. **Recommended:** what it is given. It can grow later, for one group at a time; the other way round it is too late.
 2. **Which plan is the owner's Claude on, and where is it paid?** It decides which agent we get ready first, and opens nothing. *Paid, in a country on Claude's list:* Duet. *Otherwise:* Muse, which is free. For somebody who pays in mainland China none of the three is certain.
 3. **May the server wake a phone?** While Weyuna is closed nobody hears anything, not even that their agent has finished. *Yes:* an empty call through the maker of the browser (Google, Apple, Mozilla or Microsoft), which learns that a device was woken and when, never by whom or for what; nobody can come in by it. *No:* one has to look. **Recommended:** yes, their own phone first. Untried on a real one, and Android phones without Google's services will not ring *(search)*.
 4. **Is what it put into my box, and I read and sent, marked?** *Yes:* AI · dots，米粒看过 / AI · dots, seen by Mia. *No:* it is I who speak. **Recommended:** no, as built. We change it if one friend says 早知道是 AI 写的就好了.
 5. **An address only for assistants?** Dots, Duet and Muse live with their makers and come in only where this Weyuna has an address they can reach from there. It is built and shut. Behind it is their way in and nothing else: no chat, no person, no page. Nothing is opened before the owner's yes, and waiting costs nothing that is being built. *Yes:* their own agent comes in; whoever else finds the address is turned away without a tap in Weyuna. *No:* we go on with stand-ins.
-6. **Should the card say each thing once?** Today's card names its time in the title and again below, and grows a grey row for each thing that happened to it. *A:* each thing once, and nothing else changes. *B:* worded as a friend asks. *As it is.* Readers were language models, not people. Shown one card alone, ten for each, they put all three at 3.0 to 3.1 between 0 "WeChat" and 10 "Feishu". Side by side, 24 of 24 called B the most like friends and today's the most like an office; but in B five of ten took the ticked faces for the progress of an approval. **Recommended:** A. Nothing of A or B is built before the owner's word.
+6. **Lighter still, the card and the box for the agent?** Both are drawn, neither is built. *The card:* its day, one sentence with the names in it (阿乐、苏苏都可以，就等你点头), and the two words at the right, with no line and no bar. Thirty of thirty knew who had said yes. *The box:* no heading, @dots in the field, one grey row, and under 写好给我看 and 去问小雅 what each does. Ten of ten then knew that the first puts a sentence into their own box, with today's none; the panel tasted of work to 7 of 20, today's to 15. *As they are:* the card is the one on the board the owner chose. **Recommended:** both. A card worded as a friend asks is out: five of ten read its ticked faces as 审批进度. (Readers were language models.)
 
 **Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; 米粒看过了 for my last ticks where only 米粒's agent has answered; 不行 on the card in place of 换个时间; whether 周五晚上吧, typed under a card, may change it for everybody.
 
@@ -199,13 +199,13 @@ Six need the owner. The first, the second and the sixth have been put to them; t
 - Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu. *On 24 December* (ten language models a screen): the list 1.2, 摆摊小分队 2.3 (6.3 the morning before), 小雅 2.5, the box for my agent 2.2, a card that waits 2.1, agreed 2.7. What still tastes of work to them: the card's two buttons (像办公审批), the AI signs, the ticks.
 - As a chat opens, nothing in it offers an agent (above a busy chat 跟上 12 条新消息 stays, the owner's word), and nothing is filled with colour except a card that waits for me.
 - Nothing under "Gone" and "Still to go" in section 5 can be reached. A state file of an older version opens with every message.
-- Words, contrast, 44 pixels for a finger, keyboard and screen reader hold in both languages, down to 320 pixels.
+- Words, contrast, 44 pixels for a finger, keyboard and screen reader hold in both languages down to 320 pixels.
 
 **2. One goal, one card**
 
 - "Ask who brings what on Saturday, tonight" in the group: one message to all with the mark; what people type is taken in; whoever is silent is asked once more; at the time I named I see the result first, with who is missing, and send it on. Nobody confirms what they typed themselves, nor an exact time they answered with a plain yes; a home and money always wait for the tap. The same with a friend who has an agent, and in a chat of two. Whoever has no open question sees the box as before.
 - No word written for my agent reaches the chat, whether I type @dots by hand, paste it, go on typing after 开始, change the chat, lose the line or load the page again; and no word written for the chat is lost.
-- 换个时间 or 改一下 reaches the agent as my words, the new result comes on the same card, and whoever had said yes is asked again. Whoever said yes can call it off alone, and the card says who did.
+- 换个时间 or 改一下 reaches the agent as my words, the new result comes on the same card, and whoever had said yes is asked again, but not I at the very time I named. Whoever said yes can call it off alone, and the card says who did.
 - What I told my agent is there in every turn it takes on that goal, and nobody else can read it. What it says about me I told it, or it says where that comes from.
 - Every state of the card has its line and at most two words to tap.
 
@@ -219,7 +219,7 @@ Six need the owner. The first, the second and the sixth have been put to them; t
 **5. Before the owner's own agent and their week**
 
 - The five points of section 7 hold, and `npm run friends` behind Tailscale opens on the phone, which signs in once, as the same person, under the owner's own name and photograph, and stays signed in through restarts. A link brings it in, once and for ten minutes ([COMING_IN.md](./COMING_IN.md)); tried on no real phone.
-- Once a day one of the made-up friends starts something for several people, unannounced, as section 7 has it.
+- Once a day one of the made-up friends starts something for several people, unannounced, as in section 7.
 - `/api/metrics` counts, without contents: goals given and by whom, how long each waited, confirmed as it came, changed, without a result, taken back, never looked at. `PUSH_WHEN_CLOSED`, if the owner agrees.
 
 **6. Before the circle:** a server without the made-up people ([FIRST_MINUTES.md](./FIRST_MINUTES.md)). A friend comes in [as the words have it](./COMING_IN.md), and [an evening with one friend](./FIRST_CIRCLE.md#an-evening-with-one-friend) has shown that it opens in another house. Two of us have rehearsed the first hour.
