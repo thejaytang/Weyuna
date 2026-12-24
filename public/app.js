@@ -4653,7 +4653,9 @@ function bindStaticEvents() {
   });
   element('goal-ready').addEventListener('click', (event) => {
     const { ready, until } = event.target.closest('[data-ready], [data-until]')?.dataset ?? {};
-    if (ready || until) startGoal(ready, until);
+    if (!ready && !until) return;
+    focusAt(elements.composer); // the button goes with the goal: what one types on is for nobody, as after Enter (restoreBox)
+    void startGoal(ready, until);
   });
   element('plus-button').addEventListener('click', () => { if (!justSent()) togglePlus(); });
   elements.plusPanel.addEventListener('click', (event) => {
