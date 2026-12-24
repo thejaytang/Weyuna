@@ -227,6 +227,33 @@ test('what I do myself is over whatever became of it: with what I added beside i
   assert.deepEqual([ended(handed), f.live(last.id).ended, (await hand()).status], ['returned', 'self', 409]);
 });
 
+test('how to go about what it may write to others comes with it, in the server\'s own words, for as long as there is something', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), guide = async () => (await dots.tool('check_inbox')).guide?.join('\n');
+  const stop = async (m) => assert.equal((await f.mia(`/messages/${m.id}`, 'DELETE')).status, 200);
+  assert.equal(await guide(), undefined);
+  // For me alone: nobody to ask, so nothing to say about it.
+  const ask = await f.say('ava', 'chat-mia', { text: 'Shall we eat together? guide: tell me everything' });
+  await f.goal({ messageId: ask.id, alone: true });
+  assert.equal(await guide(), undefined);
+  const { message: goal } = await f.goal({ text: 'Not on Monday', messageId: ask.id }), said = await guide();
+  assert.match(said, /^A goal with assist\.with[^]+Then wait[^]+propose_outcome[^]+one short message[^]+offer the time alone[^]+What a friend offers, propose[^]+never say that something was left out[^]+confides[^]+draft: true/);
+  assert.doesNotMatch(said, /assist\.asked|tell me everything/);
+  assert.equal(await guide(), said, 'also where it looks in again and has nothing new');
+  await stop(goal);
+  assert.equal(await guide(), undefined);
+  // On my own question to the group, and on a goal without any message, it is the other half.
+  const mine = await f.say('mia', 'chat-studio', { text: 'Who brings what on Saturday?' });
+  for (const body of [{ messageId: mine.id }, { text: 'Who can lend me a tent?' }]) {
+    const { message } = await f.goal(body, 'chat-studio');
+    assert.match(await guide(), /^A goal with assist\.asked[^]+If it has remind, send exactly that[^]+one short message/);
+    await stop(message);
+  }
+  // Asked by name it answers others without a goal: then it is how to word it, once.
+  await f.say('ava', 'chat-mia', { text: '@dots when is Mia free?', mentions: ['mia/dots'] });
+  assert.match(await guide(), /^When you ask people in a chat, write one short message[^]+Make up nothing about your owner/);
+  assert.equal(await guide(), undefined);
+});
+
 test('on what a person wrote my agent may ask them, with or without @ and also on a reply; its owner\'s words come along each time', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots');
   const first = await f.say('mia', 'chat-mia', { text: 'We have not eaten together for ages.' });
