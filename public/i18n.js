@@ -47,7 +47,7 @@ export const zh = {
   'Me > Demo has this guide, switching people and reset.': '“我 > 演示”里可以再打开这份指南、换个身份，或者重置。',
   'Simulated replies': '模拟回复',
   offline: '离线',
-  Yesterday: '昨天', You: '我', Unknown: '未知账号', 'Your agent': '我的 Agent',
+  Today: '今天', Tomorrow: '明天', Yesterday: '昨天', You: '我', Unknown: '未知账号', 'Your agent': '我的 Agent',
   Demo: '演示', Photo: '图片', 'New message': '新消息', 'No messages yet': '暂无消息', Draft: '草稿', '{count} messages': '{count} 条',
   People: '联系人', 'No results': '没有找到结果',
   'Forwarded from': '转发自', 'Forwarded from you': '转发自你',

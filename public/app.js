@@ -357,10 +357,11 @@ const formatMoment = (iso) => (isToday(iso) ? formatTime(iso) : formatFullDate(i
 const formatWhen = (iso) => (isToday(iso) ? t('at {time}', { time: formatTime(iso) }) : formatFullDate(iso));
 // The same for a time my agent is to tell me something: the two it is mostly told, noon and ten at night, are said as people do.
 function formatSoon(iso) {
-  const at = new Date(iso), now = new Date(), days = [0, 1].find((n) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n).toDateString() === at.toDateString());
-  const said = !at.getMinutes() && { 12: ['at noon', 'tomorrow at noon'], 22: ['at 10 tonight', 'at 10 tomorrow night'] }[at.getHours()]?.[days];
+  const at = new Date(iso), said = !at.getMinutes() && { 12: ['at noon', 'tomorrow at noon'], 22: ['at 10 tonight', 'at 10 tomorrow night'] }[at.getHours()]?.[daysTo(iso)];
   return said ? t(said) : formatWhen(iso);
 }
+// 0 for today, 1 for tomorrow.
+const daysTo = (iso) => { const now = new Date(), day = new Date(iso).toDateString(); return [0, 1].find((n) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n).toDateString() === day); };
 
 // The hour alone, as people say it. `after`: one named before it in the same sentence.
 function hourOf(iso, after) {
@@ -997,16 +998,12 @@ async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } 
   elements.messageInput.focus();
 }
 
-// When it happens, with its weekday: an agent that wrote the wrong date beside "Friday" is caught by whoever says yes. Opened, it names the
-// zone where my clock is not the one it was agreed by, and nobody takes their own hour for the one its words give. The card leaves it out
-// where its title says the same.
+// When it happens: today, tomorrow, or its date with the weekday, so that an agent which wrote the wrong date beside "Friday" is caught by
+// whoever says yes. Opened, it names the zone where my clock is not the one it was agreed by, and nobody takes their own hour for the one its
+// words give. The card leaves it out where its title says the date and the hour.
 const dueInFull = (due) => formatFullDate(due, { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
-function whenOf(o) {
-  if (!o.due) return '';
-  const part = (more) => new Intl.DateTimeFormat(language, more).format(new Date(o.due)), says = (words) => o.text.includes(words), away = Date.parse(o.due) - Date.now();
-  const day = says(part({ month: 'short', day: 'numeric' })) || (away > 0 && away < 6 * 864e5 && (says(part({ weekday: 'short' })) || says(part({ weekday: 'long' }))));
-  return day && says(formatTime(o.due)) ? '' : formatFullDate(o.due, { weekday: 'short' });
-}
+const formatDue = (due) => { const days = daysTo(due); return days === undefined ? formatFullDate(due, { weekday: 'short' }) : `${t(days ? 'Tomorrow' : 'Today')} ${formatTime(due)}`; };
+const whenOf = (o) => (!o.due || [new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric' }).format(new Date(o.due)), formatTime(o.due)].every((v) => o.text.includes(v)) ? '' : formatDue(o.due));
 
 // What the agents said in the talk behind it.
 const turnsOf = (c, talk) => (talk ? (indexed().byChat.get(c.id) || []).filter((m) => m.negotiationId === talk && !m.privateTo && !m.deleted) : []);
@@ -1344,7 +1341,7 @@ function heldBack(m) {
   const people = [...new Set((talk ? talk.parties.map(ownerOf) : c.type === 'direct' ? c.memberIds : []).filter((uid) => uid !== me))];
   const why = Date.parse(due) < Date.now() - 864e5 ? t('Its day is over') : talk ? '' : barred(c, m.senderId, m.wantsOwner);
   const act = (action, label) => `<button type="button" data-held="${action}" data-message-id="${escapeHtml(m.id)}">${t(label)}</button>`;
-  return { lines: due ? [formatFullDate(due, { weekday: 'short' })] : [], after: !why && concludes && t('Once it is sent, waiting for {names}', { names: peopleIn([me, ...people], { pair: true }) }),
+  return { lines: due ? [formatDue(due)] : [], after: !why && concludes && t('Once it is sent, waiting for {names}', { names: peopleIn([me, ...people], { pair: true }) }),
     state: why ? [t('This was not sent'), why].join(' · ') : people.length ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(m.held.reason), names: peopleIn(people) }) : t('It has {reason} in it, so nobody else got it yet', { reason: t(m.held.reason) }),
     words: why ? act('discard', 'Close') : act('discard', "Don't send") + act('send', 'Send it') };
 }
@@ -2140,11 +2137,11 @@ function renderAll({ scroll = false } = {}) {
   renderIncomingCall();
 }
 
-// What is on screen changes by the clock alone too: Today becomes Yesterday, and whether a card names its day.
+// What is on screen changes by the clock alone too: Today becomes Yesterday, and a card names nobody any more.
 const endsSoon = (n) => Boolean(n.deadline) && Date.parse(n.deadline) - Date.now() < 36e5; // a talk says so in its last hour
 
 function followClock() {
-  const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.conversations.flatMap((c) => [...c.outcomes.filter((o) => attempt(() => whenOf(o))), ...c.negotiations.filter(endsSoon)].map((v) => v.id)),
+  const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.conversations.flatMap((c) => [...c.outcomes.filter((o) => waitedLong(o, serverNow())), ...c.negotiations.filter(endsSoon)].map((v) => v.id)),
     ...app.data.messages.filter((m) => m.held).flatMap((m) => [0, 864e5].filter((ms) => Date.parse(m.held.due) < Date.now() - ms).map((ms) => m.id + ms)), // see heldBack
     ...app.data.messages.filter((m) => m.assist?.asked && timeIsUp(m.assist)).map((m) => m.id), ...ownedAgents().filter(toSay).map((a) => a.uid)].join();
   if (app.clock && app.clock !== now) renderAll();
