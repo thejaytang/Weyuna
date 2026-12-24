@@ -1559,11 +1559,10 @@ export class Store {
       'first your owner\'s question, whole, then for each person all they typed since they were asked, word for word, or "not said yet"; no due, no home, no money, and nobody who asked back' : '') } : clone(made);
   }
 
-  // Whom a list quotes, of those it names (`said`, a message of theirs each): what they typed is their yes to it. Demo only: made-up people
-  // stand to whatever their script makes of their words.
+  // Whom a list quotes, of those it names (`said`, a message of theirs each): what they typed is their yes to it.
   ownWords(c, goal, list, said) {
     const own = inOwnWords(this.state, c, goal, list);
-    return Object.fromEntries(Object.entries(said).filter(([uid]) => own.includes(uid) || (this.madeUp(uid) && this.demoReplies)));
+    return Object.fromEntries(Object.entries(said).filter(([uid]) => own.includes(uid)));
   }
 
   // Inside commitAll: somebody changed or took back what they typed, and it stood for their yes. They are asked like anyone else, and what was

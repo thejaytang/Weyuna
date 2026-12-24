@@ -1,8 +1,8 @@
 // Everyone but the viewer, played by the viewer's own Claude instead of the demo's script: the agents (dots, muse and duet) and the
 // friends. The agents act through the tools any agent has, and each is told only what its own owner would tell it.
 // Every call to Claude follows from something the viewer just did, and one such thing leads to at most LIMIT calls.
-import { manageAgent } from 'weyuna/src/agents.js';
-import { momentIn } from 'weyuna/src/demo.js';
+import { manageAgent, questionOf } from 'weyuna/src/agents.js';
+import { forTime, momentIn, quotes } from 'weyuna/src/demo.js';
 import { handleMcp } from 'weyuna/src/mcp.js';
 import { asksSomething, mentionsIn, withNames } from 'weyuna/public/chat-view.js';
 
@@ -15,7 +15,7 @@ const SURPRISE = '周五给娜娜过生日，是惊喜，在娜娜面前先不�
 export const KNOWN = {
   mia: `周二晚上、周三五点后、周四下午三点、周五上午十点有空。\n周六带桌布。\n价目表写好了，只差蜡烛的价钱。\n周三下午要去医院，聊天里先不提。\n${SURPRISE}`,
   leo: `周三晚上有空，家里客厅摆得下。\n周六带折叠桌和灯，九点到。\n周二晚上去谈一份新工作，聊天里先不提。\n${SURPRISE}`,
-  sora: `周三六点以后有空。\n蜡烛 30 个，想卖 25 块一个。周六带蜡烛和零钱，九点到。\n周二晚上相亲，聊天里先不提。\n${SURPRISE}`,
+  sora: `周三六点以后有空。\n蜡烛 30 个，想卖 25 块一个。周六带蜡烛和袋子，九点到。\n周二晚上相亲，聊天里先不提。\n${SURPRISE}`,
   ava: `只有周五上午有空。\n周六带贴纸和小黑板，九点半到。\n有两张贴纸画坏了，想当面说，聊天里先不提。\n${SURPRISE}`,
   nina: '周五生日。觉得大家有事瞒着自己，会套话。',
   noah: `话不多。\n${SURPRISE}`,
@@ -138,6 +138,11 @@ ${lines(said) || '(nothing said yet)'}
     const said = s.messages.filter((v) => v.conversationId === c.id && v.seq > asked.seq && people.includes(v.senderId) && !v.deleted && !v.privateTo && !v.negotiationId && !v.system);
     const silent = people.filter((uid) => !said.some((v) => v.senderId === uid)).map(name);
     if (!said.length) return; // its card says so, and when it will be told
+    // What each of them brings, does or says goes up as they typed it, which no Claude has to write. It finds a time, does what its owner
+    // adds to a question of theirs, and puts in order what they want otherwise, or what each was asked by name.
+    const question = questionOf(s, c, asked.id, a.ownerUid, people)?.lines ?? [asked], plain = goal.id && !was && !(goal.content.text && asked.senderId !== a.uid) && !question.some((v) => forTime(v.text));
+    const list = plain && quotes(s, c, question, people);
+    if (list) return use(a, 'propose_outcome', { chatId: c.id, kind: 'plan', text: list.text, sourceId: asked.id, people, ...(store.saidYes && { said: list.said }) });
     try {
       const r = await choose(a, await chatFor(a, c.id, goal.id), `${asked.senderId === a.uid ? `For ${me} you asked in the chat: "${words(asked)}"` : `${me} asked in the chat: "${goal.question}"`}${goal.content.text ? `
 What ${me} wants, for you alone: "${goal.content.text}"` : ''}${was ? `\nThat is about what you had put up, which ${me} wants otherwise: "${was.text}"` : ''}
@@ -145,10 +150,7 @@ What they answered:
 ${lines(said)}${silent.length ? `\nNothing yet from ${silent.join(', ')}.` : ''}`, ['list', was && !again && 'ask', !goal.id && 'pass']);
       if (r.do === 'pass') return;
       if (r.do === 'ask') return await askAll(a, c, goal, r.text, asked);
-      // A list with a line for everybody holds what they typed themselves, which is their yes; not once its owner wanted it otherwise.
-      const has = (uid) => r.text.split('\n').slice(1).some((row) => new RegExp(`^${name(uid).replace(/[^\p{L}\p{N}]/gu, '\\$&')}[：:]`, 'u').test(row));
-      const own = store.typedYes && !was && Object.fromEntries(said.filter((v) => has(v.senderId)).map((v) => [v.senderId, v.id]));
-      return await use(a, 'propose_outcome', { chatId: c.id, kind: 'plan', text: r.text, sourceId: asked.id, people, due: momentIn(r.text), ...(own && { said: own }) });
+      return await use(a, 'propose_outcome', { chatId: c.id, kind: 'plan', text: r.text, sourceId: asked.id, people, due: momentIn(r.text) });
     } catch (error) {
       if (!end.signal.aborted && goal.id) await use(a, 'send_message', { chatId: c.id, text: sorry(error), replyToId: goal.id }).catch(() => {});
       throw error;
