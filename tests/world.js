@@ -92,7 +92,7 @@ export class Store extends Weyuna {
 
 // An agent writes to people, or puts something up, for a goal of its owner or to answer somebody. A test about what becomes of it wakes the
 // agent first: once (`woken`), or, for one it lets write on (`letWrite`), before each message and result (`forGoal`), as `asAgent` and `asTool` do.
-let wakes = 0; // each time in other words: the same twice within an hour are one goal
+let wakes = 0; // each time in other words: the same twice within two minutes are one goal
 export const woken = (store, uid, chatId = 'chat-trip', text = `Ask them, ${++wakes}`) => store.requestUser.run(uid.split('/')[0], () => store.giveGoal(chatId, { agentUid: uid, text }));
 const writing = new WeakMap(); // by store: the agents that write on, and by what they called a message the goal it is for
 export const letWrite = (store, uid) => { if (!writing.has(store)) writing.set(store, { uids: new Set(), goals: new Map() }); writing.get(store).uids.add(uid); };

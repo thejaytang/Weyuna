@@ -575,8 +575,21 @@ test('given twice, as when the answer got lost on a bad line, it is one goal: th
     // Another time, other words or for me alone it is another.
     const other = await f.goal({ ...body, text: `${body.text ?? ''} please` }, chat);
     assert.notEqual(other.message.id, one.message.id, what);
+    // So it is when some minutes have passed: they ask for it again.
+    for (const m of f.store.state.messages) if (m.assist) m.createdAt = new Date(Date.now() - 3 * 60_000).toISOString();
+    const later = (await f.goal(body, chat)).message.id;
+    assert.ok(![one.message.id, other.message.id].includes(later), what);
   }
   assert.notEqual((await f.goal({ messageId: mine.id, until: new Date(Date.now() + 9 * 3_600_000).toISOString() }, 'chat-studio')).message.id, (await f.goal({ messageId: mine.id, until }, 'chat-studio')).message.id);
+  // Or when something has come of it at once: a word from somebody the agent asked, or a talk with one of theirs.
+  await f.agent('leo/muse');
+  for (const [text, happens] of [['Ask who drives', () => f.say('leo', 'chat-studio', { text: 'I do' })],
+    ['Ask who brings chairs', (m) => f.leo('/conversations/chat-studio/goals', 'POST', { agentUid: 'leo/muse', messageId: m.id })]]) {
+    const { message: goal } = await f.goal({ text }, 'chat-studio'), { message: question } = await dots.write('chat-studio', { text: `Asking for Mia: ${text}?`, goalId: goal.id, mentions: ['leo'] });
+    assert.equal((await f.goal({ text }, 'chat-studio')).message.id, goal.id, text);
+    await happens(question);
+    assert.notEqual((await f.goal({ text }, 'chat-studio')).message.id, goal.id, text);
+  }
   // A group as well, until somebody has said something in it.
   const group = async () => (await f.mia('/conversations', 'POST', { type: 'group', title: 'Saturday' })).conversation.id, [a, b] = await Promise.all([group(), group()]);
   assert.equal(a, b);
