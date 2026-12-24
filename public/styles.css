@@ -430,6 +430,21 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .file-attachment-copy { display: grid; min-width: 0; }
 .file-attachment-copy strong { overflow: hidden; font-size: calc(15 * var(--px)); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .file-attachment-copy small { color: color-mix(in srgb, currentColor 72%, transparent); font-size: var(--type-small); }
+/* A voice message is a bubble one taps: its waves on the side of who speaks, its seconds, as wide as it is long. The dot goes once it was heard. */
+.message-bubble:has(> .voice:only-child) { padding: 0; }
+.voice { position: relative; display: flex; align-items: center; gap: 4px; width: calc(var(--w) * var(--px)); max-width: 100%; min-height: calc(40 * var(--px)); padding: 0 12px 0 8px; color: inherit; border: 0; border-radius: inherit; background: none; }
+.voice svg { flex: none; width: calc(22 * var(--px)); height: calc(22 * var(--px)); stroke-width: 1.9; }
+.is-outgoing .voice { flex-direction: row-reverse; padding: 0 8px 0 12px; }
+.is-outgoing .voice svg { transform: scaleX(-1); }
+.voice.is-new::after { position: absolute; top: 50%; left: 100%; width: 8px; height: 8px; margin: -4px 0 0 10px; content: ''; border-radius: 50%; background: var(--alert); }
+.voice:not(:only-child) { width: auto; min-height: 0; padding: 0; } /* sent with a few words */
+.voice.is-new:not(:only-child)::after { margin-left: 22px; }
+.voice[aria-pressed="true"] svg { color: var(--accent); }
+.voice[aria-pressed="true"] path + path { animation: wave 1.2s step-end infinite; }
+.voice[aria-pressed="true"] path + path + path { animation-name: wave-last; }
+@keyframes wave { 0%, 100% { opacity: 0; } 33% { opacity: 1; } }
+@keyframes wave-last { 0%, 100% { opacity: 0; } 66% { opacity: 1; } }
+/* A sound file somebody chose keeps the browser's player: one may want to look for a place in it. */
 .voice-attachment { margin: -2px -8px 0; border-radius: 0; }
 .voice-attachment audio { display: block; width: min(250px, 60vw); height: 38px; }
 .voice-attachment audio::-webkit-media-controls-enclosure { border-radius: 0; background: none; }
@@ -992,6 +1007,7 @@ summary.face-row { cursor: pointer; }
   :is(.call-minimize, .call-control:not(.is-active, .end-call, .accept-call)):hover { color: #ffffff; background: rgb(255 255 255 / 20%); }
   :is(.mark, .moment button):hover { text-decoration: underline; }
   .message-body:hover .message-more { opacity: 1; pointer-events: auto; }
+  .message-body:hover .voice.is-new::after { content: none; } /* there now stands what one can do with it */
 }
 
 /* ---- Touch: 44px to aim at (WCAG 2.5.5). What looks smaller has an invisible band around it, where nothing else is that close ---- */
@@ -1002,7 +1018,7 @@ summary.face-row { cursor: pointer; }
   .ticks { width: 44px; height: 44px; }
   .message-more { z-index: 2; }
   .is-outgoing .message-more::after { right: 0; }
-  .message-body:has(:is(audio, video)) .message-more { opacity: 1; pointer-events: auto; } /* a player keeps every touch to itself */
+  .message-body:has(:is(audio[controls], video)) .message-more { opacity: 1; pointer-events: auto; } /* a player keeps every touch to itself */
   .menu-emojis { grid-template-columns: repeat(6, minmax(44px, 1fr)); }
   .menu-emojis button { height: 44px; }
   .chat-notice .text-button, .menu-item, .agent-choice, #mention-list button { min-height: 44px; }

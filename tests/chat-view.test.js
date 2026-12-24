@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asMyOwn, asksByName, asksSomething, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, voiceSeconds, voiceWidth, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -250,4 +250,15 @@ test('my open question is the last one I asked the group, with who has yet to wr
 
 test('the row for notifications and sounds says off only where both are', () => {
   assert.deepEqual([[true, true], [true, false], [false, true], [false, false], [undefined, false]].map((v) => eitherOn(...v)), ['On', 'On', 'On', 'Off', 'Off']);
+});
+
+test('a voice message is as long as its name says, in seconds as one reads them, and its bubble grows with it', () => {
+  const long = (name, type = 'audio/webm') => voiceSeconds({ name, type });
+  assert.deepEqual([long('Voice message 0:05.webm'), long('语音消息 01:35.mp4', 'audio/mp4'), long('Voice message 0:00.webm')], [5, 95, 1]);
+  // A song or a film somebody chose has no length in its name, and a photo is none.
+  assert.deepEqual([long('song.mp3', 'audio/mpeg'), long('take 2.wav'), long('0:75.webm'), long('Voice message 0:05.webm', 'video/webm'), long(undefined)], [0, 0, 0, 0, 0]);
+  assert.deepEqual([1, 59, 60, 95, 300].map(shortLength), ['1"', '59"', `1'00"`, `1'35"`, `5'00"`]);
+  const widths = [1, 2, 5, 15, 60, 120, 300, 9999].map(voiceWidth);
+  assert.deepEqual([widths[0], widths.at(-2), widths.at(-1)], [76, 200, 200]);
+  assert.ok(widths.slice(1, -1).every((w, i) => w > widths[i]), String(widths));
 });

@@ -11,7 +11,7 @@ export const WORDS = {
   tonight: ['今晚 10 点告诉我', 'Tell me at 10 tonight'], noon: ['明天中午告诉我', 'Tell me tomorrow at noon'],
   // a message
   reply: ['回复', 'Reply'], forward: ['转发', 'Forward'], edit: ['编辑', 'Edit'], takeBack: ['撤回', 'Take back'], more: ['更多', 'More'], copy: ['复制', 'Copy'], edited: ['已编辑', 'edited'],
-  open: ['打开', 'Open'], photo: ['图片', 'Photo'], photos: ['照片', 'Photos'], chatInfo: ['聊天信息', 'Chat info'],
+  open: ['打开', 'Open'], photo: ['图片', 'Photo'], photos: ['照片', 'Photos'], voice: ['语音消息', 'Voice message'], notHeard: ['没听过', 'not heard yet'], chatInfo: ['聊天信息', 'Chat info'],
   // moving about
   back: ['返回聊天列表', 'Back to chats'], close: ['关掉', 'Close'],
   // the card

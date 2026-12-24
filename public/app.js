@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, voiceSeconds, voiceWidth, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -12,6 +12,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 document.documentElement.dataset.platform = platform;
 
 const iconPaths = {
+  voice: '<path d="M6.5 9.8a3.2 3.2 0 0 1 0 4.4"/><path d="M9.8 6.8a7.4 7.4 0 0 1 0 10.4"/><path d="M13.1 3.8a11.6 11.6 0 0 1 0 16.4"/>',
   chat: '<path d="M12 4a8.5 8 0 0 0-7.3 12.1L3.5 20l4.1-1.15A8.5 8 0 1 0 12 4Z"/>',
   contacts: '<circle cx="9.5" cy="8" r="4"/><path d="M2.5 20c.5-4 3-6 7-6s6.5 2 7 6M18 8h3.5M18 12h3.5M19 16h2.5"/>',
   invite: '<circle cx="10" cy="8" r="4"/><path d="M3 20c.5-4 3-6 7-6 1.6 0 3 .3 4 .9M18 14v6M15 17h6"/>',
@@ -593,12 +594,20 @@ function previewForMessage(message) {
   return t('New message');
 }
 
-// The length in a recorded voice note's name ("Voice message 00:03.webm"); an audio file someone chose has its own name and none.
-const voiceLengths = new Map(); // by address, once a file has said its own (see the loadedmetadata listener)
-const voiceLength = (a) => voiceLengths.get(a.url) || (a.type?.startsWith('audio/') && a.name?.match(/\d+:\d{2}/)?.[0]) || '';
+// Which voice messages I have not listened to: on this device, and since I am in on it; what came before counts as heard.
+function heardHere(id) {
+  const uid = app.data.currentUserId;
+  app.heard ??= JSON.parse(localStorage.getItem('weyuna.heard'));
+  if (app.heard?.uid !== uid || id) {
+    app.heard = app.heard?.uid !== uid ? { uid, from: new Date(serverNow()).toISOString(), ids: [] } : { ...app.heard, ids: [...app.heard.ids, id].slice(-300) };
+    localStorage.setItem('weyuna.heard', JSON.stringify(app.heard));
+  }
+  return app.heard;
+}
+const unheard = (m) => ownerOf(m.senderId) !== app.data.currentUserId && m.createdAt > heardHere().from && !heardHere().ids.includes(m.id);
 // A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
 // the app wrote that, in the sender's language, so "message" would find every one.
-const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceLength(a) && a.name?.toLowerCase().includes(q));
+const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceSeconds(a) && a.name?.toLowerCase().includes(q));
 const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (wordsOf(message).toLowerCase().includes(q) || Boolean(namedFile(message, q)));
 
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
@@ -826,17 +835,17 @@ function showTyping(conversationId) {
 
 const servedUrl = (url) => /^\/(assets|api\/messages)\//.test(url || '');
 
-function attachmentMarkup(attachment) {
+function attachmentMarkup(attachment, message) {
   const name = escapeHtml(attachment.name);
   const type = String(attachment.type || '');
   // Only the server's own URLs: a bundled asset, or a file it serves after checking who asks.
   if (!servedUrl(attachment.url)) return '';
   if (type.startsWith('audio/')) {
     // Named in the reader's language with its length; the file name was written by the sender's app, in the sender's language.
-    // The length is the name's until the file's own is known (see the loadedmetadata listener).
-    const length = voiceLength(attachment);
-    const label = length ? `${t('Voice message')} · ${length}` : attachment.name;
-    return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${escapeHtml(label)}"${length ? ' data-voice-note' : ''}></audio></div>`;
+    const seconds = voiceSeconds(attachment), url = escapeHtml(attachment.url), fresh = message && unheard(message);
+    if (!seconds) return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${url}" aria-label="${name}"></audio></div>`;
+    return `<button class="voice${fresh ? ' is-new' : ''}" type="button" data-voice="${url}" style="--w: ${voiceWidth(seconds)}" aria-pressed="${app.playing === attachment.url}" aria-label="${[t('Voice message'), formatDuration(seconds), fresh && t('not heard yet')].filter(Boolean).join(' · ')}">
+      <audio preload="none" src="${url}"></audio>${icon('voice')}<span aria-hidden="true">${shortLength(seconds)}</span></button>`;
   }
   if (type.startsWith('video/')) {
     return `<div class="message-attachment"><video controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></video></div>`;
@@ -1442,7 +1451,7 @@ function renderNote(m) {
     : who ? (conversationById(m.conversationId).type === 'direct' ? '' : askAloneButton(who, back.id)) : back && !reply.deleted ? `<button type="button" data-message-action="reply" data-message-id="${escapeHtml(reply.id)}">${escapeHtml(t('Reply to {name}', { name: calledBy(reply.senderId) }))}</button>`
     : [waitsForMe(m, request) && tellIt(m), (m.draft || (request && wantsDraft(request))) && noteAct('data-use-draft', m, t('Edit and send'))].filter(Boolean).join('');
   return messageRow(m, `<div class="slip is-own is-note">
-      <div class="slip-open">${(m.attachments || []).map(attachmentMarkup).join('')}
+      <div class="slip-open">${(m.attachments || []).map((a) => attachmentMarkup(a, m)).join('')}
         ${m.text ? `<p class="message-text" dir="auto">${richText(m.text, m.mentions, true, nameInWords)}</p>` : ''}
         ${request?.text && !readyMade(request.text) ? `<small>${escapeHtml(t('You said: {text}', { text: request.text }))}</small>` : ''}
         ${said.map((v) => `<small>${escapeHtml(t('You answered: {text}', { text: v.text }))}</small>`).join('')}
@@ -1473,9 +1482,9 @@ function renderMessage(message, previous) {
   const from = message.forwardedFrom?.senderId;
   // An agent that asks for its person says so in its words: the line of theirs it goes on is not quoted under it as well.
   const goesOn = reply && ownerOf(message.senderId) === reply.senderId && message.senderId !== reply.senderId;
-  const files = message.attachments || [], pictures = files.filter(isPicture), inside = files.filter((a) => !isPicture(a)).map(attachmentMarkup).join('') +
+  const files = message.attachments || [], pictures = files.filter(isPicture), inside = files.filter((a) => !isPicture(a)).map((a) => attachmentMarkup(a, message)).join('') +
     (message.text ? `<p class="message-text" dir="auto">${richText(message.text, message.mentions, message.senderId.includes('/'), nameInWords)}</p>` : '');
-  const parts = [...pictures.map(attachmentMarkup), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
+  const parts = [...pictures.map((a) => attachmentMarkup(a, message)), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
   if (ownerOf(message.senderId) === app.data.currentUserId && parts.length) parts.push(`<div class="sent">${parts.pop()}${readTicks(message)}</div>`);
   return messageRow(message, `
         ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
@@ -2085,7 +2094,7 @@ function renderDetails() {
   const fileRow = ([m, a]) => {
     const line = `${shortByline(m)} · ${formatListTime(m.createdAt)}`;
     if (/^(audio|video)\//.test(a.type)) {
-      const length = voiceLength(a);
+      const seconds = voiceSeconds(a), length = seconds && formatDuration(seconds);
       return fileChip(`data-jump-message="${escapeHtml(m.id)}"`, a.type.startsWith('audio/') ? 'mic' : 'video', length ? `${t('Voice message')} · ${length}` : a.name, line);
     }
     return fileChip(`href="${escapeHtml(a.url)}" download="${escapeHtml(a.name)}"`, 'file', a.name, `${formatSize(a.size)} · ${line}`);
@@ -2128,6 +2137,7 @@ function applyPreferences() {
   showArrival();
   localStorage.setItem('weyuna.theme', app.data.settings.theme || 'system');
   localStorage.setItem('weyuna.host', JSON.stringify({ name: app.data.host, language }));
+  heardHere(); // from now on, on a device that is new to me
   window.applyTheme();
 }
 
@@ -2612,7 +2622,7 @@ function onPopState() {
 }
 
 function closeChat() {
-  if (phoneLayout()) stopRecording(); // as on the way to another chat; on a wide screen this chat stays
+  if (phoneLayout()) { stopRecording(); quiet(); } // as on the way to another chat; on a wide screen this chat stays
   elements.app.classList.remove('chat-open');
   renderConversationList(); // on a phone the list comes back, with this chat's draft on its row
   app.detailsOpen = false;
@@ -2742,6 +2752,7 @@ function renderWorkspace() {
   }
   if (onChats()) return renderAll();
   stopRecording({ keep: true });
+  quiet();
   app.detailsOpen = false;
   renderDetails();
   hideMentionPicker();
@@ -3977,10 +3988,14 @@ function handleAttachment(files) {
   if (files.length > 1) showToast(t('A message carries one file. Only {name} was added', { name: file.name }));
 }
 
+// Whoever speaks, calls or leaves the chat hears no voice message meanwhile; nor beside another one (`but`).
+const quiet = (but) => elements.messageFlow.querySelectorAll('[data-voice] audio').forEach((audio) => audio !== but && audio.pause());
+
 async function startRecording() {
   if (!activeConversation() || app.recording || app.openingMicrophone) return;
   if (app.call) return showToast('Finish the call first', 'error');
   const at = whereIAm();
+  quiet();
   app.openingMicrophone = true;
   let stream;
   try {
@@ -4100,6 +4115,7 @@ async function enterCall(call) {
     app.enteringCall = false;
   }
   stopRecording({ keep: true });
+  quiet();
   app.call = { id: call.id, type: call.type, conversationId: call.conversationId, local, peers: new Map(), muted: false, camera: call.type === 'video' };
   element('call-videos').innerHTML = call.type === 'video' ? '<video class="call-local" autoplay playsinline muted></video>' : '';
   const preview = element('call-videos').querySelector('.call-local');
@@ -4717,12 +4733,13 @@ function bindStaticEvents() {
   element('cancel-recording').addEventListener('click', () => stopRecording());
   element('send-recording').addEventListener('click', () => stopRecording({ send: true }));
 
-  // A voice note's own length, once its file says it (a recording often does not, and keeps the length from its name).
-  elements.messageFlow.addEventListener('loadedmetadata', (event) => {
-    const audio = event.target;
-    if (!audio.matches?.('audio[data-voice-note]') || !Number.isFinite(audio.duration)) return;
-    voiceLengths.set(audio.getAttribute('src'), formatDuration(audio.duration));
-    audio.setAttribute('aria-label', `${t('Voice message')} · ${formatDuration(audio.duration)}`);
+  // Of the voice messages one plays at a time, and its bubble shows it until it ends or stops.
+  for (const change of ['play', 'pause']) elements.messageFlow.addEventListener(change, ({ target }) => {
+    const { voice } = target.closest('[data-voice]')?.dataset ?? {};
+    if (!voice) return;
+    if (change === 'play') { quiet(target); app.playing = voice; } else if (app.playing === voice) app.playing = null;
+    if (change === 'play' && unheard(messageById(target.closest('[data-message-id]').dataset.messageId))) heardHere(target.closest('[data-message-id]').dataset.messageId);
+    renderMessages();
   }, true);
   // The second tap of a double one, or a press that lands where something else stood a moment ago, decides nothing. Pressed by
   // keyboard (no detail) a button is the one that has the focus.
@@ -4738,6 +4755,8 @@ function bindStaticEvents() {
     if (event.target.closest('[data-agents-here]')) return openRoomAgents();
     const photo = event.target.closest('[data-photo]');
     if (photo) return openPhoto(photo);
+    const voice = event.target.closest('[data-voice]')?.querySelector('audio');
+    if (voice) return void (voice.paused ? voice.play().catch((error) => error.name !== 'AbortError' && showToast('This voice message cannot be played here', 'error')) : voice.pause());
     if (event.target.closest('[data-bring-friends]')) return void openInvite(activeConversation());
     // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
@@ -4783,7 +4802,7 @@ function bindStaticEvents() {
   // Held for a moment, or with the right button, a message opens its menu. Words one has marked, a link and a player keep the browser's.
   let held = false; // the finger that opened it is down, or was just now: what lifting it presses is no tap, also where the menu came under it
   document.addEventListener('pointerdown', () => { held = false; }, true);
-  const pressed = ({ target }) => !target.closest('button:not([data-photo]), .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
+  const pressed = ({ target }) => !target.closest('button:not([data-photo], [data-voice]), .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
   const moreOf = (bubble) => bubble.closest('.message-row').querySelector('.message-more');
   elements.messageFlow.addEventListener('pointerdown', (event) => {
     const bubble = event.pointerType !== 'mouse' && event.isPrimary && pressed(event);
@@ -5232,7 +5251,7 @@ async function showJoin(token, first) {
 }
 
 // What this browser keeps for whoever is in, once they are not.
-const forget = () => ['theme', 'drafts', 'told', 'host'].forEach((name) => localStorage.removeItem(`weyuna.${name}`));
+const forget = () => ['theme', 'drafts', 'told', 'host', 'heard'].forEach((name) => localStorage.removeItem(`weyuna.${name}`));
 
 function speakAsBrowser() {
   if (!navigator.language?.startsWith('zh')) return;
