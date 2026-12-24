@@ -2972,7 +2972,7 @@ const nameOf = ({ name }) => name.split(' · ').map((v) => t(v)).join(' · ') ||
 async function openOtherDevice() {
   const at = whereIAm(), [r, { qrCode }] = await Promise.all([safely(() => api('/api/devices/link', { method: 'POST' })), onPhone ? {} : import('./qr.js').catch(() => ({}))]);
   if (!r || at !== whereIAm()) return;
-  if (onlyHere(r.url)) return startOtherwise(t('Use on another phone or computer'), 'For now only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r.start);
+  if (r.start) return startOtherwise(t('Use on another phone or computer'), 'For now only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r);
   openDialog(`<h2>${t('Use on another phone or computer')}</h2>
     <p class="dialog-subtitle">${t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.')}</p>
     <input class="form-input" id="device-link" readonly aria-label="${t('Link')}">
@@ -3006,7 +3006,7 @@ async function openInvite(c = null, instead = false) {
   const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null, instead } }), 'Could not create an invite link');
   if (!r || at !== whereIAm()) return;
   const title = t(c ? 'Bring your friends in' : 'Invite a friend to chat');
-  if (onlyHere(r.url)) return startOtherwise(title, 'Your friends cannot open it yet: only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r.start);
+  if (r.start) return startOtherwise(title, 'Your friends cannot open it yet: only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r);
   const { hostname, protocol } = new URL(r.url), [plain, tailscale] = c
     ? ['The group "{group}" is here: open this, type your name, and you are in:', 'The group "{group}" is here. Turn Tailscale on first, then open this and type your name:']
     : ['Come and chat with me here: open this, type your name, and you are in:', 'Come and chat with me here. Turn Tailscale on first, then open this and type your name:'];
@@ -3022,8 +3022,8 @@ async function openInvite(c = null, instead = false) {
 // Opened on the computer it runs on, with no other address known, Weyuna has none that a phone could open. Then no link is offered, but
 // what to type there so that there is one.
 const onlyHere = (url) => /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname);
-function startOtherwise(title, words, start) {
-  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${t(words)}</p>
+function startOtherwise(title, words, { start, tailnet }) {
+  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${t(tailnet ? 'Weyuna does not know its address in Tailscale yet. Stop it on its computer, then start it like this:' : words)}</p>
     <code class="to-type">${escapeHtml(start)}</code>
     <div class="dialog-actions"><button class="primary-button" type="button" data-copy-text="${escapeHtml(start)}">${t('Copy')}</button></div>`);
 }

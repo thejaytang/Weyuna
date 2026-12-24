@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { request } from 'node:http';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -65,7 +66,17 @@ test('a link that only this computer can open comes with what to type so that a 
     const by = args.length ? { key: await readFile(join(dir, `mia-${port}.key`), 'utf8') } : { link: server.said.match(/device=(\S+)/)[1], name: '小周' };
     const cookie = (await fetch(`${at}/api/login`, { method: 'POST', headers: json, body: JSON.stringify(by) })).headers.getSetCookie().map((v) => v.split(';')[0]).join('; ');
     const made = await (await fetch(`${at}/api/invites`, { method: 'POST', headers: { ...json, cookie }, body: '{}' })).json();
-    assert.deepEqual([new URL(made.url).origin, made.start], [at, typed]);
+    assert.deepEqual([new URL(made.url).origin, made.start, made.tailnet], [at, typed, undefined]);
+    // Reached by its name in Tailscale, which it was not told, it says how to tell it: there, and from then on here as well. Not for whoever
+    // is not in, nor where a phone comes to the port itself, whose link opens.
+    const ask = (host, more = { cookie }) => new Promise((done, fail) => request({ port, host: '127.0.0.1', path: '/api/invites', method: 'POST', headers: { ...json, host, ...more } }, async (r) => { let text = ''; for await (const part of r) text += part; done(JSON.parse(text)); }).on('error', fail).end('{}'));
+    await ask('evil.tail1234.ts.net', {});
+    const own = await ask(`pc.tail1234.ts.net:${port}`), told = `WEYUNA_PUBLIC_URL=https://pc.tail1234.ts.net ${typed.replace(/( --)? --phone$/, '')}`;
+    assert.deepEqual([own.start, own.tailnet, (await ask(`127.0.0.1:${port}`)).start], [undefined, undefined, typed]);
+    for (const [host, more] of [['pc.tail1234.ts.net', {}], [`127.0.0.1:${port}`, { 'x-forwarded-host': 'pc.tail1234.ts.net' }], [`127.0.0.1:${port}`, {}]]) {
+      const { start: says, tailnet } = await ask(host, { cookie, ...more });
+      assert.deepEqual([says, tailnet], [told, true], host);
+    }
     await server.stop();
   }
 });

@@ -32,7 +32,7 @@ const contentTypes = {
 };
 
 // This computer's addresses in the networks it is in, and the one a phone at home opens: a VPN and a container have some too.
-const EVERYWHERE = '0.0.0.0', LOOPBACK = /^(localhost|127\..*|\[::1\])$/;
+const EVERYWHERE = '0.0.0.0', LOOPBACK = /^(localhost|127\..*|\[::1\])$/, TAILNET = /^[a-z\d-]+\.[a-z\d-]+\.ts\.net(?::\d{1,5})?$/i;
 const addresses = () => Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
 const homeAddress = () => [/^192\.168\./, /^10\./, /^172\.(1[6-9]|2\d|3[01])\./, /./].map((home) => addresses().find((a) => home.test(a))).find(Boolean);
 
@@ -549,10 +549,15 @@ export async function createApp(options = {}) {
   const [publicOrigin, agentOrigin] = [options.publicUrl, options.agentUrl].map((address) => (address ? new URL(address).origin : null));
   const originOf = (request) => publicOrigin ?? `http://${request.headers.host}`;
   // A link goes to a phone. Where this server listens to its whole network, it has the address there, also when it is made on this
-  // computer at 127.0.0.1; where it does not, `start` says what to type so that it does.
+  // computer at 127.0.0.1; where it does not, `start` says what to type so that it does. `tailnet`: somebody who is in has reached it by its
+  // name in Tailscale, which it was not told as it started, so a link of its own would not open there. Then that is what to type.
+  // Not where a phone came to this port itself, as with --phone: that link opens.
+  let tailnet;
+  const proxied = (host) => !publicOrigin && TAILNET.test(host) && !host.endsWith(`:${server.address().port}`);
   const linkFrom = (origin) => (query) => {
-    const only = !publicOrigin && LOOPBACK.test(new URL(origin).hostname), { address, port } = server.address(), here = only && address === EVERYWHERE && homeAddress();
-    return { url: `${here ? `http://${here}:${port}` : origin}/?${query}`, ...(only && !here && { start: options.forPhones }) };
+    const { host, hostname } = new URL(origin), only = !publicOrigin && LOOPBACK.test(hostname), { address, port } = server.address(), here = only && address === EVERYWHERE && homeAddress();
+    const start = options.command && ((only && !here) || proxied(host)) ? (tailnet ? `WEYUNA_PUBLIC_URL=https://${tailnet} ${options.command}` : `${options.command}${/^npm /.test(options.command) ? ' --' : ''} --phone`) : null;
+    return { url: `${here ? `http://${here}:${port}` : origin}/?${query}`, ...(start && { start, ...(tailnet && { tailnet: true }) }) };
   };
   const hostAllowed = (value) => {
     try {
@@ -778,6 +783,7 @@ export async function createApp(options = {}) {
     if (back && (who() ?? back.uid) === back.uid) { stay(back, cookieOf(deviceCookie())); heard(back.id); }
     const session = who() && sessions.get(cookie), signedIn = { ...given, cookie, session, once: session && onceFor(session.uid) };
     if (!session) throw new HttpError(401, 'Human sign-in required');
+    tailnet = [request.headers['x-forwarded-host'], request.headers.host].find((v = '') => proxied(v)) ?? tailnet;
     // Not on an upload: its answer can come after someone signed in again here, and would put this cookie back over theirs.
     if (Date.now() - session.usedAt > 3_600_000 && !path.endsWith('/files')) keep(response, cookie, session);
     if (await answer(SESSION_ROUTES, path, signedIn) || await store.requestUser.run(session.uid, () => answer(PERSON_ROUTES, path, signedIn))) return;
@@ -838,8 +844,8 @@ if (isMain) {
   const seeded = demo || friends || !!process.env.WEYUNA_DEMO_AUTO_LOGIN;
   const loginKeys = Object.fromEntries((await Promise.all(['ava', 'mia'].map(async (uid) =>
     [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || (seeded && secret())]))).filter(([, key]) => key));
-  const script = process.env.npm_lifecycle_event, forPhones = script ? `npm ${script === 'start' ? '' : 'run '}${script} -- --phone` : ['node server.js', ...process.argv.slice(2), '--phone'].join(' ');
-  const server = await createApp({ loginKeys, forPhones, dataFile: join(directory, 'weyuna-state.json'), friends, nobody: !seeded,
+  const script = process.env.npm_lifecycle_event, command = script ? `npm ${script === 'start' ? '' : 'run '}${script}` : ['node server.js', ...process.argv.slice(2)].join(' ');
+  const server = await createApp({ loginKeys, command, dataFile: join(directory, 'weyuna-state.json'), friends, nobody: !seeded,
     demo, phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, agentUrl: process.env.WEYUNA_AGENT_URL, log: console.log });
   server.listen(port, host, async () => {
     for (const [uid, key] of Object.entries(server.loginKeys)) {
