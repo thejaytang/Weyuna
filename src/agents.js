@@ -705,14 +705,10 @@ export function noOneBack(store, a) {
   store.commit('agent.changed', () => { giveBack(a); return { uid: a.uid }; }).catch((error) => console.error('Could not save who plays an agent:', error));
 }
 
-// Told to those whose app says it: its owner, everyone in a talk with it, and whoever has a chat of two with its owner that it is
-// in, where it says who answers for them.
+// Told to those whose app says it: its owner, and everyone in a talk with it that has begun.
 function comesOrGoes(store, a) {
   const s = store.state, people = new Set([a.ownerUid]);
-  for (const c of s.conversations) {
-    for (const n of c.negotiations || []) if (LIVE.includes(n.status) && party(s, c, n, a)) for (const uid of ownersOf(s, n.parties)) people.add(uid);
-    if (c.type === 'direct' && accessible(c, a)) for (const uid of c.memberIds) people.add(uid);
-  }
+  for (const c of s.conversations) for (const n of c.negotiations || []) if (n.status === 'open' && party(s, c, n, a)) for (const uid of ownersOf(s, n.parties)) people.add(uid);
   store.emit('presence', null, { people, rows: [] });
 }
 
@@ -805,7 +801,7 @@ export function participants(store, c, params) {
   const q = (params.get('q') || '').toLowerCase();
   const rows = [...c.memberIds, ...store.state.agents.filter((a) => accessible(c, a)).map((a) => a.uid)]
     .map((uid) => actor(store.state, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
-  return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, online: store.isOnline(v.uid), mentionable: true })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
+  return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, mentionable: true })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
 // Whose turn it is, as the people's card says it: turns go round the agents that joined, in order, starting after the first.

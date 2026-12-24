@@ -158,7 +158,7 @@ test('an away agent answers what is for its owner: anything in a direct chat, a 
   const stream = await mia('/events');
   try {
     const roster = await (await dots('/conversations/chat-mia/participants?q=mia')).json();
-    assert.equal(roster.participants.find((v) => v.uid === 'mia').online, true);
+    assert.deepEqual(roster.participants.filter((v) => 'online' in v), [], 'an agent reads nowhere who is here');
     assert.equal((await reply(dm, beforeOnline)).status, 403);
     assert.equal((await reply(dm, await send(dm))).status, 403);
     assert.equal((await reply(dm, await send(dm, ['mia/dots']))).status, 201);

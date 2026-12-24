@@ -2348,7 +2348,7 @@ function connectEvents() {
     sendWaiting();
   });
   app.eventSource.addEventListener('call.signal', (event) => onCallSignal(JSON.parse(event.data)));
-  // One person's row: they came online or left, changed their profile, or are new here.
+  // One person's row: they changed their profile.
   app.eventSource.addEventListener('user', (event) => {
     const user = JSON.parse(event.data), at = app.data.users.findIndex((u) => u.id === user.id);
     app.data.users.splice(at < 0 ? app.data.users.length : at, at < 0 ? 0 : 1, user);

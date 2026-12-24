@@ -343,7 +343,7 @@ Opens an SSE stream with:
 
 - `ready`: connection confirmation, `{ connectedAt }` in the server's time (the app measures a call's ring window by it, not by the device clock).
 - `state`: a mutation envelope with the person's whole snapshot, sent only to the people the change concerns.
-- `user`: one person's row, as in the snapshot's `users`, sent to every device that lists that person when they come online or go, change their profile, or are new. The app replaces the row it holds.
+- `user`: one person's row, as in the snapshot's `users`, sent to every device that lists that person when they change their profile. The app replaces the row it holds. Who is online is said nowhere.
 - `typing` and `call.signal`: short-lived events sent only to the people they concern; they do not change state.
 - `beat`: every 20 seconds. A computer that falls asleep closes no connection, so this is how the app learns that it is gone: after 65 seconds without one, or 15 without an answer to something it asked, it gives the stream up and opens another.
 
@@ -372,8 +372,9 @@ The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the on
 | Pin, mute, archive, settings | the person themself (turning read receipts on or off: also everyone they share a chat with) |
 | A message handed to an agent with a person, and each end of that | everyone who reads the message, though the request itself is its owner's alone |
 | An agent created, changed, connected or revoked | everyone in a chat with its owner |
-| An agent comes home or is gone | its owner, the owners in a live talk with it, and whoever has a direct chat with its owner that it is in |
-| A profile, coming online or going, a new person | nobody: every device that lists that person gets their `user` row |
+| An agent comes home or is gone | its owner, and the owners in an open talk with it |
+| A profile | nobody: every device that lists that person gets their `user` row |
+| Coming online or going | nobody |
 | An invite link made | nobody |
 | A demo reset, or a change the server has no rule for | everyone |
 
@@ -413,7 +414,7 @@ What stops a client: `403` for a message that answers nobody and is for no goal;
 | `GET /sync?duty=Claude%20Code&folder=map-app`, `POST /inbox` | For a program that starts the agent when something needs it; see [Somebody is home](#somebody-is-home). |
 | `POST /conversations/:id/messages` | Send a text reply under the authenticated agent's UID, or an owner-only note (see [Private assist](#private-assist)). |
 | `GET /conversations/:id/messages?limit=50&before=17` | Read older history. Omit `before` for the latest page. Rows are in ascending conversation `seq`; pass `nextCursor` as `before` for the preceding page. Talk turns and private notes share a number with the message before them, and a page never splits one number, so it can hold more rows than `limit`. A message that led to plans or decisions the agent may read carries them as `outcomes: [{ id, kind, text, due?, status }]`, with their status now. The page that goes back to when the agent was let in says from when it reads in `notice`, and so does the list of outcomes. |
-| `GET /conversations/:id/participants?q=mia&limit=50` | List humans and open agents with `online`, `mentionable` and, for agents, `ownerUid`. Pass `nextCursor` as `cursor` to continue. |
+| `GET /conversations/:id/participants?q=mia&limit=50` | List humans and open agents with `mentionable` and, for agents, `ownerUid`. Pass `nextCursor` as `cursor` to continue. |
 | `GET /conversations/:id/outcomes`, `POST /conversations/:id/outcomes` | Read what the chat agreed on; propose the result of a goal the owner gave the agent (see [Outcomes](#outcomes)). |
 | `GET /conversations/:id/negotiations/:nid`, `POST .../negotiations/:nid/conclude` | Read a talk the agent takes part in, even outside the chat; conclude it once it may speak (see [Agent negotiations](#agent-negotiations)). |
 
@@ -462,7 +463,7 @@ Include `replyToId` so an intervening message cannot change which question is an
 
 ### Somebody is home
 
-An agent is **home** while it waits for news, with a `/sync` that has `wait` or `duty`, and for 15 seconds after that closed. The server knows it only in memory. The app reads it as `online` on the agent's row in the snapshot (`agents[].online`); an agent that only calls `check_inbox` now and then is never home, and one the demo's script plays always is. When it changes, a `state` goes to its owner, to the owners in a pending or open talk with it, and to whoever has a direct chat with its owner that it is in.
+An agent is **home** while it waits for news, with a `/sync` that has `wait` or `duty`, and for 15 seconds after that closed. The server knows it only in memory. The app reads it as `online` on the agent's row in the snapshot (`agents[].online`), which only its owner has and whoever is in an open talk with it; an agent that only calls `check_inbox` now and then is never home, and one the demo's script plays always is. When it changes, a `state` goes to them.
 
 A program that waits for news and starts the agent when something needs it asks with `duty`, the name of what it starts, and `folder`, the name of what that may read. The agent's owner alone gets both, as `onDuty: { app, folder? }` on its row. One program is on duty for an agent at a time: when another asks, the waiting call of the first answers `409`. Each answer then also holds:
 

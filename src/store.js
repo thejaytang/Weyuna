@@ -255,8 +255,8 @@ export class Store {
 
   // Whether this person's pages list that one, so that they are told when the row changes.
   holds(uid, id) { return !!this.known.get(uid)?.has(id); }
-  // One person's row changed outside any commit (they came or went, or are new): every device that lists them gets that row.
-  announce(uid) { this.emit('presence', null, { people: new Set(), rows: [uid] }); }
+  // A page has come, which nobody else hears of. One that comes back asks by the count it loaded with, and is then always sent what it holds.
+  arrived(uid) { this.reached.own.set(uid, (this.reached.own.get(uid) || 0) + 1); }
 
   get viewer() { return this.requestUser.getStore() ?? this.state.currentUserId; }
 
@@ -439,10 +439,10 @@ export class Store {
   // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
   sharesReads(uid) { return this.setting(uid, 'readReceipts') !== false; }
 
-  // A person's row as `uid` gets it: never the digest of their key, presence as it is now, and their own photo where the two share a chat.
+  // A person's row as `uid` gets it: never the digest of their key, nor whether they are here, and their own photo where the two share a chat.
   // Who is made up is said where the friends live beside real people; in the demo everybody is.
   humanUser({ keyHash, demo, photo, ...u }, uid = this.viewer) {
-    return { ...u, ...(demo && this.state.friends && { madeUp: true }), ...(photo && this.together(uid, u.id) && { photo, picture: `/api/people/${u.id}/photo/${photo}` }), online: this.isOnline(u.id) };
+    return { ...u, ...(demo && this.state.friends && { madeUp: true }), ...(photo && this.together(uid, u.id) && { photo, picture: `/api/people/${u.id}/photo/${photo}` }) };
   }
   together(uid, id) { return uid === id || this.state.conversations.some((c) => c.memberIds.includes(uid) && c.memberIds.includes(id)); }
 
@@ -525,11 +525,13 @@ export class Store {
     const known = new Set([uid, ...conversations.flatMap((c) => [...c.memberIds, ...outcomesFor(s, c, uid).flatMap((o) => o.required)]),
       ...messages.flatMap((m) => [m.senderId, m.forwardedFrom?.senderId, m.system?.by, m.system?.uid, ...(m.mentions || []), ...(m.call?.participants || []), ...(m.reactions || []).flatMap((r) => r.userIds)])].map((id) => id?.split('/')[0]));
     this.known.set(uid, known);
+    // Whether an agent is home is for its owner, and for whoever is in a talk with it that has begun.
+    const near = new Set(conversations.flatMap((c) => (c.negotiations || []).filter((n) => n.status === 'open' && takesPart(s, n, uid)).flatMap((n) => n.parties)));
     return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u, uid)), agentBlocks: kept.map((v) => ({ uid: v })),
       // Whoever came first runs this on their computer: what a page says of it when it does not answer. null: it is mine.
       host: uid === s.currentUserId ? null : s.users.find((u) => u.id === s.currentUserId)?.name,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
-        ...actor(s, a.uid), demo: !!a.demo, quick: this.quick(a), revoked: a.revoked, online: this.isOnline(a.uid),
+        ...actor(s, a.uid), demo: !!a.demo, quick: this.quick(a), revoked: a.revoked, ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
@@ -1922,7 +1924,7 @@ export class Store {
       // with its last message, which is then found once more as a message. A direct chat is found by its person, among people.
       (conversation) => conversation.type !== 'direct' && conversation.title.toLowerCase().includes(query),
     );
-    const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
+    const users = snapshot.users.filter((user) => // snapshot: no key digests
       `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
     );
     // Whoever I share no chat with is found by their username alone, whole: nobody can leaf through who is here.
@@ -1997,8 +1999,6 @@ export class Store {
     users.push({ id: uid, name, username: uid, bio: '', avatar: initials(name),
       color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][users.length % 6], keyHash: null });
     this.humanAccounts.add(uid);
-    // Whoever they share a chat with gets their row; so far that is nobody but themselves, and the chat they join gets more.
-    this.announce(uid);
     return uid;
   }
 

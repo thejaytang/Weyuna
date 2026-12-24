@@ -267,9 +267,9 @@ function createEventStream(request, response, store, after) {
     }
   });
   // A page that has just loaded holds everything already. A snapshot goes to this device alone when something reached the
-  // person since it loaded, which is always so for a stream that reconnects: its own first arrival was an event.
+  // person since it loaded, which is always so for a stream that reconnects: its own first arrival counts.
   if (Number(after) !== store.eventCount(uid)) send(stateEvent(store, uid));
-  store.announce(uid);
+  store.arrived(uid);
   const heartbeat = setInterval(() => send('event: beat\ndata: 1\n\n'), 20_000); // so that the page knows this computer has not gone to sleep
   heartbeat.unref();
   request.on('close', () => {
@@ -278,7 +278,6 @@ function createEventStream(request, response, store, after) {
     zip?.destroy();
     store.connections.set(uid, store.connections.get(uid) - 1);
     if (!store.connections.get(uid)) store.leaveSoon(uid, response.writableEnded ? 0 : store.graceMs); // ended here: the sign-in is over
-    store.announce(uid);
   });
 }
 
