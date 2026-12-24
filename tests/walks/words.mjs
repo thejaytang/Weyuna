@@ -15,6 +15,7 @@ export const WORDS = {
   sent: ['发出去了', 'Sent'], seenBy: ['看过', 'Read by'], nobodyRead: ['还没有人看', 'Nobody yet'], cannotSee: ['看不到', "You can't see whether"], theirAgents: ['他们的 Agent', 'Their agents'], receipts: ['已读回执', 'Read receipts'], privacy: ['隐私与账号', 'Privacy and account'],
   yesterday: ['昨天', 'Yesterday'],
   newOnes: ['以下是新消息', 'New messages from here'], catchUp: ['跟上 {count} 条新消息', 'Catch up on {count} new'], waitsForIt: ['等 dots 来看', 'Waiting for dots to look in'],
+  findHere: ['查找聊天内容', 'Search this chat'], before: ['上一条结果', 'Previous match'], endSearch: ['关闭搜索', 'Close search'],
   // moving about
   back: ['返回聊天列表', 'Back to chats'], backOne: ['返回', 'Back'], close: ['关掉', 'Close'],
   // the card
@@ -33,6 +34,8 @@ export const WORDS = {
   info: ['聊天信息', 'Chat info'], takeOutOne: ['移出群成员', 'Take somebody out'], takeOutNow: ['移出', 'Take out'], save: ['保存', 'Save'], tookOut: ['你把{name}移出了群聊', 'You took {name} out of the group'], renamedIt: ['{name}把群名改成了“{group}”', '{name} renamed the group "{group}"'], deadLink: ['这个链接不能用了', 'This link no longer works'],
   // me on two devices
   otherDevice: ['在另一台手机或电脑上用', 'Use on another phone or computer'], copyLink: ['复制链接', 'Copy link'], signItOut: ['退出那台', 'Sign it out'], signedOutHere: ['这台已经退出了', 'You are signed out here'], forMyself: ['这个链接是{name}给自己用的', '{name} made this link for their own use'],
+  // the page about my agent
+  myAgents: ['我的 Agent', 'My agents'], maySay: ['关于我，它可以说什么', 'What it may say about me'], disconnect: ['断开', 'Disconnect'], tookBackMine: ['你撤回了一条消息', 'You took back a message'],
   // the demo
   guide: ['演示指南', 'Demo guide'], go: ['前往', 'Go'], ownWords: ['大家自己说的', "In everyone's own words"],
   // who may read here
