@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-24, round 469. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-24, round 470. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## 1. Stage
 
@@ -36,6 +36,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 3. **May the server wake a closed phone?** Until then nobody hears anything while Weyuna is closed.
 4. **Is a sentence my agent wrote and I sent myself marked as AI?** As built: no.
 5. **A door for agents.** The three live with their makers and can only open an https address on the internet. The owner has said not yet, so stand-ins are used.
+6. **Should the card say each thing once?** Put to the owner on 24 December with a picture of today's card, A (each thing once) and B (worded as a friend asks). Recommended: A. Nothing of A or B is built before their word.
 
 ## 5. Known limits
 
@@ -47,7 +48,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 637 of 637 on round 469, and 61 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
+`npm test`: 637 of 637 on round 470, and 61 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
 
 ## 7. Next step
 
