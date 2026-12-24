@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, questionToMe, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
 import { isZone, otherwise, ownLines, ownTime, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
@@ -122,7 +122,9 @@ export function ownTimes(s, c, o, typedToo) {
   }
   if (!m || m.text.length > 200 || m.forwardedFrom || m.attachments?.length || !mayRead(s, c, m, uid) || theirs.slice(at + 1).some((v) => v.attachments?.length || /[\p{L}\p{N}]/u.test(v.text.replace(LAUGHS, ''))) ||
     s.messages.some((v) => v.conversationId === c.id && v.call?.participants?.includes(uid) && v.createdAt > m.createdAt) || s.calls.some((v) => v.conversationId === c.id && !v.endedAt && v.participants?.includes(uid))) return {};
-  return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due }) ? { [uid]: m } : {};
+  // At 换到什么时候？ they were asked for it (`sheet`), so there more is an answer than in the chat, also where the demo takes up what somebody typed there.
+  const sheet = tapped >= 0 && Boolean(was.due) && !theirs.some((v) => !v.privateTo && !v.declines && v.seq > was.seq && v.text === m.text);
+  return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due, sheet }) ? { [uid]: m } : {};
 }
 // Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not
 // what replies to something else, nor what they wrote once another card or somebody's question had come between, nor a long text: it is read anew for
@@ -251,11 +253,10 @@ const goesOn = (s, c, goal) => {
 function ownersToSay(s, c, m, a, on) {
   const all = s.messages, at = all.findLastIndex((v) => v.assist?.ownerSends && v.privateTo === a.ownerUid && v.conversationId === c.id && (!v.deleted || ['answered', 'self'].includes(v.assist.ended)));
   if (at < 0 || all.indexOf(m) > at) return false;
-  // Where they named no message it is about what she had said last. Not where that is a question their box brings along (comesAlong in public/app.js), so
-  // that they have taken it out: it brings none after a confidence, nor where they ask something themselves.
-  const said = all.slice(0, at).filter(saidIn(c)), hers = said.at(-1), brings = questionToMe(said, a.ownerUid, true), out = brings?.asks === hers && !brings.confided && !asksOthers(all[at].text);
+  // Where they named no message it is about what she had said last, unless they took that out of their box themselves (null).
+  const hers = all.slice(0, at).findLast(saidIn(c));
   // The answer is what came after its last line, or after what it proposed and she wants otherwise. What they want otherwise themselves no line answers.
-  const { targetId = hers && !out && ownerOf(s, hers.senderId) !== a.ownerUid && hers.id } = all[at].assist, last = on && linesFor(s, on).at(-1), no = on?.assist.replaces ? all.findIndex((v) => v.declines === on.assist.replaces) : -1, spoke = last ? all.indexOf(last) : no >= 0 ? no - 1 : Infinity;
+  const { targetId = hers && ownerOf(s, hers.senderId) !== a.ownerUid && hers.id } = all[at].assist, last = on && linesFor(s, on).at(-1), no = on?.assist.replaces ? all.findIndex((v) => v.declines === on.assist.replaces) : -1, spoke = last ? all.indexOf(last) : no >= 0 ? no - 1 : Infinity;
   if (!on || (m.id === targetId && m.id !== on.assist.targetId)) return true;
   return all.indexOf(on) < at && ((targetId && on.assist.targetId === targetId) || all.findIndex((v) => v.id === targetId) > spoke) &&
     !all.slice(at).some((v) => saidIn(c)(v) && ownerOf(s, v.senderId) !== a.ownerUid);

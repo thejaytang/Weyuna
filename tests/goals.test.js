@@ -483,6 +483,12 @@ test('a result that comes back at the very time I had asked for has my yes, and 
   await f.ava(`${chat}/outcomes/${f.store.state.conversations.find((c) => c.id === 'chat-studio').outcomes.at(-1).id}`, 'PATCH', { action: 'confirm' });
   assert.deepEqual([(await last('mia')).status, (await last('mia')).typed], ['agreed', { mia: wish }]);
   assert.deepEqual((await again(wish, { then: 'haha' })).yes, ['leo', 'mia']);
+  // Asked for it she may say it as she likes, and says so on the card; the same line typed in the chat is no yes, also where a typed one counts.
+  const chatty = `hey could we do ${two.name} 7pm? sorry, class on ${one.name}`;
+  assert.deepEqual([(await again(chatty)).yes, (await again(chatty)).typed], [['leo', 'mia'], { mia: chatty }]);
+  f.store.typedYes = true;
+  assert.deepEqual((await again(chatty, { tap: false })).yes, ['leo']);
+  f.store.typedYes = false;
   // Not when, or something else since, or somebody else is asked; and what she only typed under the card is no yes here.
   for (const [words, more] of [[`${two.name} evening`], [wish, { then: 'Or no, I have to see' }], [wish, { people: ['mia', 'noah'] }], [wish, { tap: false }]]) assert.deepEqual((await again(words, more)).yes, ['leo'], JSON.stringify([words, more]));
   f.store.typedYes = true;
@@ -784,10 +790,16 @@ test('what I want to say myself stays mine once I have said it, or closed the se
 
 test('a question of hers that I left out of my wish is still my agent\'s to go and ask about, and her answer to an earlier errand is answered as it is heard', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), own = { alone: true, ownerSends: true }, write = async (body) => (await dots.write('chat-mia', { text: 'Asking for Mia: Saturday at three?', ...body })).status;
-  // The box brings along what asks me something. Without it my wish is about something else, and the errand I gave before goes on.
+  // Without a message my wish may be about what she has just asked. Where I took that out of my box the page says so, and the errand I gave before goes on.
   const birthday = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), show = await f.say('ava', 'chat-mia', { text: 'Shall we see the show on Saturday?' });
   await f.goal({ text: 'The afternoon is fine, settle it', messageId: show.id });
-  await f.goal({ text: 'And a line for her birthday', ...own });
+  await f.goal({ text: 'Yes, and happy birthday', ...own });
+  assert.equal(await write({ replyToId: show.id }), 403);
+  // The same words again, and what I say to the sentence itself, are about what the wish before was about, or not about it.
+  const { message: wish } = await f.goal({ text: 'And a line for her birthday', messageId: null, ...own }), words = { text: 'And a line for her birthday', ...own };
+  const [same, other] = [await f.goal({ ...words, messageId: null }), await f.goal(words)], { message: line } = await dots.write('chat-mia', { text: 'Many happy returns', replyToId: wish.id, draft: true });
+  assert.deepEqual([wish.assist.targetId, same.message.id === wish.id, other.message.id === wish.id, other.message.assist.targetId], [null, true, false, undefined]);
+  assert.equal((await f.goal({ text: 'Funnier', messageId: line.id })).message.assist.targetId, null);
   assert.equal(await write({ replyToId: show.id }), 201);
   const answer = await f.say('ava', 'chat-mia', { text: 'Three is fine, where?' });
   await f.goal({ text: 'Funnier', messageId: birthday.id, ...own });
