@@ -433,6 +433,30 @@ test('dots explains and translates the demo\'s own lines for Mia alone, and says
   assert.match(await tell('chat-stall', undefined, 'Order the pizza'), /follows a script/);
 });
 
+test('what Ava answers belongs to the goal for which dots asked her, also when Mia has given it another one since; and nothing goes wrong in the log', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  for (const [other, card, ended, asks] of [
+    ['帮我起草回复', '周四下午三点，看贴纸', ['proposed', 'answered'], ['周四下午三点']], ['帮我写个收摊的通知', '周四下午三点，看贴纸', ['proposed', 'answered'], ['周四下午三点']],
+    // Another time: her yes was to the first one, so she is asked about this one too, and the card has the one she was asked last.
+    ['周五上午十点', '周五上午十点，看贴纸', ['continued', 'proposed'], ['周四下午三点', '周五上午十点']]]) for (const late of [false, true]) {
+    const { said, until, goal, first, s } = await demo({ chinese: true, replyDelay: 8 }), before = said('chat-ava').length, asked = () => said('chat-ava').slice(before).filter(([uid]) => uid === 'mia/dots').map(([, text]) => text);
+    const one = await goal('chat-ava', 'a5', '周四下午三点');
+    await until('dots to ask her', () => asked().length);
+    if (late) await until('her answer', () => said('chat-ava').at(-1)[0] === 'ava'); // and dots has yet to make a card of it
+    const two = await goal('chat-ava', 'a5', other), state = () => [one, two].map(({ id }) => s.messages.find((m) => m.id === id).assist.ended);
+    if (late && ended[0] === 'continued') {
+      // She had answered: the first time is a card already, and the second one takes its place.
+      await until(`the card for ${other}`, () => s.conversations.find((c) => c.id === 'chat-ava').outcomes?.some((o) => o.text === card));
+      assert.deepEqual([asked().length, state()[1]], [2, 'proposed']);
+      continue;
+    }
+    await first('chat-ava', card);
+    await until(`both over, with ${other}`, () => state().every(Boolean));
+    assert.deepEqual([state(), asked()], [ended, asks.map((time) => `帮米粒问一下：${time}，行吗？`)], `${other} ${late}`);
+  }
+  assert.deepEqual(log.mock.calls.map(({ arguments: v }) => v), []);
+});
+
 test('a friend answers the line Mia writes, whatever stands above it: only a yes gets a yes, and a question of hers is no answer to that of Leo\'s agent', async () => {
   const leo = new Date().getDay() === 2 ? '周二我不行 周三晚上呢' : '行 几点'; // who has something else on Tuesday
   for (const [id, uid, lines] of [['chat-ava', 'ava', [['你在哪', '在家画画'], ['晚安', '晚安'], ['谢谢你', '客气啥'], ['在吗', '在的'], ['晚上吃什么', '想吃面'], ['好呀', '行呀'], ['都行', '行呀'], ['周四一起吃饭吗', '那天不行 周五上午可以吗']]],

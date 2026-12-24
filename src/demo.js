@@ -373,16 +373,20 @@ export function simulate(store) {
     const friends = c.memberIds.filter((uid) => uid !== m.senderId && store.madeUp(uid));
     later(1, () => { for (const a of agents) gave(store, a, s.messages.filter((v) => v.conversationId === c.id && v.seq >= (c.agentSince?.[a.uid] ?? 0))); }, `${c.id} is read`);
     friends.forEach((uid, i) => later(4 + 3 * i, () => !store.connections.get(uid) && as(uid, () => store.updateConversation(c.id, { read: true })), `${c.id} is read by ${uid}`));
+    const before = s.messages.slice(0, s.messages.findIndex((v) => v.id === m.id));
     for (const a of agents) {
-      const goal = goals.findLast((v) => v.assist.agentUid === a.uid && v.assist.with === m.senderId), why = m.delivery?.[a.uid];
+      // What they say answers the goal for which they were asked. One that still has its question to ask, since another was on its way, asks now.
+      const waiting = goals.filter((v) => v.assist.agentUid === a.uid && v.assist.with === m.senderId && before.includes(v)), why = m.delivery?.[a.uid];
+      const goal = waiting.findLast((v) => before.some((q) => q.goalId === v.id && !q.privateTo));
       if (goal && why === 'mentioned' && m.text) {
-        later(2, () => !goal.assist.ended && scripted(a.uid) && store.proposeOutcome(c.id, { sourceId: goal.assist.targetId, ...matter(s, c, goal).result(m.text) }, a));
+        later(2, () => !goal.assist.ended && scripted(a.uid) && store.proposeOutcome(c.id, { sourceId: goal.assist.targetId, goalId: goal.id, ...matter(s, c, goal).result(m.text) }, a));
+      } else if (waiting.length && why === 'mentioned') {
+        asked(c, waiting.at(-1));
       } else if (why === 'delegation_candidate' && asks(m.text)) {
         later(2, () => scripted(a.uid) && agentSend(store, a, c, { text: voice(s, a.ownerUid, m.text).away(first(s, a.ownerUid)), replyToId: m.id, clientMessageId: `demo:${m.id}` }));
       }
     }
     // Of a goal given since, its agent looks itself at what is there (askMissing): what happened may be told only after the next thing has.
-    const before = s.messages.slice(0, s.messages.findIndex((v) => v.id === m.id));
     for (const goal of agents.flatMap((a) => hearing(s, c, a))) if (goal.assist.targetId !== 's8' && goal.assist.asked?.includes(m.senderId) && before.includes(goal)) later(2, () => collect(c, goal), `${goal.id} is answered`);
     // `played`: someone else speaks for the friends (PAGE/cast.js). A no is for the agent whose result it was.
     if (store.played || (scriptWrote(m) && !m.senderId.includes('/'))) return;
@@ -476,16 +480,19 @@ export function simulate(store) {
     try { await store.proposeOutcome(c.id, { text, sourceId: goal.assist.targetId, said: found.said(text), due: isList(text) ? undefined : momentIn(text, s.friends?.offset) }, a); } finally { collecting.delete(id); }
   };
 
-  // An owner gave their agent a goal: it answers them in private, asks whoever wrote the message, or everyone.
+  // An owner gave their agent a goal: it answers them in private, asks whoever wrote the message, or everyone. Of two times for one message
+  // the later counts, though the person answers the first question first.
   const asked = (c, m) => {
     if (off(m.senderId) || m.assist.negotiationId) return; // in a talk it speaks when its turn comes
-    later(2, () => {
+    later(2, async () => {
       const s = store.state, { agentUid, targetId, with: person, ended } = m.assist, a = scripted(agentUid);
       if (!a || ended || m.deleted) return;
       if (m.assist.asked) return askMissing(c, a, m);
       const kind = kindOf(m);
       if (kind === 'brings' || (kind === 'time' && (findsTime(m.text) || whenTold(m.text).when))) return askAll(c, a, m);
       const { question, asks: text } = kind === 'settle' ? matter(s, c, m) : { question: demoNote(s, c, m) };
+      const open = store.goalsAsking(a, c).filter((v) => v.assist.targetId === targetId), older = question ? [] : open.slice(0, open.findIndex((v) => v.id === m.id));
+      for (const v of older) await store.commit('message.updated', () => store.endGoal(v, 'continued'));
       return agentSend(store, a, c, question ? { ...question, replyToId: m.id, clientMessageId: `demo:${m.id}` }
         : { text, replyToId: targetId, mentions: [person], clientMessageId: `demo:${m.id}:${m.assist.replaces ?? ''}` });
     });
