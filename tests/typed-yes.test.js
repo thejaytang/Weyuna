@@ -36,6 +36,17 @@ test('a yes to a day is one to that date alone: an agent that writes another bes
   }
 });
 
+test('no card and no line, however odd, takes long to compare with what I had named', () => {
+  const about = { names, hers: ['米粒'], typed: '2026-12-28T04:00:00Z', at: '2026-12-28T05:00:00Z', zone: 'Asia/Shanghai', due: '2027-01-01T19:00:00+08:00', before: '2026-12-30T18:00:00+08:00' }, from = performance.now();
+  for (const letters of [70, 480]) { // the longest there can be only once the short ones have shown it does not double with every letter
+    for (const long of ['on     ', 'at  ', 'on ', ' ,，。', '   ', '在 ', '1 ', '十', '1月', '周', 'jan ', '\ue000 ', '？', '@a '].map((odd) => odd.repeat(letters).slice(0, letters))) {
+      ownTime(`${long}x 周三 18:00`, `${long}x 周五 19:00`, '周五晚上七点', about);
+      ownTime('周三 18:00 试摆', '周五 19:00 试摆', `${long.slice(0, 180)}周五晚上七点`, about);
+    }
+    assert.ok(performance.now() - from < 800, `${letters} letters`);
+  }
+});
+
 test('a card that comes back at the very moment I named has my yes: the day and the hour, nothing else said, and nothing else changed on it', () => {
   const was = '周三 18:00 在阿乐家试摆一次', card = '周五 19:00 在阿乐家试摆一次', about = { names, hers: ['米粒', 'Mia'], typed: '2026-12-28T04:00:00Z', at: '2026-12-28T05:00:00Z', zone: 'Asia/Shanghai', due: '2027-01-01T19:00:00+08:00', before: '2026-12-30T18:00:00+08:00' }; // a Monday
   assert.deepEqual([own.yes.filter((said) => !ownTime(was, card, said, about)), own.no.filter((said) => ownTime(was, card, said, about))], [[], []]);

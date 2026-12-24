@@ -159,9 +159,9 @@ const OFFERS = new RegExp(['那就?|要不|不如|还是|最好|[改换](?:[到�
   "\\b(?:how about|what about|(?:can|could) (?:we|i|you)(?: do)?|i (?:can|could)(?: do)?|i'?m free|make it|rather|better|instead|works?(?: for me)?|suits?(?: me)?|(?:would|does) (?:that|it)|would be|let'?s (?:do|say)|please|on|at|ok|okay|fine|good)\\b"].join('|'), 'gi');
 // What a card says beside its time, as it is written and in its order: Leo brings the table and Mia the lamps is not the other way round. Where the time
 // stands between two things a mark stays, and a date stays that is not the day it is due (`on`).
-const MONTH = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/gi, GAP = '[\\s,，。、:：·]', TIMES = new RegExp(`(?:(?:\\b(?:on|at)\\s+|${GAP})*${T})+${GAP}*`, 'gi');
+const MONTH = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/gi, GAP = '[ ,，。、:：·]', TIMES = new RegExp(`(?:(?:\\b(?:on|at) |${GAP})*${T})+${GAP}*`, 'gi'); // one space at a time, or 80 letters take seconds
 const isDate = (w, on) => { const d = new Date(on.days * 864e5); return (w.match(MONTH) ?? []).every((v) => new Date(`${v} 1 2000`).getMonth() === d.getUTCMonth()) && (w.match(/\d+|[一二三四五六七八九十]+/g) ?? []).every((v) => [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()].includes(number(v))); };
-const beside = (text, on) => text.replace(TIME, T).replace(DATE, (w) => (!on || isDate(w, on) ? T : w)).replace(DAY, T).replace(PARTS, T).replace(TIMES, T).replace(new RegExp(`^${T}|${T}$`, 'g'), '').replace(/\s+/g, ' ').trim();
+const beside = (text, on) => text.replace(TIME, T).replace(DATE, (w) => (!on || isDate(w, on) ? T : w)).replace(DAY, T).replace(PARTS, T).replace(/\s+/g, ' ').replace(TIMES, T).replace(new RegExp(`^${T}|${T}$`, 'g'), '').trim();
 // One hour and one day: of a card that had more nobody knows which of them I would have otherwise.
 const oneTime = ({ times, days }) => times.length < 2 && [true, false].every((dated) => new Set(days.filter((d) => /^d\d/.test(d.day) === dated).map((d) => d.far + d.day)).size < 2);
 // What asks twice, trails off or stands in quotation marks is in doubt, or not mine.
