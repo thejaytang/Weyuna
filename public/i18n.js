@@ -27,7 +27,7 @@ export const zh = {
   Search: '搜索', 'Search chats and messages': '搜索聊天和消息',
   'Back to chats': '返回聊天列表', 'Back to chats, {count} unread': '返回聊天列表，{count} 条未读', 'Search this chat': '查找聊天内容', 'Voice call': '语音通话', 'Video call': '视频通话', 'Close search': '关闭搜索',
   'Message history': '聊天记录', 'Jump to latest message': '跳到最新消息', '{count} new': '{count} 条新消息', 'Mention suggestions': '可提及的成员和 Agent', 'Cancel reply': '取消回复',
-  Message: '消息', 'not heard yet': '没听过', 'This voice message cannot be played here': '这条语音在这里放不出来', 'Record voice message': '录制语音消息', 'Voice message': '语音消息',
+  Message: '消息', 'Message to {name}': '发给{name}的消息', 'Message to {group}': '发到{group}的消息', 'not heard yet': '没听过', 'This voice message cannot be played here': '这条语音在这里放不出来', 'Record voice message': '录制语音消息', 'Voice message': '语音消息',
   'Send message': '发送消息', Send: '发送', Cancel: '取消',
   'Send voice note': '发送语音',
   'Minimize call': '最小化通话', 'Mute microphone': '麦克风静音',

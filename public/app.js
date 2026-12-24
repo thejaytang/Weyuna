@@ -1510,11 +1510,13 @@ const composerAnswers = (c = activeConversation()) => (c?.type === 'direct' && c
 
 // Nothing else marks a send as an answer, so the empty box says so; to my agent it says what it wants to know.
 function syncComposerHint() {
-  const { goal } = app, box = elements.messageInput;
+  const { goal } = app, box = elements.messageInput, c = activeConversation();
   box.maxLength = goal ? 500 : 4000;
-  for (const named of [box, elements.composer]) named.setAttribute('aria-label', goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : t('Message'));
+  // Whom my words go to, for whoever hears the box and does not see the chat over it.
+  const to = goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : !c ? t('Message') : c.type === 'direct' ? t('Message to {name}', { name: calledBy(decides(c)) }) : t('Message to {group}', { group: c.title });
+  for (const named of [box, elements.composer]) named.setAttribute('aria-label', to);
   if (goal) {
-    const c = activeConversation(), about = messageById(goal.messageId), agent = agentLabel(goal.agentUid);
+    const about = messageById(goal.messageId), agent = agentLabel(goal.agentUid);
     return void (box.placeholder = goal.leaving ? t('Sending…')
       : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
       : boxAsks() ? t('Anything else to ask? (optional)') : goal.messageId ? t('What should it say? (optional)')
