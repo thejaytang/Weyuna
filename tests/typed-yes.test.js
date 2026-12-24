@@ -27,6 +27,18 @@ test('a card says what the question said: the same hour of the day, the same mat
   }
 });
 
+test('whoever has a sign or a picture in their name sends what they type under a card, and their yes counts', async () => {
+  for (const name of ['Anne-Marie', "Mia O'Brien", '米粒🐱', '米粒·北京', 'Mia (work) [1+1]/2']) for (const [text, said, want] of [['Friday at the stall', 'where was it again?', 'proposed'], [`Dinner at ${name}'s place`, 'sure', 'proposed'], ['Friday at the stall', 'sure', 'agreed']]) {
+    const store = new Store({ demoReplies: false, typedYes: true }), as = (uid, f) => store.requestUser.run(uid, f), c = store.state.conversations.find((v) => v.id === 'chat-mia');
+    await as('mia', () => store.updateProfile({ name }));
+    const { id: sourceId } = await as('ava', () => store.sendMessage(c.id, { text: 'When?' }));
+    await as('ava', () => store.proposeOutcome(c.id, { text, due: new Date(Date.now() + 3e8).toISOString(), sourceId, people: ['mia'] }));
+    c.outcomes.at(-1).at = new Date(Date.now() - 6e4).toISOString(); // she has read it
+    await as('mia', () => store.sendMessage(c.id, { text: said }));
+    assert.equal(c.outcomes.at(-1).status, want, `${name}: ${text}, ${said}`);
+  }
+});
+
 test('a yes to a day is one to that date alone: an agent that writes another beside the same words has none', () => {
   const day = (d) => new Date(Date.UTC(2026, 11, d, 7)).toISOString(); // three in the afternoon where they live, asked on Wednesday the 23rd
   for (const [question, dates] of [['周四下午三点，行吗？', [24]], ['下周四下午三点，行吗？', [31]], ['下下周四下午三点，行吗？', [38]], ['24号下午三点，行吗？', [24]], ['明天下午三点，行吗？', [24]], ['下午三点，行吗？', [23]], ['周三下午三点，行吗？', [23, 30]], ['周日下午三点，行吗？', [27]], ['下周日下午三点，行吗？', [34]],
