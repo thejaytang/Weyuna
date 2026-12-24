@@ -11,6 +11,8 @@ export const WORDS = {
   tonight: ['今晚 10 点告诉我', 'Tell me at 10 tonight'], noon: ['明天中午告诉我', 'Tell me tomorrow at noon'],
   // a message
   reply: ['回复', 'Reply'], forward: ['转发', 'Forward'], edit: ['编辑', 'Edit'], takeBack: ['撤回', 'Take back'], more: ['更多', 'More'], copy: ['复制', 'Copy'], edited: ['已编辑', 'edited'],
+  // who has read it: the tick beside my message, and the sheet behind it
+  sent: ['发出去了', 'Sent'], seenBy: ['看过', 'Read by'], nobodyRead: ['还没有人看', 'Nobody yet'], cannotSee: ['看不到', "You can't see whether"], theirAgents: ['他们的 Agent', 'Their agents'], receipts: ['已读回执', 'Read receipts'], privacy: ['隐私与账号', 'Privacy and account'],
   // moving about
   back: ['返回聊天列表', 'Back to chats'], close: ['关掉', 'Close'],
   // the card

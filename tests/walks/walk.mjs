@@ -120,6 +120,8 @@ class Me {
   // A goal for my agent: its sign beside the box, my words in the box that is now for it, Start.
   async wake(text, agent = 'dots') { await this.tap('agent'); await this.field(this.word('forAgent', { name: agent })).fill(text); await this.tap('start'); }
   async say(text) { await this.write(text); await this.tap('send'); }
+  // Below on a phone, at the side on a computer: my chats, or the page about me. The first says as well how much is unread there.
+  async tab(key) { const one = this.page.getByRole('button', { name: new RegExp(`^${this.word(key)}($|,)`) }).first(); await sleep(LOOK); this.taps += 1; await (this.phone ? one.tap() : one.click()); }
   // The way back says as well how many messages wait there.
   async home() { const back = this.page.getByRole('button', { name: new RegExp(`^${this.word('back')}`) }); if (this.phone && await back.isVisible()) { this.taps += 1; await back.tap(); } }
   async open(chat) { await this.home(); this.taps += 1; const row = this.page.getByRole('button', { name: new RegExp(`^${this.word(chat)}( |$)`) }).first(); await (this.phone ? row.tap() : row.click()); await this.sees(this.word(chat)); }
@@ -172,8 +174,8 @@ export async function play(walk, { browser, devices, lang, phone, pictures }) {
     await walk.run(stage);
     if (pageErrors.length) throw new Error(`The page itself reported: ${pageErrors[0]}`);
   } catch (error) {
-    trouble = `${notes.length ? `after "${notes.at(-1).what}": ` : ''}${error.message.split('\n')[0]}`;
-    if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-WRONG.png`) }).catch(() => {}); }
+    trouble = `${notes.length ? `after "${notes.at(-1).what}": ` : ''}${error.message.split('\n').filter((l, i) => !i || /waiting for|intercepts/.test(l)).slice(0, 3).map((l) => l.trim()).join(' ')}`;
+    if (pictures) { mkdirSync(pictures, { recursive: true }); for (const [i, one] of contexts.flatMap((c) => c.pages()).entries()) await one.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-WRONG${i ? `-${i + 1}` : ''}.png`) }).catch(() => {}); }
   }
   for (const f of Object.values(friends)) f.leave();
   for (const c of contexts) await c.close();
