@@ -155,7 +155,7 @@ export function otherwise(card, answer, { names, asked, typed, zone, due } = {})
 // same to the letter but for that: nobody nods to their own words. They are that moment and how one offers it, and nothing more: 周五晚上七点吧 and
 // 周三不行，周五七点行吗？, not 周五晚上, 周五七点左右 or 周五七点在我家. An hour without its half of the day is in that of the card before
 // (`before`, its `due`). `at`: when the card came. Money and a home of theirs wait for the tap here as well.
-const OFFERS = new RegExp(['那就?|要不|不如|还是|最好|[改换](?:[到成在]|一?下)?|[定约]在?|能不能|可不可以|可以[吗么]?|行不行|行[吗么]?|好不好|好[吗么]|怎么样|咋样|如何|我|有空|方便[吗么]?|[吧呢呀啊哈哦嘛的]',
+const OFFERS = new RegExp(['那就?|要不|不如|还是|最好|[改换](?:[到成在]|一?下)?|[定约]在?|能不能|可不可以|可以[吗么]?|行不行|行[吗么]?|好不好|好[吗么]|怎么样|咋样|如何|我|有空|方便[吗么]?|[吧呢呀啊哈哦嘛]',
   "\\b(?:how about|what about|(?:can|could) (?:we|i|you)(?: do)?|i (?:can|could)(?: do)?|i'?m free|make it|rather|better|instead|works?(?: for me)?|suits?(?: me)?|(?:would|does) (?:that|it)|would be|let'?s (?:do|say)|please|on|at|ok|okay|fine|good)\\b"].join('|'), 'gi');
 // What a card says beside its time, as it is written and in its order: Leo brings the table and Mia the lamps is not the other way round. Where the time
 // stands between two things a mark stays, and a date stays that is not the day it is due (`on`): 长乐路5号 is no date.
