@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
+import { DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
 import { isZone } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -470,7 +470,7 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
-    const { preferences, negotiations: all, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, agentReads: _agentReads, demoGoal, ...shared } = c;
+    const { preferences, negotiations: all, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, agentReads: _agentReads, demoHint, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0, news } = this.chatPrefs(c, uid);
     // Who shares no receipts, or everyone when this person shares none, has no entry: 0 is someone who has read nothing.
     // An agent goes by its owner's choice.
@@ -490,11 +490,11 @@ export class Store {
     // `may`: what I can do about a result, `goesTo`: the agent that takes what I want otherwise, and `wantsOwner`: who would rather hear from
     // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send.
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
-      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined }; });
+      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(!o.heldFor && o.status === 'proposed' && may.includes('confirm') && typedOtherwise(this.state, c, o, uid) && { otherwise: true }) }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
-      ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }), ...(demoGoal?.[uid] && { demoGoal: demoGoal[uid] }) };
+      ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
@@ -1376,13 +1376,15 @@ export class Store {
     const topic = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), text = typeof input.text === 'string' ? input.text.trim() : '';
     if (input.messageId != null && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
-    const { since, alone = first?.assist.alone, until, asksAt, reminds } = input;
+    const { since, alone = first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
     if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
+    if (ownerSends != null && (typeof ownerSends !== 'boolean' || (ownerSends && !(alone && c.type === 'direct')))) throw new HttpError(400, 'ownerSends goes with alone, in a chat of two');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
-    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }) };
-    const by = topic && !topic.call && !topic.system && ownerOf(s, topic.senderId), theirs = by && s.agents.find((v) => v.uid === topic.senderId);
+    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }), ...(ownerSends && { ownerSends }) };
+    // In a chat of two there is one to ask, whichever of us wrote it.
+    const by = topic && !topic.call && !topic.system && (c.type === 'direct' ? c.memberIds.find((uid) => uid !== me) : ownerOf(s, topic.senderId)), theirs = by && s.agents.find((v) => v.uid === topic.senderId && v.ownerUid !== me);
     // The earlier one, if the agent still has it, goes on as this one: it has one goal on the matter, not two.
     const ask = (assist) => {
       if (last && !last.assist.ended && !last.assist.negotiationId) this.endGoal(last, 'continued');

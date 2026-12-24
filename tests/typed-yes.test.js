@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { oneOffer, ownLines, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { oneOffer, otherwise, ownLines, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
-const { lines, offers, noOffers, cards } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
+const { lines, offers, noOffers, cards, otherwise: other } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
 const names = ['米粒', '小雅', '阿乐', '苏苏', '周一鸣', 'dots', 'Mia', 'Leo', 'Ava', 'Sora'];
 
 test('a typed yes counts where it can mean only one thing; everything else waits for the tap', () => {
@@ -33,6 +33,23 @@ test('a yes to a day is one to that date alone: an agent that writes another bes
     ['Thursday at 3 pm, does that suit you?', [24]], ['Next Thursday at 3 pm, does that suit you?', [24, 31]], ['Tomorrow at 3 pm, does that suit you?', [24]]]) {
     const counts = Array.from({ length: 20 }, (_, i) => 23 + i).filter((d) => sameTime(question, '15:00 看贴纸', { names, asked: '2026-12-23T02:00:00.000Z', zone: 'Asia/Shanghai', due: day(d), matter: '看贴纸' }));
     assert.deepEqual(counts, dates, question);
+  }
+});
+
+test('a no, or another time, typed under a card that waits for me: my own view of it says so, nobody else\'s, and nothing comes of it', async () => {
+  const asks = Date.parse('2026-12-24T08:30:00Z'), about = { names, asked: asks, zone: 'Asia/Shanghai', due: '2026-12-30T10:00:00.000Z' }; // a Thursday, about the Wednesday after
+  for (const card of [other.card, 'Wednesday 18:00, trying the stall out', '试摆一次']) assert.deepEqual([other.told.filter((said) => !otherwise(card, said, about)), other.not.filter((said) => otherwise(card, said, about))], [[], []], card);
+  assert.deepEqual(lines.flatMap(({ question, yes }) => yes.filter((said) => otherwise(question, said, { names }))), []);
+  // Leo has put up a time for three, by hand; Ava has said yes. What counts is what I write while the card is the last thing that asks me.
+  for (const [want, ...said] of [[true, 'Not Friday, sorry'], [true, 'haha', "I can't"], [undefined, 'Where do we meet?'], [undefined, 'Leo: And who brings cups?', 'not me'], [undefined, 'Leo: card', 'not Friday']]) {
+    const store = new Store({ demoReplies: false }), as = (uid, work) => store.requestUser.run(uid, work), say = (uid, text) => as(uid, () => store.sendMessage('chat-trip', { text }));
+    const put = (text) => as('leo', () => store.proposeOutcome('chat-trip', { text, sourceId: 'm-trip-1', due: new Date(Date.now() + 5 * 86_400_000).toISOString(), people: ['mia', 'ava'] })), { id } = await put('Try the stall out');
+    await as('ava', () => store.respondOutcome('chat-trip', id, { action: 'confirm' }));
+    for (const line of said) await (line === 'Leo: card' ? new Promise((r) => setTimeout(r, 2)).then(() => put('Dinner after')) : line.startsWith('Leo: ') ? say('leo', line.slice(5)) : say('mia', line));
+    const card = (uid) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === id);
+    assert.deepEqual([card('mia').otherwise, card('leo').otherwise, card('ava').otherwise, card('mia').status, card('mia').confirmedBy], [want, undefined, undefined, 'proposed', ['leo', 'ava']], said.join(' / '));
+    await as('mia', () => store.respondOutcome('chat-trip', id, { action: 'confirm' }));
+    assert.deepEqual([card('mia').otherwise, card('mia').status], [undefined, 'agreed']);
   }
 });
 

@@ -134,6 +134,13 @@ const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张�
 const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
 export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
 
+// Whether what stands in my box when I turn to my agent is itself what I want asked, as 周六谁带什么？ or 问问大家带什么 is: then what a friend asked me
+// does not come along. A question about their words, 这是什么意思？ or 怎么回？, needs them. shortcut: words and no sense; what comes along stands over the box, and
+// goes with its ×, until my agent reads what I mean.
+const ABOUT_THEIRS = /这(?!周|个?(?:周末|星期|礼拜|月)|次|几?天|两天|会儿)|那(?=[句条个张段]|是)|它|意思|翻译|解释|说的|写的|怎么(?:回(?!来|去|家)|说|答)|回(?=复|一?下|[他她]|个|信|话)|答应|\b(?:this(?! (?:week|month|morning|afternoon|evening|time|year|mon|tue|wed|thu|fri|sat|sun))|that|it|means?|reply|answer|respond|says?|said|translate|explain)\b/i;
+const ASKS_ALL = /问[问一下]{0,2}(?:大家|所有人|群里)|\bask (?:every(?:one|body)|them all|the others)\b/i;
+export const asksOthers = (text) => (asksSomething(text) || ASKS_ALL.test(text)) && !ABOUT_THEIRS.test(text);
+
 // Whether somebody confides in me here: heartache, illness, death, a secret, money. That is for me to answer, and no agent of mine is
 // offered for it. shortcut: words and no sense, so it makes that rarer and not impossible.
 const CONFIDES = new RegExp('分手|离婚|出轨|吵架|吵翻|睡不着|失眠|难受|想哭|抑郁|撑不住|怀孕|流产|住院|手术|确诊|癌|去世|过世|葬礼|别告诉|别说出去|别跟别人|不要告诉|只[跟和告]诉?你|保密|借.{0,4}[钱块千万]|被裁|失业' +
@@ -206,6 +213,14 @@ export function onClock(at, offset = new Date(at).getTimezoneOffset()) {
   return `${new Date(at - offset * 6e4).toISOString().slice(0, -5)}${offset > 0 ? '-' : '+'}${two(away / 60)}:${two(away % 60)}`;
 }
 export const onMyClock = (due, offset) => due === onClock(Date.parse(due), offset);
+
+// Whether a title gives the hour that my own clock shows at `due`, 18:00 or 6 pm: then a card does not say it twice. 晚上 9:00 over a `due` at nine in
+// the morning is a slip of the agent, which has to show. shortcut: an hour in words, 下午六点, is not read, and the card says it in figures.
+export function saysHour(title, due) {
+  const at = new Date(due), h = at.getHours(), min = String(at.getMinutes()).padStart(2, '0');
+  return !(h < 12 && /下午|傍晚|晚上|\b(?:afternoon|evening|night)\b/i.test(title)) &&
+    new RegExp(`(?<!\\d)0?(?:${h}[:：]${min}(?!\\d|\\s?[ap]m)|${h % 12 || 12}(?:[:：]${min})${min === '00' ? '?' : ''}\\s?${h < 12 ? 'am' : 'pm'})`, 'i').test(title);
+}
 
 // A card without a time that somebody has left unanswered for a week: it still takes a yes, and nobody is named or reminded any more.
 export const waitedLong = (o, now = Date.now()) => o.status === 'proposed' && !o.heldFor && !o.due && now - Date.parse(o.at) > 7 * 864e5;

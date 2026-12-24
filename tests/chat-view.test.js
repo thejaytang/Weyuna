@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -279,6 +279,12 @@ test('a plan keeps the clock it was agreed by, and only whoever has another one 
   assert.deepEqual([['2027-01-08T19:00:00+08:00', -480], ['2027-01-08T19:00:00+08:00', -540], ['2027-01-08T11:00:00.000Z', -480], ['2027-01-08T11:00:00.000Z', 0], ['2027-01-08T11:00:00+00:00', 0]].map((v) => onMyClock(...v)), [true, false, false, false, true]);
 });
 
+test('a title that has the hour of my own clock is known, and one that has another is not', () => {
+  const at = (h, m = 0) => new Date(2026, 11, 30, h, m).toISOString();
+  for (const [title, due] of [['周三 18:00 在阿乐家试摆一次', at(18)], ['Wednesday 18:00, trying the stall out', at(18)], ['Wednesday, 6 pm', at(18)], ['Wed 06:00\u202fPM', at(18)], ['周六 9:00 出发', at(9)], ['Sat 09:00 AM', at(9)], ['周五 18:30 吃饭', at(18, 30)]]) assert.equal(saysHour(title, due), true, title);
+  for (const [title, due] of [['周四 19:00 视频碰一下', at(11)], ['周三 18:30 试摆', at(18)], ['周三下午六点试摆', at(18)], ['周三 19:00 出发', at(9)], ['Sat 9:00 pm', at(9)], ['周六晚上 9:00', at(9)], ['周三试摆', at(18)]]) assert.equal(saysHour(title, due), false, title);
+});
+
 test('what I have heard stays heard, however much I listen to, and what I have not stays new', () => {
   const at = (minute) => ({ createdAt: new Date(Date.UTC(2027, 0, 4, 10, minute)).toISOString() });
   let heard = { from: at(0).createdAt, at: [] };
@@ -290,6 +296,11 @@ test('what I have heard stays heard, however much I listen to, and what I have n
   }
   assert.ok(heard.at.length === 300 && Array.from({ length: 700 }, (_, i) => at(i + 1)).every((m) => wasHeard(heard, m)));
   assert.equal(wasHeard(heard, at(701)), false);
+});
+
+test('a question of mine that stands in the box is what I want asked, and one about a friend\'s words needs them', () => {
+  for (const text of ['周六谁带什么？', '几点集合', '大家周六几点到', '这周六有空吗', '这次谁开车', '你们几点回来？', '帮我问问大家周六几点到', '问问大家周六带什么', 'ask everyone what they bring', 'Who brings what on Saturday?', 'What time do we meet this Saturday?', 'can you all make Friday?']) assert.equal(asksOthers(text), true, text);
+  for (const text of ['这是什么意思？', '怎么回？', '怎么说好？', '帮我想想怎么回', '他说的是什么？', '这个行吗', '那是哪天？', '帮我回一下', '问问大家这个行不行', 'What does this mean?', 'How do I answer that?', 'should I say yes?', '跟她说我周三来不了', '周二晚上或周三五点后', '']) assert.equal(asksOthers(text), false, text);
 });
 
 test('the head of a sheet is parted where it pauses, each stretch with its mark, and says the same', () => {

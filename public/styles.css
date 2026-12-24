@@ -552,6 +552,8 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .goal-ready { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px var(--in) 0; }
 .goal-ready p { flex-basis: 100%; margin: 0; font-size: var(--type-note); }
 .goal-ready .secondary-button { min-height: 36px; padding: 0 12px; font-weight: 400; font-size: var(--type-note); border-radius: 18px; background: var(--surface-raised); }
+/* In a chat of two my words for it end in one of two: neither is filled, so neither is urged on me. */
+.goal-ready.is-two .secondary-button { flex: 1; min-width: fit-content; max-width: 100%; min-height: 44px; padding: 0 10px; font-size: calc(16 * var(--px)); border-radius: var(--radius-m); }
 .plus-panel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 0; max-width: 400px; margin-top: 6px; padding: 20px 4px 12px; }
 .plus-panel::before { position: absolute; right: 0; left: 0; height: 1px; margin-top: -21px; content: ''; background: var(--line); }
 .plus-panel button { display: grid; align-content: start; justify-items: center; gap: 7px; padding: 0; color: var(--text-soft); font-size: var(--type-small); border: 0; background: none; }
@@ -908,6 +910,7 @@ summary.face-row { cursor: pointer; }
   .reply-banner { grid-area: about; justify-self: start; max-width: 100%; margin: 0 12px 0 var(--in); }
   :is(.goal-note, .draft-from) { grid-area: note; margin-block: 6px 0; }
   .goal-ready { grid-area: ready; margin-top: 8px; }
+  .goal-ready.is-two .secondary-button { flex: none; min-height: 36px; padding: 0 20px; font-size: calc(15 * var(--px)); }
   /* What a phone has behind + stands open: a file, which may be a photo, and the two calls. */
   #plus-button, .plus-panel::before, .plus-panel [data-plus="photo"], .composer-wrap:has(#voice-button[hidden], > .composer[hidden]) .plus-panel { display: none !important; }
   .plus-panel { display: contents !important; }

@@ -61,7 +61,7 @@ test('begun with --friends a server has them after every start, in the language 
   // Nothing of the owner's is scripted: no agent yet, and what dots did in the night she did herself.
   assert.deepEqual(first.agents.map((a) => a.uid), ['leo/muse', 'sora/duet']);
   assert.deepEqual(first.messages.filter((m) => m.conversationId === 'chat-leo').at(-2).senderId, 'mia');
-  assert.ok(!JSON.stringify(first).includes('mia/dots') && !JSON.stringify(first).includes('demoGoal'));
+  assert.ok(!JSON.stringify(first).includes('mia/dots') && !JSON.stringify(first).includes('demoHint'));
   await api('/conversations/chat-nina/messages', { text: '明天见', clientMessageId: 'x1' });
   await new Promise((done) => server.close(done));
 
@@ -113,7 +113,7 @@ test('about the stall the scene goes on as it was written where a real agent nam
   await until('Sora joins', () => talk.parties.length === 3);
   await speak('chat-stall', { negotiationId: talk.id, text: '米粒周二晚上，或者周三五点以后都有空。' });
   assert.equal((await until('a result', () => chat('chat-stall').outcomes?.[0])).text, '周三 18:00 在阿乐家试摆一次');
-  assert.equal(s.messages.find((m) => m.id === 's8').demoGoal, undefined); // what stands in the box is the owner's to write
+  assert.equal(s.messages.find((m) => m.id === 's8').demoHint, undefined); // the box says what it says on any server
 });
 
 test('a friend says no to a day that does not suit them, and what would', async () => {
