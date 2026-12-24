@@ -579,9 +579,11 @@ function systemLine(message) {
     return t(!owner ? '{name} left the group' : owner === app.data.currentUserId ? '{name} left the group. You are the group owner now.' : '{name} left the group. {owner} is the group owner now.', { name: personName(message.senderId), owner: owner && personName(owner) });
   }
   if (message.system.kind !== 'joined') {
-    const name = agentLabel(message.system.uid), by = message.senderId;
-    if (by !== ownerOf(message.system.uid)) return by === app.data.currentUserId ? t('You no longer let {name} read this chat', { name }) : t('{person} no longer lets {name} read this chat', { person: personName(by), name });
-    return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} can no longer read this chat', { name });
+    const { uid } = message.system, name = agentLabel(uid), by = message.senderId;
+    // Whoever has never heard of an agent learns here what it is and whose.
+    if (message.system.kind === 'reads') return t(ownerOf(uid) === app.data.currentUserId ? 'Your AI assistant {agent} is in and sees the messages here from now on' : "{name}'s AI assistant {agent} is in and sees the messages here from now on", { name: calledBy(uid), agent: agentName(uid) });
+    if (by !== ownerOf(uid)) return by === app.data.currentUserId ? t('You no longer let {name} read this chat', { name }) : t('{person} no longer lets {name} read this chat', { person: personName(by), name });
+    return t('{name} can no longer read this chat', { name });
   }
   if (message.senderId === app.data.currentUserId) {
     const c = conversationById(message.conversationId), { by } = message.system, there = thereAt(c, message).filter((uid) => ![app.data.currentUserId, by].includes(uid));
@@ -1419,8 +1421,8 @@ function messageRow(m, inside, first, look = '') {
     </article>`;
 }
 
-// What happened, and what was taken back: a small line in the middle.
-const lineMarkup = (m, words) => `<p class="moment" id="message-${escapeHtml(m.id)}">${escapeHtml(words)}</p>`;
+// What happened, and what was taken back: a small line in the middle. Where an agent came in, it opens the agents here.
+const lineMarkup = (m, words) => `<p class="moment" id="message-${escapeHtml(m.id)}">${m.system?.kind === 'reads' ? `<button type="button" data-agents-here aria-haspopup="dialog">${escapeHtml(words)}</button>` : escapeHtml(words)}</p>`;
 const isPicture = (a) => servedUrl(a.url) && /^(image\/(?!svg)|video\/)/.test(a.type || '');
 // Under a bubble, as in WeChat; whoever does not know it from there is told by the arrow. Without `m` it is one the reader came after.
 const quoteMarkup = (m) => (!m ? `<span class="reply-quote">${t('A message from before you came')}</span>` : `<button class="reply-quote" data-jump-message="${escapeHtml(m.id)}" type="button">${language === 'zh-CN' ? '' : icon('reply')}${escapeHtml(lineOf(m))}</button>`);
@@ -1912,7 +1914,7 @@ function askToLetIn(c, uid) {
   if (mineIn(c).includes(uid)) return openRoomAgents(c.id); // it was asked for: how that stands, and a switch to take it back
   const agent = agentLabel(uid);
   openDialog(`<h2>${escapeHtml(mine ? t('Let {agent} read this chat?', { agent }) : t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name }))}</h2>
-    ${mine ? `<p class="dialog-subtitle">${t('It then sees every message here, earlier ones too.')}</p>` : ''}
+    ${mine ? `<p class="dialog-subtitle">${t('From now on it sees every message here.')}</p>` : ''}
     <div class="dialog-actions"><button class="secondary-button" data-dialog-action="close">${t('Not this time')}</button>
       <button class="primary-button" data-let-in="${escapeHtml(uid)}">${escapeHtml(mine ? t('Let it') : t('Ask {name}', { name }))}</button></div>`);
 }
@@ -3620,10 +3622,9 @@ function renderNotice(c) {
   const answer = (decision, label) => `<button class="text-button" data-request="${decision}" data-request-uid="${escapeHtml((asks ?? no).uid)}">${escapeHtml(label)}</button>`;
   if (no) return void draw(box, no.status === 'blocked' ? `<p>${escapeHtml(keptOut(no.uid))}</p><button class="text-button" data-unblock="${escapeHtml(no.uid)}">${t('Undo')}</button>`
     : `<p>${escapeHtml(notLetIn(no.uid))}</p>${answer('block', t('Never'))}`);
-  const owner = firstName(personName(ownerOf(asks.uid))), wants = t('{owner} would like an agent, {name}, to read this chat.', { owner, name: agentName(asks.uid) });
+  const wants = t("{owner} would like an agent, {name}, to read this chat. It is {owner}'s AI assistant and sees every message here from now on. What it writes is marked AI, and you can end this at any time.", { owner: calledBy(asks.uid), name: agentName(asks.uid) });
   announceCard(`${asks.uid} ${asks.at}`, wants);
-  draw(box, `<p>${escapeHtml([wants, t(c.since?.[ownerOf(asks.uid)] ? "It is {owner}'s AI assistant and sees every message here from when {owner} came. What it writes is marked AI, and you can end this at any time."
-    : "It is {owner}'s AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time.", { owner })].join(language === 'zh-CN' ? '' : ' '))}
+  draw(box, `<p>${escapeHtml(wants)}
     ${asks.note ? `<small>${escapeHtml(asks.note)}</small>` : ''}</p>
     ${answer('decline', t('No'))}${answer('accept', t('Let it'))}`);
 }
@@ -3708,7 +3709,7 @@ function openRoomAgents(id = app.activeConversationId) {
       : `<div class="face-row"><button class="face-link" type="button" data-agent-profile="${escapeHtml(uid)}">${words}</button>${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}">${t('Stop it')}</button>` : ''}</div>`;
   });
   openDialog(`<h2>${t('Agents here')}</h2>
-    <p class="dialog-subtitle">${t(!rows.length ? 'No agents here' : c.since ? "People's own AI assistants. Each sees every message here that its person sees, earlier ones too." : "People's own AI assistants. They see every message here, earlier ones too.")}</p>
+    <p class="dialog-subtitle">${t(rows.length ? "People's own AI assistants. Each sees every message here since it came in." : 'No agents here')}</p>
     <div class="face-rows" data-chat="${escapeHtml(id)}">${rows.join('')}</div>
     ${mine.length ? '' : `<button class="cell is-act" type="button" data-connect>${t('Connect my agent')}</button>`}`, () => openRoomAgents(id));
 }
@@ -4671,6 +4672,7 @@ function bindStaticEvents() {
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void goToMessage(jumpButton.dataset.jumpMessage);
+    if (event.target.closest('[data-agents-here]')) return openRoomAgents();
     if (event.target.closest('[data-bring-friends]')) return void openInvite(activeConversation());
     // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;

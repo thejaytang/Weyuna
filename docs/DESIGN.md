@@ -52,6 +52,7 @@ Colours, sizes and corners are variables at the top of `public/styles.css`, for 
 | **Head** | the name in the middle, back on the left, ··· on the right. The letters AI in a rounded square: an agent reads here |
 | **Tab** at the right edge | leads to what is out of view and waits for me or is new. Takes no height |
 | **Strip** above the messages | only what has to be answered before one reads on: a call without me, an agent that wants to read here |
+| **Line in the middle** | what happened, once and for everybody: who came, whose agent is in and reads from here on. A tap on that one opens the agents here |
 | **Box** | one field; AI makes it a dashed one for a goal. The rest is behind +, on a computer open above the field |
 | **Menu** of a message | press and hold, or right-click; one ··· for the keyboard and for whoever does not know. It never covers its message |
 | **Sheet** | one task or one list: from the bottom edge on a phone, in the middle on a computer |

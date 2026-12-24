@@ -67,14 +67,11 @@ export const zh = {
   '{count} of {total} · Keep typing to narrow the list': '显示 {count}/{total} 项，继续输入可缩小范围',
   'No matches in this chat': '本聊天没有匹配的账号',
   'Agents here': '这里的 Agent', '{agent} (my agent)': '{agent}（我的 Agent）', "{agent} ({name}'s agent)": '{agent}（{name} 的 Agent）',
-  "People's own AI assistants. They see every message here, earlier ones too.": '各人自己的 AI 助手，这里的消息都看得到，以前的也是。',
-  "People's own AI assistants. Each sees every message here that its person sees, earlier ones too.": '各人自己的 AI 助手。带它来的人看得到的消息，它都看得到，以前的也是。',
+  "People's own AI assistants. Each sees every message here since it came in.": '各人自己的 AI 助手，进来以后的消息都看得到。',
   'Stop it': '不让它看了',
   'Not connected': '还没接上', 'Lowercase letters a to z, digits, - and _': '小写字母 a 到 z、数字、- 和 _',
   Accept: '接受', Decline: '拒绝',
-  '{owner} would like an agent, {name}, to read this chat.': '{owner} 想让自己的 Agent {name} 看这个聊天。', Never: '以后都不让', No: '不要', 'Let it': '让它看',
-  "It is {owner}'s AI assistant and sees every message here from when {owner} came. What it writes is marked AI, and you can end this at any time.": '它是 {owner} 的 AI 助手，{owner} 进来以后的消息都看得到。它写的都标着“AI”，以后随时能不让它看。',
-  "It is {owner}'s AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time.": '它是 {owner} 的 AI 助手，这里的消息都看得到，以前的也是。它写的都标着“AI”，以后随时能不让它看。',
+  "{owner} would like an agent, {name}, to read this chat. It is {owner}'s AI assistant and sees every message here from now on. What it writes is marked AI, and you can end this at any time.": '{owner} 想让自己的 Agent {name} 看这个聊天。它是 {owner} 的 AI\u00a0助\u2060手，从现在起这里的消息都看得到。它写的都标着“AI”，以后随时能不让它看。', Never: '以后都不让', No: '不要', 'Let it': '让它看',
   Declined: '未获批准',
   you: '你',
   'You were mentioned': '有人@我', Sent: '发出去了', '{name} has read it': '{name}看过了', 'Read by {count}': '{count} 人看过', 'Everyone has read it': '大家都看过了',
@@ -150,7 +147,7 @@ export const zh = {
   '{uid} is on it': '{uid} 在办', 'offline, starts when it is back': '不在线，上线后再开始', '{name}: {text}': '{name}：{text}', 'Edit and send': '改改再发',
   'Say it in 500 characters': '请写在 500 字以内', 'Your agent cannot open files. Send it in the chat instead.': '你的 Agent 打不开文件，请直接发到聊天里。',
   '{agent} cannot read this chat yet. That is up to {name}.': '{agent} 还看不到这个聊天，要 {name} 同意才行。', 'Not this time': '先不用', '{name} did not let {agent} in': '{name} 没让 {agent} 看这里', 'You did not let {agent} in': '你没让 {agent} 看这里', 'Waiting for {name} to let {agent} read this chat': '等 {name} 同意 {agent} 看这里',
-  'Let {agent} read this chat?': '让 {agent} 看这个聊天吗？', 'It then sees every message here, earlier ones too.': '这里的消息它就都看得到，以前的也是。', 'Waiting for {name} to agree': '等 {name} 同意',
+  'Let {agent} read this chat?': '让 {agent} 看这个聊天吗？', 'From now on it sees every message here.': '从现在起，这里的消息它都看得到。', 'Waiting for {name} to agree': '等 {name} 同意',
   Photos: '照片', File: '文件',
   'Could not ask your agent': '无法联系你的 Agent', 'Could not close it': '没能关掉', 'That did not work. Try again': '没成功，再试一次',
   // The card: how it stands, in one line, and the words to tap.
@@ -308,7 +305,8 @@ export const zh = {
   'It wrote this, and {name} read it before it was sent.': '这条是它写的，{name} 看过才发。', '{name} lets it answer while away, and did not see this first.': '{name} 不在时让它先回，没有先看过这条。',
   'It wrote this, and {name} did not see it first.': '这条是它写的，{name} 没有先看过。',
   "{name} knows that you want to talk in person. Until {name} writes here, no agent of {name}'s speaks to you.": '已经告诉 {name}，你想找本人。{name} 自己回你之前，{name} 的 Agent 不在这里跟你说话。',
-  '{name} would like to read this chat': '{name} 想看这个聊天', '{name} can now read this chat': '{name} 看得到这个聊天了', '{name} can no longer read this chat': '{name} 看不到这个聊天了',
+  '{name} would like to read this chat': '{name} 想看这个聊天', '{name} can no longer read this chat': '{name} 看不到这个聊天了',
+  "{name}'s AI assistant {agent} is in and sees the messages here from now on": '{name} 的 AI\u00a0助\u2060手 {agent} 进来了，从现在起看得到这里的消息', 'Your AI assistant {agent} is in and sees the messages here from now on': '你的 AI\u00a0助\u2060手 {agent} 进来了，从现在起看得到这里的消息',
 };
 
 export let language = 'en';

@@ -379,6 +379,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .message-flow { min-height: 100%; padding-bottom: 16px; }
 /* What stands in the middle: the time after a pause, what happened, a message taken back. */
 .moment { margin: 12px var(--edge) 0; color: var(--text-soft); font-size: var(--type-small); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.moment button { position: relative; padding: 0; border: 0; background: none; }
+.moment button::after { position: absolute; inset: -12px 0; content: ''; }
 
 .message-row { position: relative; display: flex; align-items: flex-start; gap: var(--beside); margin-top: 12px; padding: 0 var(--edge); }
 .message-row.is-outgoing { flex-direction: row-reverse; }
@@ -977,7 +979,7 @@ summary.face-row { cursor: pointer; }
   :is(.secondary-button, .composer-button):hover { background: var(--fill-strong); }
   .primary-button:not(:disabled):hover { background: var(--accent-strong); }
   :is(.call-minimize, .call-control:not(.is-active, .end-call, .accept-call)):hover { color: #ffffff; background: rgb(255 255 255 / 20%); }
-  .mark:hover { text-decoration: underline; }
+  :is(.mark, .moment button):hover { text-decoration: underline; }
   .message-body:hover .message-more { opacity: 1; pointer-events: auto; }
 }
 
