@@ -395,6 +395,7 @@ async function request(path, options = {}) {
   const lost = () => { throw Object.assign(new Error('Could not reach Weyuna. Check the connection and try again.'), { offline: true }); };
   if (!raw) expectWord(15_000);
   const response = await fetch(path, {
+    signal: raw ? undefined : app.line?.signal, // no answer comes on a line that is gone, and whoever waits for one may try again
     ...options,
     headers,
     body: options.body && !raw ? JSON.stringify(options.body) : options.body,
