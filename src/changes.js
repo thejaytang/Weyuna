@@ -2,7 +2,7 @@
 // and again right after it, because a few changes take something away (a talk from whoever leaves it) and only the state
 // before says from whom. Every answer comes from the functions that decide who may see what; a type not listed here, or an
 // answer that cannot be worked out, concerns everyone.
-import { mayRead, negotiationOf, ownersOf, takesPart } from './agents.js';
+import { goesOutTo, mayRead, negotiationOf, ownerOf, ownersOf, takesPart } from './agents.js';
 import { connectionsOf } from './mcp.js';
 
 const only = (uids) => ({ people: new Set(uids), rows: [] });
@@ -45,9 +45,13 @@ const RULES = {
   'invite.created': () => () => only([]),
   'conversation.created': () => (result) => only(result.memberIds),
   'conversation.left': (store) => (result) => only([store.viewer, ...(chatOf(store.state, result.conversationId)?.memberIds ?? [])]),
-  // The agents a person keeps away (they asked for its owner, or blocked it) are theirs alone to see. The owner hears of
-  // being asked for by a private note, which is a change of its own.
-  'block.changed': mine,
+  // Whom I keep away is mine alone to see. Its owner's view changes only where it has something for me that waits for them to send it.
+  'block.changed': (store) => ({ by, uid }) => {
+    const s = store.state, forMe = (c, v) => goesOutTo(s, c, v).includes(by);
+    const waits = s.conversations.some((c) => c.outcomes?.some((o) => o.heldFor && o.status === 'proposed' && o.proposedBy === uid && forMe(c, o)))
+      || s.messages.some((m) => m.held && !m.deleted && !m.negotiationId && m.senderId === uid && forMe(chatOf(s, m.conversationId), m));
+    return only(waits ? [by, ownerOf(s, uid)] : [by]);
+  },
   // Where I am in is mine alone to see.
   'device.changed': mine,
   // My pin, mute, archive and unread are mine alone; my read position also shows to the members who share theirs with me.

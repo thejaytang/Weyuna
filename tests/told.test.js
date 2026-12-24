@@ -123,21 +123,6 @@ test('a pasted token not used for 30 days ends, one in use never does, and one f
   assert.equal(saves, 1);
 });
 
-test('asking for the person keeps every agent of theirs quiet toward the asker in that chat, and taking it back on any of them ends it', async () => {
-  const { store, as, chat, agent } = setup(), studio = chat('chat-studio');
-  for (const uid of ['mia/dots', 'mia/duvet']) agent(uid).tier = 'speak';
-  const mention = (uid, n) => agentSend(store, agent(uid), studio, { text: 'Ava, a question', mentions: ['ava'], clientMessageId: `${uid}-${n}` });
-  await as('ava', () => store.askForOwner('chat-studio', { uid: 'mia/dots' }));
-  for (const uid of ['mia/dots', 'mia/duvet']) await assert.rejects(() => mention(uid, 1), { status: 403, message: /^Ava Chen asked for your owner in person/ }, uid);
-  // Asking again, of the other one, is the same asking: one entry, one note.
-  await as('ava', () => store.askForOwner('chat-studio', { uid: 'mia/duvet' }));
-  assert.deepEqual([store.snapshot('ava').agentBlocks.length, store.state.messages.filter((m) => m.asked === 'ava' && !m.deleted).length], [1, 1]);
-  // Elsewhere, and toward everybody else, they are as before.
-  await agentSend(store, agent('mia/duvet'), studio, { text: 'Leo, the notes are in', mentions: ['leo'], clientMessageId: 'leo' });
-  await as('ava', () => store.askForOwner('chat-studio', { uid: 'mia/duvet', undo: true }));
-  for (const uid of ['mia/dots', 'mia/duvet']) await mention(uid, 2);
-});
-
 test('a message people are asked to confirm something about keeps its words until they have answered; nobody else is told why', async () => {
   const { store, as } = setup(), say = await as('ava', () => store.sendMessage('chat-trip', { text: 'The taxi is 12 euros each.', mentions: [] }));
   const plan = await as('leo', () => store.proposeOutcome('chat-trip', { kind: 'decision', text: 'We share the taxi', sourceId: say.id, people: ['ava'] }));

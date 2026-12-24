@@ -254,34 +254,36 @@ test('what only its owner sees reaches only its owner: a request to my agent, it
   await step('declined', () => as('leo', () => store.respondOutcome('chat-trip', plan.id, { action: 'decline' })), { exactly: TRIP });
 });
 
-test('asking for an agent\'s owner reaches the two of them and nobody else in the group, until the owner writes there', async (t) => {
-  const { store, step, as } = await world(t);
-  const PAIR = ['ava', 'mia'], ask = (who, chatId, uid, undo) => as(who, () => store.askForOwner(chatId, { uid, undo }));
-  // The asker's own list changes, and the owner gets a note only she reads: she is told of a new message, the asker only refreshed.
-  const { types } = await step('someone asks for the person', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: PAIR });
-  assert.deepEqual([types.mia, types.ava], [['message.created'], ['refresh']]);
-  await step('asking again changes nothing', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: [], nothing: true });
-  await step('taking it back takes the note back too', () => ask('ava', 'chat-studio', 'mia/dots', true), { exactly: PAIR });
-  await step('asked once more', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: PAIR });
-  // The owner's message reaches the chat as any message does, announced as one; with it the asker's list is empty again and
-  // the note that told the owner is gone. A forward does the same.
-  const over = () => [store.snapshot('ava').agentBlocks, store.snapshot('mia').messages.filter((m) => m.asked)];
-  const { types: came } = await step('the owner writes in the chat, which ends it', () => as('mia', () => store.sendMessage('chat-studio', { text: 'I am here.' })), { exactly: STUDIO });
-  assert.deepEqual([over(), new Set(STUDIO.map((uid) => String(came[uid])))], [[[], []], new Set(['message.created'])]);
-  await step('asked again', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: PAIR });
-  await step('a forward by the owner ends it too', () => as('mia', () => store.forwardMessage('m-mia-1', 'chat-studio')), { exactly: STUDIO });
-  assert.deepEqual(over(), [[], []]);
-  // A block and taking it back: the chat it is made in sees the request change, and nobody else hears of it.
+test('whom I keep away reaches me alone, unless its owner has something for me from it that waits, or a talk with it ends', async (t) => {
+  const { store, step, as, agent, chat, say } = await world(t);
+  const PAIR = ['ava', 'mia'], away = (who, uid) => as(who, () => store.keepAway(uid)), undo = (who, uid) => as(who, () => store.unblock(uid));
+  await step('an agent is kept away', () => away('ava', 'mia/dots'), { exactly: ['ava'] });
+  await step('again changes nothing', () => away('ava', 'mia/dots'), { exactly: [], nothing: true });
+  await step('its owner writing there changes nothing of it', () => as('mia', () => store.sendMessage('chat-studio', { text: 'I am here.' })), { exactly: STUDIO });
+  assert.deepEqual(store.snapshot('ava').agentBlocks, [{ uid: 'mia/dots' }]);
+  await step('undone', () => undo('ava', 'mia/dots'), { exactly: ['ava'] });
+  await step('there is nothing left to undo', () => undo('ava', 'mia/dots'), { exactly: [], nothing: true });
+  // A message and a result of its agent's that Mia has yet to send say it to her, and no longer once it is undone; what is for Leo says nothing.
+  agent('mia/dots').tier = 'speak';
+  const forLeo = await say('mia/dots', 'chat-studio', { text: 'Leo, call 555 123 4567.', mentions: ['leo'] });
+  await step('with something for somebody else only', () => away('ava', 'mia/dots'), { exactly: ['ava'] });
+  await step('and back', () => undo('ava', 'mia/dots'), { exactly: ['ava'] });
+  for (const wait of [() => say('mia/dots', 'chat-studio', { text: 'Ava, call 555 123 4567.', mentions: ['ava'] }), () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Meet at three', sourceId: 'm-studio-3', people: ['ava'] }, agent('mia/dots'))]) {
+    const { message, outcome } = await wait();
+    await step('with something for me that waits', () => away('ava', 'mia/dots'), { exactly: PAIR });
+    await step('and back, with that', () => undo('ava', 'mia/dots'), { exactly: PAIR });
+    await as('mia', () => (message ? store.releaseHeld(message.id, 'discard') : store.respondOutcome('chat-studio', outcome.id, { action: 'cancel' })));
+  }
+  assert.ok(forLeo.held);
+  // A no for good to one that asks to read our chat: the chat sees the request answered, and nobody else hears of it.
   await as('mia', () => store.setAccess('chat-mia', { openAgents: [] }));
   await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/dots'] }));
-  await step('an agent is blocked', () => as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/dots', decision: 'block' })), { exactly: PAIR });
-  await step('a block is taken back', () => as('ava', () => store.unblock('mia/dots')), { exactly: PAIR });
-  await step('there is nothing left to take back', () => as('ava', () => store.unblock('mia/dots')), { exactly: [], nothing: true });
-  // Asking while a talk with that agent goes on is also leaving the talk: its people are the same two, and Ava and Sora hear nothing.
+  await step('an agent is refused for good', () => as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/dots', decision: 'block' })), { exactly: PAIR });
+  await step('which is undone', () => undo('ava', 'mia/dots'), { exactly: ['ava'] });
+  // While a talk with that agent goes on it is also leaving the talk: its people are the same two, and Ava and Sora hear nothing.
   await as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
-  await step('asking for the person during a talk with their agent', () => ask('mia', 'chat-trip', 'leo/muse'), { exactly: ['leo', 'mia'] });
-  assert.equal(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.at(-1).status, 'stopped');
-  assert.deepEqual(store.snapshot('mia').agentBlocks, [{ uid: 'leo/muse', chatId: 'chat-trip', stopped: true }]);
+  await step('during a talk with it', () => away('mia', 'leo/muse'), { exactly: ['leo', 'mia'] });
+  assert.equal(chat('chat-trip').negotiations.at(-1).status, 'stopped');
 });
 
 test('a talk between agents reaches exactly the people taking part: its request, turns, held turns, result and end', async (t) => {
@@ -405,8 +407,8 @@ test('a request handed to my agent with a person reaches everyone who reads that
   const late = await step('it expires', () => store.expireNegotiations(Date.now() + 2 * HOUR), { exactly: STUDIO });
   assert.deepEqual([handedTo(third.id), late.types.mia, late.types.ava], [undefined, ['message.created'], ['refresh']]);
 
-  // Taking the agent out of the chat, blocking it and asking for its owner end what it has too. The last is told only to the
-  // two of them, but the request it frees is read by the whole chat.
+  // Taking the agent out of the chat and keeping it away end what it has too. The last is told to nobody, but the request it frees
+  // is read by the whole chat.
   // (The three hand-offs above are moved back two hours, so that they no longer count towards Mia's three in the chat.)
   for (const m of store.state.messages) if (m.assist?.kind === 'settle') m.createdAt = new Date(Date.now() - 2 * HOUR).toISOString();
   const freed = await ask('chat-studio', 'Mia, and the badges?', STUDIO);
@@ -416,18 +418,10 @@ test('a request handed to my agent with a person reaches everyone who reads that
   await as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/duvet', 'mia/dots'] }));
   await as('ava', () => store.answerRequest('chat-studio', { uid: 'mia/dots', decision: 'accept' }));
   await hand('chat-studio', freed, STUDIO);
-  const wanted = await step('whoever asked asks for the person', () => as('ava', () => store.askForOwner('chat-studio', { uid: 'mia/dots' })), { exactly: STUDIO });
+  const wanted = await step('whoever asked keeps it away', () => as('ava', () => store.keepAway('mia/dots')), { exactly: STUDIO });
   assert.deepEqual([handedTo(freed.id), wanted.types.mia, wanted.types.ava, wanted.types.noah], [undefined, ['message.created'], ['refresh'], ['refresh']]);
-  await as('mia', () => store.sendMessage('chat-studio', { text: 'I am here.' }));
-  const blocks = await ask('chat-studio', 'Mia, and the lights?', STUDIO);
-  await hand('chat-studio', blocks, STUDIO);
-  await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/duvet'] }));
-  await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/duvet', 'mia/dots'] }));
-  await step('whoever asked blocks the agent in another chat', () => as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/dots', decision: 'block' })), { exactly: STUDIO });
-  assert.equal(handedTo(blocks.id), undefined);
+  assert.equal(store.state.messages.at(-1).text, 'Ava would rather hear it from you.');
   await as('ava', () => store.unblock('mia/dots'));
-  await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/duvet', 'mia/dots'] }));
-  await as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/dots', decision: 'accept' }));
 
   // In their direct chat nobody else learns that anything happened.
   const fourth = await ask('chat-mia', 'Mia, can we move the review to Friday?', PAIR);

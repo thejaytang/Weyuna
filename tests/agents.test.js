@@ -319,8 +319,8 @@ test('an agent joins a direct chat only when the other person accepts; blocking 
   await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: [] });
   assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 200);
   const answer = async (decision) => (await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision })).status;
-  assert.deepEqual([await answer('decline'), await answer('accept'), await answer('block'), await answer('block')], [200, 404, 200, 404]);
-  assert.equal((await pendingFor(mia, id))[0].status, 'blocked');
+  assert.deepEqual([await answer('decline'), await answer('accept'), await answer('block'), await answer('block')], [200, 404, 200, 200]);
+  assert.equal((await pendingFor(mia, id))[0].status, 'declined'); // for good is hers alone to know
   assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 403);
   assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 403);
 });

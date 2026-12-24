@@ -248,7 +248,7 @@ test('a request its owner gave an agent: it asks once and waits, and whatever it
   await post({ replyToId: id });
   await assert.rejects(post({ replyToId: id }), refused(409));
   await post({ replyToId: id, private: true, text: 'I asked Nina which day.' });
-  await as('nina', () => store.askForOwner('chat-studio', { uid: 'mia/dots' }));
+  await as('nina', () => store.keepAway('mia/dots'));
   assert.equal(s.messages.find((m) => m.assist?.targetId === id).assist.ended, 'returned');
   await assert.rejects(post({ replyToId: id }), refused(403));
   await post({ replyToId: id, private: true, text: 'Nina would rather have you.' });

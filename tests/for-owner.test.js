@@ -228,7 +228,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   const c = `/conversations/${TRIP}`, own = ['/sync', '/direct', `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations/${asked.id}/conclude`, `${c}/negotiations/${running.id}/conclude`,
     `${c}/negotiations/n-trip/conclude`, `${c}/outcomes`, `${c}/messages`, `${c}/participants`];
   const theirs = [`${c}/outcomes/${plan.id}`, `${c}/outcomes/${food.id}`, `${c}/outcomes/o-trip`, `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations`,
-    `/messages/${held.id}/held`, '/conversations/chat-mia/request', `${c}/agents`, `${c}/ask`, '/blocks/sora%2Fkit', '/agents', '/settings', '/oauth/decision'];
+    `/messages/${held.id}/held`, '/conversations/chat-mia/request', `${c}/agents`, '/blocks', '/blocks/sora%2Fkit', '/agents', '/settings', '/oauth/decision'];
   const bodies = actions.map((action) => ({ ...words, action, decision: 'accept', text, summary: text, kind: 'plan', sourceId: 'm-trip-pay', people: ['leo'], peerUid: 'ava',
     messageId: 'm-trip-pay', agentUid: 'mia/dots', agentTalks: 'now', clientMessageId: `yes-${action}`, openAgents: ['mia/dots'] }));
   const bearer = { authorization: `Bearer ${dots.token}` };
@@ -238,7 +238,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   }
   // The people's own routes refuse a request that carries an agent's token, even one that also carries Mia's session.
   for (const path of theirs) for (const method of ['POST', 'PATCH', 'DELETE']) for (const headers of [bearer, { ...bearer, cookie: f.cookies.mia }]) for (const body of bodies) {
-    assert.equal((await f.send(`/api${path}`, method, { ...body, uid: path.endsWith('/ask') ? 'leo/muse' : 'ava/pip' }, headers)).status, 403, `${method} ${path}`);
+    assert.equal((await f.send(`/api${path}`, method, { ...body, uid: path === '/blocks' ? 'leo/muse' : 'ava/pip' }, headers)).status, 403, `${method} ${path}`);
   }
   unchanged('with the token on a person\'s route');
 
