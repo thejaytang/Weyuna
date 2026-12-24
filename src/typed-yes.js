@@ -182,19 +182,17 @@ const SUITS = /(?:吃完[早午晚]?饭|下了?班|放学|下课|忙完)(?:以?�
 // Made of the same words, and yet it asks back, thinks about it, or has a but to come (可以是可以, I'd rather be free); or says that mine is the one at seven.
 const NOT_YET = /要不是|(?:是|对)[吗么吧嘛]|想一?想|(可以|[行能好])倒?是\1|\b(?:is it|are we|am i|will it|let me|could be|rather be|do it for)\b|\bbut\W*$/iu, MINE_IS = /(?<!可以|有空|方便|妥妥|[行好成能])的\s*$/u;
 const LEFT_OUT = /(?:\bnot(?: on)?|\binstead of|\brather than|不要|不是)\s*(?:(?:周|星期|礼拜)[一二三四五六日天]|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b)/gi;
-// What the other time has to be: none, by a no or by what is on then.
-const NONE = /赶不[上及过]|来不及|悬|撞[车上了]|迟到|太[早晚赶忙累紧]|忙|生?病|感冒|发烧|[要得](?:[加上值开出考陪送接照交带回搬]|去(?![的了呀啊哦]|$)\p{sc=Han})|才[到有]|\b(?:work(?:ing)?|late|sick|ill|away|travell?ing|trip|exam|class|shift|meeting|doctor|dentist|too|tight|bad|terrible|hard|full)\b/iu;
-// Beside its name stands that no and nothing else, in the words of NOT_THEN and LITTLE: any other may be another plan for that day, as 周三换个地方,
+// Beside the name of the other day stands a no to it or what is on then, and nothing else, in the words of NOT_THEN and LITTLE: any other may be another plan for that day, as 周三换个地方,
 // 周三加班完过去 or wed 20 min late. Nor may the no belong to what is said next, which then is none: 周三不能改期, 周三加班取消, wed isn't that bad.
 const NOT_THEN = ((ended, moved) => new RegExp([`不[行成](?:(?!\\s*${T})|(?<!^\\s*不[行成]))`, '不太?合适|不太[行好成]', `(?:不太?(?:可以|能|方便|想)|没(?:空|时间|法)|来不及|不(?=[去来参]))(?:[去来]|参加)?${ended}`, `不(?:约|在家?)${ended}`,
   '[去来]不成|(?:[去来到走]|参加)不了|赶不(?:上|及|过[来去]?)|[走推躲]不[开掉]', `${moved}(?:取消|换一天|改一下|[改换](?:个|一下)(?:时间|日子)|(?:改[天期]|(?:推迟|延期)(?:一下)?)(?!\\s*${T}))`, `[先就]?算了|冲突|撞[车期上]?了|撞车|悬|迟到(?!\\s*${T})`,
-  '(?:(?:家里|公司|单位|学校)(?:突然|临时)?)?有(?:急?事|课|安排|约)', '约了(?:人|朋友|同[学事]|客户|医生|牙医)', '[加上值][夜晚早]?班|出差|开家?长?会|考试|上课|补课|培训|面试|搬家|出门|生?病了?|感冒|发烧|才到家?',
+  '(?:(?:家里|公司|单位|学校)(?:突然|临时)?)?(?:[和跟](?:朋友|同[学事]|客户|家人))?有个?(?:急?事|课|会|安排|约|考试|面试|培训|饭局)', '约了(?:人|朋友|同[学事]|客户|医生|牙医)', '[加上值][夜晚早]?班|出差|开家?长?会|考试|上课|补课|培训|面试|搬家|出门|生?病了?|感冒|发烧|才到家?',
   '回(?:一?趟)?(?:老?家|公司|学校)|去(?:一?趟)?(?:医院|公司|学校|外地|机场|车站)', '去?(?:[陪接送]|照顾|带(?=[娃孩小]))(?:我家?)?(?:爸妈|[爸妈娃人]|老[婆公人]|对象|朋友|孩子|小孩|儿子|女儿|家人|同[学事]|客户|领导)(?:去?(?:医院|看病|看电影|放学|下课))?', '(?:下班)?太[早晚赶忙累紧]|[好很]?忙(?:死了?|不过来)?',
   `\\b(?:can'?t|cannot|won'?t|doesn'?t|don'?t|isn'?t|not)(?: really)?(?:(?: (?:do|make|free|good|(?<!\\bi \\S+ )work|possible|ok|okay|back|in town))+\\b|(?=\\W*(?:$|${T}|on ${T}|that (?:day|time)\\b)))`, '\\bno(?: (?:good|way|time|chance|can do)\\b|(?=\\W*$))|\\bnope\\b',
   "\\b(?:(?:i'?m|be|get|home|back|finish|work(?:ing)?|too) )+late\\b", '\\btoo (?:early|soon|tight|busy|tired)\\b', '\\banother (?:day|time|evening|date|thing|meeting|class|shift|exam)\\b', `\\b(?:postpone|reschedule)\\b(?<=(?:^|${T}|\\bto)\\W*\\w+)`,
   '\\b(?:a (?:bit|little) )?(?:busy|tight|hard|full)\\b', '\\b(?:late )?(?:class|shift|meeting)\\b', '\\b(?:unable|work(?:ing)?|sick|ill|away|travell?ing|trip|exam|doctor|dentist|bad|terrible)\\b'].join('|'), 'giu'))(`(?=\\s*(?:[了啦嘞啊呀哈哦噢嘛诶欸哎唉呜]|${T}|$))`, `(?<=^|[\\s${T}要得都先了啊行我]|有事|突然|临时|那天|真的?)`);
-const LITTLE = new RegExp(`不好意思|抱歉|对不起|救命|我|那天|当天|那会儿?|那时候?|全天|整天|实在是?|真的?|确实|突然|临时|恐怕|估计|有点|已经|h{3,}|到(?=\\s*${T}|很晚)|很晚|[都又还得要会怕在和很了啦嘞啊呀哈哦噢嘛诶欸哎呀唉呜哇的]|\\b(?:i'?(?:m|ve|d|ll)|i|we|me|my|it'?s|it|is|the|an?|that|this|day|for|on|at|to|till?|got|gotta|have|has|need|study|stuck|so|and|really|pretty|very|quite|all|sorry|unfortunately|actually|hey|hmm|oh|nah|already)\\b`, 'giu');
-const notThen = (clause) => { const marked = clause.replace(PICTURE, ' ').replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(LAUGH, ' '); return !/要[是不没有]/.test(marked) && !left(marked, NOT_THEN, LITTLE); }; // 周三要不行 is an if
+const LITTLE = new RegExp(`不好意思|抱歉|(?<=${T})'?s\\b|对不起|救命|我|那天|当天|那会儿?|那时候?|全天|整天|实在是?|真的?|确实|突然|临时|恐怕|估计|有点|已经|h{3,}|到(?=\\s*${T}|很晚)|很晚|[都又还得要会怕在和很了啦嘞啊呀哈哦噢嘛诶欸哎呀唉呜哇的]|\\b(?:i'?(?:m|ve|d|ll)|i|we|me|my|it'?s|it|is|the|an?|that|this|day|for|on|at|to|till?|got|gotta|have|has|need|study|stuck|so|and|really|pretty|very|quite|all|sorry|unfortunately|actually|hey|hmm|oh|nah|already)\\b`, 'giu');
+const notThen = (clause) => { const marked = clause.replace(PICTURE, ' ').replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(LAUGH, ' '), rest = marked.replace(NOT_THEN, ' '); return rest !== marked && !/要[是不没有]/.test(marked) && !left(rest, LITTLE); }; // 周三要不行 is an if
 const SAYS_NO = /🙅|❌|✖|✕|❎|🚫|⛔|👎|🤔|🙄|😒|😑|😐|🙃|🤷|😕|🫤|😬|🤨|😤|😡|😠|🤮|🥱|💔|[:;=]\s?['-]?[(（]/u, OTHERS = /(?<!其)[他她]|\b(?:s?he|they|h(?:im|er)|his|their)\b/i, SAID = /[\p{L}\p{N}\p{S}/%&*]/u; // a figure or a sign says something too: +1 brings somebody, 80% is not sure
 const left = (text, ...lists) => SAID.test(lists.reduce((v, list) => v.replace(list, ' '), text));
 // A face or a hand goes with my hour only if it is a glad one; that of 周三加班😭 looks at Wednesday.
@@ -210,7 +208,7 @@ function atSheet(line, read, others) {
     .flatMap((v) => v.split(/(?<=(?:周|星期|礼拜)[一二三四五六日天末].*)(?<![下这本])(?=(?:下下?|这|本)?(?:周|星期|礼拜)[一二三四五六日天末])/))) { // 周三不行周五七点吧
     const clause = whole.replace(PICTURE, ' '), { hours, days, parts } = read(clause), named = [...hours, ...days], rest = clause.replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(ENDS, '').replace(MOVE, ' ').replaceAll(T, ' ').replace(LAUGH, ' ');
     if (days.length ? !days.includes(true) : named.length ? !hours.includes(true) : !mine.length && /那天|当天|那时候?|\bthat (?:day|time|evening)\b/i.test(clause)) {
-      if (!(NO.test(clause.replace(NOT_NO, ' ')) || NONE.test(clause)) || !notThen(clause)) return null;
+      if (!notThen(clause)) return null;
       continue;
     }
     if ([...named, ...parts].includes(false)) return null;
