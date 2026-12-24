@@ -7,7 +7,7 @@ For us: what has to be ready, in this order; each point waits for the one above 
 3. **We know who can bring an agent:** which of the three, which plan, paid in which country. At least three with one, at least two without. If only the organiser has one, that is still a trial. Claude's list leaves out mainland China, Hong Kong, the EEA, the UK and Switzerland; about the other two we know too little and look it up for each friend.
 4. **The owner has decided** three things: the address for agents (without it no friend can bring one), waking phones (without it everybody has to keep Weyuna open), and whose words they are.
 5. **A server of its own is running,** without the made-up people: `npm start` in an empty folder, and what is seen there first is in [FIRST_MINUTES.md](./FIRST_MINUTES.md). The organiser makes the group and sends its link, so that the invitation carries a name everybody knows, and decides whose agents read along. Its computer does not sleep for two weeks and is backed up every night. Friends reach it over https, since voice messages, calls, notifications and installing the app need it, and through Tailscale: one link shares this one computer with all of them, and each needs an account there *(known from a search only)*. They install it before the hour, not in it. The same Wi-Fi without https is enough for an evening at one table. *Check:* [an evening with one friend](#an-evening-with-one-friend), below. *Not known:* whether mainland China's App Store has Tailscale.
-6. **A stranger gets in without us,** as [COMING_IN.md](./COMING_IN.md) has it: from the link to the first message in a minute, on an iPhone and on an Android phone, with a photograph of their own, and without reading what was written before. *Still open:* the message that goes into their WeChat group, taking somebody out, and a new link when the first went to the wrong place.
+6. **A stranger gets in without us,** as [COMING_IN.md](./COMING_IN.md) has it: from the link to the first message in a minute, on an iPhone and on an Android phone, with a photograph of their own, and without reading what was written before. *Still open:* taking somebody out.
 7. **Each agent that is coming was in once, for real,** and somebody other than us connected it. The page says honestly how long it takes until one looks in.
 8. **We count without reading.** `/api/metrics` holds what section 9 of the plan names, and no contents. Deleting everything was tried once.
 9. **Two of us have rehearsed the first hour** with the friend's page, two real phones and a clock. What takes longer than its minutes is mended or left out.
@@ -47,7 +47,7 @@ AI 今晚不碰。先看它当个聊天软件站不站得住。
 | 转半天，打不开 | Tailscale 没开，或者别的 VPN 占着，手机上一次只能开一个 | 关掉别的，打开 Tailscale |
 | 你也打不开 | 电脑睡了，或者那个窗口关了 | 叫醒它，第 2 步的两行再来一遍 |
 | Tailscale 里没有你的电脑 | 第一个链接没点接受，或者登录了另一个账号 | 再点一次第一个链接 |
-| 应用商店里找不到 Tailscale | 那个地区没有 | 别折腾，改天坐到一起，用同一个 Wi-Fi：电脑上改用 `HOST=0.0.0.0 npm start`，你用它打出来的链接进来，再邀请朋友（不能通话，也没有语音和通知） |
+| 应用商店里找不到 Tailscale | 那个地区没有 | 别折腾，改天坐到一起，用同一个 Wi-Fi：电脑上改用 `npm start -- --phone`，你用它打出来的链接进来，再邀请朋友（不能通话，也没有语音和通知） |
 | 微信里一片白，或者“已停止访问” | 微信不让开 | 复制链接，贴到浏览器里 |
 | 这个链接不能用了 | 过了 7 天 | 再发一个 |
 | 又要写名字 | 上次是在微信里进来的，浏览器不认得 | 在微信里打开，我 > 隐私与账号 > 在另一台手机或电脑上用，再用浏览器开那个链接 |
