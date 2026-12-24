@@ -26,7 +26,8 @@
 // The same for 可以 typed under a card that waits for her: the card is the question. Where it waits for her alone and is the last thing in the
 // chat, a yes can mean nothing else, whatever the card is about, unless something they had asked of her still waits (4, up to a day back,
 // also from whoever put the card up) or it was typed within five seconds of the card: then 1 and 2 do not matter, and the rest holds. Money still waits for the tap,
-// and so does a home, unless it is somebody else's: 在阿乐家 gives nothing of hers away.
+// and so does a home, unless it is somebody else's: 在阿乐家 gives nothing of hers away. There 3 ends with the line itself, as with a tap: 行呀 settles
+// the card, and what she writes a minute later, 不过我四点得走, stands in the chat for them to read; in one message with it, it is no yes.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
 const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
