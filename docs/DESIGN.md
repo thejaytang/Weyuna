@@ -27,7 +27,7 @@ A mark beside a person's name says something about that person: with **AI** besi
 
 ## The card
 
-A title, what was said about it in grey, a hairline, how things stand, the words to tap. If the result is a list, its rows are in ink: they are the content. What my yes sets going is said under the hairline, unless its own word says it (*Send to everyone*). A tap opens the rest as a sheet.
+A title, its day in grey, **one sentence with the names** that says how things stand, and at the end the words to tap; no hairline, no bar. What has changed, and that a no I typed was not taken up, is part of that sentence. Two things stand only in its sheet: who can see the card, which on its face kept readers from telling the others, and what the agents said on the way. If the result is a list, its rows are in ink: they are the content. What my yes sets going is said there too, unless its own word says it (*Send to everyone*). A tap opens the rest as a sheet.
 
 - **It waits:** dashed; it says for whom and until when: *Sora and Ava are missing, you hear …* No clock, no bar. When the time has come it offers what can be done now.
 - **My agent asks:** the question, *Only you see this*, each ready answer as a green row, and last the way to answer in my own words.

@@ -491,18 +491,19 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* A list is what one says yes to: a long row goes on in a second line, set in from the rows around it. */
 .slip-row { display: -webkit-box; padding-left: 1em; overflow: hidden; font-size: var(--type-note); line-height: 1.5; text-indent: -1em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens no sheet that says the rest */
-.slip-state { margin-top: 6px; padding: 6px 0 8px; color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; border-top: .5px solid var(--line); overflow-wrap: anywhere; }
-.slip-words { display: flex; flex-wrap: wrap; margin: -4px 12px 0; overflow: hidden; } /* one below the other where the two do not fit on one line, and the hairline between them is then outside */
-.slip-words :is(button, a) { position: relative; flex: 1; min-width: fit-content; min-height: 44px; padding: 0 8px; color: inherit; font-size: var(--type-body); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
+.slip-state { padding: 0 0 10px; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; word-break: keep-all; overflow-wrap: anywhere; } /* it breaks where it pauses */
+.slip:has(.slip-words) .slip-state { padding-bottom: 0; }
+.slip-words { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 22px; margin: 0 12px; } /* at the end of the card, one below the other where the two do not fit on one line */
+.slip-words :is(button, a) { position: relative; min-height: 44px; padding: 0; color: inherit; font-size: var(--type-body); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
+.slip .slip-words :is(button, a)::after { position: absolute; inset: 0 -11px; content: ''; }
 .slip-words > :last-child { color: var(--accent); }
 .slip-words a { display: grid; place-items: center; text-decoration: none; }
-.slip-words * + *::before { position: absolute; top: 12px; bottom: 12px; left: -.5px; width: .5px; content: ''; background: var(--line-strong); }
 :is(.slip-open, .slip-words :is(button, a)):focus-visible { outline-offset: -3px; }
 
 /* Mine alone, what my agent has in hand, holds back or tells me: a dashed edge, and no ground. */
 .slip.is-own { border: 1px dashed var(--field-edge); background: none; }
 .is-own .slip-title:not(.is-result) { -webkit-line-clamp: 2; }
-.slip-body { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; }
+.slip-body { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-body); line-height: 1.38; word-break: normal; overflow-wrap: anywhere; }
 .slip.is-note { width: fit-content; min-width: min(100%, calc(200 * var(--px))); }
 .is-note .slip-open { gap: 4px; }
 .is-note .slip-open small { display: -webkit-box; -webkit-line-clamp: 6; } /* I may have told my agent 500 letters */
@@ -729,7 +730,9 @@ summary.face-row { cursor: pointer; }
 .turns p { flex: 1; min-width: 0; margin: 0; line-height: 1.42; overflow-wrap: anywhere; }
 .turns small { display: block; color: var(--text-soft); font-size: var(--type-note); }
 .turns small span { margin-left: 4px; color: var(--accent); }
-.dialog-content > .slip-words { margin: 8px 0; border-top: .5px solid var(--line); border-bottom: .5px solid var(--line); }
+.dialog-content > .slip-words { column-gap: 0; margin: 8px 0; overflow: hidden; border-top: .5px solid var(--line); border-bottom: .5px solid var(--line); } /* in a sheet two halves, and where they stand one below the other the hairline between them is outside */
+.dialog-content > .slip-words :is(button, a) { flex: 1; min-width: fit-content; padding: 0 10px; }
+.dialog-content > .slip-words * + *::before { position: absolute; top: 12px; bottom: 12px; left: -.5px; width: .5px; content: ''; background: var(--line-strong); }
 .dialog-content > .slip-words:has(+ .cells:empty) { border-bottom: 0; } /* nothing comes after it */
 .dialog-content > .slip-ready { margin: 0; }
 .dialog-content > .slip-ready + .slip-words { margin-top: 0; border-top: 0; }

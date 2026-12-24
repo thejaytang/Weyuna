@@ -950,7 +950,7 @@ function outcomeState(o) {
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
     if (mine) return t(yes.length ? '{names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
     const one = leftOf(o).length === 1, many = one && yes.length > 1;
-    if (one && leftOf(o)[0] === me) return t(many ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
+    if (one && leftOf(o)[0] === me) return t(yes.length > 3 && chatOf(o).memberIds.every((uid) => o.required.includes(uid)) ? 'Everyone but you said yes' : many ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
     return t(many ? '{names} said yes, waiting for {others}' : '{name} said yes, waiting for {others}', { name: names, names, others }); // so also for whoever is not asked
   }
   if (o.status === 'declined') return goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
@@ -959,6 +959,16 @@ function outcomeState(o) {
   // The others did not wait for me: that is no no of mine.
   if (o.notAwaited?.includes(me)) return t(isTime(o) ? 'They went ahead. Say so if you want to come' : 'They went ahead');
   return ownWords(o) ? t("In everyone's own words") : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
+}
+// The same until I have said yes, asked or not: it says besides that what was agreed has changed, and to me alone that a no I typed did not
+// end it, for nobody has taken it up.
+function cardState(o, me) {
+  const waits = o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !o.confirmedBy.includes(me), yes = o.confirmedBy, names = capital(peopleIn(yes)), others = missingFrom(o);
+  if (!waits) return outcomeState(o);
+  if (o.otherwise) return t(!yes.length ? 'Still waiting for {others}. If it does not suit you, tap {word}' : yes.length > 1 ? '{names} said yes, still waiting for {others}. If it does not suit you, tap {word}'
+    : '{name} said yes, still waiting for {others}. If it does not suit you, tap {word}', { name: names, names, others, word: t(wishFor(o).word) });
+  if (!o.replaces || o.typed?.[me]) return outcomeState(o);
+  return yes.length ? t('It has changed. {state}', { state: outcomeState(o) }) : t('It has changed. Waiting for {names} again', { names: others });
 }
 // A list in which everybody has their own line, as they typed it: its rows have the names already, and nobody had to say yes to it.
 const ownWords = (o) => o.text.includes('\n') && o.required.every((uid) => uid === ownerOf(o.proposedBy) || o.typed?.[uid]);
@@ -1046,7 +1056,7 @@ const sendWord = (o) => `<button type="button" data-outcome-action="confirm" dat
 // A card as it stands in the chat: `by` is whose words it takes the place of, whose face, name and mark stand by it.
 function drawCard(v, first) {
   const { state } = v;
-  announceCard(v.id, [v.body, state, v.hint].filter(Boolean).join(' · '), [v.body, state, v.hint, v.title].filter(Boolean).join(' · '));
+  announceCard(v.id, [v.body, state].filter(Boolean).join(' · '), [v.body, state, v.title].filter(Boolean).join(' · '));
   const found = v.turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
   return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v, v.goal?.text || v.turns.length || v.seen || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
@@ -1059,8 +1069,8 @@ function resultCard(c, o) {
   // Its sheet says so (`seen`), and the card itself does not: that kept people from asking the others.
   const parties = c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf) ?? [], seers = c.memberIds.filter((uid) => parties.includes(uid));
   const seen = seers.length > 0 && seers.length < c.memberIds.length && t('{names} can see this card', { names: capital(peopleIn(seers, { pair: true })) });
-  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && !o.typed?.[me] && t('It has changed, so everyone says yes again'), whenOf(o), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
-  const open = o.required.filter((uid) => uid !== me && !o.typed?.[uid]), after = first && open.length > 0 && t('Once it is sent, waiting for {names}', { names: peopleIn(open, { pair: true }) });
+  const lines = [whenOf(o), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
+  const open = o.required.filter((uid) => uid !== me && !o.typed?.[uid]), then = first && open.length > 0 && peopleIn(open, { pair: true });
   // Whoever typed their yes taps nothing more: I read what they typed before my own, and later in the sheet. My own words that counted stay on
   // the card. A list has them in my row, and says so where not all of it is what each of us typed.
   const counted = o.typed?.[me] && (rows.length ? !ownWords(o) && t('Your row counts as your yes') : t('You said: {text}', { text: o.typed[me] }));
@@ -1068,10 +1078,10 @@ function resultCard(c, o) {
   if (o.status === 'proposed') lines.push(...typed);
   if (o.status === 'agreed' && counted) lines.push(counted);
   // I have typed a no, or another time: nobody has taken it up, and I am told where to.
-  const hint = o.otherwise && t('Still waiting for you. If it does not suit you, tap {word}.', { word: t(wishFor(o).word) });
-  if (hint) lines.push(hint);
-  if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length + (seen ? 1 : 0) - 2)).map(lineOf));
-  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, typed, after, seen, hint, state: outcomeState(o),
+  // Beside the title and its day the card says one sentence with the names; who has the card stands in its sheet.
+  const how = cardState(o, me), sentence = then && !rows.length && how === t('You see it first') && t('You see it first. Once it is sent, waiting for {names}', { names: then });
+  const state = sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
+  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, typed, after, seen, state,
     words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && dueInFull(o.due), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
