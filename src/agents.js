@@ -24,14 +24,14 @@ const takenOut = (s, c, n, uid) => !c.openAgents?.includes(uid) && s.messages.so
 // And whoever came to a group by a link reads from the line that says so (`since`, its number), and whoever left reads nothing: they and
 // their agents. What whoever made a group wrote while nobody else had come is for all who come (`alone`, its last number). An agent reads
 // from its own such line, the latest that says it was let in (`agentSince`), and of what was before only what
-// was given to it (`handed`).
+// was given to it (`handed`). One that is not in the chat has only that.
 export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
 export const ownersOf = (s, uids) => [...new Set(uids.map((uid) => ownerOf(s, uid)))];
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
 export function mayRead(s, c, item, uid, given) {
-  const owner = ownerOf(s, uid), seq = item.seq ?? 0;
+  const owner = ownerOf(s, uid), seq = item.seq ?? 0, from = uid === owner || c.openAgents?.includes(uid) ? c.agentSince?.[uid] ?? 0 : Infinity;
   return c.memberIds.includes(owner) && (seq >= (c.since?.[owner] ?? 0) || seq <= c.alone) && (!item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid)) &&
-    (!item.heldFor || [item.heldFor, item.proposedBy].includes(uid)) && (seq >= (c.agentSince?.[uid] ?? 0) || handed(s, c, item, uid, given));
+    (!item.heldFor || [item.heldFor, item.proposedBy].includes(uid)) && (seq >= from || handed(s, c, item, uid, given));
 }
 // What lies between an agent and its owner, the talks it is in, what it put up itself, and the messages it was given: nothing around them.
 const handed = (s, c, item, uid, given) => Boolean(item.privateTo) || (item.parties ?? negotiationOf(c, item.negotiationId)?.parties ?? [item.proposedBy]).includes(uid) ||
