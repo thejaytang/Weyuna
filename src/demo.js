@@ -457,7 +457,8 @@ export function simulate(store) {
   };
   const askMissing = async (c, a, goal) => {
     const s = store.state, { targetId, replaces } = goal.assist, q = questionBehind(s, goal);
-    if (gathering(s, c, goal, q).lost) await agentSend(store, a, c, { text: voice(s, goal.privateTo, goal.text).script(actor(s, a.uid).displayName), replyToId: goal.id, clientMessageId: `demo:${goal.id}:script` });
+    // On its own, and with the words: what answers a goal goes from the page once its list is there.
+    if (gathering(s, c, goal, q).lost) await agentSend(store, a, c, { private: true, text: voice(s, goal.privateTo, goal.text)[replaces ? 'notChanged' : 'notAsked'](actor(s, a.uid).displayName, clip(goal.text)), clientMessageId: `demo:${goal.id}:script` });
     if (replaces || !q.missing.length) return collect(c, goal, true);
     later(6 + 3 * q.missing.length, () => collect(c, goal, true)); // whoever answers or not, and also where it may not ask
     return agentSend(store, a, c, { text: reminderOf(s, goal)?.text ?? gathering(s, c, goal, q).asks(q.missing.map((uid) => `@${uid}`).join(' ')), replyToId: targetId, mentions: q.missing, clientMessageId: `demo:${goal.id}` });
@@ -846,6 +847,7 @@ const WORDS = {
     agreed: (list) => `Agreed: ${list.join('; ')}.`, open: (list) => `Still waiting for a yes: ${list.join('; ')}.`, none: 'Nothing has been agreed here yet.', gone: 'That message is gone.',
     wait: 'let me check, back in a bit', ok: 'haha ok', question: (who) => `${who} is asking something and waits for an answer.`, remark: (who) => `Just something ${who} said. Nothing to answer.`,
     script: (name) => `${name} follows a script in this demo and only knows the scenes of the guide. Your own agent would get to work on this now.`,
+    notAsked: (name, words) => `${name} follows a script in this demo and asks only what is in it. This was not asked: "${words}"`, notChanged: (name, words) => `${name} follows a script in this demo. This did not go into the list: "${words}"`,
     noWords: (name) => `${name} follows a script in this demo and can only translate the demo's own lines. Your own agent can translate anything.` },
   zh: { when: (me, them) => `帮${me}问一下：${them}什么时候方便？`, passOn: (me, words) => `帮${me}问一下：${words}，行吗？`, about: (words, what) => `${words}${what ? `，${what}` : ''}`,
     offer: (me, them, why) => `帮${me}问一下：${why ? `周三下午${me}要去医院，` : ''}周四下午三点或者周五上午十点，${them}哪个方便？`,
@@ -862,6 +864,7 @@ const WORDS = {
     agreed: (list) => `说好了：${list.join('；')}。`, open: (list) => `还等点头：${list.join('；')}。`, none: '这里还没说好什么。', gone: '那条消息不在了。',
     wait: '我看一下 晚点回你', ok: '哈哈 好', question: (who) => `${who}在问一件事，等人回。`, remark: (who) => `${who}随口一说，不用回。`,
     script: (name) => `演示里的 ${name} 照着稿子说话，只会引导里的那几件事。换成你自己的 Agent，它现在就去办了。`,
+    notAsked: (name, words) => `演示里的 ${name} 只会问稿子上有的，这句没问：“${words}”`, notChanged: (name, words) => `演示里的 ${name} 照着稿子说话，这句没改进去：“${words}”`,
     noWords: (name) => `演示里的 ${name} 照着稿子说话，只会翻演示里的句子。换成你自己的 Agent，什么都能翻。` },
 };
 

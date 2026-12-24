@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { agentSend, concludeNegotiation, delta, forOwner, history, manageAgent, outcomesOf, readNegotiation, sync, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
 import { openQuestion, thereAt } from '../public/chat-view.js';
-import { Store, woken } from './world.js';
+import { Store, talkOn, woken } from './world.js';
 
 const CHAT = 'chat-trip', fails = (work, status) => assert.rejects(async () => work(), { status });
 
@@ -86,6 +86,34 @@ test('nor does an agent that comes with them, by any of its ways, and one it tal
   assert.equal(readNegotiation(store, kit, CHAT, id).messages.length, 1);
   await concludeNegotiation(store, kit, CHAT, id, { summary: 'Kim drives.' });
   assert.equal(as(uid, () => store.snapshot()).conversations[0].outcomes[0].text, 'Kim drives.');
+});
+
+test('an agent that is not in the chat has of it what it was given, never what they go on writing there: not the one that asked, nor the one that took it up', async () => {
+  const { store, s, c, as, agent } = await world(), muse = agent('leo/muse'), talk = () => c.negotiations.at(-1);
+  for (const owner of ['leo', 'mia']) await manageAgent(store, owner, { action: 'create', name: 'spare' });
+  const spare = agent('mia/spare'), reads = (a) => JSON.stringify([readNegotiation(store, a, CHAT, talk().id), delta(store, a, 0), forOwner(s, a, 'https://weyuna.example')]), words = (a) => [...new Set(reads(a).match(/FIRST|ELSE|REPLY/g))].sort();
+  // One that was never let in is given no goal there, and asks nothing.
+  await fails(() => woken(store, 'leo/spare', CHAT), 400);
+  await fails(() => agentSend(store, agent('leo/spare'), c, { text: 'When?', clientMessageId: 'a1' }), 404);
+  const { id: goalId } = await woken(store, muse.uid, CHAT), { message: question } = await agentSend(store, muse, c, { text: 'Mia, when do you come on Friday?', goalId, mentions: ['mia'], clientMessageId: 'a2' });
+  // Mia has one of hers talk about it that does not read the chat, and writes there herself.
+  await talkOn(store, 'mia', CHAT, { messageId: question.id, agentUid: spare.uid });
+  await as('leo', () => store.updateNegotiation(CHAT, talk().id, { action: 'approve' }));
+  const began = Date.now(), writes = async (text, minutes, more) => {
+    const { id } = await as('mia', () => store.sendMessage(CHAT, { text, ...more }));
+    s.messages.find((m) => m.id === id).createdAt = new Date(began + minutes * 60_000).toISOString();
+  };
+  await writes('FIRST, at four', 1);
+  for (const text of ['ELSE one', 'ELSE two', 'ELSE three']) await writes(text, 21);
+  await writes('REPLY, rather at five', 24 * 60, { replyToId: question.id });
+  await concludeNegotiation(store, spare, CHAT, talk().id, { summary: 'Mia comes at five.' });
+  assert.deepEqual([words(spare), reads(spare).includes(question.content.text)], [[], true]);
+  await as('mia', () => store.respondOutcome(CHAT, talk().outcomeId, { action: 'decline', text: 'WISH: at six' }));
+  assert.deepEqual([words(spare), reads(spare).includes('WISH')], [[], true]);
+  // muse reads the chat. If it did not, it would have the answers to what it asked: the first, and what replies to it.
+  assert.deepEqual(words(muse), ['ELSE', 'FIRST', 'REPLY']);
+  c.openAgents = c.openAgents.filter((uid) => uid !== muse.uid);
+  assert.deepEqual(words(muse), ['FIRST', 'REPLY']);
 });
 
 test('what a group\'s maker wrote before anybody had come is for all who come, one after the other; nothing that was written once somebody had', async () => {

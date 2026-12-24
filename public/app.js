@@ -447,8 +447,8 @@ function showToast(message, type = 'success') {
   // The same words twice say nothing new: the newer toast replaces the older.
   [...elements.toastStack.children].find((v) => v.textContent === message)?.remove();
   const toast = document.createElement('div');
-  toast.className = `toast${type === 'error' ? ' is-error' : ''}`;
-  toast.innerHTML = `${icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
+  toast.className = `toast${{ error: ' is-error', note: ' is-note' }[type] ?? ''}`;
+  toast.innerHTML = `${type === 'note' ? '' : icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
   elements.toastStack.append(toast);
   // A dialog covers the page; what is opened after it lies above it. An older browser shows the toast beneath, as before.
   elements.toastStack.hidePopover?.();
@@ -1011,13 +1011,13 @@ function announceCard(id, state, fresh = state) {
   seen.set(id, state);
 }
 
-// `own`: mine alone, which its dashed edge says. `body` is what my agent asks me, or would send, about it. A result can be a list, a
+// `own`: mine alone, which its dashed edge says, and a word for whoever hears it; a result I have first says so itself. `body` is what my agent asks me, or would send, about it. A result can be a list, a
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `after`: what my yes sets going, which
 // under a list its own word says, "Send to everyone". It opens only where its sheet says or offers more than it does itself.
 const slipMarkup = ({ id, title, rows = [], lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
     <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
-      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span></${more ? 'button' : 'div'}>
+      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
     ${answersTo(body || title, ready, words)}</div>`;
 // What I can answer there: a group with its matter for a name, since the Tab key alone comes to the words and to nothing before them.
 const answersTo = (matter, ready, words) => (ready || words) && `<div role="group" aria-label="${escapeHtml(matter)}">${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
@@ -2269,7 +2269,13 @@ async function refresh() {
 async function load() {
   const state = await api('/api/bootstrap');
   app.device = state.device; // which one this is; what comes later on the stream is the same for all of mine
-  if (!(state.sync.n < app.data?.sync.n)) app.data = state;
+  if (!(state.sync.n < app.data?.sync.n)) takeIn(state);
+}
+// What is mine now. A group that has gone from it, and that I have not left just here, says so once by its name; more the app does not know.
+function takeIn(state, started) {
+  const before = started ? [] : app.data?.conversations ?? [];
+  app.data = state;
+  for (const c of before) if (c.type === 'group' && c.id !== app.leaving && !conversationById(c.id)) showToast(t('You are no longer in "{group}"', { group: c.title }), 'note');
 }
 
 async function loadState() {
@@ -2349,7 +2355,7 @@ function connectEvents() {
       const waitingBefore = new Set(app.data.conversations.flatMap(asksMe));
       const newsBefore = new Set(app.data.conversations.map(newsMark)), draftBefore = newestDraft();
       const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
-      app.data = update.state;
+      takeIn(update.state, update.type === 'demo.reset');
       chatGone();
       dropArrived();
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
@@ -2505,6 +2511,7 @@ function openTakeOut(c) {
 
 async function leaveGroup(id) {
   closeDialog(); // before the chat goes, so that the way back on a phone holds nothing that is gone
+  app.leaving = id;
   await safely(async () => {
     if (currentCall()?.conversationId === id) leaveCallLocally(); // hung up, not lost
     await api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' });
@@ -2512,9 +2519,10 @@ async function leaveGroup(id) {
     chatGone();
     say(leftIt([app.data.currentUserId]));
   }, 'Could not leave the group');
+  app.leaving = null;
 }
 
-// The open chat is mine no more: I left it, here or on another device. Nor does anything go out to one I left.
+// The open chat is mine no more: I left it, here or on another device, or was taken out. Nor does anything go out to such a one.
 function chatGone() {
   for (const id of app.outbox.keys()) if (!conversationById(id)) app.outbox.delete(id);
   if (!app.activeConversationId || activeConversation()) return;
@@ -5279,8 +5287,9 @@ function showSignIn(people, ended) {
 
 // Signed in already: one tap joins the group, or opens the chat with the person who shared their link.
 async function acceptInvite(token) {
-  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; }), 'Could not join');
-  if (!info) return; // a link that has ended was my way back in here, and I am in
+  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; return { ended: true }; }), 'Could not join');
+  if (!info) return;
+  if (info.ended) return showToast('This link has ended', 'note');
   if (info.conversationId) return selectConversation(info.conversationId); // I am in that chat already
   openDialog(`${invitation(info, 'h2')}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>

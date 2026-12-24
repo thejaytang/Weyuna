@@ -101,7 +101,8 @@ test('an agent taken out of a chat leaves its talk there; one it has in another 
   (other.negotiations ||= []).push({ ...structuredClone(f.talk(n.id)), id: 'n-elsewhere', topicId: null });
   assert.equal((await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: [] })).status, 200);
   assert.deepEqual([f.talk(n.id).status, f.talk(n.id).stoppedBy, f.talk('n-elsewhere', other.id).status], ['stopped', 'sora', 'open']);
-  assert.equal(await turn(f, kit, n.id, 'Still here?'), 409);
+  // It is told that it is out, and reads nothing more of the talk either.
+  assert.equal(await turn(f, kit, n.id, 'Still here?'), 404);
 });
 
 test('revoking an agent ends a talk nobody else could carry on, and one its owner asked for; a talk that already ended is left as it is', async (t) => {
