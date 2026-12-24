@@ -3,10 +3,11 @@
 // their words (words.mjs), never by a class or an id, as a person or a screen reader finds them.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as serve } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { say } from './words.mjs';
 
@@ -118,8 +119,9 @@ const LOOK = 400; // ms: nobody presses what came up only just now, and the app 
 class Me {
   constructor(page, lang, phone) { Object.assign(this, { page, lang, phone, taps: 0 }); }
   word(key, fill) { return say(this.lang, key, fill); }
+  look() { return sleep(LOOK); }
   // The last one in view with exactly these words: what was drawn last is what a person means.
-  async tap(key, fill) { const name = this.word(key, fill), all = this.page.getByRole('button', { name, exact: true }), until = Date.now() + 4000; for (;;) { for (let i = await all.count() - 1; i >= 0; i -= 1) { const one = all.nth(i); if (await one.isVisible() && await one.isEnabled()) { await sleep(LOOK); this.taps += 1; return this.phone ? one.tap() : one.click(); } } if (Date.now() > until) throw new Error(`I look for "${name}" and it is not there`); await sleep(60); } }
+  async tap(key, fill) { const name = this.word(key, fill), all = this.page.getByRole('button', { name, exact: true }), until = Date.now() + 4000; for (;;) { for (let i = await all.count() - 1; i >= 0; i -= 1) { const one = all.nth(i); if (await one.isVisible() && await one.isEnabled()) { await this.look(); this.taps += 1; return this.phone ? one.tap() : one.click(); } } if (Date.now() > until) throw new Error(`I look for "${name}" and it is not there`); await sleep(60); } }
   // At a computer the words go in by the keys, to where the cursor stands: a cursor in the wrong box is then seen by every walk. A phone has the box under the finger.
   async write(text) { const box = this.field(); if (this.phone) return box.fill(text); if (!await box.evaluate((e) => e === document.activeElement)) await box.click(); await this.page.keyboard.press('ControlOrMeta+a'); if (text) await this.page.keyboard.type(text); else await this.page.keyboard.press('Delete'); }
   field(name = this.word('box')) { return this.page.getByRole('textbox', { name, exact: true }); }
@@ -129,17 +131,17 @@ class Me {
     await this.tap('agent'); const asks = !['start', 'writeIt'].includes(ends), end = () => (asks ? this.tap('goAsk', { name: this.word(ends) }) : this.tap(ends));
     if (this.phone) { await this.field(this.word('forAgent', { name: agent })).fill(text); return end(); }
     // At a computer fingers go on for a moment once the goal is off. What they write then must land in no box for my friends.
-    const on = 'zz', { keyboard } = this.page; await sleep(LOOK); await keyboard.type(text); await (asks ? end() : keyboard.press('Enter')); await this.field().waitFor({ state: 'visible' }); await sleep(300); await keyboard.type(on);
+    const on = 'zz', { keyboard } = this.page; await this.look(); await keyboard.type(text); await (asks ? end() : keyboard.press('Enter')); await this.field().waitFor({ state: 'visible' }); await sleep(300); await keyboard.type(on);
     if ((await this.field().inputValue()).includes(on)) throw new Error('What my fingers still type after a goal lands in the box for the others');
   }
   async say(text) { await this.write(text); if (this.phone) await this.tap('send'); else await this.page.keyboard.press('Enter'); }
   // Below on a phone, at the side on a computer: my chats, or the page about me. The first says as well how much is unread there.
-  async tab(key) { const one = this.page.getByRole('button', { name: new RegExp(`^${this.word(key)}($|,)`) }).first(); await sleep(LOOK); this.taps += 1; await (this.phone ? one.tap() : one.click()); }
+  async tab(key) { const one = this.page.getByRole('button', { name: new RegExp(`^${this.word(key)}($|,)`) }).first(); await this.look(); this.taps += 1; await (this.phone ? one.tap() : one.click()); }
   // The way back says as well how many messages wait there.
   async home() { const back = this.page.getByRole('button', { name: new RegExp(`^${this.word('back')}`) }); if (this.phone && await back.isVisible()) { this.taps += 1; await back.tap(); } }
   async open(chat) { await this.home(); this.taps += 1; const row = this.page.getByRole('button', { name: new RegExp(`^${this.word(chat)}( |$)`) }).first(); await (this.phone ? row.tap() : row.click()); await this.sees(this.word(chat)); }
   // A tap on something that is no button: a card opens.
-  async press(text) { await this.sees(text); await sleep(LOOK); this.taps += 1; const it = await this.inView(text); await (this.phone ? it.tap() : it.click()); }
+  async press(text) { await this.sees(text); await this.look(); this.taps += 1; const it = await this.inView(text); await (this.phone ? it.tap() : it.click()); }
   // A message's menu: a long press on a phone, the right button on a computer. Then the word in it.
   async menu(text, key) {
     await this.sees(text); this.taps += 1; const it = await this.inView(text);
@@ -158,6 +160,17 @@ class Me {
   async hears(text, within = 5000) { try { await this.page.locator('[aria-live]').filter({ hasText: text }).first().waitFor({ state: 'attached', timeout: within }); } catch { throw new Error(`Nothing says "${text}"`); } }
   async seesNot(text, after = 400) { await sleep(after); if (await this.inView(text)) throw new Error(`I see "${text}", and should not`); }
   async screen() { return (await this.page.locator('body').innerText()).replace(/\s+/g, ' '); }
+}
+
+// The demo as the owner shares it: one page, with the phones of Mia and Ava and their server inside (PROJECT-SUPPORT/PAGE), built from this checkout.
+let shared;
+function ownersPage() {
+  if (shared) return shared;
+  const out = mkdtempSync(join(tmpdir(), 'weyuna-walk-page-')), kinds = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png' };
+  process.on('exit', () => rmSync(out, { recursive: true, force: true }));
+  try { execFileSync(process.execPath, [join(ROOT, 'PROJECT-SUPPORT/PAGE/build.mjs'), ROOT, out], { stdio: 'pipe' }); } catch (error) { const why = String(error.stderr); throw new Error(/ERR_MODULE_NOT_FOUND/.test(why) ? 'The page cannot be built: run npm install in PROJECT-SUPPORT/PAGE once' : `The page cannot be built: ${/\w*Error: .*/.exec(why)?.[0] ?? why.slice(0, 200)}`); }
+  shared = new Promise((done) => { const host = serve((request, response) => { const file = join(out, new URL(request.url, 'http://x').pathname.replace(/\/$/, '/index.html')); if (!existsSync(file)) return response.writeHead(404).end(); return response.writeHead(200, { 'content-type': kinds[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file)); }).listen(0, '127.0.0.1', () => { host.unref(); done(`http://127.0.0.1:${host.address().port}/`); }); });
+  return shared;
 }
 
 /** The next Thursday at that hour, for a plan "on Thursday". */
@@ -182,6 +195,15 @@ export async function play(walk, { browser, devices, lang, phone, pictures, day 
   const me = await at(empty ? null : 'mia', walk.context), { page } = me, context = page.context(), friends = {};
   const later = async (minutes) => { moved += minutes * 60_000; server.ahead += minutes * 60_000; server.child.send(minutes * 60_000); await sleep(400); for (const c of contexts) await c.clock.fastForward(minutes * 60_000); await sleep(400); };
   const stage = { later, me, server, context, lang, zh: lang === 'zh', word: (key, fill) => say(lang, key, fill), friend: (uid) => friends[uid], agent: (uid) => agentOf(server, uid), stranger: (own) => at(null, own), also: async (uid, own) => { const other = await at(uid, own); await other.page.goto(server.base); await other.sees(say(lang, 'stall')); return other; } };
+  // Somebody who opens the owner's page at `time`, on a phone, or `wide`: both phones side by side. Its time is this page's, so `quick` lets seconds pass at once, and
+  // `soon` waits for something for as many of them as a person would.
+  stage.visitor = async ({ time = new Date(), wide = false } = {}) => {
+    const address = await ownersPage(), around = await browser.newContext({ ...devices['Pixel 7'], ...(wide ? { viewport: { width: 1440, height: 900 }, screen: { width: 1440, height: 900 }, isMobile: false } : { viewport: { width: 390, height: 844 } }), locale: 'zh-CN' });
+    contexts.push(around); await around.clock.install({ time }); const outer = await around.newPage(); outer.setDefaultTimeout(6000); outer.on('pageerror', (e) => pageErrors.push(e.message)); await outer.goto(address);
+    const quick = async (seconds) => { for (let i = 0; i < seconds * 2; i += 1) { await around.clock.runFor(500); await sleep(15); } }, soon = async (what, done, most = 20) => { for (let s = 0; s < most; s += 0.5) { const got = await done(); if (got) return got; await quick(0.5); } throw new Error(`${what}, and ${most} seconds have passed`); };
+    const phoneOf = (uid) => { const inside = outer.frameLocator(`#at-${uid} iframe`), one = new Me(new Proxy(outer, { get: (_, key) => { const from = key in inside ? inside : outer, it = from[key]; return typeof it === 'function' ? it.bind(from) : it; } }), 'zh', true); one.look = () => quick(0.5); return Object.defineProperty(one, 'taps', { get: () => me.taps, set: (v) => { me.taps = v; } }); };
+    return { page: outer, quick, soon, mia: phoneOf('mia'), ava: phoneOf('ava'), now: () => outer.evaluate(() => Date.now()), leave: () => outer.close() };
+  };
   let trouble = null, n = 0;
   stage.step = async (what, act) => { const began = Date.now(), taps = me.taps; await act(); await sleep(250); notes.push({ what, taps: me.taps - taps, seconds: (Date.now() - began - 250) / 1000 }); if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-${String(n += 1).padStart(2, '0')}.png`) }); } };
   try {

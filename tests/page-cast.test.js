@@ -72,6 +72,10 @@ test('among the demo\'s friends: three agents find a time, a sentence for Mia st
   assert.deepEqual([draft.draft, draft.knownFrom, last('chat-ava').id], [true, '时间是你告诉过 dots 的。', 'a5']); // nobody else has seen it
   await as('mia', () => store.sendMessage('chat-ava', { text: draft.text }));
   await until('an answer from Ava', () => last('chat-ava').text === '周五十点吧');
+  // Her own words, for her to send: a sentence for her box, or an answer where they only ask dots something.
+  const mine = await as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', text: '跟她说我晚点到', alone: true, ownerSends: true }));
+  assert.equal((await until('a sentence of her own words', () => s.messages.find((m) => m.replyToId === mine.id))).draft, true);
+  assert.match(prompts.at(-1), /asks you privately: "跟她说我晚点到"\nIf that is something to say to somebody, 米粒 says it[^]*"do":"draft"[^]*"do":"note"/);
   // On Ava's own phone somebody types as her; that is hers, and Mia, who is no made-up person, answers herself.
   const calls = prompts.length;
   await as('ava', () => store.sendMessage('chat-ava', { text: '我带过去' }));

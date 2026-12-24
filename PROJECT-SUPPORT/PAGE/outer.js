@@ -96,9 +96,9 @@ function choose(id) {
   }
   if (id === 'desk') fit();
 }
+// A dot where something came for somebody who is not on screen. The computer is a phone's owner once more, and has nothing new of its own.
 function news(device) {
-  const button = document.querySelector(`[data-choose="${device.id}"]`);
-  if (root.dataset.show !== device.id) button?.classList.add('has-news');
+  if (device.id !== 'desk' && device.as !== devices.find((v) => v.id === root.dataset.show).as) document.querySelector(`[data-choose="${device.id}"]`).classList.add('has-news');
 }
 
 // The computer is drawn at its own size and made to fit.
