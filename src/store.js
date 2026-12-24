@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
@@ -1879,18 +1879,22 @@ export class Store {
   }
 
   // Invite links are how new people arrive: a group link adds them to that group, a personal link opens a direct chat with the
-  // person who shared it. Joining needs only a name. shortcut: a link lasts 7 days for any number of people and cannot be taken
-  // back; list them in the app if people need to revoke one.
-  async createInvite(conversationId) {
+  // person who shared it. Joining needs only a name. A link lasts 7 days for any number of people. Sent to the wrong place, whoever
+  // made it has a new one `instead`: all they made for the same before end. `older`: there are some that still work.
+  async createInvite(conversationId, instead) {
     const c = conversationId == null ? null : this.getConversation(conversationId);
     if (c && c.type !== 'group') throw new HttpError(400, 'Only groups have invite links; share your personal link instead');
-    const token = secret(), now = Date.now(), expiresAt = new Date(now + 7 * 24 * HOUR).toISOString();
+    // 128 bits, which nobody guesses: twice as many letters look like an advertisement in the chat it is pasted into.
+    const token = randomBytes(16).toString('base64url'), now = Date.now(), expiresAt = new Date(now + 7 * 24 * HOUR).toISOString(), made = { conversationId: c?.id ?? null, by: this.viewer };
+    let older;
     await this.commit('invite.created', (s) => {
-      s.invites = s.invites.filter((v) => Date.parse(v.expiresAt) > now);
-      s.invites.push({ hash: digest(token), conversationId: c?.id ?? null, by: this.viewer, at: new Date(now).toISOString(), expiresAt });
+      const same = (v) => v.conversationId === made.conversationId && v.by === made.by;
+      s.invites = s.invites.filter((v) => Date.parse(v.expiresAt) > now && !(instead === true && same(v)));
+      older = s.invites.some(same);
+      s.invites.push({ hash: digest(token), ...made, at: new Date(now).toISOString(), expiresAt });
       return {};
     });
-    return { token, expiresAt };
+    return { token, expiresAt, older };
   }
 
   invite(token) {

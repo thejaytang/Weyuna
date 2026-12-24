@@ -2952,8 +2952,13 @@ const nameOf = ({ name }) => name.split(' · ').map((v) => t(v)).join(' · ') ||
 async function openOtherDevice() {
   const at = whereIAm(), [r, { qrCode }] = await Promise.all([safely(() => api('/api/devices/link', { method: 'POST' })), onPhone ? {} : import('./qr.js').catch(() => ({}))]);
   if (!r || at !== whereIAm()) return;
-  const link = linkSheet('device-link', t('Use on another phone or computer'),
-    t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.'), r.url);
+  openDialog(`<h2>${t('Use on another phone or computer')}</h2>
+    <p class="dialog-subtitle">${t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.')}${opensHere(r)}</p>
+    <input class="form-input" id="device-link" readonly aria-label="${t('Link')}">
+    <div class="dialog-actions"><button class="primary-button" type="button" data-copy="device-link">${t('Copy link')}</button></div>`);
+  const link = element('device-link');
+  link.value = r.url;
+  link.select();
   const code = !onlyHere(r.url) && qrCode?.(r.url), size = code && code.length + 8; // with the white edge a camera needs
   if (code) link.insertAdjacentHTML('beforebegin', `<svg class="qr" role="img" aria-label="${t('This link as a QR code')}" width="${size * 5}" viewBox="-4 -4 ${size} ${size}"><path d="${code.map((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')}"/></svg>`);
   setTimeout(() => { if (link.isConnected) openOtherDevice(); }, 540_000);
@@ -2974,27 +2979,26 @@ function myDemo() {
     <div class="cells"><button class="cell is-act is-danger" type="button" data-demo-reset>${t('Reset demo data')}</button></div>`;
 }
 
-// Invite links: a group link adds people to the group; a personal link starts a direct chat with me. Joining needs only a name.
-async function openInvite(c = null) {
-  const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null } }), 'Could not create an invite link');
+// Invite links: a group link adds people to the group; a personal link starts a direct chat with me. Joining needs only a name. What goes
+// out is a message as I would write it, with the link on a line of its own. `instead`: the one I sent went to the wrong place.
+async function openInvite(c = null, instead = false) {
+  const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null, instead } }), 'Could not create an invite link');
   if (!r || at !== whereIAm()) return;
-  linkSheet('invite-link', t(c ? 'Add people' : 'Invite a friend to chat'),
-    t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.'),
-    r.url, navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : '');
+  const { hostname, protocol } = new URL(r.url), wifi = protocol === 'http:' && !onlyHere(r.url), [plain, tailscale] = c
+    ? ['The group "{group}" is here: open this, type your name, and you are in:', 'The group "{group}" is here. Turn Tailscale on first, then open this and type your name:']
+    : ['Come and chat with me here: open this, type your name, and you are in:', 'Come and chat with me here. Turn Tailscale on first, then open this and type your name:'];
+  openDialog(`<h2>${t(c ? 'Bring your friends in' : 'Invite a friend to chat')}</h2>
+    <textarea class="form-textarea" id="invite-link" rows="4" readonly aria-label="${t('Message to send')}">${escapeHtml(`${t(hostname.endsWith('.ts.net') ? tailscale : plain, { group: c?.title })}\n${r.url}`)}</textarea>
+    <p class="dialog-subtitle">${t(wifi ? 'Whoever has the link and is on this Wi-Fi can come in, for 7 days.' : 'Whoever has the link can come in, for 7 days.')}${opensHere(r)}</p>
+    <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Send to friends')}</button>` : ''}<button class="primary-button" type="button" data-copy="invite-link"${c ? ' data-for-group' : ''}>${t('Copy')}</button></div>
+    ${instead || r.older ? `<p class="new-link">${instead ? t('The old link no longer works. Send this one') : `${t('Sent it to the wrong place?')} <button class="text-button" type="button" data-new-link="${escapeHtml(c?.id ?? '')}">${t('New link')}</button>`}</p>` : ''}`);
+  if (instead) say(t('The old link no longer works. Send this one'));
 }
 
-// Opened on the computer it runs on, with no other address known, Weyuna has none that a phone could open.
+// Opened on the computer it runs on, with no other address known, Weyuna has none that a phone could open: `start` is what to type there.
 const onlyHere = (url) => /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname);
-
-function linkSheet(id, title, words, url, more = '') {
-  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${words}${onlyHere(url) ? `<br>${t('For now this link opens on this computer only; docs/DEPLOY.md says how a phone and friends get in.')}` : ''}</p>
-    <input class="form-input" id="${id}" readonly aria-label="${t('Link')}">
-    <div class="dialog-actions">${more}<button class="primary-button" type="button" data-copy="${id}">${t('Copy link')}</button></div>`);
-  const link = element(id);
-  link.value = url;
-  link.select();
-  return link;
-}
+const opensHere = ({ url, start }) => (!onlyHere(url) ? '' : start ? `<br>${t('For now only this computer can open it. For phones on the same Wi-Fi, start Weyuna like this:')}<br><code>${escapeHtml(start)}</code>`
+  : `<br>${t('For now only this computer can open it.')}`);
 
 // --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
 // (docs/CONNECT.md). The tap on a row is the yes, so what that means stands above them. The shortest way comes first. `missed`: what
@@ -4933,7 +4937,7 @@ function bindStaticEvents() {
     });
     if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
     const copy = event.target.closest('[data-copy]');
-    if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
+    if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('forGroup' in copy.dataset ? 'Copied. Paste it where you usually chat' : 'Copied'), () => element(copy.dataset.copy).select());
     const record = event.target.closest('[data-copy-record]')?.dataset.copyRecord;
     if (record) return void (async () => {
       const c = app.data.conversations.find((v) => v.outcomes.some((o) => o.id === record));
@@ -4944,7 +4948,12 @@ function bindStaticEvents() {
         showToast('Could not copy', 'error');
       }
     })();
-    if (event.target.closest('[data-share-invite]')) return void navigator.share?.({ title: 'Weyuna', url: element('invite-link').value }).catch(() => {});
+    if (event.target.closest('[data-share-invite]')) {
+      const [text, url] = element('invite-link').value.split('\n');
+      return void navigator.share({ text, url }).catch(() => {});
+    }
+    const old = event.target.closest('[data-new-link]');
+    if (old) return void openInvite(conversationById(old.dataset.newLink) ?? null, true);
     const demoStep = event.target.closest('[data-demo-step]');
     if (demoStep) return runDemoStep(DEMO_STEPS[demoStep.dataset.demoStep]);
     const demoAs = event.target.closest('[data-demo-as]');
@@ -5251,7 +5260,7 @@ function showSignIn(people, ended) {
     <small id="login-error" role="alert"></small>`;
   const told = element('login-error');
   element('login-link')?.addEventListener('input', ({ target }) => {
-    const [, link] = /[?&](device=[\w-]{22}|invite=[\w-]{43})/.exec(target.value) ?? [];
+    const [, link] = /[?&]((?:device|invite)=[\w-]{22,43})/.exec(target.value) ?? [];
     if (link) location.search = link;
   });
   element('login-link')?.addEventListener('change', ({ target }) => { told.textContent = target.value ? t('That is not a link to come in with') : ''; });
@@ -5269,8 +5278,8 @@ function showSignIn(people, ended) {
 
 // Signed in already: one tap joins the group, or opens the chat with the person who shared their link.
 async function acceptInvite(token) {
-  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`), 'Could not join');
-  if (!info) return;
+  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; }), 'Could not join');
+  if (!info) return; // a link that has ended was my way back in here, and I am in
   if (info.conversationId) return selectConversation(info.conversationId); // I am in that chat already
   openDialog(`${invitation(info, 'h2')}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>
