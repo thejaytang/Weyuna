@@ -57,7 +57,7 @@ Above the field, with a cross, stands the message I bring along: the one I am re
 - **One at a time:** a friend's newer question to me goes first. The cross takes mine off, and nothing takes its place. An older one I bring by 回复, then AI. In a chat of two all this stays away.
 - **It ends at a time,** or sooner if nothing is missing; one 我买 can settle a matter that not all have answered. 开始 comes only once I type, and is the first of the two times.
 
-**帮我想想怎么回** puts its sentence into my own box, with one grey line above: dots 帮你想的，改改再发也行。发出去就是你自己的话。 / dots thought of this for you, change it as you like. Once sent, these are your own words. A time comes with its source: 时间是从你日历上看的。 / The times are from your calendar. What it does not know is a gap, already selected: 好呀想看！我（哪天？）有空. What I read and send myself has no mark *(the owner decides)*; what dots sends always has.
+**帮我想想怎么回** puts its sentence into my own box, with one grey line above: dots 帮你想的，改改再发也行。发出去就是你自己的话。 / dots thought of this for you, change it as you like. Once sent, these are your own words. A time comes with its source: 时间是你刚才跟它说的。 / The times are what you told it before. *or* 时间是从你日历上看的。 / The times are from your calendar. What it does not know is a gap, already selected: 好呀想看！我（哪天？）有空. What I read and send myself has no mark *(the owner decides)*; what dots sends always has.
 
 **What it asks goes out at once:** whoever hands over is about to go. **What sounds like a confidence** (分手了, 睡不着, 住院, 别告诉别人) is not brought along by itself, nor is a line that asks me nothing, and no agent answers a confidence in the chat: all of twenty readers minded that. I bring it on purpose, by 回复, then AI, and get a sentence for my own box.
 
@@ -68,7 +68,7 @@ Above the field, with a cross, stands the message I bring along: the one I am re
 One goal has one card. It looks like WeChat's 聊天记录: a bubble in the chat with a title, at most two grey lines, a hairline, and one line under it. **That line is grey and tells how things stand. It becomes words to tap only where the next step is mine.** A tap on the card opens the rest: what was said, what I told mine (only I see that), and what else I can do. **It opens only where there is more** than the card shows itself.
 
 - **Title:** the message brought along, or without one my own words. Later the result: when, where, what; no reasons, at most 40 Chinese characters or 90 letters.
-- **Grey lines:** first what I told my agent (你说：周二晚上或周三五点后), then the last two things that were said (苏苏的 AI：苏苏周三六点以后可以).
+- **Grey lines:** at work what I told my agent (你说：周三五点以后) and the last two things that were said (苏苏的 AI：苏苏周三六点以后可以); with a result its day, and to whom it went.
 - **Place:** where it began; it goes to the end of the chat when it waits for a yes or is over. While only I see it, its edge is dashed.
 - **The others** see no card until a result waits for their yes; until then they answer in the chat what dots writes there. From state 4 on they have the same card, each with their own line.
 
