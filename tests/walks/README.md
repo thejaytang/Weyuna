@@ -30,6 +30,9 @@ them against the code of another checkout.
   phone; agents are scripts that speak MCP and do what the walk says, with no more freedom than one that was just connected.
   At a computer `me` types with keys, to where the cursor stands, and sends with Enter; on a phone the finger is on the box.
   `server.stop()` is the power cut, `server.start()` the computer coming back. The microphone is a beep every second.
+  `visitor({ time, wide })` opens the page that the owner shares (`PROJECT-SUPPORT/PAGE`, built from this checkout; run `npm install`
+  there once) on any day at any hour, on one phone or with both side by side: `mia` and `ava` are the two phones, `quick(8)` lets eight
+  seconds pass at once, `soon` waits as long as a person would. That page is Chinese, so such a walk has `speaks: 'zh'`.
 
 ## Rules for a new walk
 

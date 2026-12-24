@@ -12,7 +12,7 @@ const walks = (await Promise.all(files.map(async (f) => (await import(`./${f}`))
 const { chromium, devices } = await browsers(), browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] }); // a microphone and a camera made of beeps and a green picture
 let wrong = 0;
 for (const walk of walks) {
-  const [homeLang, homeDevice] = walk.home ?? ['zh', 'phone'], lang = has('--en') ? 'en' : has('--zh') ? 'zh' : homeLang, phone = has('--phone') ? true : has('--computer') ? false : homeDevice === 'phone';
+  const [homeLang, homeDevice] = walk.home ?? ['zh', 'phone'], lang = walk.speaks ?? (has('--en') ? 'en' : has('--zh') ? 'zh' : homeLang), phone = has('--phone') ? true : has('--computer') ? false : homeDevice === 'phone';
   if (walk.only && walk.only !== (phone ? 'phone' : 'computer')) { console.log(`-     ${String(walk.n).padStart(2)} is for a ${walk.only} only`); continue; }
   const began = Date.now(), { trouble, notes, taps } = await play(walk, { browser, devices, lang, phone, pictures });
   console.log(`${trouble ? 'WRONG' : 'ok   '} ${String(walk.n).padStart(2)} ${walk.title} (${lang}, ${phone ? 'phone' : 'computer'}; ${taps} taps, ${((Date.now() - began) / 1000).toFixed(0)} s)`);
