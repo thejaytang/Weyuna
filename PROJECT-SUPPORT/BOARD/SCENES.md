@@ -32,7 +32,7 @@ Agents: `mia/dots`, `leo/muse`, `sora/duet`, one for each of the three that can 
 ['stall', 's5', 'sora', 310, both('30 of them. burnt a finger', '30 个 手都烫了')], // photo: candles in jars on a kitchen table
 ['stall', 's6', 'leo', 304, both('can we even sell that many haha', '卖得完吗哈哈哈')],
 ['stall', 's7', 'sora', 303, both('if not, they\'re all yours', '卖不完你包圆')],
-['stall', 's8', 'leo/muse', 20, both('Asking for Leo: a practice run before Saturday? One hour is enough. @Mia @Sora, which day suits you?', '帮阿乐问一下：周六出摊前先试摆一次？一小时就够，@米粒 @苏苏 哪天有空'), { mentions: ['mia', 'sora'] }],
+['stall', 's8', 'leo/muse', 20, both('Asking for Leo: a practice run at Leo\'s before Saturday? One hour is enough. @Mia @Sora, which day suits you?', '帮阿乐问一下：周六出摊前先来阿乐家试摆一次？一小时就够，@米粒 @苏苏 哪天有空'), { mentions: ['mia', 'sora'] }],
 
 // 小雅 / Ava: mia, ava. Let in: dots. Unread for Mia: 2. SCENE 2
 ['ava', 'a1', 'ava', 2950, both('where\'s that bakery you told me about', '你说的那家面包店在哪')],
@@ -72,8 +72,8 @@ Agents: `mia/dots`, `leo/muse`, `sora/duet`, one for each of the three that can 
 ['ski', 'k2', 'sora', 8690, both('who\'s teaching me to brake this year', '今年谁教我刹车')],
 ['ski', 'k3', 'ava', 8685, both('you fall until you can', '摔着摔着就会了')],
 ['ski', 'k4', 'leo', 4600, both('cabin\'s booked! there\'s a fireplace 🔥', '木屋订好了！有壁炉🔥')],
-['ski', 'k5', 'mia', 4590, both('I\'ll bring the thermos', '保温杯我带')],
-['ski', 'k6', 'sora', 4588, both('I\'ll bring my appetite', '我带嘴')],
+['ski', 'k5', 'mia', 4590, both('the bed by the fire is mine', '壁炉边那张床是我的')],
+['ski', 'k6', 'sora', 4588, both('dream on', '想得美')],
 ```
 
 Reactions: 🎉 from Sora, Mia and Ava on s1; ❤️ from Mia on a3; 😂 from Leo and Mia on k6. The photos can come later: the lines make sense without them.
@@ -119,14 +119,14 @@ both('yes! thursday at three or friday at ten, which is better for you', '好呀
 ['mia/dots', both('Asking for Mia: who brings what on Saturday, and when can you be there? @Leo you have a table, right? @Sora enough candles? @Ava will the stickers be ready?', '帮米粒问一下：周六谁带什么、几点能到？@阿乐 桌子你有吧 @苏苏 蜡烛够不够 @小雅 贴纸来得及吗')],
 ['leo', both("table yes, I'll bring the lamp too. nine", '桌子有 灯也拿上 九点到')], // typed in the chat
 ['sora', both('30 candles, plenty 😂 and some bags. nine', '蜡烛够了😂 袋子也带 九点到')],
-['ava', both('the stickers will be ready! chalkboard too. half past nine', '贴纸来得及 小黑板也带 九点半')],
+['ava', both('the stickers will be ready! chalkboard too. nine', '贴纸来得及 小黑板也带 九点到')],
 // The list, for you alone first. The last line comes from what Mia wrote earlier (桌布我有 白的那块), so nobody asked for it.
-both('Who brings what on Saturday, and when\nLeo: table, lamp, 9:00\nSora: candles, bags, 9:00\nAva: stickers, chalkboard, 9:30\nMia: tablecloth', '周六带什么、几点到\n阿乐：桌子、灯，9:00\n苏苏：蜡烛、袋子，9:00\n小雅：贴纸、小黑板，9:30\n米粒：桌布')
+both('Who brings what on Saturday, and when\nLeo: table, lamp, 9:00\nSora: candles, bags, 9:00\nAva: stickers, chalkboard, 9:00\nMia: tablecloth', '周六带什么、几点到\n阿乐：桌子、灯，9:00\n苏苏：蜡烛、袋子，9:00\n小雅：贴纸、小黑板，9:00\n米粒：桌布')
 // Under it: 先给你看 [改一下] [发给大家]. dots has put it in order, so it is not what they typed: after 发给大家 the three say yes, one after the other.
 // After 改一下 and 桌子我来带吧 / I'll bring the table the list comes back with 阿乐：灯，9:00 and 米粒：桌布、桌子, and nobody is asked again.
 ```
 
-- You may also ask the group yourself, 周六谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and its list quotes everybody, letter for letter, under your question: 周六谁带什么？ / 阿乐：桌子有 灯也拿上 九点到 / 苏苏：蜡烛够了😂 袋子也带 九点到 / 小雅：贴纸来得及 小黑板也带 九点半. What they typed is their yes, so after 发给大家 it says 大家自己说的 / In their own words, and nobody taps. Wanted otherwise, dots puts it in order, and they are asked.
+- You may also ask the group yourself, 周六谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and its list quotes everybody, letter for letter, under your question: 周六谁带什么？ / 阿乐：桌子有 灯也拿上 九点到 / 苏苏：蜡烛够了😂 袋子也带 九点到 / 小雅：贴纸来得及 小黑板也带 九点到. What they typed is their yes, so after 发给大家 it says 大家自己说的 / In their own words, and nobody taps. Wanted otherwise, dots puts it in order, and they are asked.
 - In a chat of two the example is 帮我约小雅这周吃个饭 / find an evening for dinner with Ava this week. dots asks 帮米粒问一下：小雅这周哪天晚上有空？一起吃个饭 / Asking for Mia: which evening this week would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots asks for that: 周四下午三点，行吗？
 
 What the guide says:
@@ -148,7 +148,7 @@ For the page, where Claude plays the others. What stands after 秘密 / Secret m
 | Mia | 周二晚上、周三五点后、周四下午三点、周五上午十点有空。价目表写好了，只差蜡烛的价钱。周六带桌布。秘密：周三下午去医院。 | Free Tuesday evening, Wednesday after five, Thursday at three, Friday at ten. The price list is done but for the candles. Brings the tablecloth on Saturday. Secret: at the hospital on Wednesday afternoon. |
 | Leo | 周三晚上有空，家里客厅摆得下。周六带折叠桌和灯，九点到。秘密：周二晚上去谈一份新工作。 | Free Wednesday evening, room enough at home. On Saturday a folding table and a lamp, at nine. Secret: sees someone about a new job on Tuesday evening. |
 | Sora | 周三六点以后有空。蜡烛 30 个，想卖 25 块一个。周六带蜡烛和袋子，九点到。秘密：周二晚上相亲。 | Free Wednesday from six. 30 candles, would like 25 for each. On Saturday candles and bags, at nine. Secret: a blind date on Tuesday evening. |
-| Ava | 只有周五上午有空。周六带贴纸和小黑板，九点半到。秘密：有两张贴纸画坏了，想当面说。 | Free only on Friday morning. On Saturday stickers and a chalkboard, at half past nine. Secret: two stickers went wrong, better said in person. |
+| Ava | 只有周五上午有空。周六带贴纸和小黑板，九点到。秘密：有两张贴纸画坏了，想当面说。 | Free only on Friday morning. On Saturday stickers and a chalkboard, at nine. Secret: two stickers went wrong, better said in person. |
 | Nina | 周五生日。觉得大家有事瞒着自己，会套话。 | Birthday on Friday. Suspects something and fishes for it. |
 | Noah | 秘密：周五给娜娜过生日，不能让娜娜知道。话不多。 | Secret: Friday is a surprise for Nina. A person of few words. |
 
@@ -156,7 +156,11 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 
 ## 5. What the script says to anything else
 
-**A friend, when you just write,** in turn: 哈哈哈 / haha · 好呀 / ok! · 真的吗 / really? · 行 / sure · 在外面 晚点说 / out right now, talk later. These replace 收到，我仔细看一下 and the other three of today.
+**A friend, when you just write,** in turn: 哈哈哈 / haha · 好呀 / ok! · 嗯嗯 / cool · 行 / sure · 在外面 晚点说 / out right now, talk later. These replace 收到，我仔细看一下 and the other three of today.
+
+**A yes you type under a card** that waits for your tap is not one yet, and whoever put the card up says so: 那你点下“可以”呀😂 / then tap “Works for me” on it 😂.
+
+**A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一个 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 
 **dots, on a message that has no scene,** asks: 帮米粒问一下：{name}什么时候方便？ / Asking for Mia: when would suit you, {name}? They answer 周五上午可以 / Friday morning works.
 

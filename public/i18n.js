@@ -129,7 +129,7 @@ export const zh = {
   'Whoever has not answered by {time} is reminded once in the group: {words}': '到{time}还没回的，它在群里提醒一次：{words}',
   '{name} has not answered, so it reminds them in the group now: {words}': '{name}还没回，它现在就在群里提醒一次：{words}',
   '{names} have not answered, so it reminds them in the group now: {words}': '{names}还没回，它现在就在群里提醒一次：{words}',
-  'In a few seconds it asks once in the group: {words}': '过几秒还没回的，它在群里提醒一次：{words}', 'Asking for {name}, {question}': '帮{name}问一下，{question}',
+  'Asking for {name}, {question}': '帮{name}问一下，{question}',
   'Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.': '这里写的只有它看得到。你加的它现在就问，到{time}再提醒一次。',
   'Only {agent} sees what you write here. What you add it asks now.': '这里写的只有它看得到。你加的它现在就问。',
   'Reminds at {time}, tells you at {until}': '{time}提醒一次，{until}告诉你', noon: '中午', '{hour} am': '上午 {hour} 点', '{hour} pm': '下午 {hour} 点', "{hour} o'clock": '{hour} 点',
@@ -262,6 +262,12 @@ export const zh = {
   '{agent} is in, one sentence to go': '{agent} 接上了，还差一句话', '{agent} is in, it still has to look in once': '{agent} 接上了，等它来看一眼',
   '{agent} is ready': '{agent} 可以用了',
   'Open {agent}': '打开 {agent}',
+  'What it sees stays in your Claude account. If it should not be used to train AI, look {where} and turn off “Help improve Claude”.':
+    '它看到的，会留在你的 Claude 账户里。不想让它们拿去训练 AI，就到{where}里看看，关掉 Help improve Claude。', 'in Claude under Settings > Privacy': 'Claude 的“设置 > 隐私”',
+  'What it sees stays in your ChatGPT account. If it should not be used to train AI, look in ChatGPT under Settings > Data controls and turn off “Improve the model for everyone”.':
+    '它看到的，会留在你的 ChatGPT 账户里。不想让它们拿去训练 AI，就到 ChatGPT 的“设置 > 数据控制”里看看，关掉“为所有人改进模型”。',
+  'What it sees stays in your Muse account. If it should not be used to train AI, look in Muse under Settings > Data controls and turn off “Help improve our AI models”.':
+    '它看到的，会留在你的 Muse 账户里。不想让它们拿去训练 AI，就到 Muse 的“设置 > 数据控制”里看看，关掉 Help improve our AI models。',
   "This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later.": '这个 Weyuna 开在一台自己的电脑上，它们从外面打不开。先聊天，Agent 以后再接。',
   'Copied, just paste it to {agent}': '已复制，贴给 {agent} 就行',
   'Send Muse the sentence that is copied, then tap Connect on its card. This changes by itself once it is in.': '把复制好的那句话发给 Muse，再点它给的 Connect。接上了，这里会自己变。',

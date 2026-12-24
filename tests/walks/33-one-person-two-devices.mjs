@@ -1,0 +1,16 @@
+import { must } from './walk.mjs';
+
+export default {
+  n: 33, title: 'I am in on two devices, sign one out from the other, and nothing of my chats stays there', home: ['zh', 'phone'],
+  evening: (lang) => ({ wifi: true, said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60], ['ava', 'ava', lang === 'zh' ? '我下个月要搬走了' : 'I move away next month', 30]] }),
+  async run({ me, friend, step, stranger, zh, word }) {
+    const secret = zh ? /搬走|蜡烛|桌布|钥匙/ : /move away|candles are done|the tablecloth|leave a key/, privacy = async (who) => { await who.tab('aboutMe'); await who.page.getByRole('link', { name: word('privacy') }).click(); };
+    let link, other;
+    await step('I copy a link for my other device; it says that it is for me alone', async () => { await privacy(me); await me.page.getByText(word('otherDevice')).last().click(); await me.tap('copyLink'); await me.tap('close').catch(() => {}); await me.tab('chats'); const box = me.page.getByRole('searchbox').first(); await box.focus(); await me.page.keyboard.press('Control+V'); link = await box.inputValue(); await box.fill(''); must(/device=/.test(link), `What I copied is: ${link}`); other = await stranger(); await other.page.goto(link); await other.sees(word('forMyself', { name: word('mia') })); });
+    await step('there I am in with one tap, and find my chats', async () => { await other.tap('comeIn'); await other.sees(word('stall')); await other.open('ava'); await other.sees(secret); });
+    await step('what I write on one stands on the other', async () => { const mine = zh ? '桌布我带' : 'I bring the tablecloth'; await other.open('stall'); await other.say(mine); await me.open('stall'); await me.sees(mine); });
+    await step('what I have read on one is read on the other', async () => { await me.home(); await friend('ava').say('ava', zh ? '钥匙放你那可以吗' : 'Can I leave a key with you?'); const unread = () => me.page.getByRole('button', { name: new RegExp(`^${word('chats')},`) }).first(); await unread().waitFor({ state: 'visible' }); await other.open('ava'); await unread().waitFor({ state: 'hidden' }).catch(() => { throw new Error('What I read on my computer stays unread on my phone'); }); });
+    await step('I sign the other out from here: it says so, and nothing of my chats is left there', async () => { await privacy(me); await me.tap('signItOut'); await other.sees(word('signedOutHere')); must(!secret.test(await other.page.content()), 'My chats are still in the page'); const kept = await other.page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])); must(!secret.test(kept), 'My chats are still stored in the browser'); await other.page.reload(); await other.page.waitForTimeout(800); must(!secret.test(await other.page.content()), 'My chats are there again after loading the page'); });
+    await step('nor by going back, nor by the same link', async () => { for (let i = 0; i < 4; i += 1) { await other.page.goBack({ timeout: 1500 }).catch(() => {}); must(!secret.test(await other.page.content()), 'Going back shows my chats'); } await other.page.goto(link); await other.page.waitForTimeout(1000); await other.seesNot(word('comeIn')); must(!secret.test(await other.page.content()), 'The same link lets somebody in once more'); });
+  },
+};

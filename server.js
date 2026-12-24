@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { connect, createServer as createLock } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -155,6 +155,11 @@ const decoded = (value) => {
 };
 
 const zipped = new Map(); // the app's own files, each compressed once per version of it
+// Which version of the app its files belong to, by all of them together: a browser that keeps some must not mix two (public/sw.js).
+const appVersion = (async () => {
+  const files = (await readdir(publicDirectory)).filter((name) => /\.(html|js|css)$/.test(name)).sort();
+  return digest((await Promise.all(files.map((name) => readFile(join(publicDirectory, name), 'utf8')))).join('\n')).slice(0, 8);
+})().catch(() => '');
 
 async function serveStatic(response, pathname) {
   let requestedPath;
@@ -179,7 +184,7 @@ async function serveStatic(response, pathname) {
   if (!fileStat.isFile()) throw new HttpError(404, 'Not found');
   const type = contentTypes[extname(filePath).toLowerCase()] || 'application/octet-stream';
   // Asked for at every start, and sent again only when it has changed: the page also when the policy it is sent with has.
-  const etag = `W/"${fileStat.mtimeMs}-${fileStat.size}-${POLICY_MARK}"`, cache = { etag, vary: 'accept-encoding', 'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600' };
+  const etag = `W/"${fileStat.mtimeMs}-${fileStat.size}-${POLICY_MARK}"`, cache = { etag, 'x-weyuna-app': await appVersion, vary: 'accept-encoding', 'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600' };
   if (response.req.headers['if-none-match'] === etag) return void response.writeHead(304, cache).end();
   const zip = /^text|json|svg/.test(type) && takes(response.req, 'gzip');
   if (zip && zipped.get(filePath)?.etag !== etag) zipped.set(filePath, { etag, body: gzipSync(await readFile(filePath)) });
@@ -295,7 +300,7 @@ async function answer(rows, path, given, afterBody) {
     const parts = Object.fromEntries(Object.entries(found.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]));
     const body = limit ? await readJson(request, limit) : null;
     if (limit) afterBody?.();
-    const result = await work({ ...given, ...parts, body });
+    const does = () => work({ ...given, ...parts, body }), result = await (method === 'POST' && given.once ? given.once(request.headers['x-weyuna-once'], does) : does());
     if (given.a && status) gave(given.store, given.a, result); // a row that answers by itself says so itself
     if (status === 204) response.writeHead(204, { 'cache-control': 'no-store' }).end();
     else if (status) sendJson(response, typeof status === 'function' ? status(result) : status, result ?? { ok: true });
@@ -456,7 +461,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/messages/:id', 200, MAX_BODY, ({ store, id, body }) => said(store, store.editMessage(id, body.text, body.mentions))],
   ['DELETE', '/api/messages/:id', 200, 0, ({ store, id }) => store.deleteMessage(id)],
   ['POST', '/api/messages/:id/forward', 201, MAX_BODY, ({ store, id, body }) => said(store, store.forwardMessage(id, body.conversationId))],
-  ['POST', '/api/messages/:id/reactions', 200, MAX_BODY, ({ store, id, body }) => said(store, store.toggleReaction(id, body.emoji))],
+  ['POST', '/api/messages/:id/reactions', 200, MAX_BODY, ({ store, id, body }) => said(store, store.toggleReaction(id, body.emoji, body.on))],
   // The raw bytes of one file, before the message that sends it: its type in content-type, its name in x-file-name.
   ['POST', '/api/conversations/:id/files', 201, 0, async ({ store, id, request, response }) => {
     // Counted among the person's ten from here on, so the 11th is refused before any of its body is read.
@@ -588,6 +593,17 @@ export async function createApp(options = {}) {
   // Who was let in by a page that may never hear of it: on a bad line the answer gets lost, and then they stand at the door again, where their
   // own name is taken and the link used up. So that page brings a word of its own (`once`), and with the same link and name gets the same
   // answer. Until it asks for the first thing as somebody who is in, or for an hour. shortcut: a restart ends them.
+  // And what somebody who is in asked for is done once, also where the browser or they ask again since the answer got lost: the page has a name
+  // for each thing it posts, and by that gets the first answer. For two minutes, since some of them hold a key; what was refused is not kept.
+  const done = new Map(), onceFor = (uid) => (name, does) => {
+    const key = `${uid} ${name}`, before = done.get(key);
+    if (!name || before) return before ?? does();
+    const work = (async () => does())(), over = () => done.delete(key);
+    done.set(key, work);
+    work.catch(over);
+    setTimeout(over, 120_000).unref();
+    return work;
+  };
   const unheard = new Map(), heard = (device) => { for (const [word, v] of unheard) if (v.id === device || v.at < Date.now() - 3_600_000) unheard.delete(word); };
 
   // A sign-in ends 12 hours after it was last used, not in the middle of being used.
@@ -761,7 +777,7 @@ export async function createApp(options = {}) {
     // asks for something else, is refused and loads again: that brings it the app that belongs to the server of now.
     const back = ['/api/bootstrap', '/api/oauth/request'].includes(path) && known();
     if (back && (who() ?? back.uid) === back.uid) { stay(back, cookieOf(deviceCookie())); heard(back.id); }
-    const session = who() && sessions.get(cookie), signedIn = { ...given, cookie, session };
+    const session = who() && sessions.get(cookie), signedIn = { ...given, cookie, session, once: session && onceFor(session.uid) };
     if (!session) throw new HttpError(401, 'Human sign-in required');
     // Not on an upload: its answer can come after someone signed in again here, and would put this cookie back over theirs.
     if (Date.now() - session.usedAt > 3_600_000 && !path.endsWith('/files')) keep(response, cookie, session);

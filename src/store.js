@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, firstName, isAnswer, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
+import { ASSIST_KINDS, DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -528,7 +528,7 @@ export class Store {
       // Whoever came first runs this on their computer: what a page says of it when it does not answer. null: it is mine.
       host: uid === s.currentUserId ? null : s.users.find((u) => u.id === s.currentUserId)?.name,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
-        ...actor(s, a.uid), demo: !!a.demo, quick: this.quick(a), revoked: a.revoked, online: this.isOnline(a.uid),
+        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
@@ -800,10 +800,12 @@ export class Store {
     return { id: note.id };
   }
 
-  async toggleReaction(messageId, emojiInput) {
+  async toggleReaction(messageId, emojiInput, on) {
     const emoji = assertText(emojiInput, 'Emoji', 16);
     const message = this.getMessage(messageId);
     if (message.deleted) throw new HttpError(409, 'Deleted messages cannot receive reactions');
+    // `on` says which of the two is meant: a second tap, since nothing was to be seen yet on a slow line, does not take it off again.
+    if (on === Boolean(message.reactions?.some((v) => v.emoji === emoji && v.userIds.includes(this.viewer)))) return clone(message);
     return this.commit('reaction.updated', () => {
       message.reactions ||= [];
       let reaction = message.reactions.find((item) => item.emoji === emoji);
@@ -1480,13 +1482,6 @@ export class Store {
     const topic = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), text = typeof input.text === 'string' ? input.text.trim() : '';
     if (input.messageId != null && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
-    // Asked again on two of my devices at once it is one goal, or the agent would have two of them, and I two cards.
-    const goesOn = ({ assist }) => !assist.ended && (!assist.negotiationId || LIVE.includes(negotiationOf(c, assist.negotiationId).status));
-    const again = before?.assist && !goesOn(before) && s.messages.find((m) => m.replyToId === before.id && m.text === text && m.assist?.agentUid === a.uid && !m.deleted && goesOn(m));
-    if (again) {
-      await this.saveUnsaved(); // as for a message (sendMessage)
-      return clone(again);
-    }
     const { since, alone = first?.assist.alone, until, asksAt } = input;
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
@@ -1506,6 +1501,23 @@ export class Store {
     // The same for what it asked them itself, for a goal that came without a message.
     const itsOwn = topic?.senderId === a.uid && hearing(s, c, a).findLast((m) => m.assist.asked && m.assist.targetId === topic.id);
     const q = !alone && (itsOwn ? itsOwn.assist : c.type !== 'direct' && topic?.senderId === me && !topic.call && !topic.system && questionOf(s, c, topic.id, me));
+    // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
+    // nor a second talk where I am in one about this message or left it (see startNegotiation).
+    const nobody = alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a.uid) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
+      (theirs && (keptAway(s, me, theirs.uid) || this.liveTalkOn(c, topic, me) || this.leftRequests(c, me).includes(topic.id)));
+    // Given twice within two minutes it is one goal: on two of my devices, or once more since the answer got lost on a bad line. Or the agent
+    // would have two of them and ask my friends twice, and I would have two cards. Later the same words ask for something again.
+    const live = ({ assist }) => !assist.ended && (!assist.negotiationId || LIVE.includes(negotiationOf(c, assist.negotiationId).status));
+    // One that came without a message is about what the agent has asked for it since; once somebody has answered that, or a talk on it has
+    // begun, the same words are for the next thing.
+    const sameTerms = (m, { assist } = m) => (!topic ? !assist.targetId || (s.messages.find((v) => v.id === assist.targetId)?.senderId === a.uid && !assist.negotiationId && questionBehind(s, m)?.missing.length === assist.asked?.length)
+      : assist.targetId === topic.id && (assist.negotiationId || (!assist.asked === !q && assist.with === (q || nobody || theirs ? undefined : by)))) && !assist.alone === !alone && assist.since === goal.since;
+    const one = s.messages.findLast((m) => m.assist?.kind === 'goal' && m.assist.agentUid === a.uid && m.conversationId === c.id && !m.deleted && m.text === text && m.replyToId === (before?.id ?? null) &&
+      Date.parse(m.createdAt) > Date.now() - 2 * MINUTE && live(m) && sameTerms(m) && (until == null || Date.parse(until) === Date.parse(m.assist.deadline)));
+    if (one) {
+      await this.saveUnsaved(); // as for a message (sendMessage)
+      return clone(one);
+    }
     if (q) return this.commit('message.created', () => {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
@@ -1515,10 +1527,7 @@ export class Store {
     // Without a message it may ask everybody here: until when, and when it reminds them, counts from its question on (asksAround).
     const kept = !until && last && !last.assist.ended ? last.assist : {};
     if (!topic && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
-    // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
-    // nor a second talk where I am in one about this message or left it (see startNegotiation).
-    if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a.uid) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
-        (theirs && (keptAway(s, me, theirs.uid) || this.liveTalkOn(c, topic, me) || this.leftRequests(c, me).includes(topic.id)))) return this.commit('message.created', () => ask(goal));
+    if (nobody) return this.commit('message.created', () => ask(goal));
     if (!theirs) return this.commit('message.created', () => ask({ ...goal, with: by, deadline }));
     let made;
     await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: accessible(c, theirs) && onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
@@ -1882,6 +1891,13 @@ export class Store {
       if (existing) return clone(this.humanConversation(existing));
     }
 
+    // Asked for once more, since the answer got lost on a bad line: a group of that name which nobody has said a word in yet.
+    const made = type === 'group' && this.state.conversations.find((v) => v.type === 'group' && v.ownerUid === this.viewer && v.title === title && String(v.memberIds) === String(uniqueMembers) &&
+      Date.parse(v.createdAt) > Date.now() - HOUR && !this.state.messages.some((m) => m.conversationId === v.id));
+    if (made) {
+      await this.saveUnsaved();
+      return clone(this.humanConversation(made));
+    }
     return this.commit('conversation.created', (state) => {
       const conversation = {
         id: randomUUID(),
