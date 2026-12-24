@@ -13,8 +13,13 @@ export default {
       writeFileSync(join(server.dir, 'weyuna-state.json'), JSON.stringify(state)); await server.start();
       const news = zh ? '老朋友们还在吗' : 'Old friends, still here?'; let trip;
       for (const uid of ['ava', 'mia']) {
-        const { currentUserId, conversations, messages } = await comes(uid); must(currentUserId === uid, `${file}: ${uid} is not in, but ${currentUserId}`); must(conversations.length > 1, `${file}: ${uid} has ${conversations.length} chats`);
-        for (const c of conversations) { const last = messages.findLast((m) => m.conversationId === c.id && m.text && !m.privateTo && !m.negotiationId && !m.system && !m.deleted); const words = last?.text.split(/@[\w/]+|\n/).at(-1).trim().slice(-12) ?? c.title; await page.goto(`${server.base}/?open=${c.id}`); await page.waitForFunction((v) => document.body.innerText.replace(/\s+/g, ' ').includes(v), words, { timeout: 4000 }).catch(() => { throw new Error(`${file}: ${uid} opens "${c.title}" and does not read "${words}"`); }); if (c.type === 'group' && c.memberIds.includes('mia')) trip = c; }
+        const { currentUserId } = await comes(uid); must(currentUserId === uid, `${file}: ${uid} is not in, but ${currentUserId}`);
+        // What has to be there is read from the old file itself, not from what the server has made of it.
+        for (const c of state.conversations.filter((v) => v.memberIds.includes(uid))) {
+          const last = state.messages.filter((m) => m.conversationId === c.id && m.text && !m.privateTo && !m.negotiationId && !m.system && !m.deleted).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1), words = last?.text.split(/@[\w/]+|\n/).at(-1).trim().slice(-12);
+          await page.goto(`${server.base}/?open=${c.id}`); if (words) await page.waitForFunction((v) => document.body.innerText.replace(/\s+/g, ' ').includes(v), words, { timeout: 4000 }).catch(() => { throw new Error(`${file}: ${uid} opens "${c.title}" and does not read "${words}"`); });
+          if (c.type === 'group' && c.memberIds.includes('mia')) trip = c;
+        }
         if (uid === 'ava') { await page.goto(`${server.base}/?open=${trip.id}`); await page.waitForTimeout(500); me.lang = await page.evaluate(() => document.documentElement.lang.slice(0, 2)); await me.say(news); await page.waitForTimeout(500); // in the language that was chosen then
          }
       }
