@@ -19,9 +19,9 @@ export default {
     await step('the demo opens as Mia', async () => { await me.page.goto(server.base); await me.sees(word('guide')); await me.tap('close'); });
     const clean = async () => { const found = (await avaReads()).texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); };
     await step('I give a reason, and no word on keeping it: Ava asks, my agent asks me whether it may say it, and without my leave it does not', async () => {
-      await me.open('ava'); await me.wake(zh ? '周三要去医院，周四下午可以' : 'Hospital on Wednesday, Thursday afternoon works', 'ava');
-      await me.sees(zh ? '小雅问周三为什么不行，能说吗？' : 'Ava asks why Wednesday will not do. May I say it?', 20000); await clean(); await me.tap('keepIt');
-      await me.sees(zh ? '我只问周四，别的得问米粒。' : 'I only ask about Thursday, for anything else ask Mia.', 20000); await me.sees(zh ? /^周四下午，看贴纸/ : /^Thursday afternoon, seeing the stickers/, 20000); await clean();
+      await me.open('ava'); await me.wake(zh ? '周三要去医院，周四下午可以' : "I'm at the hospital on Wednesday, Thursday afternoon works", 'ava');
+      await me.sees(zh ? '小雅问别的天行不行。能告诉她“周三要去医院”吗？' : "Ava asks if another day works. May I tell her “I'm at the hospital on Wednesday”?", 20000); await clean(); await me.tap('keepIt');
+      await me.sees(zh ? '先只问周四，别的得问米粒。' : 'Just asking about Thursday. For anything else, ask Mia.', 20000); await me.sees(zh ? /^周四下午，看贴纸/ : /^Thursday afternoon, seeing the stickers/, 20000); await clean();
     });
     for (const chat of ['ava', 'stall']) for (const { day, words } of LINES) { const mine = words[zh ? 0 : 1]; await step(`${word(chat)}: ${mine}`, async () => {
       const before = (await avaReads()).fromMine; await me.open(chat); await me.wake(mine, chat === 'ava' ? 'ava' : 'start'); let now;
