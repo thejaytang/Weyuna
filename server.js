@@ -13,6 +13,7 @@ import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesOf, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, standIn, through, token, waysIn } from './src/mcp.js';
 import { setLanguage, t } from './public/i18n.js';
+import { qrCode } from './public/qr.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -34,6 +35,13 @@ const contentTypes = {
 const EVERYWHERE = '0.0.0.0', LOOPBACK = /^(localhost|127\..*|\[::1\])$/;
 const addresses = () => Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
 const homeAddress = () => [/^192\.168\./, /^10\./, /^172\.(1[6-9]|2\d|3[01])\./, /./].map((home) => addresses().find((a) => home.test(a))).find(Boolean);
+
+// A code for a phone's camera, two rows of it to a line of text. Black on white with a white edge, whatever colours the terminal has.
+export function inTerminal(text) {
+  const code = qrCode(text), dark = (x, y) => code[y]?.[x] ?? false;
+  return !code ? '' : Array.from({ length: Math.ceil(code.length / 2) + 2 }, (_, line) => `\x1b[38;5;16;48;5;231m${Array.from({ length: code.length + 4 }, (_, i) =>
+    ' ▀▄█'[dark(i - 2, 2 * line - 2) + 2 * dark(i - 2, 2 * line - 1)]).join('')}\x1b[0m`).join('\n');
+}
 
 // A page loads scripts, images, media and frames from this server only and connects only to it, whatever ends up in its
 // HTML: text an agent or anyone else wrote can make the browser ask no other server for anything. Photos and voice notes
@@ -818,6 +826,8 @@ if (isMain) {
     const at = process.env.WEYUNA_PUBLIC_URL?.replace(/\/$/, '') || `http://${everywhere ? homeAddress() ?? '127.0.0.1' : host}:${own}`;
     console.log(`${name ? (zh ? `换了手机，十分钟内用这个进来（${name}）；过了就重开一次。` : `On a new phone, come in as ${name} by this within ten minutes. Later, start again.`)
       : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${at}/?device=${token}`);
+    // For the phone's camera, where a phone can open it and somebody looks on: a log has no use for it.
+    if (process.stdout.isTTY && !LOOPBACK.test(new URL(at).hostname)) console.log(inTerminal(`${at}/?device=${token}`));
     console.log(zh ? '别让这台电脑睡着，也别合上盖子。' : 'Keep this computer awake and its lid open.');
     if (process.platform === 'darwin') console.log(zh ? '在 Mac 上可以这样开，它就不睡：caffeinate -is npm start' : 'On a Mac, start it like this and it stays awake: caffeinate -is npm start');
   });
