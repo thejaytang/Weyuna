@@ -17,7 +17,7 @@ export const waitsUnbegun = (n) => n.bySetting && !n.openedAt;
 const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a.uid) && !takenOut(s, c, n, a.uid) && !(waitsUnbegun(n) && n.askedBy === a.uid);
 // An agent can be in a talk without reading the chat. One that was taken out of the chat since is out of what it had begun there as well: with
 // a talk go the message it is about and the goal behind it, and with that goal whatever those it asked write in the chat from then on.
-const takenOut = (s, c, n, uid) => !c.openAgents?.includes(uid) && s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === uid && m.createdAt > n.at);
+const takenOut = (s, c, n, uid) => !!n && !c.openAgents?.includes(uid) && s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === uid && m.createdAt > n.at);
 // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
 // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
 // Nor does anyone but its owner see what an agent proposes before they have sent it (`heldFor`), another agent of theirs included.
@@ -582,20 +582,15 @@ export function recordChange(store, type, result) {
 export function delta(store, a, cursor) {
   const s = store.state;
   if (cursor < (s.agentJournal[0]?.n ?? 1) - 1) throw new HttpError(410, 'Cursor expired; sync again without a cursor and refresh history');
-  const events = [], summaries = new Map();
-  let end = cursor;
-  for (const e of s.agentJournal) {
-    if (e.n <= cursor) continue;
-    end = e.n;
-    if (!e.audience.includes(a.uid)) continue;
+  const events = [], summaries = new Map(), tell = (e) => {
     const c = s.conversations.find((v) => v.id === e.conversationId), talk = e.negotiationId ?? e.outcome?.negotiationId;
     const out = !!e.left?.includes(a.uid) || (!!c && !!talk && takenOut(s, c, negotiationOf(c, talk), a.uid));
     if (!c) { // it went with its last member
       if (e.type === 'access.changed') events.push({ type: e.type, conversationId: e.conversationId, accessible: false });
-      continue;
+      return;
     }
     // An audience is fixed when the event is recorded; a talk loses whoever declines or never joined, so check again on delivery.
-    if (talk && !out && !(takesPart(s, negotiationOf(c, talk), a.uid) && mayRead(s, c, negotiationOf(c, talk), a.uid))) continue;
+    if (talk && !out && !(takesPart(s, negotiationOf(c, talk), a.uid) && mayRead(s, c, negotiationOf(c, talk), a.uid))) return;
     const allowed = accessible(c, a) || party(s, c, negotiationOf(c, talk), a);
     if (e.type === 'access.changed') {
       events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
@@ -607,8 +602,8 @@ export function delta(store, a, cursor) {
       if (allowed && mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: e.outcome });
     } else if (allowed) {
       const m = s.messages.find((v) => v.id === e.messageId);
-      if (!agentSees(s, c, m, a)) continue;
-      if (m.deleted && e.type !== 'message.deleted') continue;
+      if (!agentSees(s, c, m, a)) return;
+      if (m.deleted && e.type !== 'message.deleted') return;
       const current = delivery(store, c, m, a);
       const event = { type: e.type, conversationId: c.id, message: (m.assist ? goalView : seen)(s, m, a),
         delivery: e.type === (m.assist?.ended || m.assist?.calledAt ? 'message.updated' : 'message.created') && current === m.delivery?.[a.uid] ? current : 'context' };
@@ -622,6 +617,14 @@ export function delta(store, a, cursor) {
     }
     // A talk can bring news from a chat that is not open to the agent: said here, or it reads the chat and is refused.
     if (allowed) summaries.set(c.id, { ...summary(s, c, a), ...(!accessible(c, a) && { openToYou: false }) });
+  };
+  let end = cursor;
+  for (const e of s.agentJournal) {
+    if (e.n <= cursor) continue;
+    end = e.n;
+    if (!e.audience.includes(a.uid)) continue;
+    // What an event is about can be gone by now, so one that cannot be told is left out: it must never keep an agent from all that came after.
+    try { tell(e); } catch (error) { console.error(error); }
     if (events.length === 100) break;
   }
   return { conversations: [...summaries.values()], events, nextCursor: `u${end}`, hasMore: s.agentJournal.some((e) => e.n > end && e.audience.includes(a.uid)) };

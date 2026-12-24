@@ -1065,6 +1065,45 @@ test('an agent taken out of a chat reads nothing more by way of a talk it had th
   }
 });
 
+test('a goal about my question in a group nobody has come to yet asks nobody; once they are there it does, and whoever comes can keep that agent away', async (t) => {
+  const f = await fixture(t), { conversation: { id } } = await f.mia('/conversations', 'POST', { type: 'group', title: 'Saturday' });
+  await f.mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] });
+  const { id: messageId } = await f.say('mia', id, { text: 'Who can come on Saturday?' }), { message: early } = await f.goal({ messageId, text: 'Collect the answers' }, id);
+  assert.deepEqual([early.assist.asked, early.assist.ended], [undefined, undefined]);
+  await f.leo(`/invites/${(await f.mia('/invites', 'POST', { conversationId: id })).token}/accept`, 'POST', {});
+  const { message: goal } = await f.goal({ messageId, text: 'Now they are here' }, id);
+  assert.deepEqual(goal.assist.asked, ['leo']);
+  f.store.state.messages.push({ ...f.live(goal.id), id: 'g-old', assist: { ...goal.assist, asked: [] } }); // as it was kept before
+  assert.equal((await f.leo('/blocks', 'POST', { uid: 'mia/dots' })).status, 200);
+  assert.deepEqual([f.live(goal.id).assist.ended, f.live('g-old').assist.ended], ['returned', undefined]);
+});
+
+test('an agent that slept while a question to it was dropped, and was taken out then, goes on hearing', async (t) => {
+  const { f, dots, ask, talks } = await asks(t, { mia: '10m' });
+  await ask(QUESTION);
+  assert.equal(talks()[0].status, 'pending');
+  await f.say('mia', 'chat-studio', { text: 'At three' }); // so mine need not take it up, and the talk is gone
+  await f.mia('/conversations/chat-studio/agents', 'PATCH', { openAgents: [] });
+  await f.say('ava', 'chat-mia', { text: 'Are you coming?' });
+  const news = await dots.news();
+  assert.deepEqual([talks(), news.map?.((e) => e.message?.content.text ?? e.accessible)], [[], [false, 'Are you coming?']]);
+  assert.ok((await dots.tool('check_inbox')).self);
+});
+
+test('an event about what is gone never keeps an agent from what came after it', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), s = f.store.state, row = s.agents.find((a) => a.uid === 'mia/dots'), failed = t.mock.method(console, 'error', () => {}), about = { conversationId: 'chat-mia', audience: ['mia/dots'] };
+  for (const e of [{ type: 'message.created', messageId: 'gone' }, { type: 'message.deleted', messageId: 'gone', negotiationId: 'gone' }, { type: 'negotiation.changed', negotiationId: 'gone' }, { type: 'negotiation.changed' }, { type: 'outcome.changed' },
+    { type: 'outcome.changed', outcome: { negotiationId: 'gone' } }, { type: 'message.created', conversationId: 'gone' }, { type: 'nothing' }]) {
+    s.agentJournal.push({ ...about, ...e, n: ++s.agentCursor });
+    row.heard = (row.heard ?? 0) + 1;
+  }
+  await f.say('ava', 'chat-mia', { text: 'Are you coming?' });
+  assert.deepEqual((await dots.news()).map((e) => e.message?.content.text), ['Are you coming?']);
+  assert.ok(failed.mock.callCount() > 0);
+  await f.say('ava', 'chat-mia', { text: 'And Leo?' });
+  assert.equal((await dots.tool('check_inbox')).otherUpdates, 2);
+});
+
 test('what I ask my agent for me alone about its question does not take the place of the goal it asked that for', async (t) => {
   for (const mia of ['now', '10m']) {
     const { f, dots, muse, ask, talks } = await asks(t, { mia }), { message } = await ask(QUESTION), about = { agentUid: 'leo/muse', messageId: message.id };
