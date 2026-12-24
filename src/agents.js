@@ -19,14 +19,15 @@ const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a
 // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
 // Nor does anyone but its owner see what an agent proposes before they have sent it (`heldFor`), another agent of theirs included.
 // And whoever came to a group by a link reads from the line that says so (`since`, its number), and whoever left reads nothing: they and
-// their agents. An agent reads from its own such line, the latest that says it was let in (`agentSince`), and of what was before only what
+// their agents. What whoever made a group wrote while nobody else had come is for all who come (`alone`, its last number). An agent reads
+// from its own such line, the latest that says it was let in (`agentSince`), and of what was before only what
 // was given to it (`handed`).
 export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
 export const ownersOf = (s, uids) => [...new Set(uids.map((uid) => ownerOf(s, uid)))];
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
 export function mayRead(s, c, item, uid, given) {
   const owner = ownerOf(s, uid), seq = item.seq ?? 0;
-  return c.memberIds.includes(owner) && seq >= (c.since?.[owner] ?? 0) && (!item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid)) &&
+  return c.memberIds.includes(owner) && (seq >= (c.since?.[owner] ?? 0) || seq <= c.alone) && (!item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid)) &&
     (!item.heldFor || [item.heldFor, item.proposedBy].includes(uid)) && (seq >= (c.agentSince?.[uid] ?? 0) || handed(s, c, item, uid, given));
 }
 // What lies between an agent and its owner, the talks it is in, what it put up itself, and the messages it was given: nothing around them.
@@ -130,7 +131,7 @@ export const hearing = (s, c, a) => s.messages.filter((m) => askedOf(m.assist) &
 // What was said in a chat, as everyone there reads it.
 const saidIn = (c) => (m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted;
 // The question an owner put to a group themselves, by its last line: who was asked, and who has yet to write. `people`: a goal keeps its own.
-export const questionOf = (s, c, id, owner, people = c.memberIds) => openQuestion(s.messages.filter(saidIn(c)), owner, people.filter((uid) => uid !== owner && c.memberIds.includes(uid)), { id, since: c.since });
+export const questionOf = (s, c, id, owner, people = c.memberIds) => openQuestion(s.messages.filter(saidIn(c)), owner, people.filter((uid) => uid !== owner && c.memberIds.includes(uid)), { id, since: c.since, alone: c.alone });
 export const questionBehind = (s, { assist, conversationId, privateTo }) => (assist.asked ? questionOf(s, s.conversations.find((c) => c.id === conversationId), assist.targetId, privateTo, assist.asked.filter((uid) => !keptAway(s, uid, assist.agentUid))) : null);
 // The goals of its owner for which an agent may ask people in a chat, and among them those that came without a message and have no question yet.
 const mayAsk = (assist) => Boolean(askedOf(assist)) || (assist.kind === 'goal' && !assist.targetId && !assist.alone);

@@ -1903,6 +1903,8 @@ export class Store {
           st.conversations.unshift(chat);
           this.bump(chat, v.by);
         } else {
+          // Nobody else has come yet, nor come and gone again: whoever did left a line of their own.
+          if (s.messages.every((m) => m.conversationId !== chat.id || ownerOf(s, m.senderId) === chat.memberIds[0]) && chat.memberIds.length === 1) chat.alone = chat.lastSeq || 0;
           chat.memberIds.push(uid);
           (chat.since ||= {})[uid] = (chat.lastSeq || 0) + 1; // the line below
         }
