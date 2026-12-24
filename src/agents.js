@@ -106,12 +106,13 @@ export function typedYeses(s, c, o) {
   return Object.fromEntries(missing.map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
 }
 // Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not
-// what replies to something else, nor what they wrote once another card or somebody's question had come between.
+// what replies to something else, nor what they wrote once another card or somebody's question had come between, nor a long text: it is read anew for
+// every view of theirs.
 export function typedOtherwise(s, c, o, uid) {
   const until = Math.min(...c.outcomes.filter((v) => v !== o && v.at >= o.at && v.seq >= o.seq && v.required.includes(uid) && !v.heldFor).map((v) => v.seq)); // the next card that asks them
   const since = s.messages.filter((m) => m.conversationId === c.id && m.seq > o.seq && m.seq <= until && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
   const asked = since.findIndex((m) => ownerOf(s, m.senderId) !== uid && asksSomething(m.text)), names = c.memberIds.flatMap((v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)]);
-  return (asked < 0 ? since : since.slice(0, asked)).some((m) => m.senderId === uid && !m.forwardedFrom && [null, undefined, o.sourceId].includes(m.replyToId) &&
+  return (asked < 0 ? since : since.slice(0, asked)).some((m) => m.senderId === uid && m.text.length <= 200 && !m.forwardedFrom && [null, undefined, o.sourceId].includes(m.replyToId) &&
     otherwise(o.text, m.text, { names, asked: o.at, typed: m.createdAt, zone: settingOf(s, uid, 'timeZone'), due: o.due }));
 }
 // Of those its owner asked, whom a list quotes, where it does nothing else (ownLines): nobody taps for their own words.
