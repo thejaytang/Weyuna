@@ -207,6 +207,9 @@ export function onClock(at, offset = new Date(at).getTimezoneOffset()) {
 }
 export const onMyClock = (due, offset) => due === onClock(Date.parse(due), offset);
 
+// A card without a time that somebody has left unanswered for a week: it still takes a yes, and nobody is named or reminded any more.
+export const waitedLong = (o, now = Date.now()) => o.status === 'proposed' && !o.heldFor && !o.due && now - Date.parse(o.at) > 7 * 864e5;
+
 // What the red number counts: not a chat I muted, whose dot in the list is enough, nor one I hid. `but`: the chat I am in.
 export const unreadIn = (chats, but) => chats.reduce((n, c) => n + (c.archived || c.muted || c.id === but ? 0 : c.unread || 0), 0);
 

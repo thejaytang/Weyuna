@@ -56,8 +56,14 @@ test('check_inbox lists the results that wait for the owner to confirm, with a l
   // dots is not in the chat, but it took part in the talk. Leo confirmed already, so nothing waits for muse's owner.
   assert.deepEqual(await dots.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: 'o-trip', negotiationId: 'n-trip', text: seeded.text, proposedBy: seeded.proposedBy, confirmedBy: ['leo'], since: seeded.at }]);
   assert.deepEqual(await muse.waits(), []);
-  // It is state, not news: every call says it again.
+  // It is state, not news: every call says it again. One without a time only for a week; it takes a yes all the same.
   assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip']]);
+  const { due, at } = seeded, week = new Date(Date.now() - 7 * 24 * 60 * MINUTE - MINUTE).toISOString();
+  Object.assign(seeded, { due: undefined, at: week });
+  assert.deepEqual([await dots.waits(), f.store.snapshot('mia').conversations.find((c) => c.id === TRIP).outcomes[0].may.includes('confirm')], [[], true]);
+  Object.assign(seeded, { due: new Date(Date.now() + 60 * MINUTE).toISOString() });
+  assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip']]);
+  Object.assign(seeded, { due, at });
 
   // A plan muse proposes in the chat waits for Leo, its own owner, before it asks Mia. dots cannot read that chat, so it is not told.
   const { outcome: plan } = await muse('propose_outcome', { chatId: TRIP, text: 'Leave Friday at 18:00', sourceId: 'm-trip-pay', people: ['mia'] });

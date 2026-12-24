@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething } from '../public/chat-view.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
 import { ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
@@ -879,7 +879,7 @@ export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiation
 // the agent: results of chats open to it (outcomesFor), and of talks it is a party to, which it reads without the chat.
 export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
   const chat = { chatId: c.id, link: `${origin}/?open=${encodeURIComponent(c.id)}` }, me = a.ownerUid;
-  const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me) &&
+  const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && !waitedLong(o) && o.required.includes(me) && !o.confirmedBy.includes(me) &&
     (accessible(c, a) || party(s, c, negotiationOf(c, o.negotiationId), a)));
   const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(s, c, n, a) && !speaks(s, n, a));
   return [
