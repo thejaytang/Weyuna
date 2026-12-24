@@ -34,6 +34,8 @@ export const WORDS = {
   info: ['聊天信息', 'Chat info'], takeOutOne: ['移出群成员', 'Take somebody out'], takeOutNow: ['移出', 'Take out'], save: ['保存', 'Save'], tookOut: ['你把{name}移出了群聊', 'You took {name} out of the group'], renamedIt: ['{name}把群名改成了“{group}”', '{name} renamed the group "{group}"'], deadLink: ['这个链接不能用了', 'This link no longer works'],
   // me on two devices
   otherDevice: ['在另一台手机或电脑上用', 'Use on another phone or computer'], copyLink: ['复制链接', 'Copy link'], signItOut: ['退出那台', 'Sign it out'], signedOutHere: ['这台已经退出了', 'You are signed out here'], forMyself: ['这个链接是{name}给自己用的', '{name} made this link for their own use'],
+  // a voice note
+  record: ['录制语音消息', 'Record voice message'], sendVoice: ['发送语音', 'Send voice note'], cancel: ['取消', 'Cancel'], voiceNote: ['语音消息', 'Voice message'],
   // photos and files
   photo: ['照片', 'Photos'], file: ['文件', 'File'], openIt: ['打开 {name}', 'Open {name}'], tooBig: ['请选择小于 10 MB 的文件', 'Choose a file smaller than 10 MB'],
   // the page about my agent

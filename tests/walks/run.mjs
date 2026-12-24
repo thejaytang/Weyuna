@@ -6,7 +6,7 @@ const args = process.argv.slice(2), has = (flag) => args.includes(flag), picture
 const wanted = args.filter((a) => /^\d+$/.test(a)).map(Number);
 const files = readdirSync(new URL('.', import.meta.url)).filter((f) => /^\d\d-.*\.mjs$/.test(f)).sort();
 const walks = (await Promise.all(files.map(async (f) => (await import(`./${f}`)).default))).filter((w) => !wanted.length || wanted.includes(w.n));
-const { chromium, devices } = await browsers(), browser = await chromium.launch();
+const { chromium, devices } = await browsers(), browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] }); // a microphone and a camera made of beeps and a green picture
 let wrong = 0;
 for (const walk of walks) {
   const [homeLang, homeDevice] = walk.home ?? ['zh', 'phone'], lang = has('--en') ? 'en' : has('--zh') ? 'zh' : homeLang, phone = has('--phone') ? true : has('--computer') ? false : homeDevice === 'phone';
