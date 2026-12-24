@@ -3819,7 +3819,7 @@ function openRoomAgents(id = app.activeConversationId) {
     const note = keptAway(uid) ? t('Kept away from you') : reads ? ''
       : asked === 'pending' ? t('Waiting for {name} to agree', { name }) : asked ? t('{name} did not let {agent} in', { name, agent })
         : by !== me && t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name });
-    const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agentOf(uid)).replace(/[（(].*/, '<span class="breath">$&</span>')}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span>`;
+    const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agent)}</strong><small>${escapeHtml([agentOf(uid).slice(agent.length).replace(/[（()）]/g, '').trim(), note].filter(Boolean).join(' · '))}</small></span>`;
     return owner === me ? `<label class="face-row switch-control">${words}<input type="checkbox" role="switch" data-reads="${escapeHtml(uid)}" ${reads || asked === 'pending' ? 'checked' : ''}><span class="switch"></span></label>`
       : `<div class="face-row">${words}${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}" aria-label="${escapeHtml(`${t('Stop it')} · ${agentOf(uid)}`)}">${t('Stop it')}</button>` : ''}</div>`;
   });
