@@ -552,9 +552,9 @@ test('told to find a time and given none, dots asks Mia for one first and goes o
 });
 
 test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whether it may say it, and says nothing without her leave', async () => {
-  const WHY = '周三要去医院，周四下午可以', PASS = ['mia/dots', '帮米粒问一下：周四下午，行吗？'], ASKS = ['ava', '周三不行吗'], ONLY = ['mia/dots', '先只问周四，别的得问米粒。'], THEN = ['ava', '行 那就周四'], CARD = '周四下午，看贴纸';
+  const WHY = '周三要去医院，周四下午可以', PASS = ['mia/dots', '帮米粒问一下：周四下午，行吗？'], ASKS = ['ava', '别的天不行吗'], ONLY = ['mia/dots', '先只问周四，别的得问米粒。'], THEN = ['ava', '行 那就周四'], CARD = '周四下午，看贴纸';
   for (const [text, says, lines, card = CARD] of [
-    [WHY, '可以说', [PASS, ASKS, ['mia/dots', '米粒周三要去医院。周四下午行吗？'], ['ava', '没事吧？那就周四']]],
+    [WHY, '可以说', [PASS, ASKS, ['mia/dots', '米粒周三要去医院。周四下午行吗？'], ['ava', '没事吧？那就周四']]], // she named no day: nobody had told her of one
     [WHY, '别说，接着约', [PASS, ASKS, ONLY, THEN]],
     [WHY, '就说那天有事', [PASS, ASKS, ONLY, THEN]], // no leave either
     [WHY, '那周五上午十点吧', [PASS, ASKS, ['mia/dots', '帮米粒问一下：周五上午十点，行吗？'], ['ava', '行呀']], '周五上午十点，看贴纸'],
@@ -566,7 +566,7 @@ test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whe
     await goal('chat-ava', 'a5', text);
     if (says) {
       const note = await until('dots to ask', () => notes().at(-1));
-      assert.deepEqual([note.text, note.answers], ['小雅问周三为什么不行，能说吗？', ['别说，接着约', '可以说']], text);
+      assert.deepEqual([note.text, note.answers], [`小雅问别的天行不行。能告诉她“${text === WHY ? '周三要去医院' : '我周三要陪我妈'}”吗？`, ['别说，接着约', '可以说']], text);
       assert.doesNotMatch(JSON.stringify(store.snapshot('ava')), /医院|陪/);
       await goal('chat-ava', note.id, says);
     }
@@ -577,10 +577,10 @@ test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whe
   const { said, goal, first, until, s } = await demo(), before = said('chat-ava').length;
   await goal('chat-ava', 'a5', "I'm at the hospital on Wednesday, Thursday afternoon works");
   const note = await until('dots to ask', () => s.messages.find((m) => m.senderId === 'mia/dots' && m.answers));
-  assert.deepEqual([note.text, note.answers], ['Ava asks why not Wednesday. May I tell her?', ["Don't say why, go on", 'You may say it']]);
+  assert.deepEqual([note.text, note.answers], ["Ava asks if another day works. May I tell her “I'm at the hospital on Wednesday”?", ["Don't say why, go on", 'You may say it']]);
   await goal('chat-ava', note.id, 'You may say it');
   await first('chat-ava');
-  assert.deepEqual(said('chat-ava').slice(before + 1).map(([, v]) => v), ['not Wednesday?', "Mia says: “I'm at the hospital on Wednesday.” Would Thursday afternoon work?", 'oh, everything ok? Thursday then']);
+  assert.deepEqual(said('chat-ava').slice(before + 1).map(([, v]) => v), ['no other day?', "Mia says: “I'm at the hospital on Wednesday.” Would Thursday afternoon work?", 'oh, everything ok? Thursday then']);
 });
 
 test('on Ava\'s own phone somebody may ask as well, and a time she would rather have comes to Mia as she wrote it', async () => {
@@ -592,6 +592,15 @@ test('on Ava\'s own phone somebody may ask as well, and a time she would rather 
     await as('ava', () => store.sendMessage('chat-ava', { text }));
     if (reply) await until('dots', () => said('chat-ava').at(-1).join() === `mia/dots,${reply}`);
     else assert.equal((await first('chat-ava')).text, `小雅说“${text}”（关于“想当面给你看 半小时就行 最近哪天有空？”）`);
+  }
+  // Whoever is Ava there names the day themselves, or asks for any other: dots asks Mia about what was asked.
+  for (const [text, asks] of [['为什么周三不行', '小雅问周三为什么不行，能说吗？'], ['那别的天不行吗', '小雅问别的天行不行。能告诉她“周三要去医院”吗？']]) {
+    const { store, s, as, said, until, goal } = await demo({ chinese: true, replyDelay: 20 });
+    await goal('chat-ava', 'a5', '周三要去医院，周四下午可以');
+    await until('dots to ask her', () => said('chat-ava').at(-1)[0] === 'mia/dots');
+    await as('ava', () => store.typing('chat-ava'));
+    await as('ava', () => store.sendMessage('chat-ava', { text }));
+    assert.equal((await until('dots to ask', () => s.messages.findLast((m) => m.senderId === 'mia/dots' && m.answers))).text, asks);
   }
 });
 
