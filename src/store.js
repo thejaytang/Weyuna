@@ -1555,10 +1555,10 @@ export class Store {
   // Whose words stand for a yes to this result: { uid: message }.
   yeses(c, o) { return { ...(this.typedYes && typedYeses(this.state, c, o)), ...ownTimes(this.state, c, o, this.typedYes) }; }
 
-  // Those words, given or about to count once its owner sends it, as this person may read them: { uid: text }. What somebody told their agent alone
-  // nobody else has (`assist.counted`, the result it stands for).
+  // Those words, given or about to count once its owner sends it, as this person may read them: { uid: text }. What somebody told their agent alone,
+  // about what a talk came to, nobody else has (`assist.counted`, the result it stands for).
   typed(c, o, me) {
-    const told = this.state.messages.find((m) => m.assist?.counted === o.id && m.privateTo === me && !m.deleted), said = Object.entries({ ...o.typed, ...(o.heldFor && this.yeses(c, o)), ...(told && { [me]: told }) });
+    const told = o.negotiationId && o.replaces && o.confirmedBy.includes(me) && this.state.messages.find((m) => m.assist?.counted === o.id && m.privateTo === me && !m.deleted), said = Object.entries({ ...o.typed, ...(o.heldFor && this.yeses(c, o)), ...(told && { [me]: told }) });
     const texts = said.map(([uid, m]) => [uid, m.id ? m : this.state.messages.find((v) => v.id === m && !v.deleted)]).filter(([, m]) => m?.text && [undefined, me].includes(m.privateTo)).map(([uid, m]) => [uid, m.text]);
     return texts.length ? Object.fromEntries(texts) : null;
   }
