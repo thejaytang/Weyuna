@@ -795,7 +795,11 @@ test('a question of hers that I left out of my wish is still my agent\'s to go a
   await f.goal({ text: 'The afternoon is fine, settle it', messageId: show.id });
   await f.goal({ text: 'Yes, and happy birthday', ...own });
   assert.equal(await write({ replyToId: show.id }), 403);
-  assert.equal((await f.goal({ text: 'And a line for her birthday', messageId: null, ...own })).message.assist.targetId, null);
+  // The same words again, and what I say to the sentence itself, are about what the wish before was about, or not about it.
+  const { message: wish } = await f.goal({ text: 'And a line for her birthday', messageId: null, ...own }), words = { text: 'And a line for her birthday', ...own };
+  const [same, other] = [await f.goal({ ...words, messageId: null }), await f.goal(words)], { message: line } = await dots.write('chat-mia', { text: 'Many happy returns', replyToId: wish.id, draft: true });
+  assert.deepEqual([wish.assist.targetId, same.message.id === wish.id, other.message.id === wish.id, other.message.assist.targetId], [null, true, false, undefined]);
+  assert.equal((await f.goal({ text: 'Funnier', messageId: line.id })).message.assist.targetId, null);
   assert.equal(await write({ replyToId: show.id }), 201);
   const answer = await f.say('ava', 'chat-mia', { text: 'Three is fine, where?' });
   await f.goal({ text: 'Funnier', messageId: birthday.id, ...own });

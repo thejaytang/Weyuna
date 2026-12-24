@@ -1382,7 +1382,7 @@ export class Store {
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     if (ownerSends != null && (typeof ownerSends !== 'boolean' || (ownerSends && !(alone && c.type === 'direct')))) throw new HttpError(400, 'ownerSends goes with alone, in a chat of two');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
-    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }), ...(ownerSends && { ownerSends, ...(input.messageId === null && { targetId: null }) }) }; // null: they took her message out
+    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }), ...(ownerSends && { ownerSends, ...((input.messageId === null || first?.assist.targetId === null) && { targetId: null }) }) }; // null: they took her message out, now or in the wish this goes on from
     // In a chat of two there is one to ask, whichever of us wrote it.
     const by = topic && !topic.call && !topic.system && (c.type === 'direct' ? c.memberIds.find((uid) => uid !== me) : ownerOf(s, topic.senderId)), theirs = by && s.agents.find((v) => v.uid === topic.senderId && v.ownerUid !== me);
     // The earlier one, if the agent still has it, goes on as this one: it has one goal on the matter, not two.
@@ -1410,7 +1410,7 @@ export class Store {
     // One that came without a message is about what the agent has asked for it since; once somebody has answered that, or a talk on it has
     // begun, the same words are for the next thing.
     const sameTerms = (m, { assist } = m) => (!topic ? !assist.targetId || (s.messages.find((v) => v.id === assist.targetId)?.senderId === a.uid && !assist.negotiationId && questionBehind(s, m)?.missing.length === assist.asked?.length)
-      : assist.targetId === topic.id && (assist.negotiationId || (!assist.asked === !q && assist.with === (q || nobody || theirs ? undefined : by)))) && !assist.alone === !alone && assist.since === goal.since;
+      : assist.targetId === topic.id && (assist.negotiationId || (!assist.asked === !q && assist.with === (q || nobody || theirs ? undefined : by)))) && !assist.alone === !alone && !assist.ownerSends === !ownerSends && (assist.targetId === null) === (goal.targetId === null) && assist.since === goal.since;
     const one = s.messages.findLast((m) => m.assist?.agentUid === a.uid && m.conversationId === c.id && !m.deleted && m.text === text && m.replyToId === (before?.id ?? null) &&
       Date.parse(m.createdAt) > Date.now() - 2 * MINUTE && live(m) && sameTerms(m) && (until == null || Date.parse(until) === Date.parse(m.assist.deadline)));
     if (one) {
