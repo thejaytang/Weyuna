@@ -169,34 +169,46 @@ const oneTime = ({ times, days }) => times.length < 2 && [true, false].every((da
 // What asks twice, trails off or stands in quotation marks is in doubt, or not mine; 约七点 is about seven.
 const DOUBT = /[?？][!！?？]|[!！][?？]|["“”「」『』«»]|^\s*>|约\s*[\d一二两三四五六七八九十]/m;
 // At the sheet 换到什么时候？ the question has been asked, and a line that names a day and an hour answers it, however it ends: 周五晚上七点成不,
-// 周三要加班，周五晚7点可以不. What it says of another time, or before mine, says why. An if, a but, somebody else, a place, or a word on that hour that
-// is no way to offer it leaves it open: null. shortcut: words and no sense; a line it misses costs a tap.
-const ASKS = /可不可以|能不能|行不行|成不成|好不好|是不是|(?:可以|方便|有空|来得及|行|成|能|好)[不吗么嘛没](?!\p{sc=Han})|怎么[样说]|[咋怎]样|咋[说整]|话说|说好|(?:挪|改期?|换|调|推迟?|延[后期]?|提前|约|(?<![一确不])定)(?:[到成在为个]|一?下)?|不行(?:的话)?就?(?:再[说看改议]|算了|拉倒)|你们?(?=\s*(?:都?(?:行|可以|方便|有空|成|能)|觉得|看))|觉得|大家|过[去来](?!了)|赶得[上及]|\b(?:instead|(?:how|what) about|let'?s say|how'?s|(?:would|could|can|does|did|that|it) work)\b/giu;
-const SOFT = /更\p{sc=Han}{1,2}|碰[头面]?|走[起着]?|搞?起来|准时到?|来不来得及|整一个|见[面吧]?|集合|开始|那种|那啥|那(?![个批次])|[俺我咱]们?|要不|不如|还是|最好|干脆|可以|方便|有空|妥妥|如何|哎呀?|em+|[行成能好就想搞冲整是诶欸嗯呃额吧呢呀啊哈哦噢嘛的呗哟啦哇么吗]|\b(?:can|could|shall|should|would|will|let'?s?|make|move|do|it|to|i|we|you|and|i'?m|in|the|yes|yeah|ok|okay|hey|ooh?|oh|hi|guys|please|pls|thanks?|sorry|works|suits?|good|great|fine|better|best|perfect|rather|then|be|is|are|for|me|us|u|i'?d|prefer|free|on|at|but|so|just)\b/giu;
-const UNSURE = /如果|要是|假如|除非|的话|万一|可能|也许|大概|估计|应该|确定|悬|看看|看情况|[得要再]看|再[说定议想]|尽量|争取|还[没在]|知道|[问说谁]|考虑|想一?想|[不没]一?[定准]|好像|\b(?:if|maybe|might|perhaps|prob(?:ably)?|idk|unless|depends?|sure|hopefully|ask|said|says|think|who|wait|confirm|check|let me)\b/iu;
-const OPEN = /有[点些]|[早晚]一?点|才[怪不]|玩笑|骗|呵呵|做梦|拒绝|反对|[滚再听它或但除太得家楼店馆在去前后难紧累]|你们|[啥什]么?时|上次|别|不过|可是|只是|随便|勉强|免谈|答复|回[你复]|消息|通知|确认|只要|前提|条件|地[点方]|接我|真的|AA|[钱费块\d]|左右|之间|最[晚早]|那[个批次]|[爸妈哥姐弟妹娃]|对象|老[公婆板]|[男女]票|朋友|同[事学]|室友|孩子|考试|开会|[上下]课|值班|飞机|火车|高铁|聚餐|电影|\b(?:not|some(?:one|body)|or|around|about|after|before|until|by|latest|late|early|too|except|only|need|pending|fingers|nah|nope?|place|mine|home|tb[cda]|tentative(?:ly)?|wait|which|what|when|exam|meeting|class|flight|fly|train|shift|wife|husband|mum|mom|dad|boss|friend|kids?|sucks?|bad|terrible|awful|impossible|hard|tight|busy|booked|taken|out|\w+n'?t)\b/iu;
+// 周三要加班，周五晚7点可以不. No place in it takes just any word here either. Beside my hour stands how one offers it (ASKS, SOFT). A reason names the
+// other day, 周三 or 那天, and says no to that one, not that it would do or is better: 有课，周五七点 may be a no to Friday. Before mine there may be a sorry
+// besides, after it what friends add to a yes, or that it suits me (SUITS). Whatever else is there, an if, a place, who comes or stays away, when I have
+// to go, leaves it open: null. shortcut: words and no sense; a line it misses costs a tap.
+const ASKS = /可不可以|能不能|行不行|成不成|好不好|是不是(?=更|好|行|可以)|(?:可以|方便|有空|来得及|行|成|能|好)[不吗么嘛没](?!\p{sc=Han})|怎么样|[咋怎]样|咋整|不行(?:的话)?就?再[说看改议]|觉得|\b(?:instead|(?:how|what) about|let'?s say|how'?s|(?:would|could|can|does|that|it) work)\b/giu;
+const MOVE = new RegExp(`(?:挪|改期?|换|调|推迟?|延[后期]?|提前|约|(?<![一确不])定)(?:[到成在为]|一?下)?(?=.*${T})`, 'gu'); // to it: 周五七点提前 is earlier than that
+const SOFT = /更(?:好|合适|舒服|方便|稳|从容|宽松|轻松)|碰[头面]?|走[起着]|搞?起来|准时到?|来不来得及|见[面吧]?|集合|开始|那种|那啥|那(?![个批次])|[俺我咱]们?|要不|不如|还是|最好|干脆|可以|方便|有空|妥妥|如何|哎呀?|em+|[行成能好就想搞冲整是诶欸嗯呃额吧呢呀啊哈哦噢嘛的呗哟啦哇么吗]|\b(?:can|could|shall|would|will|let'?s?|make|move|do|it|to|i|we|and|i'?m|in|the|yes|yeah|ok|okay|hey|ooh?|oh|hi|guys|please|pls|thanks?|sorry|works|suits?|good|great|fine|better|best|perfect|rather|then|be|is|are|for|me|us|i'?d|prefer|free|on|at|but|so|just)\b/giu;
+const SORRY = /不好意思|抱歉|对不起|麻烦|(?:改|换|调)(?:个?时间|一?下|期)|[记看搞弄]错|等(?:一?下|等)|稍等|了|\b(?:apologies|hmm+|my (?:bad|mistake)|mixed (?:it|that|them) up|got (?:it|that) wrong)\b/giu;
+const SUITS = /(?:吃完[早午晚]?饭|下了?班|放学|下课|忙完)(?:以?后|了)?(?:赶?过[去来])?|刚刚好|[刚正]好|那天我?(?:休息|放假)?|到时候?|不用?(?:加班|上班|赶|急|请假)|没(?:事|课|安排)|\b(?:after (?:work|dinner|lunch|class|school)|no (?:rush|hurry)|day off|that day)\b/giu;
+// Made of the same words, and yet it asks back, thinks about it, or has a but to come (可以是可以, I'd rather be free); or says that mine is the one at seven.
+const NOT_YET = /(?:是|对)[吗么吧嘛]|想一?想|(可以|[行能好])倒?是\1|\b(?:is it|are we|am i|will it|let me|could be|rather be|do it for)\b|\bbut\W*$/iu, MINE_IS = /(?<!可以|有空|方便|妥妥|[行好成能])的\s*$/u;
 const LEFT_OUT = /(?:\bnot(?: on)?|\binstead of|\brather than|不要|不是)\s*(?:(?:周|星期|礼拜)[一二三四五六日天]|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b)/gi;
+// What the other time has to be: none, by a no or by what is on then; and nothing of it may say that it would do.
+const NONE = /赶不[上及过]|来不及|悬|撞[车上了]|迟到|太[早晚赶忙累紧]|忙|生?病|感冒|发烧|[要得](?:[加上值开出考陪送接照交带回搬]|去(?![的了呀啊哦]|$)\p{sc=Han})|才[到有]|\b(?:work(?:ing)?|late|sick|ill|away|travell?ing|trip|exam|class|shift|meeting|doctor|dentist|too|tight|bad|terrible|hard|full)\b/iu;
+const SAID_NO = /(?<!不[来去是会]|没说)不太?(?:行|可以|能|方便|合适|好|想|ok)|没有?(?:空|时间|法)|先?算了|\bno (?:good|way|time|chance|can do)\b|\b(?:can'?t|cannot|won'?t|doesn'?t|don'?t|isn'?t|not)\b(?: (?:really|do|make|free|good|work|possible|ok|okay))*(?! (?:bad|impossible|too|hard|full))/giu;
+const WOULD_DO = /[也或行选吧呢吗么更先]|要不要|不[来去是]不|不会不|没说|没关系|[不没](?:取消|忙)|[完好了][就再]|就[来去到]|(?:[改换挪推前]|推迟)[到成]|回来|[前后]\s*$|可以|能|有空|方便|合适|最(?!近)|优先|还是|照[旧常]|不变|继续|保留|[想希喜]|好(?![累忙多远早晚赶烦])|没问题|算我|你们|\bok|\bnot? (?:bad|impossible|too|hard|full|work|class|shift|meeting|exam)\b|\boff (?:work|class)\b|\b(?:after|before|until|ends?|problem|miss|chang\w+|cancel\w*|swapped|over|come|there|yes|or|also|else|otherwise|works|fine|good|free|better|best|prefer|ideally|rather|still|keep|stays?|first|please|can|could|would|how|what|let'?s|make)\b/iu;
+const ELSE = new RegExp(`^\\s*不[行成](?:的话)?[就那]?\\s*${T}`); // 不行就周六
+const wouldDo = (clause) => { const marked = clause.replace(TIME, T).replace(DAY, T).replace(PARTS, T); return ELSE.test(marked) || WOULD_DO.test(marked.replace(SAID_NO, ' ').trim()); };
 const SAYS_NO = /🙅|❌|✖|✕|❎|🚫|⛔|👎|🤔|🙄|😒|😑|😐|🙃|🤷|😕|🫤|😬|🤨|😤|😡|😠|🤮|🥱|💔|[:;=]\s?['-]?[(（]/u, OTHERS = /(?<!其)[他她]|\b(?:s?he|they|h(?:im|er)|his|their)\b/i, lettersIn = (text) => text.match(/\p{sc=Han}|(?!\p{sc=Han})\p{L}+/gu) ?? [];
+// A face or a hand goes with my hour only if it is a glad one; that of 周三加班😭 looks at Wednesday.
+const FACES = /[\u{1F600}-\u{1F64F}\u{1F910}-\u{1F93E}\u{1F970}-\u{1F97A}\u{1FAE0}-\u{1FAE8}☹💀💩]/gu;
 // fri 7, friday evening seven, seven in the evening: an hour without a mark, beside its day.
 const HOUR = `(?:\\d{1,2}|${EN_HOUR})`, HOUR_LAST = new RegExp(`(?<=\\b(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?(?: morning| afternoon| evening| night)?,? )${HOUR}\\b(?!\\s*[:：.]\\d|\\s?[ap]\\.?m|\\s?o'?clock)|\\b${HOUR}(?= in the (?:morning|afternoon|evening))`, 'gi');
 const ENDS = new RegExp(`(?<=${T}.*)不\\s*$`); // 能改周五 19:00 不
 // `read` tells of each hour and day in a clause whether it is that of the card; `others`, how the others are called.
 function atSheet(line, read, others) {
-  const mine = [], known = (text) => lettersIn(text).some((v) => others.some((name) => name.toLowerCase().includes(v.toLowerCase()) && (v.length > 1 || /\p{sc=Han}/u.test(v))));
+  const mine = [], left = (text, ...lists) => lettersIn(lists.reduce((v, list) => v.replace(list, ' '), text)).length > 0;
   if (OTHERS.test(line) || others.some((name) => /^\p{sc=Han}{3,}$/u.test(name) && line.includes(name.slice(-2)))) return null;
-  for (const clause of line.replace(LEFT_OUT, ' ').replace(/…+|\.{2,}|。{2,}|、{2,}/g, '…，').replace(/\p{Extended_Pictographic}/gu, '，').split(/[，,。!！?？;；～~\n]|\.(?=\s|$)|(?<=\p{sc=Han}{2}) +(?=\p{sc=Han})/u)
+  for (const whole of line.replace(LEFT_OUT, ' ').replace(/…+|\.{2,}|。{2,}|、{2,}/g, '…，').replace(/(?:\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f]*)+/gu, '$&，').split(/[，,。!！?？;；～~\n]|\.(?=\s|$)|(?<=\p{sc=Han}{2}) +(?=\p{sc=Han})/u)
     .flatMap((v) => v.split(/(?<=(?:周|星期|礼拜)[一二三四五六日天末].*)(?<![下这本])(?=(?:下下?|这|本)?(?:周|星期|礼拜)[一二三四五六日天末])/))) { // 周三不行周五七点吧
-    const { hours, days, parts } = read(clause), named = [...hours, ...days], marked = clause.replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(ENDS, ''), rest = marked.replaceAll(T, ' ').replace(LAUGH, ' ').replace(ASKS, ' ');
-    if (days.length ? !days.includes(true) : named.length && !hours.includes(true)) { // of another time: why not then, unless it is as good
-      if (/[也或]|都(?:行|可以|成)|\b(?:or|also|too|else|otherwise)\b/i.test(clause) || (mine.length > 0 && (!days.length || /^\s*(?:不[行成然]|否则|要不)|答复|回[你复]|再|确认|告诉|[说问看]|\b(?:ask|tell|confirm|know|check)\b/i.test(clause))) || !lettersIn(rest).length) return null;
+    const clause = whole.replace(PICTURE, ' '), { hours, days, parts } = read(clause), named = [...hours, ...days], rest = clause.replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(ENDS, '').replace(MOVE, ' ').replaceAll(T, ' ').replace(LAUGH, ' ');
+    if (days.length ? !days.includes(true) : named.length ? !hours.includes(true) : !mine.length && /那天|当天|那时候?|\bthat (?:day|time|evening)\b/i.test(clause)) {
+      if (!(NO.test(clause.replace(NOT_NO, ' ')) || NONE.test(clause)) || wouldDo(clause)) return null;
       continue;
     }
     if ([...named, ...parts].includes(false)) return null;
-    if (!named.length && !mine.length && !UNSURE.test(rest)) continue; // before mine: 突然有事
-    const left = rest.replace(NOT_NO, ' ').replace(/不[用急]|没事/g, ' ').replace(SOFT, ' ');
-    if (TRAILS.test(clause) || (named.length > 0 && /(?<!可以|有空|方便|妥妥|[行好成能])的\s*$/.test(marked)) || UNSURE.test(rest) || OPEN.test(rest) || NO.test(rest.replace(NOT_NO, ' ')) || /[不没别未]/.test(left) || known(left)) return null;
-    if (named.length && lettersIn(left).length) return null; // beside the hour stands nothing but a way to offer it
     if (named.length) mine.push(clause);
+    if (mine.length && ((whole.match(FACES) ?? []).some((v) => !GLAD.test(v)) || TRAILS.test(clause))) return null;
+    const said = rest.replace(ASKS, ' ');
+    if (NOT_YET.test(clause.replace(ASKS, ' ')) || (named.length ? MINE_IS.test(said) || left(said, SOFT) : mine.length ? left(said, SUITS, SOFT) && !allYes(`好 ${rest.replace(THINGS, K).replace(/\s+/g, ' ').trim()}`) : left(said, SORRY, SOFT))) return null;
   }
   return mine.join(' ');
 }
