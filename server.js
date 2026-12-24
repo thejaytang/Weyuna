@@ -523,7 +523,7 @@ export async function createApp(options = {}) {
   if (options.friends && !friends) throw new Error('This data folder belongs to a server without the made-up friends. Give this one a folder of its own with WEYUNA_DATA_DIR.');
   const loginKeys = options.loginKeys || { ava: secret(), mia: secret() };
   if (friends) delete loginKeys.ava; // nobody signs in as someone made up
-  // People who joined by invite link are people too, so simulated replies never speak for them.
+  // People who joined by invite link are people too, so no script ever speaks for them.
   store.humanAccounts = new Set([...Object.keys(loginKeys), ...store.state.users.filter((u) => u.keyHash !== undefined).map((u) => u.id)]);
   const cookieName = `weyuna_${secret().slice(0, 10)}`;
   const sessions = new Map();
