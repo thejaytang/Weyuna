@@ -177,7 +177,7 @@ Five need the owner: the first now, the next two soon, the fourth after the half
 4. **Is what it put into my box, and I read and sent, marked?** *Yes:* AI · dots，米粒看过 / AI · dots, seen by Mia. *No:* it is I who speak. **Recommended:** no, as built. We change it if one friend says 早知道是 AI 写的就好了.
 5. **An address only for assistants?** Dots, Duet and Muse live with their makers and come in only where this Weyuna has an address they can reach from there. It is built and shut. Behind it is their way in and nothing else: no chat, no person, no page. Nothing is opened before the owner's yes, and waiting costs nothing that is being built. *Yes:* their own agent comes in; whoever else finds the address is turned away without a tap in Weyuna. *No:* we go on with stand-ins.
 
-**Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息.
+**Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; the two ticks in green once everybody has read.
 
 **Decided on 23 December 2026:**
 
