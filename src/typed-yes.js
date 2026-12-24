@@ -34,7 +34,7 @@ const dayOf = (m, at) => { const ahead = { 今: 0, 明: 1, 后: 2, 大后: 3 }[m
 const PARTS = /早上|早晨|上午|中午|下午|傍晚|晚上|(?<=[今明后])[早晚]|\b(?:morning|afternoon|evening|night|tonight|noon)\b/gi, partOf = (w) => (/早|上午|morning/i.test(w) ? 'morning' : /中午|noon$/i.test(w) && !/after/i.test(w) ? 'noon' : /下午|after/i.test(w) ? 'afternoon' : 'evening');
 
 const swap = (text, names = [], put = ' ') => names.filter(Boolean).toSorted((a, b) => b.length - a.length).reduce((s, n) => s.replace(new RegExp(`(?<![a-z])${n.replace(/[^\p{L}\p{N}\s]/gu, '\\$&')}(?![a-z])`, 'gi'), put), text.replaceAll('’', "'"));
-const plain = (text, names) => swap(text.replace(/^\s*(?:帮[^:：]{0,24}问一下|asking for [^:：]{0,40})[:：]/i, ' '), names).replace(/@\S*/g, ' ');
+const FOR = /^\s*(?:帮[^:：]{0,24}问一下|asking for [^:：]{0,40})[:：]/i, plain = (text, names) => swap(text.replace(FOR, ' '), names).replace(/@\S*/g, ' ');
 const PRIVATE = /(?<![大这那哪一几两每])家|钱|[百千万\d两]块|付|转账|地址|[¥€£$]|\b(?:home|house|your place|my place|address|pay|money|cash|euros?|dollars?|quid|bucks)\b/i;
 const VAGUE = /还是|或|以[后前]|之[后前]|前后|左右|大概|每|天天|整天|全天|点半?[前后]|[\d点]\s*[-–~～到至]\s*[\d一二两三四五六七八九十]|\b(?:or|before|after|around|about|by|until|till|from|every|each|weekly|daily|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|\d\s?ish\b/i;
 const AGAINST = /[不没别]|取消|推迟|改期|\b(?:not|out|off|cancel\w*|skip|without|too (?:early|late))\b|n't\b/i, WHETHER = /(.)[不没]\1/g;
@@ -80,4 +80,25 @@ export function yesTo(question, answer, { names, asker, asked, typed } = {}) {
     .replace(PARTS, (w) => own(offer.parts.includes(partOf(w)))).replace(BARE, (w) => own((number(w) % 12) * 60 === offer.at))
     .replace(PICTURE, ' ').replace(LAUGH, ' ').replace(/\s+/g, ' ').trim();
   return !other && (words ? allYes(words) : HANDS.test(said));
+}
+
+// A list in everyone's own words (`said` in proposeOutcome): what somebody typed is their yes to it as it stands, so the list is nothing but
+// quotations. On top the question, whole, since "who can come" over the answers to "who can't come" turns them round; under it a line for
+// each person, the name before the colon and then what they typed since they were asked, or that they have said nothing yet. Letters and
+// numbers are compared; case, signs, faces and laughs are not. Whose line has not all they typed, and whoever asks back or is in doubt, is
+// asked for the tap. So are all where one line is no quotation, or a home or money stands in the list.
+//   wrote   { uid: { lines, sure } }: each thing they typed; `sure`: all of it is an answer to this
+//   names   { uid: what this chat calls them }
+const UNSAID = /^(?:还没说|not said yet)$/i, wordsIn = (v = '') => (v.normalize('NFKC').replace(/@\S+/g, ' ').replace(PICTURE, ' ').replace(LAUGH, ' ').toLowerCase().match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{M}\p{N}])+/gu) ?? []).join(' ');
+export function ownLines(list, question, wrote, names) {
+  const [head, ...rows] = list.split('\n').filter((v) => v.trim()), own = new Map();
+  if (!rows.length || PRIVATE.test(list) || !wordsIn(head) || wordsIn(head) !== wordsIn(question.replace(FOR, ''))) return [];
+  for (const row of rows) {
+    const [, name, text = ''] = /^([^:：]+)[:：](.*)$/.exec(row.trim()) ?? [], who = Object.keys(names).filter((uid) => name && names[uid].some((v) => wordsIn(v) === wordsIn(name)));
+    if (who.length !== 1) return [];
+    const { lines, sure } = wrote[who[0]], words = wordsIn(text), all = lines.join('\n');
+    if (words ? ![all, ...lines].some((v) => wordsIn(v) === words) && !(UNSAID.test(text.trim()) && !wordsIn(all)) : true) return [];
+    own.set(who[0], sure && wordsIn(all) === words && !/[?？]/.test(all) && !DOUBT.test(all));
+  }
+  return [...own].filter(([, yes]) => yes).map(([uid]) => uid);
 }
