@@ -175,7 +175,7 @@ export const zh = {
   'No need': '不用', 'Let {agent} do it': '让 {agent} 去商量', '{name} no longer needs this': '{name}说不用了', 'You stopped it': '你停下了',
   'A day has passed without an answer from {names}': '过了一天，{names}还没回', 'No answer from {names} in time': '到时间了，{names}还没回', 'Let {agent} ask again': '让 {agent} 再问一次',
   'No luck': '没定下来', 'No luck: {text}': '没定下来：{text}', '{name} would rather hear it from you': '{name}想听你自己说', 'Reply to {name}': '回{name}',
-  'Only you see this': '只有你看得到', 'What was sent stays': '已经发出去的还在', 'Tell {agent} more': '再告诉 {agent} 一句', '{agent} is disconnected': '{agent} 断开了',
+  'Only you see this': '只有你看得到', 'Only {names} see this': '只有{names}看得到', 'What was sent stays': '已经发出去的还在', 'Tell {agent} more': '再告诉 {agent} 一句', '{agent} is disconnected': '{agent} 断开了',
   'It has {reason} in it, so {names} did not get it yet': '这句话里有你的{reason}，还没发给{names}', 'It has {reason} in it, so nobody else got it yet': '这句话里有你的{reason}，还没发给大家', 'Once it is sent, waiting for {names}': '发出去以后，等{names}点头',
   'Send to everyone': '发给大家', 'Send to {name}': '发给{name}',
   'This was not sent': '这句没发出去', 'Its day is over': '说的那天已经过了', 'This message was taken back': '这条消息已撤回', 'A message from before you came': '你进来之前的一条消息',
