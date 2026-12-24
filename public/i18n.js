@@ -57,7 +57,7 @@ export const zh = {
   None: '无',
   Files: '文件',
   Pinned: '已置顶', Muted: '已静音', '{count} unread': '{count} 条未读',
-  'This chat could not be opened': '这个聊天打不开', 'It comes back with the next message': '有新消息时再出现',
+  'This chat could not be opened': '这个聊天打不开', 'This one cannot be shown': '这条显示不出来', 'It comes back with the next message': '有新消息时再出现',
   'Create group': '建群', Name: '名字', 'Group name': '群聊名称',
   'Choose people': '选择联系人',
   'Select a contact': '选择联系人',
