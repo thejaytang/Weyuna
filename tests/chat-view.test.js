@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asMyOwn, asksByName, asksSomething, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -184,6 +184,12 @@ test('my agent reminds halfway or three hours after I asked, on the full hour an
     [at(4, 23), at(4, 10), at(5, 12), '05 09:00'], [at(5, 2), at(5, 1), at(5, 12), '05 09:00'],
     [at(5, 6), at(4, 10), at(5, 8), null], // my time comes first
   ]) assert.equal(said(asked, until.toISOString(), now), want, `${now}`);
+});
+
+test('what my agent asked, or I did, as a line I send myself', () => {
+  const nameOf = (uid) => ({ ava: 'Ava', sora: 'Sora' })[uid];
+  for (const [text, mentions, line] of [['Asking for Mia: @sora @ava, who brings what on Saturday?', ['sora', 'ava'], 'Who brings what on Saturday?'], ['帮米粒问一下：@sora @ava 周六谁带什么？', ['sora', 'ava'], '周六谁带什么？'],
+    ['who brings what on saturday?', [], 'who brings what on saturday?']]) assert.equal(asMyOwn(text, mentions, nameOf), line);
 });
 
 test('"dots 帮我问一下…" is for my agent, "dots 说…" for my friends', () => {

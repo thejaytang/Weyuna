@@ -224,12 +224,15 @@ export const withoutForWhom = (text) => text.replace(FOR_WHOM, '') || text;
 // name that is part of what it says stays, without its "@".
 const CALLED = new RegExp(`(^|[，。；：！？,.;:!?\\n]\\s*)(?:@${UID}[\\s,，、]*(?:(?:和|and )\\s*(?=@))?)+`, 'giu');
 export const bareQuestion = (text, mentions = [], nameOf = (uid) => uid) => text.replace(FOR_WHOM, '').replace(CALLED, '$1').replace(MENTIONED, (all, uid) => (mentions.includes(uid) ? nameOf(uid) : all)).replace(/[,，、]\s*(?=[.。!！?？]|$)/gu, '').trim();
+const capital = (v) => v.charAt(0).toUpperCase() + v.slice(1); // it stands at the beginning now
+// The same as a line I send myself.
+export const asMyOwn = (text, mentions, nameOf) => { const bare = bareQuestion(text, mentions, nameOf); return bare === text ? text : capital(bare); };
 export function gistOf(text, mentions = [], nameOf = (uid) => uid) {
   const bare = bareQuestion(text, mentions, nameOf);
   let title = '';
   for (const sentence of bare.match(/.+?(?:[。！？]+|[.!?]+(?=\s|$|\p{sc=Han})|\n|$)/gsu) ?? []) if (title.length + (title.match(/\p{sc=Han}/gu)?.length ?? 0) < 16) title += sentence;
   title = title.trim().replace(/[。.]+$/u, '');
-  return (bare === text ? title : title.charAt(0).toUpperCase() + title.slice(1)) || withNames(text, mentions, nameOf);
+  return (bare === text ? title : capital(title)) || withNames(text, mentions, nameOf);
 }
 
 // A name after @ stays on one line, unless it is too long for that.

@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -972,7 +972,7 @@ function askedAlone(c, o) {
 // What was last asked of somebody, my agent's words or my own, in my box in our chat of two: I send it, as mine.
 async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } } }) {
   const said = saidIn(c), last = said.findLast((m) => m.senderId === agentUid && (m.mentions?.includes(uid) || (m.replyToId === targetId && !m.mentions?.length)) && m.seq > messageById(targetId).seq);
-  const text = (last ? [last] : openQuestion(said, app.data.currentUserId, asked, { id: targetId }).lines).map((m) => bareQuestion(m.text, m.mentions, nameInWords)).join('\n');
+  const text = (last ? [last] : openQuestion(said, app.data.currentUserId, asked, { id: targetId }).lines).map((m) => asMyOwn(m.text, m.mentions, nameInWords)).join('\n');
   closeDialog();
   await openDirectConversation(uid);
   if (activeConversation()?.type !== 'direct' || decides(activeConversation()) !== uid) return;
