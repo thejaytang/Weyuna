@@ -221,7 +221,8 @@ export const zh = {
   'First see whether Tailscale is on. If it is, that computer is asleep: wake it.': '先看看 Tailscale 开着没有。开着的话，就是那台电脑睡着了，去叫醒它。',
   'Open': '打开',
   // Coordination loop: goals, held messages, invites.
-  "{owner}'s {name}": '{owner} 的 {name}', 'at {time}': '{time}', 'Reconnecting…': '正在重新连接…',
+  "{owner}'s {name}": '{owner} 的 {name}', 'at {time}': '{time}', 'Reconnecting…': '正在重新连接…', 'Connected again': '又连上了',
+  'New message from {name}': '{name}发来了消息', 'New messages in {group}': '{group}有新消息', 'You were mentioned in {group}': '{group}里有人@你',
   "You joined with {inviter}'s link": '你点开 {inviter} 的链接进来了', '{inviter} invited you.': '{inviter} 邀请你加入了群聊',
   '{inviter} invited you. {names} are here too.': '{inviter} 邀请你加入了群聊，里面还有 {names}', '{inviter} invited you. {names} is here too.': '{inviter} 邀请你加入了群聊，里面还有 {names}',
   '{name} joined with your link': '{name} 点开你的链接进来了', "{name} joined with {inviter}'s link": '{name} 点开 {inviter} 的链接进来了',

@@ -1624,6 +1624,20 @@ function sayMessages(fresh) {
   for (const m of heard) say((m.system ? [systemLine(m)] : [m.privateTo && t('Only you see this'), lineOf(m)]).filter(Boolean).join(' · '), true);
 }
 
+// The same for a chat that is not on the screen, once until I open it: from whom or in which group, never what it says. Not from one I muted, nor while
+// this page is out of sight, where a notification does it. `before`: how far each chat went.
+function sayElsewhere(before) {
+  const told = app.told ??= new Set(), me = app.data.currentUserId;
+  for (const c of app.data.conversations) {
+    if (!c.unread || (onChats() && chatOnScreen(c.id))) told.delete(c.id);
+    if (!c.unread || c.muted || document.hidden || told.has(c.id) || (onChats() && chatOnScreen(c.id)) || c.lastSeq === before.get(c.id)) continue;
+    const fresh = conversationMessages(c.id).filter((m) => m.seq > (before.get(c.id) ?? 0) && ownerOf(m.senderId) !== me && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
+    if (!fresh.length) continue;
+    told.add(c.id);
+    say(c.type === 'direct' ? t('New message from {name}', { name: calledBy(decides(c)) }) : t(fresh.some((m) => m.mentions?.includes(me)) ? 'You were mentioned in {group}' : 'New messages in {group}', { group: c.title }));
+  }
+}
+
 // The buttons that settle something for good, or for others too.
 const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device]';
 
@@ -2383,8 +2397,10 @@ function connectEvents() {
       const waitingBefore = new Set(app.data.conversations.flatMap(asksMe));
       const newsBefore = new Set(app.data.conversations.map(newsMark)), draftBefore = newestDraft();
       const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
+      const went = new Map(app.data.conversations.map((c) => [c.id, c.lastSeq]));
       takeIn(update.state, update.type === 'demo.reset');
       chatGone();
+      if (update.type !== 'demo.reset') sayElsewhere(went);
       dropArrived();
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
       applyPreferences();
@@ -3267,10 +3283,11 @@ function noAnswer() {
 }
 
 // One line at the top says the connection is down, for as long as it is, on every device: offline while the device is, else
-// reconnecting while live updates are, and after half a minute whose computer it is. It is announced once when it appears.
+// reconnecting while live updates are, and after half a minute whose computer it is. It is announced once when it appears, and so is its end.
 function showConnection() {
   const down = !navigator.onLine ? t('You are offline') : !app.reconnecting ? '' : (Date.now() - app.reconnecting > 30_000 && noAnswer()?.[0]) || t('Reconnecting…');
-  if (down && down !== elements.app.dataset.offlineText) say(down);
+  const was = elements.app.dataset.offlineText;
+  if (down !== (was ?? '')) say(down || t('Connected again'));
   elements.app.dataset.offlineText = down;
   document.documentElement.toggleAttribute('data-offline', !!down);
 }
