@@ -2189,7 +2189,7 @@ function followClock() {
   const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
   if (app.timeZone === timeZone) return;
   app.timeZone = timeZone;
-  if (app.data.settings.timeZone !== timeZone) api('/api/settings', { method: 'PATCH', body: { timeZone } }).catch(() => { app.timeZone = null; });
+  if (app.data.settings.timeZone !== timeZone) api('/api/settings', { method: 'PATCH', body: { timeZone } }).catch((error) => { if (!(error.status < 500)) app.timeZone = null; }); // refused, it would be refused again
 }
 
 // Before a chat counts as read: what others wrote since I last read is what Catch up offers, and a line stands where it begins.
