@@ -1076,7 +1076,7 @@ function talkCard(n) {
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
   const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, isGone = (uid) => !c.memberIds.includes(uid), out = leaverOf(n);
   // What an agent asks by itself its person has not said, and may not even know of.
-  const wants = n.startedBy !== me ? t(n.approvedBy?.includes(n.startedBy) === false ? "{name}'s AI would like your agents to work it out" : '{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
+  const wants = n.startedBy !== me ? t(n.askedBy?.includes('/') ? "{name}'s AI would like your agents to work it out" : '{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
     : t(others.length > 1 ? '{agent} would like to work it out with the agents of {names}' : "{agent} would like to work it out with {name}'s agent", who);
   const aside = isLive(n) && asideOn(c, (m) => m.negotiationId === n.id && (!m.held || n.status === 'open')), held = aside?.held && heldBack(aside);
   const why = conversationMessages(c.id).find((m) => onCard(m) && m.createdAt === n.endedAt && !m.expired)?.text, over = unsettled(n), again = over && n.startedBy === me && (source || said) && canAsk(c, mine);

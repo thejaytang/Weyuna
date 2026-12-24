@@ -518,8 +518,8 @@ export function recordChange(store, type, result) {
     const before = s.agentJournal.findLast((e) => e.type === type && e.negotiationId === n.id)?.negotiation.parties.map((p) => p.uid) ?? [];
     // A revoked agent is told nothing, not even that it is out: its token is dead and stays so.
     const active = (uid) => !s.agents.find((a) => a.uid === uid)?.revoked;
-    const left = before.filter((uid) => !n.parties.includes(uid) && active(uid));
-    event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...n.parties.filter(active), ...left], left };
+    const left = before.filter((uid) => !n.parties.includes(uid) && active(uid)), told = n.parties.filter((uid) => active(uid) && !(n.bySetting && !n.openedAt && uid === n.askedBy)); // it asked in the chat and waits there
+    event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...told, ...left], left };
   } else if (type === 'outcome.changed') {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
     event = { type, conversationId, outcome, audience: hearing(c, outcome.negotiationId).filter((a) => mayRead(s, c, outcome, a.uid)).map((a) => a.uid) };
@@ -1126,6 +1126,7 @@ export async function agentSend(store, a, c, input) {
     else if (!n && !priv) for (const member of c.memberIds) if (member !== a.ownerUid) store.bump(c, member, mentions.includes(member));
     return m;
   });
+  if (!n && !priv && !heldFor) await store.takeUp(c, message);
   return { message: messageView(store.state, message), replay: false, ...(heldFor ? { held: true, notice: heldNotice(store, a, message) } : {}) };
 }
 
