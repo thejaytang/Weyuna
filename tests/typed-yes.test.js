@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf } from '../src/agents.js';
@@ -50,9 +50,12 @@ test('no text, however odd, keeps the server busy', () => {
 });
 
 // Mia's dots asked Ava for one time (chat-mia), or the group what each brings (chat-studio); behind one switch, off until it is decided.
-async function asked({ typedYes = true, saidYes, chat = 'chat-mia' } = {}) {
+// People take `pause` seconds before each line.
+async function asked({ typedYes = true, saidYes, chat = 'chat-mia', pause = 10 } = {}) {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const store = new Store({ demoReplies: false, typedYes, saidYes }), s = store.state, c = s.conversations.find((v) => v.id === chat), dots = s.agents.find((a) => a.uid === 'mia/dots');
-  const as = (uid, f) => store.requestUser.run(uid, f), say = (uid, text, more) => as(uid, () => store.sendMessage(chat, { text, ...more }));
+  const as = (uid, f) => store.requestUser.run(uid, f), say = (uid, text, more) => { mock.timers.tick(pause * 1000); return as(uid, () => store.sendMessage(chat, { text, ...more })); };
   let n = 0;
   const write = (text, more) => agentSend(store, dots, c, { text, clientMessageId: `d${++n}`, ...more }), card = (uid) => as(uid, () => store.snapshot()).conversations.find((v) => v.id === chat).outcomes.at(-1);
   const propose = (input) => store.proposeOutcome(chat, { ...input }, dots), yes = (uid, o) => as(uid, () => store.respondOutcome(chat, o.id, { action: 'confirm' }));
@@ -119,8 +122,8 @@ test('under a card a yes waits for the tap where money stands on it, or the home
 // What Leo's and Mia's agents settled in a talk, about something Leo's asked the group: its card has the time in words, and a home on it.
 test('under a card that waits for me alone my yes is my yes, whatever the card is about, unless anything else came between', async () => {
   const CARD = "Wednesday 18:00 at Leo's place, trying the stall out";
-  const run = async (story, { text = CARD, typedYes, before } = {}) => {
-    const f = await asked({ chat: 'chat-studio', typedYes }), { store, s, c } = f, muse = s.agents.find((a) => a.uid === 'leo/muse');
+  const run = async (story, { text = CARD, typedYes, before, pause } = {}) => {
+    const f = await asked({ chat: 'chat-studio', typedYes, pause }), { store, s, c } = f, muse = s.agents.find((a) => a.uid === 'leo/muse');
     await f.say('mia', 'Later'); // to what they had asked her here before
     const ask = await f.say('leo', 'Which evening suits you for a practice run?');
     await before?.(f);
@@ -150,6 +153,8 @@ test('under a card that waits for me alone my yes is my yes, whatever the card i
     const { o, n, card } = await run(story, more);
     assert.deepEqual([o.status, n.confirmedBy.toSorted(), card('leo').typed && Object.keys(card('leo').typed)], counts ? ['agreed', ['leo', 'mia'], ['mia']] : ['proposed', ['leo'], undefined], what);
   }
+  // Nobody reads a card and answers it within a few seconds: such a line had been written to what stood there before.
+  for (const [pause, status] of [[4, 'proposed'], [6, 'agreed']]) assert.equal((await run(async ({ leo, mia }) => { await leo(); await mia('sure!'); }, { pause })).o.status, status, `${pause} s`);
   // Taken back, it waits for me again.
   const { o, n, as, store, s } = await run(async ({ leo, mia }) => { await leo(); await mia('sure!'); });
   await as('mia', () => store.deleteMessage(s.messages.findLast((m) => m.senderId === 'mia').id));

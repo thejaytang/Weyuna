@@ -88,6 +88,7 @@ export function typedYeses(s, c, o) {
     const question = o.heldFor ? q?.text : o.text, at = o.heldFor ? q?.createdAt : o.at, hers = [nameOf(uid), firstName(nameOf(uid))];
     if (!question || (o.heldFor && hers.some((name) => o.text.includes(name)) && ![...hers, `@${uid}`].some((name) => question.includes(name)))) return null; // the card says no more than the question
     const theirs = (m) => ownerOf(s, m.senderId) === uid, since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), said = since.filter(theirs);
+    if (!o.heldFor && said.length && Date.parse(said[0].createdAt) - Date.parse(o.at) < 5_000) return null; // nobody reads a card and answers it so soon: that line crossed with it
     const under = !o.heldFor && missing.length === 1 && said.length > 0 && !between(uid, said.at(-1)), before = q ? all.slice(0, all.indexOf(q)) : under ? all.filter((m) => m.seq <= o.seq) : [];
     if (!under && (!o.due || o.negotiationId || uid === ownerOf(s, o.proposedBy))) return null;
     if (o.heldFor && !sameClock(o.due, zone, settingOf(s, uid, 'timeZone') ?? zone)) return null; // three o'clock is another hour where they are, and their card says which
