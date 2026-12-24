@@ -536,26 +536,63 @@ test('and to a question of another kind each of them says something of their own
   }
 });
 
-test('told to find a time and given none, dots asks Mia first what it may say, and goes on with whatever she answers; if she does it herself, it does not', async () => {
-  const question = '你周三下午要去医院，这个可以告诉小雅吗？', times = '周四下午三点或者周五上午十点，小雅哪个方便？', result = '周五 10:00 小雅带贴纸过来';
-  for (const [says, asks, reply, comes = result] of [
-    ['别说，接着约', `帮米粒问一下：${times}`, '周五十点吧 我带过去'],
-    ['可以说', `帮米粒问一下：周三下午米粒要去医院，${times}`, '没事吧？周五十点 我带过去'],
-    ['就说那天有事', `帮米粒问一下：${times}`, '周五十点吧 我带过去'],
-    ['周四五点以后', '帮米粒问一下：周四五点以后，行吗？', '行呀', '周四五点以后，看贴纸'],
-  ]) {
-    const { said, goal, answer, first } = await demo({ chinese: true }), before = said('chat-ava').length, note = await answer(await goal('chat-ava', 'a5', '和小雅约个时间'));
-    assert.deepEqual([note.text, note.answers, said('chat-ava').length], [question, ['别说，接着约', '可以说'], before]);
-    await goal('chat-ava', note.id, says);
-    const plan = await first('chat-ava');
-    assert.deepEqual([said('chat-ava').slice(before), plan.text], [[['mia/dots', asks], ['ava', reply]], comes]);
+test('told to find a time and given none, dots asks Mia for one first and goes on with whatever she answers; if she does it herself, it does not', async () => {
+  for (const [chinese, wish, question, answers, asks] of [[true, '帮我约个时间', '你哪天有空？', '周四下午', '帮米粒问一下：周四下午，行吗？'], [false, 'find a time with Ava', 'Which day are you free?', 'Thursday afternoon', 'Asking for Mia: Thursday afternoon, would that work?']]) {
+    const { said, goal, answer, first } = await demo({ chinese }), before = said('chat-ava').length, note = await answer(await goal('chat-ava', 'a5', wish));
+    assert.deepEqual([note.text, note.answers, said('chat-ava').length], [question, undefined, before]);
+    await goal('chat-ava', note.id, answers);
+    assert.equal((await first('chat-ava')).text, chinese ? '周四下午，看贴纸' : 'Thursday afternoon, seeing the stickers');
+    assert.deepEqual(said('chat-ava')[before], ['mia/dots', asks]);
   }
   const { store, as, said, goal, answer } = await demo({ replyDelay: 5 }), before = said('chat-ava'), note = await answer(await goal('chat-ava', 'a5', 'find a time with Ava'));
-  assert.deepEqual([note.text, note.answers], ['You are at the hospital on Wednesday afternoon. May I tell Ava that?', ["Don't say why, go on", 'You may say it']]);
-  await goal('chat-ava', note.id, note.answers[0]);
+  await goal('chat-ava', note.id, 'Thursday afternoon');
   await as('mia', () => store.doMyself(note.id));
   await wait(60);
   assert.deepEqual([said('chat-ava'), store.state.conversations.find((c) => c.id === 'chat-ava').outcomes], [before, undefined]);
+});
+
+test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whether it may say it, and says nothing without her leave', async () => {
+  const WHY = '周三要去医院，周四下午可以', PASS = ['mia/dots', '帮米粒问一下：周四下午，行吗？'], ASKS = ['ava', '周三不行吗'], ONLY = ['mia/dots', '我只问周四，别的得问米粒。'], THEN = ['ava', '行 那就周四'], CARD = '周四下午，看贴纸';
+  for (const [text, says, lines, card = CARD] of [
+    [WHY, '可以说', [PASS, ASKS, ['mia/dots', '米粒周三要去医院。周四下午行吗？'], ['ava', '没事吧？那就周四']]],
+    [WHY, '别说，接着约', [PASS, ASKS, ONLY, THEN]],
+    [WHY, '就说那天有事', [PASS, ASKS, ONLY, THEN]], // no leave either
+    [WHY, '那周五上午十点吧', [PASS, ASKS, ['mia/dots', '帮米粒问一下：周五上午十点，行吗？'], ['ava', '行呀']], '周五上午十点，看贴纸'],
+    ['我周三要陪我妈，周四下午可以', '可以说', [PASS, ASKS, ['mia/dots', '米粒周三要陪她妈。周四下午行吗？'], THEN]],
+    // She has said it already, or there is nothing to say.
+    ['周三要去医院别告诉她，周四下午可以', null, [PASS, ASKS, ONLY, THEN]], ['周三不行，周四下午可以', null, [PASS, ['ava', '行呀']]], ['周三没空，周四下午可以', null, [PASS, ['ava', '行呀']]],
+  ]) {
+    const { store, s, said, goal, first, until } = await demo({ chinese: true }), before = said('chat-ava').length, notes = () => s.messages.filter((m) => m.senderId === 'mia/dots' && m.privateTo === 'mia' && m.conversationId === 'chat-ava');
+    await goal('chat-ava', 'a5', text);
+    if (says) {
+      const note = await until('dots to ask', () => notes().at(-1));
+      assert.deepEqual([note.text, note.answers], ['小雅问周三为什么不行，能说吗？', ['别说，接着约', '可以说']], text);
+      assert.doesNotMatch(JSON.stringify(store.snapshot('ava')), /医院|陪/);
+      await goal('chat-ava', note.id, says);
+    }
+    assert.deepEqual([(await first('chat-ava')).text, said('chat-ava').slice(before)], [card, lines], `${text} ${says}`);
+    assert.equal(notes().length, says ? 1 : 0, text);
+    if (says !== '可以说') assert.doesNotMatch(JSON.stringify(store.snapshot('ava')), /医院|陪/);
+  }
+  const { said, goal, first, until, s } = await demo(), before = said('chat-ava').length;
+  await goal('chat-ava', 'a5', "I'm at the hospital on Wednesday, Thursday afternoon works");
+  const note = await until('dots to ask', () => s.messages.find((m) => m.senderId === 'mia/dots' && m.answers));
+  assert.deepEqual([note.text, note.answers], ['Ava asks why Wednesday will not do. May I say it?', ["Don't say why, go on", 'You may say it']]);
+  await goal('chat-ava', note.id, 'You may say it');
+  await first('chat-ava');
+  assert.deepEqual(said('chat-ava').slice(before + 1).map(([, v]) => v), ['not Wednesday?', "Mia says: “I'm at the hospital on Wednesday.” Would Thursday afternoon work?", 'oh, everything ok? Thursday then']);
+});
+
+test('on Ava\'s own phone somebody may ask as well, and a time she would rather have comes to Mia as she wrote it', async () => {
+  for (const [text, reply] of [['为什么周三不行', '我只问周四，别的得问米粒。'], ['周三不行吗？', '我只问周四，别的得问米粒。'], ['周四不行 周五可以吗', null]]) {
+    const { store, as, said, until, goal, first } = await demo({ chinese: true, replyDelay: 20 });
+    await goal('chat-ava', 'a5', '周四下午三点');
+    await until('dots to ask her', () => said('chat-ava').at(-1)[0] === 'mia/dots');
+    await as('ava', () => store.typing('chat-ava'));
+    await as('ava', () => store.sendMessage('chat-ava', { text }));
+    if (reply) await until('dots', () => said('chat-ava').at(-1).join() === `mia/dots,${reply}`);
+    else assert.equal((await first('chat-ava')).text, `小雅说“${text}”（关于“想当面给你看 半小时就行 最近哪天有空？”）`);
+  }
 });
 
 test('scene 3: what dots answered in the night can be taken back, and caught up on', async () => {
