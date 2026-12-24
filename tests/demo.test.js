@@ -718,7 +718,7 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
       ['完蛋 那天约了牙医🦷 周四行吧', '周四 18:00'], ['可以晚一天嘛 周四同一时间', '周四 18:00'], ['周日上午十点行吗🤣', '周日 10:00'], ['周三六点我可能刚下班，晚半小时行不', '周三 18:30'], ['周四不行嘛？周三有点悬', '周四 18:00'], ['周四晚上晚一点', '周四 18:00'],
       ['6号不行，7号晚上七点吧', '周四 19:00'], ['1月8号可以吗', '周五 18:00']].map(([v, time]) => [v, null, time]),
     // Neither: it is not settled yet, or a yes with something to it, or a question. A day on which something else happens is no wish.
-    ...['等我看下排班哈，晚上回你', '先别算我死的，明天给你准信', '我问下我对象，她那天好像也约了我', '周四再说', '明天再定吧', '我得再想想', '让我想想', '你们先摆，我晚点到', "I'll think about it", "I'll let you know tomorrow"].map((v) => [v, LATER]),
+    ...['等我看下排班哈，晚上回你', '先别算我死的，明天给你准信', '我问下我对象，她那天好像也约了我', '周四再说', '明天再定吧', '晚点说', '我得再想想', '让我想想', '你们先摆，我晚点到', "I'll think about it", "I'll let you know tomorrow"].map((v) => [v, LATER]),
     ...['可以是可以，但我九点前得走🥲', '行啊 不过阿乐你家猫得关起来，我过敏😂', '我没问题，就是得有人来地铁站捞我一下', '可以但别指望我搬重的，腰还没好', '算我一个', '我都可以', '随便哪天'].map((v) => [v, TAP]),
     ['2月20号可以吗', '那你点下“换个时间”呀😂'], // a date too far off for the script: it says yes to none that the card does not have
     ['试摆是要摆啥呀，我需要带东西不', '我家 人来就行'], ['大概要弄多久啊？', '我想想'], ['emmm周三我得接娃，能带着一起去吗', '我想想'], ['周五晚上火锅吗', '行 几点'], ['哈哈哈', '哈哈哈'],
@@ -775,7 +775,7 @@ test('a day that Mia names is an answer to which day suits her only where she sa
 
 test('once the plan is agreed no friend cheers a change that nobody makes: they say where to tap for it, and that is there', async () => {
   const TAP = '那你点开卡片“换个时间”呀😂';
-  await Promise.all([['改到周五吧', TAP], ['周四我去不了了', TAP], ['周四不行了', TAP], ['那天不行', TAP], ['周五不行', '啊 那下次'], ['改天一起吃饭', '啊 那下次'], ['周五可以', TAP], ['周四四点吧', TAP], ['周五更好', TAP], ['早点行吗', TAP], ['太晚了吧', TAP], ['不行了，我生病了', TAP], ['周四临时有事', '啊 没事吧'], ['三点见', '好呀'],
+  await Promise.all([['改到周五吧', TAP], ['周四我去不了了', TAP], ['周四不行了', TAP], ['那天不行', TAP], ['周五不行', '啊 那下次'], ['改天一起吃饭', '啊 那下次'], ['周五可以', TAP], ['周四四点吧', TAP], ['周五更好', TAP], ['早点行吗', TAP], ['太晚了吧', TAP], ['不行了，我生病了', TAP], ['周四临时有事', '啊 没事吧'], ['周五有空吗', '可以'], ['晚点说', '不急'], ['三点见', '好呀'],
     ['我去不了了', TAP], ['不去了', TAP], ['要不晚一小时？', TAP], ['周四见', '好呀'], ['好的', '👌'], ['我晚一点到', '不急'], ['桌布换成蓝的吧', '好呀'], ['周五去爬山吗', '行 几点'],
     ['几点集合呀', '三点'], ['周四几点到？', '三点'], ['要带什么吗', '我家 人来就行'], ['出摊几点到', '九点到']].map(async ([text, reply]) => {
     const { store, as, chat, said, until, goal, waiting } = await demo({ chinese: true });
