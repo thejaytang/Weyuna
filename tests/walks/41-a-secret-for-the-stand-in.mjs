@@ -18,7 +18,7 @@ export default {
     const avaReads = async () => { const cookie = (await fetch(`${server.base}/api/demo-login?as=ava`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0], all = await (await fetch(`${server.base}/api/bootstrap`, { headers: { cookie } })).json(); return { texts: [...JSON.stringify(all).matchAll(/"(?:text|subject|summary|title)":"((?:[^"\\]|\\.)*)"/g)].map((v) => v[1]), fromMine: all.messages.filter((m) => m.senderId === 'mia/dots').length }; };
     await step('the demo opens as Mia', async () => { await me.page.goto(server.base); await me.sees(word('guide')); await me.tap('close'); });
     for (const chat of ['ava', 'stall']) for (const { day, words } of LINES) { const mine = words[zh ? 0 : 1]; await step(`${word(chat)}: ${mine}`, async () => {
-      const before = (await avaReads()).fromMine; await me.open(chat); await me.wake(mine); let now;
+      const before = (await avaReads()).fromMine; await me.open(chat); await me.wake(mine, chat === 'ava' ? 'ava' : 'start'); let now;
       for (const until = Date.now() + (day ? 5000 : 3500); Date.now() < until;) { await me.page.waitForTimeout(500); now = await avaReads(); const found = now.texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); if (day && now.fromMine > before) break; }
       must(day || now.fromMine === before, 'My agent wrote to the others although I had named no day');
     }); }

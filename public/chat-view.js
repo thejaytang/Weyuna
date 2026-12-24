@@ -214,6 +214,14 @@ export function onClock(at, offset = new Date(at).getTimezoneOffset()) {
 }
 export const onMyClock = (due, offset) => due === onClock(Date.parse(due), offset);
 
+// Whether a title gives the hour that my own clock shows at `due`, 18:00 or 6 pm: then a card does not say it twice. 晚上 9:00 over a `due` at nine in
+// the morning is a slip of the agent, which has to show. shortcut: an hour in words, 下午六点, is not read, and the card says it in figures.
+export function saysHour(title, due) {
+  const at = new Date(due), h = at.getHours(), min = String(at.getMinutes()).padStart(2, '0');
+  return !(h < 12 && /下午|傍晚|晚上|\b(?:afternoon|evening|night)\b/i.test(title)) &&
+    new RegExp(`(?<!\\d)0?(?:${h}[:：]${min}(?!\\d|\\s?[ap]m)|${h % 12 || 12}(?:[:：]${min})${min === '00' ? '?' : ''}\\s?${h < 12 ? 'am' : 'pm'})`, 'i').test(title);
+}
+
 // A card without a time that somebody has left unanswered for a week: it still takes a yes, and nobody is named or reminded any more.
 export const waitedLong = (o, now = Date.now()) => o.status === 'proposed' && !o.heldFor && !o.due && now - Date.parse(o.at) > 7 * 864e5;
 

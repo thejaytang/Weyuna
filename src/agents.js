@@ -219,11 +219,23 @@ export function notBefore(goal, s, people) {
 }
 // What it wrote about the question since it had the goal, or since `from`.
 const askedOn = (s, goal, from = '') => s.messages.slice(s.messages.indexOf(goal) + 1).filter((m) => m.senderId === goal.assist.agentUid && [m.id, m.replyToId].includes(goal.assist.targetId) && !m.privateTo && m.createdAt >= from);
+// All it has said to others for a goal.
+const linesFor = (s, { id, assist: { agentUid, targetId } }) => s.messages.filter((m) => m.senderId === agentUid && !m.privateTo && !m.deleted && (m.goalId === id || [m.id, m.replyToId].includes(targetId)));
 // What it asked them itself it goes on with once one of them has written since its last line: another time, or what is still open.
 const goesOn = (s, c, goal) => {
-  const { agentUid, targetId, asked } = goal.assist, mine = s.messages.filter((m) => m.senderId === agentUid && !m.privateTo && !m.deleted && (m.goalId === goal.id || [m.id, m.replyToId].includes(targetId)));
+  const { targetId, asked } = goal.assist, mine = linesFor(s, goal);
   return mine[0]?.id === targetId && answersTo(s.messages.filter(saidIn(c)), mine.at(-1).id, asked, saysSomething).length > 0; // also what they only ask back
 };
+// In a chat of two its owner wants to read for themselves what they could say (`ownerSends`), and sends it or not. To what stood there by then
+// this agent answers nobody else, whatever would let it: a mention, their absence, or an earlier goal (`on`) if they took the answer to that on
+// themselves. What the other one writes later is open again.
+function ownersToSay(s, c, m, a, on) {
+  const all = s.messages, at = all.findLastIndex((v) => v.assist?.ownerSends && v.assist.agentUid === a.uid && v.conversationId === c.id && !v.deleted);
+  if (at < 0 || all.indexOf(m) > at) return false;
+  const last = on && linesFor(s, on).at(-1);
+  return !on || (all.indexOf(on) < at && Boolean(last) && all.findIndex((v) => v.id === all[at].assist.targetId) > all.indexOf(last) &&
+    !all.slice(at).some((v) => saidIn(c)(v) && ownerOf(s, v.senderId) !== a.ownerUid));
+}
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.
 export const toRemind = (s, m, now) => m.assist.asksAt && !m.assist.calledAt && Date.parse(m.assist.asksAt) <= now && Date.parse(m.assist.deadline) > now &&
   questionBehind(s, m)?.missing.length > 0 && !askedOn(s, m).some((v) => Date.parse(v.createdAt) + DAY / 24 > now);
@@ -243,10 +255,12 @@ const wantsWhatIsThere = (s, m) => m.assist.ended === 'expired' && hears(s, m) &
 function goalView(s, goal, a) {
   const c = s.conversations.find((v) => v.id === goal.conversationId), earlier = [], was = goal.assist.replaces && c.outcomes.find((o) => o.id === goal.assist.replaces);
   for (let m = goal; earlier.length < 20 && (m = s.messages.find((v) => v.id === m.replyToId && v.privateTo));) if (!m.deleted) earlier.unshift(seen(s, m, a));
+  // What its owner told it about the same message since, in a goal of its own: that one may be over, and its words hold here too.
+  const later = goal.assist.targetId ? s.messages.slice(s.messages.indexOf(goal) + 1).filter((m) => m.assist?.agentUid === a.uid && m.assist.targetId === goal.assist.targetId && m.text && !m.deleted).slice(-20).map((m) => seen(s, m, a)) : [];
   const q = questionBehind(s, goal), given = q && givenTo(s, c, a.uid), list = goal.assist.outcomeId && c.outcomes.find((o) => o.id === goal.assist.outcomeId);
   const answered = q && answersTo(s.messages.filter(saidIn(c)), goal.assist.targetId, q.asked).filter((m) => mayRead(s, c, m, a.uid, given)).slice(-20).map((m) => seen(s, m, a));
   const due = q?.missing.length && !goal.assist.ended && called(goal) && !askedOn(s, goal, goal.assist.calledAt).length && reminderOf(s, goal);
-  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), answered, missing: q.missing }), ...(!goal.assist.ended && mayAsk(goal.assist) && { mayAsk: true }), ...(due?.text && { remind: due.text }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
+  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), answered, missing: q.missing }), ...(!goal.assist.ended && mayAsk(goal.assist) && { mayAsk: true }), ...(due?.text && { remind: due.text }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }), ...(later.length && { later }) };
 }
 const agentSees = (s, c, m, a, given) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid, given);
@@ -482,6 +496,7 @@ function delivery(store, c, m, a) {
   if (m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
   // Whoever keeps this agent away asks nothing of it: not by mentioning or answering it, nor through their absent owner's delegate.
   if (keptAway(store.state, m.senderId, a.uid)) return 'context';
+  if (ownersToSay(store.state, c, m, a)) return 'context';
   // Replying to an agent's message speaks to it, like a mention; so does wanting what it put up otherwise.
   if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid) ||
       (m.declines && c.outcomes.find((o) => o.id === m.declines).proposedBy === a.uid)) return 'mentioned';
@@ -1157,6 +1172,9 @@ export async function agentSend(store, a, c, input) {
   const on = !free && source ? goalOn(store.state, source, a) : null;
   if (on && !goal?.assist.targetId) goal = null;
   const handed = on ?? (goal && (!goal.assist.targetId || replyToId === goal.assist.targetId) ? goal : null);
+  if (!free && source && ownersToSay(store.state, c, source, a, handed)) {
+    throw new HttpError(403, 'Your owner wants to read for themselves what they could say here (ownerSends): answer that goal, with draft: true if it is words to send, and write to nobody else. What the other person writes after it you may answer again. Nothing was sent');
+  }
   if (!free && !handed && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: replyToId must name a message that ' +
       'mentions you (not only your owner), one you may answer while your owner is away, or the one a goal of your owner is about. ' +
