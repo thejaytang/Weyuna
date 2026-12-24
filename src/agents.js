@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
-import { sameTime, yesTo } from './typed-yes.js';
+import { ownLines, sameTime, yesTo } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -77,6 +77,23 @@ export function typedYeses(s, c, o) {
   };
   return Object.fromEntries(o.required.filter((uid) => !o.confirmedBy.includes(uid) && uid !== ownerOf(s, o.proposedBy)).map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
 }
+// Of those its owner asked, whom a list quotes, where it does nothing else (ownLines): nobody taps for their own words.
+// What they typed is all they have sent here since they were asked; if somebody else asked something before they did, each line of it is a
+// reply to the question.
+export function inOwnWords(s, c, goal, { text, due }) {
+  const q = !due && goal?.assist.asked && questionBehind(s, goal), owner = goal?.privateTo;
+  if (!q) return [];
+  const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), since = all.slice(all.findIndex((m) => m.id === q.lines.at(-1).id) + 1);
+  const asks = new Set([...q.lines, ...askedOn(s, goal)].map((m) => m.id)), plain = (m) => !m.senderId.includes('/') && !m.call && !m.forwardedFrom && !m.attachments?.length;
+  const wrote = Object.fromEntries(c.memberIds.map((uid) => {
+    const mine = since.filter((m) => ownerOf(s, m.senderId) === uid), apart = since.slice(0, Math.max(since.indexOf(mine[0]), 0)).some((m) => !asks.has(m.id) && (m.call || asksSomething(m.text)));
+    const told = uid === owner ? s.messages.filter((m) => m.assist?.agentUid === goal.assist.agentUid && m.conversationId === c.id && !m.deleted) : []; // she sends the list, and may have told only her agent
+    return [uid, { lines: [...mine.filter(plain), ...told].map((m) => m.text), sure: mine.every((m) => plain(m) && (!apart || asks.has(m.replyToId))) }];
+  }));
+  const names = Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, firstName(actor(s, uid).displayName), uid]]));
+  return ownLines(text, q.lines.map((m) => m.text).join('\n'), wrote, names).filter((uid) => q.asked.includes(uid));
+}
+
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
 // A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or gone with its owner, or kept away from this person or by them.
 // Where there is none, their words are for the people.
