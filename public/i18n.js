@@ -132,7 +132,7 @@ export const zh = {
   'Only {agent} sees what you write here. What you add it asks now.': '这里写的只有它看得到。你加的它现在就问。',
   'Reminds at {time}, tells you at {until}': '{time}提醒一次，{until}告诉你', noon: '中午', '{hour} am': '上午 {hour} 点', '{hour} pm': '下午 {hour} 点', "{hour} o'clock": '{hour} 点',
   '{hour} tonight': '今晚 {hour} 点', '{hour} tomorrow night': '明晚 {hour} 点', '{hour} tomorrow': '明天{hour}',
-  'Tap a time to hand it over': '点一个时间，就交给它了', 'It reminds nobody and brings you their answers.': '它不提醒大家，只把回答带给你。', 'No reminder': '不用提醒', 'Remind once': '提醒一次', 'The list {when}': '{when}把名单给我', 'at noon': '今天中午', 'tomorrow at noon': '明天中午', 'at 10 tonight': '今晚 10 点', 'at 10 tomorrow night': '明晚 10 点',
+  'Tap a time to hand it over': '点一个时间，就交给它了', 'It reminds nobody and brings you their answers.': '它不提醒大家，只把回答带给你。', 'No reminder': '不用提醒', 'Remind once': '提醒一次', 'The answers {when}': '{when}告诉我结果', 'at noon': '今天中午', 'tomorrow at noon': '明天中午', 'at 10 tonight': '今晚 10 点', 'at 10 tomorrow night': '明晚 10 点',
   'Answer {agent}': '回答 {agent}', 'Answer {agent}, nobody else sees your words': '回答 {agent}，原话别人看不到', 'What else should {agent} know?': '还有什么要告诉 {agent} 的？',
   '{agent} can no longer read this chat, so it did not get this. Your words are kept.': '{agent} 看不到这个聊天了，所以没交给它。你写的还留着。',
   "What should it do? Such as: I'm off to bed, ask who brings what and when we meet": '想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐', 'What should it do? Such as: find an evening for dinner with {name} this week': '想让它办什么？比如：帮我约{name}这周吃个饭',

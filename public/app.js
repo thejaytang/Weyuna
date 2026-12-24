@@ -1999,7 +1999,7 @@ function renderComposerBanner() {
     ? `<span>${escapeHtml(from.knownFrom.replace(/[\p{L}\p{N}]$/u, (end) => end + (/\p{sc=Han}/u.test(end) ? '。' : '.')))}</span> <span>${t('Change it as you like; once sent, these are your own words.')}</span>`
     : escapeHtml(t('{agent} thought of this for you, change it as you like. Once sent, these are your own words.', { agent: agentLabel(from.agentUid) })));
   const ready = (data, label) => `<button class="secondary-button" type="button" ${data}>${label}</button>`;
-  draw(element('goal-ready'), !goal ? '' : (asks ? [`<p>${t('Tap a time to hand it over')}</p>`, ...readyEnds().map((iso) => ready(`data-until="${iso}"`, t('The list {when}', { when: formatSoon(iso) })))] : readyGoals().map((key) => ready(`data-ready="${key}"`, t(key)))).join(''));
+  draw(element('goal-ready'), !goal ? '' : (asks ? [`<p>${t('Tap a time to hand it over')}</p>`, ...readyEnds().map((iso) => ready(`data-until="${iso}"`, t('The answers {when}', { when: formatSoon(iso) })))] : readyGoals().map((key) => ready(`data-ready="${key}"`, t(key)))).join(''));
   syncComposerHint();
   elements.attachmentPreview.hidden = !app.attachment;
   if (app.attachment) {
