@@ -893,11 +893,13 @@ test('while Ava\'s app is open beside Mia\'s a card waits for a tap there; and n
   world.store.connections.set('ava', 1);
   await give('周末谁带什么');
   const list = await world.until('a list', () => ski.outcomes?.at(-1));
-  for (const text of ['保温杯我带', '我带保温杯和零食 周五晚上到']) await world.as('mia', () => world.store.sendMessage('chat-ski', { text }));
+  await world.as('mia', () => world.store.sendMessage('chat-ski', { text: '保温杯我带' }));
+  await world.until('her line on it', () => ski.outcomes.at(-1).text.includes('米粒：保温杯我带')); // and what she says later goes into it as well
+  await world.as('mia', () => world.store.sendMessage('chat-ski', { text: '我带保温杯和零食 周五晚上到' }));
   const before = said();
   await wait(60);
   assert.ok(world.said('chat-ski').slice(before).every(([uid]) => uid === 'ava')); // it is her list, and she has no line on it
-  await world.until('her line on it', () => ski.outcomes.at(-1).text.includes('米粒：保温杯我带'));
+  await world.until('her line on it, with all she said', () => /米粒：.*零食/.test(ski.outcomes.at(-1).text));
   await world.as('ava', () => world.store.respondOutcome('chat-ski', ski.outcomes.at(-1).id, { action: 'confirm' }));
   assert.deepEqual([Object.keys(ski.outcomes.at(-1).typed).sort(), ski.outcomes.at(-1).status, list.text.split('\n').length], [['leo', 'mia', 'sora'], 'agreed', 4]);
 });
