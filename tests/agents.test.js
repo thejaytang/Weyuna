@@ -113,9 +113,8 @@ test('binding, per-chat grants, access changes, rotation and revocation also cov
   assert.equal((await ava('/conversations/chat-mia/request', 'PATCH', { uid: account.uid, decision: 'accept' })).status, 200);
   const change = await (await client(`/sync?cursor=${first.nextCursor}`)).json();
   assert.equal(change.events.find((e) => e.type === 'access.changed').accessible, true);
-  // The five seeded messages, the two lines that say dots and duvet no longer read the chat (Mia's new list left them out), and
-  // the one that says this client now does.
-  assert.equal((await (await client('/conversations/chat-mia/messages')).json()).messages.length, 8);
+  // Nothing of what was said before: the line that says it came in, with whose leave, is the first it reads.
+  assert.deepEqual((await (await client('/conversations/chat-mia/messages')).json()).messages.map((m) => m.system), [{ kind: 'reads', uid: account.uid }]);
   // Another agent coming in is no news about its own access: the line in the chat says it.
   assert.equal((await mia(path, 'PATCH', { openAgents: [account.uid, 'mia/dots'] })).status, 200);
   assert.deepEqual((await (await client(`/sync?cursor=${change.nextCursor}`)).json()).events.map((e) => e.type), []);
@@ -319,8 +318,8 @@ test('an agent joins a direct chat only when the other person accepts; blocking 
   await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: [] });
   assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 200);
   const answer = async (decision) => (await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision })).status;
-  assert.deepEqual([await answer('decline'), await answer('accept'), await answer('block'), await answer('block')], [200, 404, 200, 404]);
-  assert.equal((await pendingFor(mia, id))[0].status, 'blocked');
+  assert.deepEqual([await answer('decline'), await answer('accept'), await answer('block'), await answer('block')], [200, 404, 200, 200]);
+  assert.equal((await pendingFor(mia, id))[0].status, 'declined'); // for good is hers alone to know
   assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 403);
   assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 403);
 });

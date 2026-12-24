@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, calledAgent, eitherOn, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -186,6 +186,12 @@ test('my agent reminds halfway or three hours after I asked, on the full hour an
   ]) assert.equal(said(asked, until.toISOString(), now), want, `${now}`);
 });
 
+test('"dots 帮我问一下…" is for my agent, "dots 说…" for my friends', () => {
+  const { forIt, forThem } = JSON.parse(readFileSync(new URL('./fixtures/asks-by-name.json', import.meta.url), 'utf8')), mine = ['mia/muse', 'mia/dots'];
+  assert.deepEqual([forIt.filter((text) => asksByName(text, mine)?.uid !== 'mia/dots'), forThem.filter((text) => asksByName(text, mine))], [[], []]);
+  assert.deepEqual([asksByName('  Dots 帮我问一下大家', mine).words, asksByName('dots ask Leo', mine).words, asksByName('dots ask Leo', ['mia/muse'])], ['帮我问一下大家', 'ask Leo', null]);
+});
+
 // Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.
 test('my open question is the last one I asked the group, with who has yet to write', () => {
   const { me, people, asks, asksNot, answers, answersNot, chats, looks } = JSON.parse(readFileSync(new URL('./fixtures/open-question.json', import.meta.url), 'utf8'));
@@ -203,4 +209,8 @@ test('my open question is the last one I asked the group, with who has yet to wr
   const said = [line('1', 'mia', 'Bring what you like'), line('2', 'mia', 'Who drives?', { mentions: ['leo', 'ava'] }), line('3', 'leo/muse', 'Leo drives.'), line('4', 'mia/dots', 'Which day?'), line('5', 'mia', 'who said this?', { forwardedFrom: { senderId: 'ava' } })];
   const at = (id, all = said) => { const q = openQuestion(all, 'mia', ['ava', 'leo', 'sora'], { id, now }); return q && [q.lines.map((m) => m.id), q.asked, q.missing]; };
   assert.deepEqual([at(), at('1'), at('3'), at(undefined, said.slice(2))], [[['2'], ['ava', 'leo'], ['ava']], [['1'], ['ava', 'leo', 'sora'], ['ava', 'sora']], null, null]);
+});
+
+test('the row for notifications and sounds says off only where both are', () => {
+  assert.deepEqual([[true, true], [true, false], [false, true], [false, false], [undefined, false]].map((v) => eitherOn(...v)), ['On', 'On', 'On', 'Off', 'Off']);
 });
