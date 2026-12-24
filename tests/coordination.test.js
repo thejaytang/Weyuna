@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { sensitive } from '../src/agents.js';
-import { Store } from './world.js';
+import { Store, asAgent, letWrite } from './world.js';
 import { createApp } from '../server.js';
 
 async function fixture(t, { demoReplies = false, demo = false, publicUrl } = {}) {
@@ -17,10 +17,10 @@ async function fixture(t, { demoReplies = false, demo = false, publicUrl } = {})
   const as = (cookie) => (p, method, body) => call(p, method, body, { cookie });
   const login = async (key) => as((await call('/login', 'POST', { key })).headers.get('set-cookie').split(';')[0]);
   const ava = await login(server.loginKeys.ava), mia = await login(server.loginKeys.mia);
-  const agent = async (uid, tier) => {
+  const agent = async (uid, writes) => {
     const { token } = await (await mia('/agents', 'POST', { action: 'rotate', uid })).json();
-    if (tier) await mia('/agents', 'POST', { action: 'tier', uid, tier });
-    return (path, method, body) => call(`/agent/v1${path}`, method, body, { authorization: `Bearer ${token}` });
+    if (writes) letWrite(store, uid);
+    return asAgent(store, token, (path, method, body) => call(`/agent/v1${path}`, method, body, { authorization: `Bearer ${token}` }));
   };
   const state = async (client) => (await client('/bootstrap')).json();
   return { store, server, url, call, as, login, ava, mia, agent, state };
@@ -38,7 +38,7 @@ test('personal details in what an agent would post are recognised; times, dates 
 
 test('an agent post with personal details waits for its owner, who sends or discards it; others never see it held', async (t) => {
   const { ava, mia, agent, state } = await fixture(t);
-  const dots = await agent('mia/dots', 'speak');
+  const dots = await agent('mia/dots', 'writes');
   const post = (text, id) => dots('/conversations/chat-mia/messages', 'POST', { text, clientMessageId: id });
   const held = await (await post("Mia's number is +47 912 34 567", 'h1')).json();
   assert.equal(held.held, true);
@@ -97,7 +97,7 @@ test('demo: two scripted agents settle a hand-off and the made-up person confirm
   const c = await settled(), deal = c.negotiations.find((v) => v.id === n.id), outcome = c.outcomes.find((o) => o.id === deal.outcomeId);
   assert.equal(deal.status, 'concluded');
   assert.deepEqual((await state(mia)).messages.filter((m) => m.negotiationId === n.id).map((m) => m.text), ['That works for Mia. Does it for Leo?', 'It works for Leo too.']);
-  assert.deepEqual([outcome.kind, outcome.text, outcome.status, outcome.confirmedBy], ['plan', deal.summary, 'proposed', ['leo']]);
+  assert.deepEqual([outcome.text, outcome.status, outcome.confirmedBy], [deal.summary, 'proposed', ['leo']]);
   assert.match(outcome.text, /^As suggested: "Leo asked me to settle the cabin split/);
   const leoUnread = () => store.chatPrefs(store.state.conversations.find((v) => v.id === 'chat-trip'), 'leo').unread;
   const before = [leoUnread(), c.unread];
@@ -164,7 +164,7 @@ test('demo: a scripted agent answers a real one in a talk, from either side, and
   await until('muse answers', async () => (await talkIn(mia, 'chat-trip', handed.id)).turns === 2);
   await wait(40);
   assert.equal((await talkIn(mia, 'chat-trip', handed.id)).turns, 2); // one answer to one turn
-  assert.equal((await dots(`/conversations/chat-trip/negotiations/${handed.id}/conclude`, 'POST', { kind: 'plan', summary: 'Split it evenly' })).status, 200);
+  assert.equal((await dots(`/conversations/chat-trip/negotiations/${handed.id}/conclude`, 'POST', { summary: 'Split it evenly' })).status, 200);
 
   // The other way round: the scripted agent's owner handed the request over, so it speaks first and ends the talk.
   const { token } = await (await ava('/agents', 'POST', { action: 'create', name: 'scout' })).json();

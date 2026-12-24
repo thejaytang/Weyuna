@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { qrCode } from '../public/qr.js';
+import { inTerminal } from '../server.js';
 
 // The codes expected here are those of the npm package qrcode 1.5.4, not ours. While this was written, ours were the same as those in
 // every cell, in all sizes and under all eight masks, and a reader (jsQR) read them.
@@ -15,4 +16,15 @@ test('a QR code is the one that another encoder makes', () => {
   }
   assert.equal(qrCode('x'.repeat(106)).length, 41);
   assert.equal(qrCode('x'.repeat(107)), null);
+});
+
+test('in the terminal it is the same code, black on white with a white edge all round, two rows to a line', () => {
+  for (const url of ['http://192.168.1.23:3000/?device=abcdefghijklmnopqrstuv', 'https://weyuna.tail1234ab.ts.net/?device=0123456789_-ABCDEFGHIJ']) {
+    const code = qrCode(url), size = code.length, lines = inTerminal(url).split('\n').map((line) => /^\x1b\[38;5;16;48;5;231m([ ▀▄█]+)\x1b\[0m$/.exec(line)[1]);
+    const rows = lines.flatMap((line) => ['▀█', '▄█'].map((dark) => [...line].map((v) => dark.includes(v))));
+    assert.deepEqual(rows.slice(2, size + 2).map((row) => row.slice(2, size + 2)), code);
+    const edge = [...rows.slice(0, 2), ...rows.slice(size + 2), ...rows.map((row) => [...row.slice(0, 2), ...row.slice(size + 2)])];
+    assert.ok(edge.flat().every((dark) => !dark) && rows.length >= size + 4 && lines.length <= 21, `${lines.length} lines`);
+  }
+  assert.equal(inTerminal('x'.repeat(107)), '');
 });

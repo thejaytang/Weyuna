@@ -24,7 +24,7 @@ export async function browsers() {
 const freePort = () => new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
 /** The state of the evening before it begins: who is there, which agents, what was said. */
-function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {}, free = [] } = {}, begins = Date.now()) {
+function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {} } = {}, begins = Date.now()) {
   const settings = { theme: 'light', sound: true, demoReplies: false, language: lang === 'zh' ? 'zh-CN' : 'en' };
   const now = new Date(begins).toISOString(), people = ['mia', 'leo', 'sora', 'ava'], name = (uid) => say(lang, uid);
   const own = Object.entries(agents).flatMap(([uid, list]) => list.map((a) => `${uid}/${a}`));
@@ -35,7 +35,7 @@ function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {}, free 
     version: 1, currentUserId: 'mia', conversations: chats, messages, calls: [], invites: [], agentJournal: [], agentCursor: 0, updatedAt: now,
     users: people.map((id, i) => ({ id, name: name(id), username: `${id}-stall`, bio: '', avatar: [...name(id)][0], color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1'][i], keyHash: digest(`key-${id}`), joinedAt: '2026-11-01T09:00:00.000Z' })),
     settings, preferences: Object.fromEntries(people.map((id) => [id, settings])),
-    agents: own.map((uid) => ({ uid, ownerUid: uid.split('/')[0], name: uid.split('/')[1], revoked: false, ...(free.includes(uid) && { tier: 'speak' }), hash: digest(tokenOf(uid)), tokenMadeAt: now, tokenUsedAt: now })),
+    agents: own.map((uid) => ({ uid, ownerUid: uid.split('/')[0], name: uid.split('/')[1], revoked: false, hash: digest(tokenOf(uid)), tokenMadeAt: now, tokenUsedAt: now })),
     delegates: Object.fromEntries(Object.entries(agents).map(([uid, list]) => [uid, `${uid}/${list[0]}`])),
   };
 }
@@ -56,12 +56,12 @@ const running = new Set(); // none is left behind, also when a run is stopped in
 process.on('exit', () => { for (const { child } of running) child?.kill('SIGKILL'); });
 
 /** A server of its own on a folder of its own. */
-async function startServer(state, ahead, typed) {
+async function startServer(state, ahead, { typed, demo, wifi } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), port = await freePort(), base = `http://127.0.0.1:${port}`;
-  mkdirSync(join(dir, 'files')); writeFileSync(join(dir, 'weyuna-state.json'), JSON.stringify(state));
-  const server = { base, dir, log: '', agents: state.agents };
+  if (state) { mkdirSync(join(dir, 'files')); writeFileSync(join(dir, 'weyuna-state.json'), JSON.stringify(state)); }
+  const server = { base, dir, log: '', agents: state?.agents ?? [] };
   server.start = async () => {
-    server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js')], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js'), ...(demo ? ['--demo'] : []), ...(wifi ? ['--phone'] : [])], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     if (ahead) server.child.send(ahead);
     for (const stream of [server.child.stdout, server.child.stderr]) stream.on('data', (d) => { server.log += d; });
     for (let i = 0; i < 200; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* not yet */ } await sleep(30); }
@@ -99,7 +99,7 @@ function agentOf(server, uid) {
   const forGoal = (goal) => (goal.assist.targetId ? { replyToId: goal.assist.targetId } : { goalId: goal.id });
   agent.asks = (chatId, goal, text, more = {}) => agent.call('send_message', { chatId, text, ...forGoal(goal), ...more });
   // What came of a goal. `said`: the message that says it, where the goal is about none.
-  agent.brings = (chatId, goal, text, said, more = {}) => agent.call('propose_outcome', { chatId, kind: 'plan', text, sourceId: goal.assist.targetId ?? said.id, ...(goal.assist.targetId ? {} : { goalId: goal.id }), ...more });
+  agent.brings = (chatId, goal, text, said, more = {}) => agent.call('propose_outcome', { chatId, text, sourceId: goal.assist.targetId ?? said.id, ...(goal.assist.targetId ? {} : { goalId: goal.id }), ...more });
   // Waits until something is there for it. No agent answers within the same moment, so it takes one.
   agent.gets = async (what, wanted) => { for (const until = Date.now() + 4000; ;) { const found = (await agent.inbox()).waiting.findLast(wanted); if (found) { await sleep(600); return found.message ?? found.outcome ?? found; } if (Date.now() > until) throw new Error(`${uid} was not given ${what}`); await sleep(100); } };
   agent.goal = () => agent.gets('a goal', (w) => w.message?.fromOwner && w.message.assist);
@@ -120,7 +120,8 @@ class Me {
   // A goal for my agent: its sign beside the box, my words in the box that is now for it, Start.
   async wake(text, agent = 'dots') { await this.tap('agent'); await this.field(this.word('forAgent', { name: agent })).fill(text); await this.tap('start'); }
   async say(text) { await this.write(text); await this.tap('send'); }
-  async home() { const back = this.page.getByRole('button', { name: this.word('back'), exact: true }); if (this.phone && await back.isVisible()) { this.taps += 1; await back.tap(); } }
+  // The way back says as well how many messages wait there.
+  async home() { const back = this.page.getByRole('button', { name: new RegExp(`^${this.word('back')}`) }); if (this.phone && await back.isVisible()) { this.taps += 1; await back.tap(); } }
   async open(chat) { await this.home(); this.taps += 1; const row = this.page.getByRole('button', { name: new RegExp(`^${this.word(chat)}( |$)`) }).first(); await (this.phone ? row.tap() : row.click()); await this.sees(this.word(chat)); }
   // A tap on something that is no button: a card opens.
   async press(text) { await this.sees(text); await sleep(LOOK); this.taps += 1; const it = await this.inView(text); await (this.phone ? it.tap() : it.click()); }
@@ -151,23 +152,23 @@ export function must(condition, otherwise) { if (!condition) throw new Error(oth
 export async function play(walk, { browser, devices, lang, phone, pictures }) {
   // A walk with a clock begins today at that hour, whatever the hour is here.
   const begins = walk.clock ? new Date().setHours(walk.clock, 0, 0, 0) : Date.now();
-  const tonight = walk.evening?.(lang) ?? {}, server = await startServer(evening(lang, tonight, begins), begins - Date.now(), tonight.typed), notes = [], pageErrors = [];
+  const tonight = walk.evening?.(lang) ?? {}, empty = tonight.nobody || tonight.demo, server = await startServer(empty ? null : evening(lang, tonight, begins), begins - Date.now(), tonight), notes = [], pageErrors = [];
   // Somebody's own phone or computer, signed in as that person.
   const contexts = []; let moved = 0; const at = async (uid, own = {}) => {
     const context = await browser.newContext({ ...(phone ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } }), locale: lang === 'zh' ? 'zh-CN' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'], ...own });
-    contexts.push(context); if (walk.clock) await context.clock.install({ time: begins + moved }); await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
+    contexts.push(context); if (walk.clock) await context.clock.install({ time: begins + moved }); if (uid) await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
     const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', (e) => pageErrors.push(e.message));
     return new Me(page, lang, phone);
   };
-  const me = await at('mia', walk.context), { page } = me, context = page.context(), friends = {};
+  const me = await at(empty ? null : 'mia', walk.context), { page } = me, context = page.context(), friends = {};
   const later = async (minutes) => { moved += minutes * 60_000; server.child.send(minutes * 60_000); await sleep(400); for (const c of contexts) await c.clock.fastForward(minutes * 60_000); await sleep(400); };
-  const stage = { later, me, server, context, lang, zh: lang === 'zh', word: (key, fill) => say(lang, key, fill), friend: (uid) => friends[uid], agent: (uid) => agentOf(server, uid), also: async (uid, own) => { const other = await at(uid, own); await other.page.goto(server.base); await other.sees(say(lang, 'stall')); return other; } };
+  const stage = { later, me, server, context, lang, zh: lang === 'zh', word: (key, fill) => say(lang, key, fill), friend: (uid) => friends[uid], agent: (uid) => agentOf(server, uid), stranger: (own) => at(null, own), also: async (uid, own) => { const other = await at(uid, own); await other.page.goto(server.base); await other.sees(say(lang, 'stall')); return other; } };
   let trouble = null, n = 0;
   stage.step = async (what, act) => { const began = Date.now(), taps = me.taps; await act(); await sleep(250); notes.push({ what, taps: me.taps - taps, seconds: (Date.now() - began - 250) / 1000 }); if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-${String(n += 1).padStart(2, '0')}.png`) }); } };
   try {
-    for (const uid of ['leo', 'sora', 'ava']) friends[uid] = await friendOf(server, uid);
+    for (const uid of empty ? [] : ['leo', 'sora', 'ava']) friends[uid] = await friendOf(server, uid);
     for (const { uid } of walk.away ? [] : server.agents) await agentOf(server, uid).inbox(); // it looked in just now, so it counts as at home
-    await page.goto(server.base); await me.sees(say(lang, 'stall'));
+    if (!empty) { await page.goto(server.base); await me.sees(say(lang, 'stall')); }
     await walk.run(stage);
     if (pageErrors.length) throw new Error(`The page itself reported: ${pageErrors[0]}`);
   } catch (error) {

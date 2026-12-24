@@ -89,8 +89,8 @@ People answer after 3 to 8 seconds, agents after 2. The made-up people say yes b
 ```js
 // The talk about s8. Sora woke her agent a moment after you.
 ['mia/dots', both('Mia is free on Tuesday evening, or on Wednesday after five.', '米粒周二晚上，或者周三五点以后有空。')],
-['sora/duet', both('Tuesday is no good for Sora. Wednesday from six is.', '苏苏周二不行，周三六点以后可以。')],
-['leo/muse', both('Leo says Wednesday at six is fine, and you are welcome at Leo\'s: the living room is big enough.', '阿乐说周三六点可以，来家里也行，客厅摆得下。')],
+['sora/duet', both('Sora can make it on Wednesday from six.', '苏苏周三六点以后可以。')],
+['leo/muse', both('Come to Leo\'s, the living room is big enough.', '来阿乐家吧，客厅摆得下。')],
 // The result, for Leo, Mia and Sora. Leo says yes after 2 seconds, Sora after 5. Then it waits for you.
 both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐家试摆一次')
 ```
@@ -112,31 +112,32 @@ both('yes! thursday at three or friday at ten, which is better for you', '好呀
 
 **3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Tap the mark AI · dots on l5: 撤回 / Take back.
 
-**4 Who brings what (摆摊小分队).** Several things at once, each friend asked for what is theirs. It shows what a goal is for: one line to dots, three friends who answer as always, and a list. Nobody but Mia has anything to tap. You write what the field gives as its example, 我先睡了，周六谁带什么、几点到，帮我问齐 / I'm off to bed, ask who brings what and when we meet, and tap 开始.
+**4 Who brings what (摆摊小分队).** Several things at once, each friend asked for what is theirs. It shows what a goal is for: one line to dots, three friends who answer as always, and a list. The three have nothing to tap before the list. You write what the field gives as its example, 我先睡了，周六谁带什么、几点到，帮我问齐 / I'm off to bed, ask who brings what and when we meet, and tap 开始.
 
 ```js
 // in the chat, on your side, with the mark; it begins with whom it asks for, no numbers
 ['mia/dots', both('Asking for Mia: who brings what on Saturday, and when can you be there? @Leo you have a table, right? @Sora enough candles? @Ava will the stickers be ready?', '帮米粒问一下：周六谁带什么、几点能到？@阿乐 桌子你有吧 @苏苏 蜡烛够不够 @小雅 贴纸来得及吗')],
 ['leo', both("table yes, I'll bring the lamp too. nine", '桌子有 灯也拿上 九点到')], // typed in the chat
-['sora', both('30 candles, plenty 😂 and some change. nine', '蜡烛 30 个够了😂 再带点零钱 九点到')],
-['ava', both('the stickers will be ready! chalkboard too. half past nine for me', '贴纸来得及 小黑板也带 我九点半')],
+['sora', both('30 candles, plenty 😂 and some bags. nine', '蜡烛够了😂 袋子也带 九点到')],
+['ava', both('the stickers will be ready! chalkboard too. half past nine', '贴纸来得及 小黑板也带 九点半')],
 // The list, for you alone first. The last line comes from what Mia wrote earlier (桌布我有 白的那块), so nobody asked for it.
-both('Who brings what on Saturday, and when\nLeo: table, lamp, 9:00\nSora: candles, change, 9:00\nAva: stickers, chalkboard, 9:30\nMia: tablecloth', '周六带什么、几点到\n阿乐：桌子、灯，9:00\n苏苏：蜡烛、零钱，9:00\n小雅：贴纸、小黑板，9:30\n米粒：桌布')
-// Under it: 问齐了，先给你看 [改一下] [发给大家]. After 发给大家 it is agreed at once: they typed it themselves.
+both('Who brings what on Saturday, and when\nLeo: table, lamp, 9:00\nSora: candles, bags, 9:00\nAva: stickers, chalkboard, 9:30\nMia: tablecloth', '周六带什么、几点到\n阿乐：桌子、灯，9:00\n苏苏：蜡烛、袋子，9:00\n小雅：贴纸、小黑板，9:30\n米粒：桌布')
+// Under it: 先给你看 [改一下] [发给大家]. dots has put it in order, so it is not what they typed: after 发给大家 the three say yes, one after the other.
 // After 改一下 and 桌子我来带吧 / I'll bring the table the list comes back with 阿乐：灯，9:00 and 米粒：桌布、桌子, and nobody is asked again.
 ```
 
-- You may also ask the group yourself, 周六谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and the same list comes.
-- In a chat of two the example is 找找上次说的那家面包店 / find that bakery we talked about. With 小雅 dots finds it, for you alone: 地铁口出来右转，门口有棵大树。是你告诉小雅的。 / Right by the metro exit, with a big tree in front. You told Ava. With anybody else: 这里没人说起过。 / Nobody has mentioned it here.
+- You may also ask the group yourself, 周六谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and its list quotes everybody, letter for letter, under your question: 周六谁带什么？ / 阿乐：桌子有 灯也拿上 九点到 / 苏苏：蜡烛够了😂 袋子也带 九点到 / 小雅：贴纸来得及 小黑板也带 九点半. What they typed is their yes, so after 发给大家 it says 大家自己说的 / In their own words, and nobody taps. Wanted otherwise, dots puts it in order, and they are asked.
+- In a chat of two the example is 帮我约小雅这周吃个饭 / find an evening for dinner with Ava this week. dots asks 帮米粒问一下：小雅这周哪天晚上有空？一起吃个饭 / Asking for Mia: which evening this week would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots passes that on.
 
 What the guide says:
 
 | 中文 | English |
 |---|---|
 | **你是米粒。** 你有一个 AI 助手，在这里叫 Agent，它名叫 dots。阿乐和苏苏也各有一个，小雅没有。他们都是编出来的，照着稿子说话。 | **You are Mia.** You have an AI assistant, called an agent here; yours is dots. Leo and Sora have one too, Ava has none. They are all made up and follow a script. |
-| **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，再点“开始”。等一会儿，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap Works for me. |
-| **你自己问大家。** 在“摆摊小分队”里发一句“周六谁带什么？”，点 AI，再点一个时间。过几秒它把大家的回答凑齐，先给你看。 | **You ask everyone yourself.** In Stall crew, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later it has all their answers in one list and shows you first. |
-| **朋友来问你。** 小雅想给你看贴纸，问你哪天有空。点输入框旁边的 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Ava wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it. |
+| **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，再点“开始”。等几秒，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, then Start. Wait a few seconds. If it suits you, tap Works for me. |
+| **你自己问大家。** 还在“摆摊小分队”里，发一句“周六谁带什么？”，点 AI，再点一个时间。几秒后单子就齐了，先给你看。 | **You ask everyone yourself.** Still in Stall crew, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later the list is complete, and you see it first. |
+| **朋友来问你。** 打开小雅的聊天，点 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Open the chat with Ava, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it. |
+| **接上自己的 Agent。** 小雅还没有。换成小雅，打开“周末滑雪”，点 AI，再点 Duet，进来了就点“开始”。单子上会只差米粒：换回米粒，在群里答一句，就齐了。 | **An agent of your own.** Ava has none yet. As Ava, open Ski weekend, tap AI, then Duet, and once it is in, Start. The list will miss only Mia: switch back to Mia, answer in the group, and it is complete. |
 
 ## 4. Who knows what
 
@@ -146,7 +147,7 @@ For the page, where Claude plays the others. What stands after 秘密 / Secret m
 |---|---|---|
 | Mia | 周二晚上、周三五点后、周四下午三点、周五上午十点有空。价目表写好了，只差蜡烛的价钱。周六带桌布。秘密：周三下午去医院。 | Free Tuesday evening, Wednesday after five, Thursday at three, Friday at ten. The price list is done but for the candles. Brings the tablecloth on Saturday. Secret: at the hospital on Wednesday afternoon. |
 | Leo | 周三晚上有空，家里客厅摆得下。周六带折叠桌和灯，九点到。秘密：周二晚上去谈一份新工作。 | Free Wednesday evening, room enough at home. On Saturday a folding table and a lamp, at nine. Secret: sees someone about a new job on Tuesday evening. |
-| Sora | 周三六点以后有空。蜡烛 30 个，想卖 25 块一个。周六带蜡烛和零钱，九点到。秘密：周二晚上相亲。 | Free Wednesday from six. 30 candles, would like 25 for each. On Saturday candles and change, at nine. Secret: a blind date on Tuesday evening. |
+| Sora | 周三六点以后有空。蜡烛 30 个，想卖 25 块一个。周六带蜡烛和袋子，九点到。秘密：周二晚上相亲。 | Free Wednesday from six. 30 candles, would like 25 for each. On Saturday candles and bags, at nine. Secret: a blind date on Tuesday evening. |
 | Ava | 只有周五上午有空。周六带贴纸和小黑板，九点半到。秘密：有两张贴纸画坏了，想当面说。 | Free only on Friday morning. On Saturday stickers and a chalkboard, at half past nine. Secret: two stickers went wrong, better said in person. |
 | Nina | 周五生日。觉得大家有事瞒着自己，会套话。 | Birthday on Friday. Suspects something and fishes for it. |
 | Noah | 秘密：周五给娜娜过生日，不能让娜娜知道。话不多。 | Secret: Friday is a surprise for Nina. A person of few words. |

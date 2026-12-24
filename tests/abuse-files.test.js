@@ -7,7 +7,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
-import { Store } from './world.js';
+import { Store, woken } from './world.js';
 import { FILE_ID, INLINE } from '../src/files.js';
 import { createApp } from '../server.js';
 
@@ -152,7 +152,7 @@ test('uploads come from a signed-in person in this site\'s own page: another sit
   assert.equal(f.store.pending.size, 0);
 
   const muse = (await (await f.leo('/agents', 'POST', { action: 'rotate', uid: 'leo/muse' })).json()).token, bearer = { authorization: `Bearer ${muse}` };
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await woken(f.store, 'leo/muse');
   for (const [path, status] of [['/api/agent/v1/conversations/chat-trip/files', 404], ['/api/conversations/chat-trip/files', 403]]) {
     const r = await fetch(f.base + path, { method: 'POST', body: PNG, headers: { ...bearer, 'content-type': 'image/png', 'x-file-name': 'x.png' } });
     assert.equal(r.status, status, path);
