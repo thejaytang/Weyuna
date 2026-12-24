@@ -1070,7 +1070,7 @@ export class Store {
     if (!topic || topic.handedTo || !accessible(c, a) || keptAway(this.state, outcome.declinedBy, a.uid)) return;
     change('message.updated', () => {
       if (request.assist.kind === 'settle') topic.handedTo = a.uid;
-      const { ended, outcomeId, ...open } = request.assist;
+      const { ended, outcomeId, negotiationId, ...open } = request.assist;
       request.assist = { ...open, replaces: outcome.id };
       return request;
     });
@@ -1267,6 +1267,27 @@ export class Store {
     if (n.status === 'pending' && owners.length >= 2 && owners.includes(n.startedBy)) {
       Object.assign(n, { status: 'open', openedAt: n.openedAt ?? new Date().toISOString() });
     }
+    this.bindGoal(n);
+  }
+
+  // The goal on which an agent asked what this talk is about, while it runs.
+  goalOf(n) {
+    const of = (id) => id && this.state.messages.find((m) => m.id === id && !m.deleted), goal = of(of(n.topicId)?.goalId);
+    return goal && !goal.assist.ended ? goal : null;
+  }
+  // Where the agents of all whom it asks are in the talk, that is the goal's matter until its time: one card, and nobody is asked beside it. A
+  // talk that ends with nothing leaves it as it was, waiting for their answer in the chat; then it is returned.
+  bindGoal(n) {
+    const goal = this.goalOf(n), there = ownersOf(this.state, joined(this.state, n));
+    if (!goal) return null;
+    if (n.status === 'open' && askedOf(goal.assist)?.every((uid) => there.includes(uid))) {
+      goal.assist.negotiationId = n.id;
+      if (Date.parse(goal.assist.deadline) < Date.parse(n.deadline)) n.deadline = goal.assist.deadline;
+    } else if (goal.assist.negotiationId === n.id) {
+      delete goal.assist.negotiationId;
+      return goal;
+    }
+    return null;
   }
 
   approve(c, n, uids) {
@@ -1282,11 +1303,15 @@ export class Store {
   // concludeNegotiation): it is back with that owner, told by their agent. Whoever declined their own agent's request is out of it.
   endUnsettled(change, c, n, status, note, now = Date.now()) {
     const at = new Date(now).toISOString();
+    let waits;
     change('negotiation.changed', () => {
       this.overUnread(c, ownersOf(this.state, n.parties).filter((uid) => uid !== n.startedBy), n);
-      return { ...Object.assign(n, { status, endedAt: at }), conversationId: c.id };
+      Object.assign(n, { status, endedAt: at });
+      waits = this.bindGoal(n);
+      if (waits && status === 'unsettled') waits = void this.endHandOff(waits, 'unsettled'); // its agent gave it up, and says so
+      return { ...n, conversationId: c.id };
     });
-    if (note.senderId) change('message.created', () => this.note(c, n.startedBy, { replyToId: n.topicId ?? null, createdAt: at, ...note }));
+    if (note.senderId && !waits) change('message.created', () => this.note(c, n.startedBy, { replyToId: n.topicId ?? null, createdAt: at, ...note }));
   }
 
   // Owners who let a talk start 10 minutes after the request approve here, so the timer survives a restart.
@@ -1310,7 +1335,7 @@ export class Store {
         return m;
       });
       // A request handed to an agent with a person comes back the same way.
-      for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now)) {
+      for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now && !v.assist.negotiationId)) {
         const c = this.state.conversations.find((v) => v.id === m.conversationId), list = c.outcomes?.find((o) => o.id === m.assist.outcomeId);
         change('message.updated', () => this.endHandOff(m, list ? 'proposed' : 'expired'));
         // The list it had already brought when its owner had it ask once more is told now, as it stands.
@@ -1373,7 +1398,8 @@ export class Store {
       delete n.approveAt?.[uid];
       if (ownersOf(this.state, joined(this.state, n)).length < 2) n.status = 'pending';
     } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [field]: by, endedAt: new Date().toISOString() });
-    if (uid !== n.startedBy) { if (!LIVE.includes(n.status)) this.bumpResult(c, n.startedBy, n); }
+    const waits = this.bindGoal(n);
+    if (uid !== n.startedBy) { if (!LIVE.includes(n.status) && !waits) this.bumpResult(c, n.startedBy, n); }
     else this.overUnread(c, ownersOf(this.state, n.parties).filter((v) => v !== uid), n);
   }
 

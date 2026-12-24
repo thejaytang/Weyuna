@@ -933,3 +933,41 @@ test('a question its owner had to read first is taken up once they send it, and 
   const [n] = first.talks();
   assert.deepEqual([n.status, n.approveAt, (await first.sees('ava')).length, (await first.sees('leo')).length], ['pending', {}, 1, 0]);
 });
+
+test('what the agents settle on my agent\'s question is what came of my goal; a talk that brings nothing leaves it waiting for the answer in the chat, until its time', async (t) => {
+  const until = () => new Date(Date.now() + 3 * 36e5).toISOString();
+  const begin = async (settings = { mia: 'now' }, mentions = ['mia']) => {
+    const w = await asks(t, settings), { message: goal } = await w.f.leo('/conversations/chat-studio/goals', 'POST', { agentUid: 'leo/muse', text: 'Ask about Friday', until: until() });
+    const { message } = await w.muse.write('chat-studio', { text: QUESTION, goalId: goal.id, mentions }), [talk] = w.talks(), at = `/conversations/chat-studio/negotiations/${talk.id}`;
+    const notes = () => w.f.store.state.messages.filter((m) => m.privateTo === 'leo' && !m.assist).map((m) => [m.expired ?? null, m.text]);
+    return { ...w, goal: () => w.f.live(goal.id).assist, message, talk, at, notes, unread: () => w.f.store.chatPrefs(w.c, 'leo').unread };
+  };
+  // While they talk it is one matter with one time, his; what comes of it ends the goal.
+  const done = await begin();
+  assert.deepEqual([done.goal().negotiationId, done.talk.deadline, (await done.muse(done.at)).negotiation.goal.content.text], [done.talk.id, done.goal().deadline, 'Ask about Friday']);
+  await done.dots.write('chat-studio', { text: 'Mia can from four.', negotiationId: done.talk.id });
+  await done.muse(`${done.at}/conclude`, 'POST', { summary: 'Friday at four' });
+  assert.deepEqual([done.goal().ended, done.goal().outcomeId], ['proposed', done.talk.outcomeId]);
+  await done.later(4 * 60);
+  assert.deepEqual(done.notes(), []);
+  // She stops it: Leo is told of nothing, and her answer in the chat reaches muse for his goal as it would have.
+  const stopped = await begin(), before = stopped.unread();
+  assert.equal((await stopped.f.mia(stopped.at, 'PATCH', { action: 'stop' })).status, 200);
+  assert.deepEqual([stopped.talk.status, stopped.goal().negotiationId, stopped.goal().ended, stopped.unread()], ['stopped', undefined, undefined, before]);
+  await stopped.muse.news();
+  await stopped.f.say('mia', 'chat-studio', { text: 'At four, from me' });
+  assert.deepEqual((await stopped.muse.news()).map((e) => [e.delivery, e.goal?.id === stopped.message.id || Boolean(e.goal)]), [['mentioned', true]]);
+  // His time comes, or his agent gives it up: he hears of either once.
+  const late = await begin();
+  await late.later(4 * 60);
+  assert.deepEqual([late.talk.status, late.goal().ended, late.notes().map(([id]) => id === late.talk.id)], ['expired', 'expired', [false]]);
+  const vain = await begin();
+  await vain.muse(`${vain.at}/conclude`, 'POST', { settled: false, summary: 'Friday suits nobody' });
+  await vain.later(4 * 60);
+  assert.deepEqual([vain.talk.status, vain.goal().ended, vain.notes()], ['unsettled', 'unsettled', [[null, 'Friday suits nobody']]]);
+  // Of two whom it asks one answers through her agent, and the goal waits for the other.
+  const two = await begin({ mia: 'now', ava: 'ask' }, ['mia', 'ava']);
+  assert.equal(two.goal().negotiationId, undefined);
+  await two.muse(`${two.at}/conclude`, 'POST', { summary: 'Mia at four' });
+  assert.deepEqual([two.goal().ended, two.goal().asked], [undefined, ['ava']]);
+});

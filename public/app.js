@@ -1566,8 +1566,10 @@ const PAUSE = 5 * 6e4;
 // The cards of a chat by their time: each where its matter began, and at the end once it waits for a yes or is over.
 function cardsIn(c) {
   const me = app.data.currentUserId, results = c.outcomes.filter((o) => !goesOnIn(c, o)).map((o) => ({ at: movedAt(o), ...resultCard(c, o) }));
-  // Started again after it came to nothing, a talk has one card, the last. One I wanted no part of has none.
-  const talks = c.negotiations.filter((n) => !c.outcomes.some((o) => o.id === n.outcomeId) && !(n.status === 'declined' && n.declinedBy === me) && (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))
+  // Started again after it came to nothing, a talk has one card, the last. One I wanted no part of has none, nor one after which my goal waits
+  // for their answer as before.
+  const waits = (n) => !isLive(n) && goalCard(messageById(messageById(n.topicId)?.goalId));
+  const talks = c.negotiations.filter((n) => !c.outcomes.some((o) => o.id === n.outcomeId) && !(n.status === 'declined' && n.declinedBy === me) && !waits(n) && (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))
     .map((n) => ({ at: (!isLive(n) && n.endedAt) || (c.outcomes.findLast((o) => o.negotiationId === n.id)?.endedAt ?? n.at), ...talkCard(n) }));
   // A talk that went on without me: I have no card for it, only that it was settled.
   const missed = (c.missed ?? []).filter((v) => v.settled).map((v) => ({ id: `missed ${v.at}`, at: v.at, draw: () => renderMissed(v) }));

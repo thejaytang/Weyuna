@@ -904,6 +904,10 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     if (approved) o.releasedBy = a.ownerUid; // held for its owner first, who sent it
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
+    // What came of it is the result of the goal it was asked for, or, where others were asked as well, the answer of those who took part.
+    const goal = store.goalOf(n), left = goal && askedOf(goal.assist).filter((uid) => !o.required.includes(uid));
+    if (goal && !left.length) store.endHandOff(goal, 'proposed', { outcomeId: o.id });
+    else if (goal?.assist.asked) goal.assist.asked = left;
     for (const member of c.memberIds) if (takesPart(store.state, n, member)) store.bump(c, member);
     return { ...n, conversationId: c.id };
   });
