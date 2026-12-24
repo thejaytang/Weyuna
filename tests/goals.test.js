@@ -744,6 +744,25 @@ test('I send my agent to ask, and then say it myself after all: what it had not 
   assert.equal(await write({ goalId: day.id }), 201);
 });
 
+test('what I want to say myself none of my agents says: not another one she calls by name, nor the one that answers while I am away', async (t) => {
+  const f = await fixture(t), own = { alone: true, ownerSends: true }, c = f.store.state.conversations.find((v) => v.id === 'chat-mia');
+  if (!f.store.state.agents.some((a) => a.uid === 'mia/duvet')) await f.mia('/agents', 'POST', { action: 'create', name: 'duvet' });
+  c.openAgents = ['mia/dots', 'mia/duvet'];
+  const [, duvet] = [await f.agent('mia/dots'), await f.agent('mia/duvet')], write = async (body) => (await duvet.write('chat-mia', { text: 'Thursday suits Mia.', ...body })).status;
+  const hers = await f.say('ava', 'chat-mia', { text: 'Which day suits Mia? @duvet', mentions: ['mia/duvet'] });
+  assert.equal((await duvet('/sync?duty=test')).waiting.length, 1);
+  await f.goal({ text: 'Ask her about Saturday', messageId: hers.id, agentUid: 'mia/duvet' });
+  await f.goal({ text: 'Thursday', messageId: hers.id, ...own }); // this one to dots
+  assert.deepEqual([await write({ replyToId: hers.id }), (await duvet('/sync?duty=test')).waiting], [403, []]);
+  assert.equal((await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/duvet' })).status, 200);
+  f.store.connections.set('mia', 0);
+  assert.equal(await write({ replyToId: hers.id }), 403);
+  // What she writes after it is open to them, and my goal for this one is its owner's word.
+  assert.equal(await write({ replyToId: (await f.say('ava', 'chat-mia', { text: 'Hello?' })).id }), 201);
+  await f.goal({ text: 'Tell her Thursday', messageId: hers.id, agentUid: 'mia/duvet' });
+  assert.equal(await write({ replyToId: hers.id }), 201);
+});
+
 test('in a chat of two my agent asks the other one, also about what I wrote myself', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), mine = await f.say('mia', 'chat-mia', { text: 'Dinner on Friday?' });
   const { message: goal } = await f.goal({ text: 'Ask her again, seven would be good', messageId: mine.id });

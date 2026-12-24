@@ -1430,8 +1430,8 @@ export class Store {
     if (nobody) {
       // What I want to say myself my agent does not take up by my setting either, once ten minutes are over.
       const waiting = ownerSends && topic ? (c.negotiations ?? []).filter((n) => n.bySetting && n.topicId === topic.id && LIVE.includes(n.status) && takesPart(s, n, me) && !n.approvedBy.includes(me)) : [];
-      // And what I had asked my agent to do about this message, and it has not begun, goes on as this.
-      const unbegun = ownerSends && topic ? this.goalsAsking(a, c).filter((m) => m.assist.targetId === topic.id && !m.assist.negotiationId && !linesFor(s, m).length) : [];
+      // And what I had asked one of mine to do about this message, and it has not begun, goes on as this.
+      const unbegun = ownerSends && topic ? this.goalsAsking(null, c).filter((m) => m.privateTo === me && m.assist.targetId === topic.id && !m.assist.negotiationId && !linesFor(s, m).length) : [];
       await this.commitAll((change) => {
         for (const n of waiting) this.leaveTalk(change, c, n, me, 'decline');
         for (const m of unbegun) change('message.updated', () => this.endGoal(m, 'continued'));
