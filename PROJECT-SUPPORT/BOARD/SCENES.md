@@ -191,3 +191,4 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 
 A draft is written as Mia types, since it is hers once she sends it.
 
+**写好给我看 / Write it for me,** in a chat of two, with words of your own: dots makes the sentence out of those and nothing else, and it lands in your box. On a5, 我周四下午有空，帮我约一下 gives 可以呀 我周四下午有空 你几点方便？ / sure! I'm free Thursday afternoon. what time suits you? 跟她说我晚点到 gives 我晚点到, 问她贴纸画好了没 gives 贴纸画好了没？ What you ask it to keep back, 别说是钱的事, is left out. For 帮我约小雅这周吃个饭, which names no day, it asks her: 这周哪天晚上有空？一起吃个饭 / which evening this week would suit you for dinner? What it can make nothing of, 帮我写首诗, it says.

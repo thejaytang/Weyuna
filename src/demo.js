@@ -960,7 +960,8 @@ const on = (day) => day && (/(?<!to)day$/i.test(day) ? ` on ${day}` : ` ${day}`)
 const WORDS = {
   en: { when: (me, them) => `Asking for ${me}: when would suit you, ${them}?`, passOn: (me, words) => `Asking for ${me}: ${words}, would that work?`, about: (words, what) => `${words[0].toUpperCase()}${words.slice(1)}${what ? `, ${what}` : ''}`,
     offer: (me, them, why) => `Asking for ${me}${why ? ', who is at the hospital on Wednesday' : ''}: Thursday at three or Friday at ten, which suits you, ${them}?`,
-    suits: (me, when) => `${when[0].toUpperCase()}${when.slice(1)} works for ${me}.`, anyDay: (me) => `Any day works for ${me}.`, free: (when) => `sure! I'm free ${when || '(which day?)'}`,
+    suits: (me, when) => `${when[0].toUpperCase()}${when.slice(1)} works for ${me}.`, anyDay: (me) => `Any day works for ${me}.`, free: (when) => `sure! I'm free ${when || '(which day?)'}`, freeThen: (when) => `sure! I'm free ${when}. ${HOUR_IN.test(when) ? 'does that work for you?' : 'what time suits you?'}`,
+    whichEvening: (week) => `which evening${week ? ` ${week}` : ''} would suit you for dinner?`, whenFree: 'when are you free?', ask: '?',
     comesBy: (day, at) => `${day[0].toUpperCase()}${day.slice(1)} at ${spoken(at, 1)}. I'll bring them over`, would: (when) => `would ${when} work`, later: (me, when) => `${me} would like it ${when}. Would that work?`,
     asksAll: (me, all, what) => `Asking for ${me}: ${all} ${what.join('? ')}?`, toThem: (words) => words.replace(/^(?!I\b)[A-Z](?=[a-z])/, (v) => v.toLowerCase()), brings: (day, when) => `what are you bringing${on(day)}${{ leave: ', and when do we leave', there: ', and when will you be there' }[when] ?? ''}`,
     broughtBy: (day, when) => `Who brings what${on(day)}${when ? ', and when' : ''}`, row: (name, words) => `${name}: ${words}`, and: ', ', unsaid: 'not said yet', also: 'Also',
@@ -980,7 +981,8 @@ const WORDS = {
     noWords: (name) => `${name} follows a script in this demo and can only translate the demo's own lines. Your own agent can translate anything.` },
   zh: { when: (me, them) => `帮${me}问一下：${them}什么时候方便？`, passOn: (me, words) => `帮${me}问一下：${words}，行吗？`, about: (words, what) => `${words}${what ? `，${what}` : ''}`,
     offer: (me, them, why) => `帮${me}问一下：${why ? `周三下午${me}要去医院，` : ''}周四下午三点或者周五上午十点，${them}哪个方便？`,
-    suits: (me, when) => `${me}${when}可以。`, anyDay: (me) => `${me}哪天都可以。`, free: (when) => `好呀 我${when || '（哪天？）'}有空`, comesBy: (day, at) => `${day}${spoken(at, 0)}吧 我带过去`, would: (when) => `${when}行吗`, later: (me, when) => `${me}想${when}，行吗？`,
+    suits: (me, when) => `${me}${when}可以。`, anyDay: (me) => `${me}哪天都可以。`, free: (when) => `好呀 我${when || '（哪天？）'}有空`, freeThen: (when) => `可以呀 我${when}有空 ${HOUR_IN.test(when) ? '你行吗？' : '你几点方便？'}`,
+    whichEvening: (week, what) => `${week ?? ''}哪天晚上有空？一起${what}`, whenFree: '你哪天有空？', ask: '？', comesBy: (day, at) => `${day}${spoken(at, 0)}吧 我带过去`, would: (when) => `${when}行吗`, later: (me, when) => `${me}想${when}，行吗？`,
     asksAll: (me, all, what) => `帮${me}问一下：${all} ${what.join('？')}？`, toThem: (words) => words.replace(/^(大家|你们|各位)都?/, ''), brings: (day, when) => `${day}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`,
     broughtBy: (day, when) => `${day}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`, row: (name, words) => `${name}：${words}`, and: '、', unsaid: '还没说', also: '另外', thing: (words) => words.replace(/^那?我[也来再去能]*(可以)?[带拿出买借有]?/, '').replace(/我[来去]?[带拿][吧了]?[。！!]?$/, '') || words,
     tryOut: (day = '周三', at, what = STALL.what) => `${day} ${at} ${ZH[what]}`, wednesday: '周三',
@@ -1002,6 +1004,20 @@ const GOALS = [['translate', /translat|翻译/i], ['explain', /\bmean|explain|�
 const NEWS = /catch|miss|\bnew|happen|summar|going on|跟上|错过|讲讲|新消息|发生|总结|说了什么/i;
 const kindOf = ({ text, assist: { since, targetId, alone, with: person } }) => ((targetId && GOALS.find(([, words]) => words.test(text))?.[0]) || (person ? 'settle' : !alone && BRINGS.test(text) ? 'brings' : since != null || NEWS.test(text) ? 'catchup' : !alone && (findsTime(text) || setsTime(text)) ? 'time' : 'ask'));
 
+// What its owner would write there themselves, for them to send (`ownerSends`): made of their own words, without whom to tell it and what they ask
+// to be kept back. A day nobody has named it asks for, or leaves open. Null where the script has nothing to make of them.
+const TELL = '(?:一下|一声)?[，,：:\\s]*', KEEP_BACK = /别(说|告诉|提|让)|不(要|用)(说|告诉|提)|\bdon'?t (tell|say|mention|let)\b/i;
+function inTheirWords(s, c, goal, m) {
+  const L = voice(s, goal.privateTo, goal.text), { when } = whenTold(goal.text), names = ['她', '他', 'her', 'him', ...c.memberIds.filter((uid) => uid !== goal.privateTo).flatMap((uid) => [actor(s, uid).displayName, first(s, uid)])].join('|');
+  if (m?.id === 'a5' && (dayWord(when) || findsTime(goal.text))) return ahead(dayWord(when) ? L.freeThen(when) : L.free(toldBefore(s, goal)), s.friends?.offset);
+  const said = goal.text.split(/(?<=[，,。；;！!？?\n])/).filter((v) => !KEEP_BACK.test(v)).join('').trim().replace(/[，,；;]$/, '');
+  const lead = said.match(new RegExp(`^(?:请|麻烦你?)?(?:帮我|替我)?(?:(约|问问?)(?:${names})?|(?:[跟和对给](?:${names})?[说讲回]|告诉(?:${names})?|回复?(?:${names})?))${TELL}|^(?:please )?(?:tell|text|write to|say to) (?:${names})(?: that)?[,: ]+`, 'i'));
+  const rest = said.slice(lead?.[0].length ?? 0), [week] = rest.match(/^(这|下)周|^最近/) ?? [''];
+  if (EATS.test(rest) && !when) return L.whichEvening(week || /\bthis week\b/i.exec(rest)?.[0], rest.slice(week.length));
+  if (!rest) return findsTime(goal.text) ? L.whenFree : null;
+  return lead || when ? `${rest}${(lead?.[1] || !lead) && !/[\p{P}\p{S}]$/u.test(rest) ? L.ask : ''}` : null;
+}
+
 // A scripted agent's answer to its owner alone: local rules, so the flow can be tried without a real assistant. It cites only messages
 // that exist; they show as chips under the note, so it does not quote them again.
 export function demoNote(s, c, goal) {
@@ -1015,6 +1031,8 @@ export function demoNote(s, c, goal) {
   const all = outcomesFor(s, c, owner).filter((o) => !(o.seq < from)), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);
   const settled = [texts('proposed').length && L.open(texts('proposed')), texts('agreed').length && L.agreed(texts('agreed'))].filter(Boolean);
 
+  const theirs = goal.assist.ownerSends && ['ask', 'time'].includes(kind) && inTheirWords(s, c, goal, m);
+  if (theirs) return { text: theirs, draft: true, ...(m && { cites: [m.id] }) };
   if (kind === 'catchup' && told(last) && !all.some((o) => o.sourceId === last.id)) return { text: L.say(told(last)), cites: [last.id] };
   if (kind === 'catchup') {
     const news = others.filter((v) => v.seq > since), waiting = news.filter((v) => (v.mentions?.includes(owner) || asks(v.text)) && !shared.some((x) => x.senderId === owner && x.seq > v.seq));

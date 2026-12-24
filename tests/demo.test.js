@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { seed, speakChinese, whenTold } from '../src/demo.js';
+import { demoNote, seed, speakChinese, whenTold } from '../src/demo.js';
 import { standIn } from '../src/mcp.js';
 import { agentSend } from '../src/agents.js';
 import { Store } from '../src/store.js';
@@ -276,6 +276,18 @@ test('Ava comes by when Mia says she can, whichever day that is and in whatever 
     await as('mia', () => store.sendMessage('chat-ava', { text }));
     assert.equal(await until(`an answer to ${text}`, () => said('chat-ava').at(-1)[0] === 'ava' && said('chat-ava').at(-1)[1]), reply, text);
   }));
+});
+
+test('what Mia wants to say to a friend herself dots puts into a sentence for her box, out of nothing but her own words', async () => {
+  const { s, chat } = await demo({ chinese: true });
+  const note = (targetId, text) => demoNote(s, chat('chat-ava'), { id: 'g', privateTo: 'mia', text, createdAt: new Date().toISOString(), assist: { kind: 'goal', agentUid: 'mia/dots', alone: true, ownerSends: true, ...(targetId && { targetId }) } });
+  for (const [targetId, text, sentence] of [['a5', '我周四下午有空，帮我约一下', '可以呀 我周四下午有空 你几点方便？'], ['a5', '周四下午三点', '可以呀 我周四下午三点有空 你行吗？'], ['a5', '帮我约个时间', '好呀 我（哪天？）有空'], ['a5', '周三要去医院别告诉她，周四下午可以', '可以呀 我周四下午有空 你几点方便？'], ['a5', '跟她说我晚点到', '我晚点到'],
+    [null, '帮我约小雅吃个饭', '哪天晚上有空？一起吃个饭'], [null, '帮我约小雅这周吃个饭', '这周哪天晚上有空？一起吃个饭'], [null, '约她周五晚上吃火锅', '周五晚上吃火锅？'], [null, '问问小雅贴纸画好了没', '贴纸画好了没？'], [null, '告诉她我周四到，别说是钱的事', '我周四到'], [null, "tell her I'll be late", "I'll be late"], [null, 'find an evening for dinner with Ava this week', 'which evening this week would suit you for dinner?']]) {
+    const { draft, text: words } = note(targetId, text);
+    assert.deepEqual([words, draft], [sentence, true], text);
+  }
+  // What it is only to tell her stays a plain answer, and what the script cannot do says so.
+  for (const [targetId, text, answer] of [['a5', '翻译一下', /^want to show you/], ['a5', '这是什么意思', /^小雅在问一件事/], [null, '帮我写首诗', /照着稿子说话/]]) { const { draft, text: words } = note(targetId, text); assert.equal(draft, undefined); assert.match(words, answer); }
 });
 
 test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava, it brings what she wrote, or asks her', async () => {
