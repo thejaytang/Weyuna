@@ -1650,6 +1650,9 @@ function sayElsewhere(before) {
 // The buttons that settle something for good, or for others too.
 const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device]';
 
+// Those that send what is in the box, to the chat or to my agent, which may then go and ask; and that ask a friend to let it in.
+const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in]';
+
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => JSON.stringify(el.dataset);
 const decisionsShown = () => new Map([...document.querySelectorAll(DECIDES)].map((el) => [decisionOf(el), el.getBoundingClientRect()]));
@@ -2673,6 +2676,7 @@ const toItsRow = () => focusAt(elements.conversationList.querySelector(`[data-co
 function openDialog(markup, again = null) {
   if (app.following && markup === app.dialogMarkup) return false;
   if (app.following) decisionsMoved(decisionsShown());
+  else if (!elements.dialog.open) app.turnedAt = performance.now(); // it comes up under the finger that opened it
   Object.assign(app, { dialogMarkup: markup, dialogAgain: again, askedOn: null });
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
@@ -4000,6 +4004,7 @@ function restoreBox(draft) {
     focusAt(elements.composer);
     getSelection().removeAllRanges(); // an input method or an emoji window writes where the caret was, wherever the focus is
   }
+  if (to !== app.writesTo || held.text) app.turnedAt = performance.now();
   app.writesTo = to;
 }
 
@@ -4708,6 +4713,7 @@ function bindStaticEvents() {
   element('cancel-reply').addEventListener('click', () => {
     if (!app.goal) return cancelComposerContext();
     app.goal.messageId = false; // which the server is told: it is not about that
+    app.turnedAt = performance.now();
     boxChanged();
     elements.messageInput.focus();
   });
@@ -4789,10 +4795,12 @@ function bindStaticEvents() {
   }, true);
   // The second tap of a double one, or a press that lands where something else stood a moment ago, decides nothing. Pressed by
   // keyboard (no detail) a button is the one that has the focus. Nor does a second press on my yes open the card that has just taken it.
+  // Where the box has just turned, or got other words, nothing under the finger is pressed for that moment: on a phone "Ask her" lies where the sign was.
   document.addEventListener('click', (event) => {
-    const button = event.target.closest(`${DECIDES}, [data-open-card]`), decides = button?.matches(DECIDES), now = performance.now(), { detail, clientX, clientY } = event;
+    const { detail, clientX, clientY } = event, now = performance.now(), turned = detail > 0 && now - app.turnedAt < IN_PASSING;
+    const button = event.target.closest(`${DECIDES}, [data-open-card]${turned ? `, ${SENDS}` : ''}`), decides = button?.matches(DECIDES);
     if (!button) return;
-    if (decides ? detail > 1 || (detail === 1 && pressedInPassing(button, clientX, clientY)) : now - app.decidedAt < 500 || (detail > 0 && pressedInPassing(button, clientX, clientY))) {
+    if (turned || (decides ? detail > 1 || (detail === 1 && pressedInPassing(button, clientX, clientY)) : now - app.decidedAt < 500 || (detail > 0 && pressedInPassing(button, clientX, clientY)))) {
       event.preventDefault();
       event.stopPropagation();
     } else if (decides) app.decidedAt = now;
