@@ -221,7 +221,7 @@ export function ownTime(was, card, words, { names, hers, typed, at, zone, due, b
   // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
   const line = swap(alone, names).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上');
   const ofCard = (v) => { const w = that(v, typed); return { hours: w.times.map((m) => minutes(m) === on.at && !apart(halfOf(m), on.half)), days: w.days.map((d) => isThat(d, on, from)), parts: w.parts.map((p) => (p === 'morning') === (on.half === 'a')) }; };
-  const said = sheet ? atSheet(line.replace(HOUR_LAST, (w) => `at ${number(w)}`), ofCard, names.filter((n) => !hers.includes(n))) : (line.match(CLAUSES) ?? []).filter((v) => { const w = that(v, typed); return !(w.other && NO.test(v.replace(NOT_NO, ' ')) && !w.days.some((d) => isThat(d, on, from))); }).join(' ');
+  const said = sheet ? atSheet(line.replace(HOUR_LAST, (w) => `at ${number(w)}`), ofCard, names.filter((n) => !hers.includes(n))) : (line.match(CLAUSES) ?? []).filter((v) => { const w = that(v, typed); return !(w.other && NO.test(v.replace(NOT_NO, ' ')) && !wouldDo(v) && !w.days.some((d) => isThat(d, on, from))); }).join(' ');
   if (!said) return false;
   const mine = that(said, typed), its = that(swap(card, names), at), half = mine.half ?? (before && clock(before, zone).half);
   // At another moment than the card before, whose time may stand in its words alone.
