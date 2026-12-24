@@ -144,8 +144,8 @@ test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava,
 // What stands in the field as an example, in both languages: whoever types it word for word gets it done.
 const SUGGESTED = Object.keys(zh).filter((k) => k.startsWith('What should it do? Such as: ')).map((k) => [k, zh[k]].map((v) => v.split(/Such as: |比如：/)[1]));
 
-test('the examples in the message box: dots asks each friend for what is theirs and brings Mia one list, and finds what was said', async () => {
-  const [all, two] = SUGGESTED;
+test('the example in the message box of a group: dots asks each friend for what is theirs and brings Mia one list; and it finds what was said', async () => {
+  const [all] = SUGGESTED, find = ['find that bakery we talked about', '找找上次说的那家面包店'];
   assert.equal(SUGGESTED.length, 2);
   for (const [i, L] of [
     { asks: 'Asking for Mia: who brings what on Saturday, and when can you be there? @leo you have a table, right? @sora enough candles? @ava will the stickers be ready?', wants: "I'll bring the table",
@@ -165,8 +165,8 @@ test('the examples in the message box: dots asks each friend for what is theirs 
     assert.deepEqual([changed.required.toSorted(), said('chat-stall').length], [['ava', 'leo', 'mia', 'sora'], before + 4]); // nobody is asked again
     await as('mia', () => store.respondOutcome('chat-stall', changed.id, { action: 'confirm' }));
     await until('everyone\'s yes', () => changed.status === 'agreed');
-    const found = await answer(await goal('chat-ava', undefined, two[i]));
-    assert.deepEqual([found.text, found.cites, (await answer(await goal('chat-leo', undefined, two[i]))).text], [L.found, ['a2'], L.not]);
+    const found = await answer(await goal('chat-ava', undefined, find[i]));
+    assert.deepEqual([found.text, found.cites, (await answer(await goal('chat-leo', undefined, find[i]))).text], [L.found, ['a2'], L.not]);
   }
 });
 
@@ -186,9 +186,9 @@ test('a time that suits everybody: they are all asked and answer once, and what 
     assert.deepEqual([plan.text, plan.required.toSorted(), plan.proposedBy], [L.plan, ['ava', 'leo', 'mia', 'sora'], 'mia/dots']);
     await settle('chat-stall', plan);
     // In a chat of two, with the friend's last message along, as the box has it, or without one. On Ava's dots asks Mia something first (below).
-    for (const [id, uid, messageId] of [['chat-leo', 'leo', 'l6'], ['chat-ava', 'ava'], ['chat-leo', 'leo']]) {
+    for (const [id, uid, messageId, words = two[i]] of [['chat-leo', 'leo', 'l6'], ['chat-ava', 'ava'], ['chat-leo', 'leo'], ['chat-leo', 'leo', undefined, SUGGESTED[1][i]]]) { // the last is the example in the box
       const had = said(id).length;
-      await goal(id, messageId, two[i].replace('{name}', L[uid]));
+      await goal(id, messageId, words.replace('{name}', L[uid]));
       await settle(id, await first(id, L.plan));
       assert.deepEqual(said(id).slice(had), [['mia/dots', L.one(L[uid])], [uid, L.can]]);
     }

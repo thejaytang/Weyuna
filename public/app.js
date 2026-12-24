@@ -1532,7 +1532,7 @@ function syncComposerHint() {
     return void (box.placeholder = goal.leaving ? t('Sending…')
       : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
       : boxAsks() ? t('Anything else to ask? (optional)') : goal.messageId ? t('What should it say? (optional)')
-      : c.type === 'direct' ? t('What should it do? Such as: find that bakery we talked about') : t("What should it do? Such as: I'm off to bed, ask who brings what and when we meet"));
+      : c.type === 'direct' ? t('What should it do? Such as: find a day for dinner this week') : t("What should it do? Such as: I'm off to bed, ask who brings what and when we meet"));
   }
   const ask = !app.replyToId && !app.editingMessageId && composerAnswers();
   // What it says as I begin to write is what I answer: a question that comes meanwhile is not what my words are about.

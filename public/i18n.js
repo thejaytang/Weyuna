@@ -135,7 +135,7 @@ export const zh = {
   'Tell me {when}': '{when}告诉我', 'at noon': '今天中午', 'tomorrow at noon': '明天中午', 'at 10 tonight': '今晚 10 点', 'at 10 tomorrow night': '明晚 10 点',
   'Answer {agent}': '回答 {agent}', 'Answer {agent}, nobody else sees your words': '回答 {agent}，原话别人看不到', 'What else should {agent} know?': '还有什么要告诉 {agent} 的？',
   '{agent} can no longer read this chat, so it did not get this. Your words are kept.': '{agent} 看不到这个聊天了，所以没交给它。你写的还留着。',
-  "What should it do? Such as: I'm off to bed, ask who brings what and when we meet": '想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐', 'What should it do? Such as: find that bakery we talked about': '想让它办什么？比如：找找上次说的那家面包店',
+  "What should it do? Such as: I'm off to bed, ask who brings what and when we meet": '想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐', 'What should it do? Such as: find a day for dinner this week': '想让它办什么？比如：约一下这周哪天吃饭',
   'For my agent {name}': '交给我的 Agent {name}', 'For my AI assistant {name}': '交给我的 AI 助手 {name}', 'Back to typing': '回到打字', 'Leave this message out': '不带这条消息',
   'Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问{name}，定下来之前先问你。', 'Only {agent} sees what you write here.': '这里写的只有它看得到。',
   'Only {agent} sees what you write here. It asks the others for you, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问大家，定下来之前先问你。',

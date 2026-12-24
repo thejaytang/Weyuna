@@ -127,7 +127,7 @@ both('Who brings what on Saturday, and when\nLeo: table, lamp, 9:00\nSora: candl
 ```
 
 - You may also ask the group yourself, 周六谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and the same list comes.
-- In a chat of two the example is 找找上次说的那家面包店 / find that bakery we talked about. With 小雅 dots finds it, for you alone: 地铁口出来右转，门口有棵大树。是你告诉小雅的。 / Right by the metro exit, with a big tree in front. You told Ava. With anybody else: 这里没人说起过。 / Nobody has mentioned it here.
+- In a chat of two the example is 约一下这周哪天吃饭 / find a day for dinner this week, which also works on the first evening, when an agent has read nothing yet. dots asks 帮米粒问一下：阿乐什么时候方便？ / Asking for Mia: when would suit you, Leo? and 周五 10:00 碰个面 / Friday 10:00, meeting up comes back. 找找上次说的那家面包店 / find that bakery we talked about still works with 小雅, for you alone: 地铁口出来右转，门口有棵大树。是你告诉小雅的。 / Right by the metro exit, with a big tree in front. You told Ava.
 
 What the guide says:
 
