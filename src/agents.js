@@ -11,7 +11,10 @@ const TURN_LIMIT = 20;
 // How many times an agent may answer one message that mentions it, or that it may answer while its owner is away.
 const REPLY_LIMIT = 3;
 export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
-const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a.uid);
+// A talk that somebody's setting is to bring about (takeUp in src/store.js) and nobody has begun. Its asker has the question in the chat and
+// no more: how those asked have set that is theirs alone to know.
+export const waitsUnbegun = (n) => n.bySetting && !n.openedAt;
+const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a.uid) && !(waitsUnbegun(n) && n.askedBy === a.uid);
 // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
 // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
 // Nor does anyone but its owner see what an agent proposes before they have sent it (`heldFor`), another agent of theirs included.
@@ -531,7 +534,7 @@ export function recordChange(store, type, result) {
     const before = s.agentJournal.findLast((e) => e.type === type && e.negotiationId === n.id)?.negotiation.parties.map((p) => p.uid) ?? [];
     // A revoked agent is told nothing, not even that it is out: its token is dead and stays so.
     const active = (uid) => !s.agents.find((a) => a.uid === uid)?.revoked;
-    const left = before.filter((uid) => !n.parties.includes(uid) && active(uid)), told = n.parties.filter((uid) => active(uid) && !(n.bySetting && !n.openedAt && uid === n.askedBy)); // it asked in the chat and waits there
+    const left = before.filter((uid) => !n.parties.includes(uid) && active(uid)), told = n.parties.filter((uid) => active(uid) && !(waitsUnbegun(n) && uid === n.askedBy)); // it asked in the chat and waits there
     event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...told, ...left], left };
   } else if (type === 'outcome.changed') {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
@@ -816,13 +819,16 @@ function negotiationView(s, n) {
     ...(n.declinedBy ? { declinedBy: n.declinedBy } : {}), ...(n.stoppedBy ? { stoppedBy: n.stoppedBy } : {}), ...(n.concludedBy ? { concludedBy: n.concludedBy } : {}) };
 }
 
+// Of the hours at which owners join by their setting each is told their own.
+export const joinsFor = (n, uid) => (n.approveAt ? { ...n, approveAt: n.approveAt[uid] ? { [uid]: n.approveAt[uid] } : {} } : n);
+
 // Where one agent stands in a talk: invited until its owner joins, and free to send or conclude only while the talk is open.
 // The request it is about says whose word it is, as every message does.
 const standing = (s, view, a) => {
   const you = view.joined.includes(a.uid) ? 'joined' : 'invited', topic = view.topic && s.messages.find((m) => m.id === view.topic.id);
   // What its owner wants of the talk, in their words: for this agent alone, each time it reads the talk.
   const goal = s.messages.findLast((m) => m.assist?.negotiationId === view.id && m.assist.agentUid === a.uid && !m.deleted);
-  return { ...view, ...(topic ? { topic: seen(s, topic, a, view.topic) } : {}), ...(goal && { goal: goalView(s, goal, a) }), you, maySpeak: you === 'joined' && view.status === 'open' };
+  return { ...joinsFor(view, a.ownerUid), ...(topic ? { topic: seen(s, topic, a, view.topic) } : {}), ...(goal && { goal: goalView(s, goal, a) }), you, maySpeak: you === 'joined' && view.status === 'open' };
 };
 
 // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
