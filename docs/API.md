@@ -70,6 +70,8 @@ These endpoints are available when the server runs with `--demo` (`npm run demo`
 - `POST /api/demo/agent` (signed in) with `{ "name": "duet" }`, or `dots` or `muse`, lets a stand-in in as that agent of the person: it follows the demo's script (`agents[].demo`) until `disconnect` ends that. The sheet **Connect my agent** asks for it, since `POST /api/connect` makes no addresses here and answers `"standIn": true` instead. The phone of `npm run demo:phone` may ask too.
 - `POST /api/demo/reset` (signed in) restores the seed data for everyone. Created agents, their tokens and connected assistants are removed. Every open window receives a fresh state event.
 
+The clock of the scripted agents is quick: the reminder due at `asksAt` and the list due at `until` come within seconds. Before each the owner of the goal, and nobody else, has a line that names the hour it stands for, `system: { kind: "jump", uid, at }` with `privateTo`.
+
 The seed is six friends and their chats; what happens in them is in [SCENES.md](../PROJECT-SUPPORT/BOARD/SCENES.md).
 
 ### A server with the made-up friends
