@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, bareName, bareQuestion, calledAgent, escapeHtml, firstName, gistOf, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, escapeHtml, firstName, gistOf, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1828,19 +1828,19 @@ function readyGoals() {
 
 // One of my agents is wanted: something has to be connected as it, then it has to be let into this chat, then the box is its.
 // What I typed goes along as a copy; where I call it by name it is said to it alone. `about` is what stands between the two of us, a
-// question of its or a goal it has.
-function wake(uid, about) {
+// question of its or a goal it has. `asked`: what I asked it by name in a line that stays in the chat's box until it has it.
+function wake(uid, about, asked) {
   const c = activeConversation(), a = ownedAgents().find((v) => v.uid === uid);
   if (!a || !reachable(a)) return openConnect(true);
   if (!c.openAgents?.includes(uid)) return askToLetIn(c, uid);
   if (app.editingMessageId) cancelComposerContext();
   syncDraft();
-  const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal, words = calledAgent(draft.text, [uid])?.words;
+  const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal, called = asked ? undefined : calledAgent(draft.text, [uid])?.words;
   if (was?.leaving) delete was.aside;
   else {
     const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? unanswered(c)?.id ?? myQuestion(c)?.lines.at(-1).id ?? null);
-    draft.goal = { agentUid: uid, messageId, text: [was?.text, words ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') || messageById(messageId)?.demoGoal || '' };
-    if (words !== undefined) draft.text = '';
+    draft.goal = { agentUid: uid, messageId, text: [was?.text, asked ?? called ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') || messageById(messageId)?.demoGoal || '' };
+    if (called !== undefined) draft.text = '';
   }
   draftsFor().set(c.id, draft);
   restoreBox(draft);
@@ -1851,11 +1851,14 @@ function wake(uid, about) {
 // Another mind: the box is the chat's again, with what it held, and what I had written for my agent waits for the next time.
 function closeGoal() {
   const draft = draftsFor().get(app.activeConversationId), { goal } = app;
-  if (goal.text.trim() && ![draft.text, messageById(goal.messageId)?.demoGoal].includes(goal.text)) goal.aside = true;
+  if (goal.text.trim() && ![draft.text, forAgent(draft.text), messageById(goal.messageId)?.demoGoal].includes(goal.text)) goal.aside = true;
   else delete draft.goal; // nothing in it, or only the copy of what I had typed for the chat
   restoreBox(draft);
   boxChanged();
 }
+
+// What a line in the chat's box says to my agent, without its name where it asks it something by that.
+const forAgent = (line = '') => asksByName(line, ownedAgents().map((a) => a.uid))?.words ?? line;
 
 function boxChanged() {
   hideMentionPicker();
@@ -1947,7 +1950,7 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
     return showToast(t('{agent} can no longer read this chat, so it did not get this. Your words are kept.', { agent: agentLabel(agentUid) }));
   }
   const draft = draftsFor().get(c.id);
-  if (madeFrom(draft.text ?? '', text)) Object.assign(draft, { text: '', replyToId: null });
+  if (madeFrom(forAgent(draft.text), text)) Object.assign(draft, { text: '', replyToId: null });
   goal.leaving = true;
   restoreBox(draft);
   boxChanged();
@@ -1957,7 +1960,7 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
   const now = draftsFor().get(c.id); // I may have turned the box back meanwhile, or be in another chat
   if (given && now?.goal === goal) delete now.goal;
   if (app.goal !== goal) return saveDrafts();
-  if (given) app.sentAt = Date.now();
+  if (given) Object.assign(app, { sentAt: Date.now(), turned: null });
   else stays(goal);
   restoreBox(now);
   boxChanged();
@@ -3381,8 +3384,16 @@ async function submitMessage() {
   const typed = elements.messageInput.value.trim(), { attachment, replyToId } = app;
   if (!typed && !attachment) return;
   if (chooseGap()) return elements.messageInput.focus();
-  const called = calledAgent(typed, ownedAgents().map((a) => a.uid));
+  const mine = ownedAgents(), called = calledAgent(typed, mine.map((a) => a.uid)), asked = asksByName(typed, mine.map((a) => a.uid));
   if (called) return wake(called.uid);
+  // What I ask it by name without calling it is most likely for it as well. Back in the chat's box, by the keyboard or as I did not want to
+  // let it in, the same line is for my friends once I send it again.
+  const hears = asked && conversation.openAgents?.includes(asked.uid) && mine.some((a) => a.uid === asked.uid && reachable(a)), { turned } = app;
+  if (asked && !(turned?.to === conversation.id && turned.hears === hears && madeFrom(turned.line, typed))) {
+    app.turned = { to: conversation.id, line: typed, hears };
+    return wake(asked.uid, undefined, asked.words);
+  }
+  app.turned = null;
   const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || boxAnswers(conversation), at: Date.now(),
     // Sent again, it carries the same name: if only the answer was lost, the server has it and does not take it twice.
     key: `${PAGE}${app.sentCount++}` };
