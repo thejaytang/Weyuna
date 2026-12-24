@@ -8,6 +8,7 @@ import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../pub
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
 import { DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
+import { isZone } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1425,6 +1426,9 @@ export class Store {
     if (!topic && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
     if (nobody) return this.commit('message.created', () => ask(goal));
     if (!theirs) return this.commit('message.created', () => ask({ ...goal, with: by, deadline }));
+    // Where a scripted agent has nothing to settle with what I wrote, no talk begins that could only come to nothing.
+    const apart = a.demo && this.script.apart(topic, text);
+    if (apart) return this.commit('message.created', () => ask({ ...goal, ...apart }));
     let made;
     await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: accessible(c, theirs) && onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
       (change, n) => { made = change('message.created', () => ask({ ...goal, negotiationId: n.id })); });
@@ -2058,7 +2062,7 @@ export class Store {
       throw new HttpError(400, 'Language must be en or zh-CN');
     }
     if (input.agentTalks !== undefined && !TALK_POLICIES.includes(input.agentTalks)) throw new HttpError(400, 'agentTalks must be now, 10m or ask');
-    if (input.timeZone !== undefined) try { new Intl.DateTimeFormat('en', { timeZone: input.timeZone }); } catch { throw new HttpError(400, 'timeZone must name a time zone, such as Asia/Shanghai'); }
+    if (input.timeZone !== undefined && !isZone(input.timeZone)) throw new HttpError(400, 'timeZone must name a time zone, such as Asia/Shanghai');
     const allowedThemes = ['light', 'dark', 'system'];
     const settings = this.preferences(), me = this.viewer;
     let saved;

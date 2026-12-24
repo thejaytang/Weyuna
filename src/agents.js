@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
-import { ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
+import { isZone, ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -69,7 +69,8 @@ export function mayDo(s, c, o, uid) {
 // them, or under the card itself once it waits for them. It has to be all they sent since, none of it a reply to something else, and each line
 // a reply to the question where it may be meant for what somebody else wrote: 好的 may be for the photos their friend wants. In a chat of two
 // that is anything but a laugh, in a group what asks something, names them, or comes from whoever has them asked; and before the question what
-// waited for an answer already.
+// waited for an answer already: for ten minutes, and under a card, which can come at any moment, for a day, but for what was asked of all and
+// somebody else has answered.
 // Where the card waits for them alone and they wrote straight under it (`under`), a yes can mean nothing else, whatever it is about: there a
 // talk's result counts as well, which has its time in words.
 // shortcut: else only a result with its time as `due`; a yes it misses costs a tap.
@@ -87,11 +88,16 @@ export function typedYeses(s, c, o) {
     const question = o.heldFor ? q?.text : o.text, at = o.heldFor ? q?.createdAt : o.at, hers = [nameOf(uid), firstName(nameOf(uid))];
     if (!question || (o.heldFor && hers.some((name) => o.text.includes(name)) && ![...hers, `@${uid}`].some((name) => question.includes(name)))) return null; // the card says no more than the question
     const theirs = (m) => ownerOf(s, m.senderId) === uid, since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), said = since.filter(theirs);
-    const under = !o.heldFor && missing.length === 1 && said.length > 0 && !between(uid, said.at(-1)), before = q ? all.slice(0, all.indexOf(q)) : under ? all.filter((m) => m.seq <= o.seq && m.id !== o.sourceId) : [];
+    if (!o.heldFor && said.length && Date.parse(said[0].createdAt) - Date.parse(o.at) < 5_000) return null; // nobody reads a card and answers it so soon: that line crossed with it
+    const under = !o.heldFor && missing.length === 1 && said.length > 0 && !between(uid, said.at(-1)), before = q ? all.slice(0, all.indexOf(q)) : under ? all.filter((m) => m.seq <= o.seq) : [];
     if (!under && (!o.due || o.negotiationId || uid === ownerOf(s, o.proposedBy))) return null;
     if (o.heldFor && !sameClock(o.due, zone, settingOf(s, uid, 'timeZone') ?? zone)) return null; // three o'clock is another hour where they are, and their card says which
-    const meant = (m) => !theirs(m) && (m.call || m.attachments?.length || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, ''))) && (c.type === 'direct' || m.call || asksSomething(m.text) || by.includes(nameOf(m.senderId)) || m.mentions?.includes(uid) || hers.some((name) => m.text.includes(name)));
-    const waited = before.slice(before.findLastIndex(theirs) + 1).some((m) => m.senderId !== o.proposedBy && Date.parse(at) - Date.parse(m.createdAt) < 600_000 && meant(m) && (m.call || asksSomething(m.text) || WANTS.test(m.text)));
+    const toHer = (m) => c.type === 'direct' || m.mentions?.includes(uid) || hers.some((name) => m.text.includes(name));
+    const meant = (m) => !theirs(m) && (m.call || m.attachments?.length || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, ''))) && (toHer(m) || m.call || asksSomething(m.text) || by.includes(nameOf(m.senderId)));
+    const answered = (m) => before.some((v) => v.seq > m.seq && ![uid, ownerOf(s, m.senderId)].includes(ownerOf(s, v.senderId)) && isAnswer(v, m.text)), age = (m) => Date.parse(at) - Date.parse(m.createdAt);
+    // Whoever put the card up can have asked for something else as well, their agent too.
+    const goal = s.messages.find((m) => m.assist?.outcomeId === o.id)?.id, same = (m) => (under && m.id === o.sourceId) || (m.senderId === o.proposedBy && (!under || m.replyToId === o.sourceId || (goal && m.goalId === goal)));
+    const waited = before.slice(before.findLastIndex(theirs) + 1).some((m) => !same(m) && (age(m) < 600_000 || (under && age(m) < DAY && (toHer(m) || m.call || !answered(m)))) && meant(m) && (m.call || asksSomething(m.text) || WANTS.test(m.text)));
     if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || (m.replyToId ? m.replyToId !== q?.id : (waited || since.slice(0, since.indexOf(m)).some(meant))))) return null;
     const about = { names, hers, asker: by, asked: at, typed: said.at(-1).createdAt, zone, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
     const words = said.map((m) => m.text).join('\n');
@@ -264,6 +270,7 @@ export function upgrade(state) {
   state.calls = state.calls.filter((v) => !v.endedAt);
   state.invites = (state.invites ?? []).filter((v) => !v.ask);
   for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) {
+    if (!isZone(p.timeZone)) delete p.timeZone; // the folder can come from a computer that knows other zones; their app tells it again
     delete p.callBriefs;
     // Older versions wrote "10m" down for whoever had not chosen. A state that is marked says it only of those who have.
     if (state.agentJournal && !state.talksChosen && p.agentTalks === '10m') delete p.agentTalks;

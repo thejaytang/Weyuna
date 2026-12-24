@@ -1,7 +1,7 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agentSend, concludeNegotiation, reminderOf } from '../src/agents.js';
+import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
 import { oneOffer, ownLines, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
@@ -50,9 +50,12 @@ test('no text, however odd, keeps the server busy', () => {
 });
 
 // Mia's dots asked Ava for one time (chat-mia), or the group what each brings (chat-studio); behind one switch, off until it is decided.
-async function asked({ typedYes = true, saidYes, chat = 'chat-mia' } = {}) {
+// People take `pause` seconds before each line.
+async function asked({ typedYes = true, saidYes, chat = 'chat-mia', pause = 10 } = {}) {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const store = new Store({ demoReplies: false, typedYes, saidYes }), s = store.state, c = s.conversations.find((v) => v.id === chat), dots = s.agents.find((a) => a.uid === 'mia/dots');
-  const as = (uid, f) => store.requestUser.run(uid, f), say = (uid, text, more) => as(uid, () => store.sendMessage(chat, { text, ...more }));
+  const as = (uid, f) => store.requestUser.run(uid, f), say = (uid, text, more) => { mock.timers.tick(pause * 1000); return as(uid, () => store.sendMessage(chat, { text, ...more })); };
   let n = 0;
   const write = (text, more) => agentSend(store, dots, c, { text, clientMessageId: `d${++n}`, ...more }), card = (uid) => as(uid, () => store.snapshot()).conversations.find((v) => v.id === chat).outcomes.at(-1);
   const propose = (input) => store.proposeOutcome(chat, { ...input }, dots), yes = (uid, o) => as(uid, () => store.respondOutcome(chat, o.id, { action: 'confirm' }));
@@ -111,7 +114,10 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
 test('under a card a yes waits for the tap where money stands on it, or the home of whoever types; somebody else\'s home gives nothing of theirs away', () => {
   for (const [counts, card, hers = ['米粒', 'Mia']] of [[true, '周三 18:00 在阿乐家试摆一次'], [true, '周三晚上在阿乐的家试摆'], [true, "Wednesday 18:00 at Leo's place"], [true, '周六谁带什么\n阿乐：桌子'], [true, '大家都来'],
     [false, '周三 18:00 在阿乐家试摆一次', ['阿乐', 'Leo']], [false, "Wednesday 18:00 at Leo's place", ['阿乐', 'Leo']], [false, '周三 18:00 在米粒家试摆一次'], [false, '周三在家试摆一次'], [false, 'Wednesday at your place'],
-    [false, '每人 200 块，周五前给阿乐'], [false, '在阿乐家吃饭，每人付 50'], [false, 'Everybody pays Leo 20 euros'], [false, 'Mia owes Leo for the train'], [false, '每人 50'], [false, '定金 300 元转给阿乐'], [true, '元旦在阿乐家吃饭'], [false, '周三 18:00 在小阿乐家', ['小阿乐']]]) {
+    [false, '每人 200 块，周五前给阿乐'], [false, '在阿乐家吃饭，每人付 50'], [false, 'Everybody pays Leo 20 euros'], [false, 'Mia owes Leo for the train'], [false, '每人 50'], [false, '定金 300 元转给阿乐'], [true, '元旦在阿乐家吃饭'], [false, '周三 18:00 在小阿乐家', ['小阿乐']],
+    // Bought, treated, shared out, lent, a number that is no hour and no date; keys, nights, any place of whoever types.
+    ...['每人五十', 'AA', '米粒请客', '米粒买票', '米粒借阿乐三千', '押 500', '各出一半', '门票 80', 'Mia covers dinner', 'split the bill', 'Venmo Leo 80', 'twenty each', 'dinner is on Mia', '周六在米粒那儿集合', '周六在米粒宿舍', '钥匙放门口', '门禁码 4812', '苏苏周六住过来', "Saturday at Mia's", "party at Mia's flat", 'door code 4812', 'Sora stays the night'].map((v) => [false, v]),
+    ...['12月28日 14:00 看展', '二月十二号看展', 'December 28 at 2 pm, the exhibition', '九点在门口汇合', '打出租车去', '请大家准时到', '记住带伞', '周六摆摊卖贴纸', '摊位在 12 号', "dinner at Leo's flat", 'Leo drives, Mia brings the table'].map((v) => [true, v])]) {
     assert.equal(yesUnder(card, '行呀', { names: [...names, '小阿乐'], hers }), counts, `${card} (${hers[0]})`);
   }
 });
@@ -119,8 +125,9 @@ test('under a card a yes waits for the tap where money stands on it, or the home
 // What Leo's and Mia's agents settled in a talk, about something Leo's asked the group: its card has the time in words, and a home on it.
 test('under a card that waits for me alone my yes is my yes, whatever the card is about, unless anything else came between', async () => {
   const CARD = "Wednesday 18:00 at Leo's place, trying the stall out";
-  const run = async (story, { text = CARD, typedYes, before } = {}) => {
-    const f = await asked({ chat: 'chat-studio', typedYes }), { store, s, c } = f, muse = s.agents.find((a) => a.uid === 'leo/muse');
+  const run = async (story, { text = CARD, typedYes, before, pause } = {}) => {
+    const f = await asked({ chat: 'chat-studio', typedYes, pause }), { store, s, c } = f, muse = s.agents.find((a) => a.uid === 'leo/muse');
+    await f.say('mia', 'Later'); // to what they had asked her here before
     const ask = await f.say('leo', 'Which evening suits you for a practice run?');
     await before?.(f);
     const n = { id: 'n-typed', topicId: ask.id, status: 'open', parties: ['leo/muse', 'mia/dots'], startedBy: 'leo', approvedBy: ['leo', 'mia'], approveAt: {}, confirmedBy: [], turns: 0, at: ask.createdAt };
@@ -149,10 +156,51 @@ test('under a card that waits for me alone my yes is my yes, whatever the card i
     const { o, n, card } = await run(story, more);
     assert.deepEqual([o.status, n.confirmedBy.toSorted(), card('leo').typed && Object.keys(card('leo').typed)], counts ? ['agreed', ['leo', 'mia'], ['mia']] : ['proposed', ['leo'], undefined], what);
   }
+  // Nobody reads a card and answers it within a few seconds: such a line had been written to what stood there before.
+  for (const [pause, status] of [[4, 'proposed'], [6, 'agreed']]) assert.equal((await run(async ({ leo, mia }) => { await leo(); await mia('sure!'); }, { pause })).o.status, status, `${pause} s`);
   // Taken back, it waits for me again.
   const { o, n, as, store, s } = await run(async ({ leo, mia }) => { await leo(); await mia('sure!'); });
   await as('mia', () => store.deleteMessage(s.messages.findLast((m) => m.senderId === 'mia').id));
   assert.deepEqual([o.status, o.confirmedBy, n.confirmedBy, o.typed], ['proposed', ['leo'], ['leo'], undefined]);
+});
+
+test('under a card a yes is none while something else waits for her answer, also from whoever put the card up, their agent, and hours ago', async () => {
+  for (const [counts, what, lines, byAgent, chat] of [
+    [true, 'nothing waits', []], [true, 'only told her something', [['mia', 'I am home', 5]]],
+    [false, 'asked for the photos', [['mia', 'Please send me the photos', 5]]], [false, 'asked for a lift hours ago', [['mia', 'Can you pick me up on Saturday?', 200]]],
+    [true, 'which she has answered', [['mia', 'Can you pick me up on Saturday?', 200], ['ava', 'Not on Saturday', 100]]], [true, 'days ago', [['mia', 'Can you pick me up on Saturday?', 3000]]],
+    [false, 'asked everybody, and nobody has said a thing', [['leo', 'Who can bring the table?', 60]], false, 'chat-studio'], [true, 'and somebody has', [['leo', 'Who can bring the table?', 60], ['nina', 'I can', 50]], false, 'chat-studio'],
+    [false, 'asked her by name', [['leo', 'Ava, can you bring the table?', 60], ['nina', 'I have chairs', 50]], false, 'chat-studio'], [false, 'called her', [['call', '', 60]]],
+    [true, 'the agent asked this', [['dots', 'Asking for Mia: Thursday at 3 pm, does that suit you?', 5, 'same']], true], [false, 'and something else', [['dots', 'Asking for Mia: can you bring the table on Saturday?', 5]], true],
+  ]) {
+    const { store, s, c, as, say, write, propose, yes } = await asked({ chat }), back = (id, minutes) => { s.messages.find((m) => m.id === id).createdAt = new Date(Date.now() - minutes * 60_000).toISOString(); };
+    const source = await say('ava', 'The stickers are nearly done');
+    back(source.id, 4000);
+    const goal = (text, more) => as('mia', () => store.giveGoal(c.id, { agentUid: 'mia/dots', text, ...more }));
+    if (byAgent) await goal('Thursday', { messageId: source.id });
+    for (const [who, text, minutes, same] of lines) {
+      if (who === 'call') s.messages.push({ id: 'call', conversationId: c.id, senderId: 'mia', call: { type: 'voice', participants: ['mia'] }, text: '', mentions: [], seq: ++c.lastSeq });
+      const id = who === 'call' ? who : who !== 'dots' ? (await say(who, text)).id : (await write(text, { mentions: ['ava'], ...(same ? { replyToId: source.id } : { goalId: (await goal('The table')).id }) })).message.id;
+      back(id, minutes);
+    }
+    const card = { sourceId: source.id, text: 'Thursday 15:00, see the stickers', people: ['ava'] }, o = byAgent ? (await propose(card)).outcome : await as('mia', () => store.proposeOutcome(c.id, { ...card, kind: 'plan' }));
+    if (byAgent) await yes('mia', o);
+    await say('ava', 'works for me');
+    assert.equal(c.outcomes.find((v) => v.id === o.id).status, counts ? 'agreed' : 'proposed', what);
+  }
+});
+
+test('a data folder from a computer that knew another time zone opens here: nobody is kept from their chats by a name', async () => {
+  const { store, s, as, say, write, propose } = await asked(), ask = await say('ava', 'When do we look at the stickers?');
+  await as('mia', () => store.updateSettings({ timeZone: 'Asia/Shanghai' }));
+  await as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: ask.id, text: 'Thursday' }));
+  await write('Asking for Mia: Thursday at 3 pm, does that suit you?', { replyToId: ask.id, mentions: ['ava'] });
+  await say('ava', 'works for me');
+  await propose({ text: 'Thursday 15:00, see the stickers', due: thursday(), sourceId: ask.id });
+  const settings = [s.settings, ...Object.values(s.preferences)].find((p) => p.timeZone);
+  settings.timeZone = 'Asia/Nowhere';
+  upgrade(s);
+  assert.deepEqual([settings.timeZone, as('mia', () => store.snapshot()).conversations.length > 0], [undefined, true]);
 });
 
 // Mia's question to the group, what comes after it in the chat ([who, what]), and the list her dots puts up in their words.
