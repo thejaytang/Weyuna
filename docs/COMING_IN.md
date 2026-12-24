@@ -1,6 +1,6 @@
 # Coming in: a friend, a second phone
 
-Every sentence for somebody who is not in yet, in both languages. What the one sees who comes before all friends is in [FIRST_MINUTES.md](./FIRST_MINUTES.md), the rest of the words in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). All of it stands in the app and was walked on phone-sized screens (round 433), on no real phone yet; what is still being built says so.
+Every sentence for somebody who is not in yet, in both languages. What the one sees who comes before all friends is in [FIRST_MINUTES.md](./FIRST_MINUTES.md), the rest of the words in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). All of it stands in the app and was walked on phone-sized screens (23 and 24 December), on no real phone yet.
 
 ## 1. A friend's link
 
@@ -12,10 +12,10 @@ Every sentence for somebody who is not in yet, in both languages. What the one s
 | *the name is taken, under its field* | 这里已经有个小林了。不是你，就换个名字，朋友好分清。是你，就在原来那台手机或电脑上点“我 > 隐私与账号 > 在另一台手机或电脑上用”，再用这边打开那个链接。 | There is a 小林 here already. If that is not you, choose another name, so that friends can tell you apart. If it is you, tap Me > Privacy and account > Use on another phone or computer where you were before, and open that link here. |
 | *inside WeChat* | 点右上角 ···，选用浏览器打开。在微信里进来的话，换个浏览器就认不出你了。 | Tap ··· at the top and open this in your browser. If you come in inside WeChat, your browser will not know you. |
 | **A dead link** | 这个链接不能用了 · 让发给你的朋友再发一个。 | This link no longer works · Ask the friend who sent it for another. |
-| **Once in** *(being built)* | 米粒邀请你加入了群聊，里面还有阿乐、苏苏、小雅 | Mia invited you. Leo, Sora and Ava are here too. |
+| **Once in** | 米粒邀请你加入了群聊，里面还有阿乐、苏苏、小雅 | Mia invited you. Leo, Sora and Ava are here too. |
 
 - **Faces and names,** no slogan and no logo.
-- **What was written before I came I do not see,** and neither does my agent *(being built)*.
+- **What was written before I came I do not see,** and neither does my agent.
 - **My photograph:** a tap on it, here or in 我 > 头像, opens the phone's camera and album. It is cut to a square and made small on my phone, so that where it was taken never leaves it. No editor. Until I choose one, two letters of my name stand in.
 
 ## 2. A second phone, or a computer
