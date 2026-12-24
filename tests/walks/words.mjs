@@ -5,7 +5,7 @@ export const WORDS = {
   mia: ['米粒', 'Mia'], leo: ['阿乐', 'Leo'], sora: ['苏苏', 'Sora'], ava: ['小雅', 'Ava'],
   stall: ['摆摊小分队', 'Stall crew'],
   // the message box: mine, and the same box while it is for my agent
-  box: ['消息', 'Message'], forAgent: ['交给我的 Agent {name}', 'For my agent {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
+  box: [/^发[给到].+的消息$/, /^Message to /], forAgent: ['交给我的 Agent {name}', 'For my agent {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
   answerIt: ['回答 {name}', 'Answer {name}'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], tellIt: ['告诉它', 'Tell it'],
   tonight: ['今晚 10 点告诉我结果', 'The answers at 10 tonight'], noon: ['明天中午告诉我结果', 'The answers tomorrow at noon'], noonToday: ['今天中午告诉我结果', 'The answers at noon'], tomorrowNight: ['明晚 10 点告诉我结果', 'The answers at 10 tomorrow night'],
@@ -24,8 +24,9 @@ export const WORDS = {
   allIn: ['问齐了，先给你看', 'All in, and you see it first'], agreed: ['说好了', 'Agreed'], again: ['再问一次', 'Ask again'], myself: ['我自己来', "I'll do it myself"], stop: ['停下', 'Stop'], stopped: ['你停下了', 'You stopped it'],
   nobodyYet: ['到点了，还没人回', 'Time is up, and nobody has answered'], oneMissing: ['到点了，{name}还没回', 'Time is up, and {name}'], askAlone: ['单独问{name}', 'Ask {name} alone'],
   remindsBox: ['还没回的话，它在群里提醒一次', 'it reminds them once'], remindsCard: ['下午 6 点提醒一次', 'Reminds at 6 pm'], stillMissing: ['还差{name}', '{name} is missing'], whatTheySay: ['{name}怎么说？', 'What did {name} say?'],
+  stillWaits: ['还在等你。不行就点“换个时间”', 'Still waiting for you. If it does not suit you, tap Another time.'], youSaidYes: ['你说：行呀', 'You said: Sure'],
   callOff: ['不约了', 'Call it off'], calledOff: ['{name}说不约了', '{name} called it off'], youCalledOff: ['你说不约了', 'You called it off'],
-  heldNumber: ['这句话里有你的电话号码，还没发给大家', 'It has a phone number in it'], onlyYou: ['只有你看得到', 'Only you see this'], sendIt: ['发出去', 'Send it'], dontSend: ['不发', "Don't send"],
+  heldNumber: ['这句话里有你的电话号码，还没发给大家', 'It has a phone number in it'], onlyYou: ['只有你看得到', 'Only you see this'], onlyTwo: ['只发给你和{name}', 'Sent only to you and {name}'], sendIt: ['发出去', 'Send it'], dontSend: ['不发', "Don't send"],
   letIt: ['让 {agent} 去商量', 'Let {agent} do it'],
   notSent: ['未发送', 'Not sent'],
   // the door of a server that nobody is on yet, and the one a friend's link opens
@@ -56,7 +57,7 @@ export const WORDS = {
   // a friend's agent that comes to me, and what I have chosen for that under Me
   aboutMe: ['我', 'Me'], chats: ['聊天', 'Chats'], comesToMe: ['别人的 Agent 找我时', 'When another agent comes to me'], tenMinutes: ['10 分钟没回，就让我的 Agent 去商量', 'My agent takes it up after 10 minutes'], atOnce: ['直接让我的 Agent 去商量', 'My agent takes it up at once'], ifNot: ['你不回的话', "If you don't answer"],
   keepAway: ['别让它找我', 'Keep it away from me'], keptAway: ['不会再找你', 'will not contact you again'], undo: ['恢复', 'Undo'],
-  offline: ['你已离线', 'You are offline'], unshown: ['这条显示不出来', 'This one cannot be shown'],
+  backOnline: ['又连上了', 'Connected again'], newFrom: ['{name}发来了消息', 'New message from {name}'], newIn: ['{group}有新消息', 'New messages in {group}'], namedIn: ['{group}里有人@你', 'You were mentioned in {group}'], offline: ['你已离线', 'You are offline'], unshown: ['这条显示不出来', 'This one cannot be shown'],
 };
 export const say = (lang, key, fill = {}) => {
   if (!WORDS[key]) throw new Error(`No word "${key}" in words.mjs`);
