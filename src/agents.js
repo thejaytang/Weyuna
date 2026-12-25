@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
 import { aboutCard, answersUnder, isLine, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
@@ -79,11 +79,11 @@ export function givenTo(s, c, uid) {
   return new Set([...goals.map((m) => m.assist.targetId), ...(c.negotiations ?? []).filter((n) => n.parties.includes(uid)).map((n) => n.topicId),
     ...goals.map((m) => questionBehind(s, m)).filter(Boolean).flatMap((q) => [...q.lines, ...firstAnswers(said, q)].map((m) => m.id))]);
 }
-// Of each person asked the first answer, with what they add to it in the next ten minutes, as people write, and what they wrote as a reply
+// Of each person asked the first answer, with what they add to it in the next two minutes, as people write, and what they wrote as a reply
 // to the question. What else they said later is not said to it.
 function firstAnswers(said, { lines, asked }) {
   const all = answersTo(said, lines.at(-1).id, asked), first = (m) => all.find((v) => v.senderId.split('/')[0] === m.senderId.split('/')[0]);
-  return all.filter((m) => lines.some((v) => v.id === m.replyToId) || Date.parse(m.createdAt) - Date.parse(first(m).createdAt) <= 600_000);
+  return all.filter((m) => lines.some((v) => v.id === m.replyToId) || Date.parse(m.createdAt) - Date.parse(first(m).createdAt) <= 120_000);
 }
 // Who wants a card otherwise while an agent is still to bring another for it: { uid, agent, goal?, own?, told? }. Until that one comes the card stays as it is, and is asked about as before: nobody but that
 // person (`uid`, whoever looks) knows of it, for their words may have been about something else. All of them do (`told`, by `wish` on the card) where they had relied on that person's yes, where a talk is open
@@ -335,22 +335,25 @@ export const hearing = (s, c, a) => s.messages.filter((m) => askedOf(m.assist) &
 export const saidIn = (c) => (m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted;
 // What a message of somebody else's agent still asks this person here: { goal }, the one it is for. In a group it names or answers them, or names nobody and its goal asks them. It does while that goal goes
 // on; one that stands in for its owner until that one writes here themselves, or for a day. Not once their own agent has it, in a talk.
-function stillAsks(s, c, m, uid) {
+function stillAsks(s, c, m, uid, heard = (a) => hearing(s, c, a), wrote = (who) => s.messages.some((v) => v.seq > m.seq && v.senderId === who && saidIn(c)(v))) {
   const a = s.agents.find((v) => v.uid === m.senderId);
   if (!a || a.ownerUid === uid || !accessible(c, a) || !saidIn(c)(m) || keptAway(s, uid, a.uid)) return null;
-  const goal = hearing(s, c, a).findLast((g) => g.id === m.goalId || [m.id, m.replyToId].includes(g.assist.targetId));
+  const goal = heard(a).findLast((g) => g.id === m.goalId || [m.id, m.replyToId].includes(g.assist.targetId));
   if (c.type !== 'direct' && !(m.mentions?.length ? m.mentions.includes(uid) : s.messages.find((v) => v.id === m.replyToId)?.senderId === uid || (goal && askedOf(goal.assist).includes(uid)))) return null;
   if (c.negotiations?.some((n) => n.topicId === m.id && ['open', 'concluded'].includes(n.status) && ownersOf(s, joined(s, n)).includes(uid))) return null;
-  return goal || (!m.goalId && Date.now() - Date.parse(m.createdAt) < DAY && !s.messages.some((v) => v.seq > m.seq && v.senderId === a.ownerUid && saidIn(c)(v))) ? { goal } : null;
+  return goal || (!m.goalId && Date.now() - Date.parse(m.createdAt) < DAY && !wrote(a.ownerUid)) ? { goal } : null;
 }
 // The questions of others' agents that wait for this person here, the newest first; the first of them stands under their field. Of each goal it is the last one, or what its agent wrote first where nothing
 // there sounds like one. Once they have sent it a line that answers it stays for two minutes more (`until`), unless somebody asks them something else: people write in pieces, 可以呀 and then 不过四点以后.
 // `passed`: those they tapped away. Nobody but them is told, and nothing of the goal. No goal is open for longer than eight days.
 export function asksMe(s, c, uid, passed = []) {
+  if (!s.agents.some((a) => a.ownerUid !== uid && accessible(c, a))) return [];
+  const goals = new Map(), heard = (a) => goals.get(a) ?? goals.set(a, hearing(s, c, a)).get(a), since = new Set();
   const oldest = new Date(Date.now() - 8 * DAY).toISOString(), said = s.messages.slice(s.messages.findLastIndex((m) => m.createdAt < oldest) + 1).filter(saidIn(c)), last = new Map();
-  for (const m of said) {
-    const asks = m.senderId.includes('/') && stillAsks(s, c, m, uid), key = asks?.goal?.id ?? m.senderId;
-    if (asks && (asksSomething(m.text) || (asks.goal && !last.has(key)))) last.set(key, m);
+  for (const m of said.toReversed()) {
+    if (!m.senderId.includes('/')) { since.add(m.senderId); continue; }
+    const asks = stillAsks(s, c, m, uid, heard, (who) => since.has(who)), key = asks?.goal?.id ?? m.senderId, was = last.get(key);
+    if (asks && !(was && asksSomething(was.text)) && (asks.goal || asksSomething(m.text))) last.set(key, m);
   }
   return [...last.values()].filter((m) => !passed.includes(m.id)).sort((x, y) => y.seq - x.seq).flatMap((m) => {
     const answer = said.find((v) => v.replyToId === m.id && v.senderId === uid && answersUnder(m.text, v.text)), until = answer && Date.parse(answer.createdAt) + 120_000;
@@ -658,8 +661,8 @@ export function validateMentions(store, c, input) {
   return [...new Set(input)];
 }
 
-// What an agent wrote that a line replies to. One that names somebody else as well is said to them.
-const repliesTo = (s, m, a) => (m.replyToId && !m.mentions?.some((uid) => ![a.uid, a.ownerUid].includes(uid)) && s.messages.find((x) => x.id === m.replyToId && x.senderId === a.uid)) || null;
+// What an agent wrote that a line replies to. One that names somebody else as well is said to them; and what sounds like a confidence reaches it only where they replied by hand.
+const repliesTo = (s, m, a) => (m.replyToId && !(m.linked && confides(m.text)) && !m.mentions?.some((uid) => ![a.uid, a.ownerUid].includes(uid)) && s.messages.find((x) => x.id === m.replyToId && x.senderId === a.uid)) || null;
 
 // The goal that a line of a person answers. What its agent wrote for that they answer by a reply, by hand or with its question under their field (asksMe); a question its owner put to a group, by the first
 // line there that is an answer as well, since most people do not press Reply.

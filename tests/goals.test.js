@@ -96,6 +96,7 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   const yes = await send('ava', { ...under, text: 'Works for me' }), [{ until }] = await asks('ava');
   assert.equal(Date.parse(until) - Date.parse(yes.createdAt), 120_000);
   await send('ava', { ...under, text: 'but not before three' });
+  await send('ava', { ...under, text: 'I lost my job, by the way' }); // sent under it, and not for an agent: by hand it would go
   assert.deepEqual(await heard(), ['good morning', 'let me check, @mia', 'Works for me', 'but not before three'].map((text) => [text, goal.id]));
   assert.deepEqual(await asks('leo'), [{ id: q.id }], 'Leo has yet to answer');
   // Asked something else by somebody meanwhile, or two minutes later, she writes to the chat again.

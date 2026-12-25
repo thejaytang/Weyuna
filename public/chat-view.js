@@ -145,8 +145,9 @@ export const asksOthers = (text) => (asksSomething(text) || ASKS_ALL.test(text))
 
 // Whether somebody confides in me here: heartache, illness, death, a secret, money. That is for me to answer, and no agent of mine is
 // offered for it. shortcut: words and no sense, so it makes that rarer and not impossible.
-const CONFIDES = new RegExp('分手|离婚|出轨|吵架|吵翻|睡不着|失眠|难受|想哭|抑郁|撑不住|怀孕|流产|住院|手术|确诊|癌|去世|过世|葬礼|别告诉|别说出去|别跟别人|不要告诉|只[跟和告]诉?你|保密|借.{0,4}[钱块千万]|被裁|失业' +
-  "|\\b(?:br(?:oke|eak(?:ing)?|oken) up|break-?up|divorc\\w*|can(?:['’]?t|not) sleep|crying|depressed|pregnant|miscarr\\w*|hospital|surgery|diagnosed|cancer|died|passed away|funeral|don['’]?t tell|between (?:us|you and me)|keep (?:it|this) to yourself|lend me|lost my job|laid off)\\b", 'i');
+const CONFIDES = new RegExp('分手|分开吧|离婚|提了离|出轨|吵架|吵翻|我们散了|掰了|不要我了|睡不着|失眠|难受|想哭|(?<![吃笑帅美])哭了|抑郁|撑不住|不舒服|怀孕|我有了|流产|没保住|住院|急诊|化疗|手术(?!刀)|确诊|癌|恶性|结节|复[查发]|查出来|不想活|心理医生|戒[酒烟]|去世|过世|葬礼|[爸妈爷奶公婆姥哥姐弟妹].{0,3}(?:走了|不行了|进去了)|出事了' +
+  '|别告诉(?!我)|别(?:往外|说出去)|别[跟和让].{1,5}(?:说|提|讲|知道)|不要告诉|只[跟和告]诉?你|就你知道|瞒着|保密|没告诉|喜欢上|在一起了|借.{0,4}[钱块千万]|手头紧|周转|欠了|房租|被裁|裁员|被开了|不要我|失业|离职|考砸|被拒|被骗|报警|打我' +
+  "|\\b(?:br(?:oke|eak(?:ing)?|oken) up|split up|break-?up|left me|cheat\\w*|divorc\\w*|can(?:['’]?t|not) sleep|crying|depress\\w*|antidepress\\w*|therap\\w*|pregnant|abortion|miscarr\\w*|lost the baby|hospital|icu|surgery|diagnosed|biopsy|a lump|cancer|dementia|relapsed|feel(?:ing)? sick|see a doctor|died(?! laughing)|passed (?:away|this|last|yesterday)|kill myself|funeral|don['’]?t (?:tell(?! me)|mention)|not a word to|nobody knows|no idea yet|between (?:us|you and me|ourselves)|keep (?:it|this|that) (?:to yourself|quiet)|lend me|can['’]?t pay|i owe|(?:lost my|got) (?:job|fired)|fired|quitting|laid off|hits me)\\b", 'i');
 export const confides = (text) => CONFIDES.test(text);
 
 // What these people have answered in the chat since this line, themselves or through an agent, and who of them has not. `said`: what
