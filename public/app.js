@@ -2180,9 +2180,11 @@ function renderComposerBanner() {
   elements.replyBanner.classList.toggle('is-kept', Boolean(app.placeKept));
   elements.replyBanner.hidden = !about && !card && !app.placeKept;
   // What waits for my first letter whoever hears the field hears with it already.
-  const asks = boxAsks(), agents = linked ? about : !goal && !about && c && !app.placeKept && messageById(waitsUnder(c));
-  elements.replyText.textContent = card ? headOf(card) : agents ? t('{name}: {text}', { name: shortByline(agents), text: previewForMessage(agents).replace(/^(?:@\S+[\s，,、]*)+|(?:[\s，,、]*@\S+)+$/g, '') }) : !about ? '' : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
-    : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: previewForMessage(about) });
+  const asks = boxAsks(), agents = !goal && !about && c && !app.placeKept && messageById(waitsUnder(c));
+  // Whom an agent names before or after its question stands over there, in the chat.
+  const said = (m) => (m.senderId.includes('/') && previewForMessage(m).replace(/^(?:@\S+[\s，,、]*)+|(?:[\s，,、]*@\S+)+$/g, '')) || previewForMessage(m);
+  elements.replyText.textContent = card ? headOf(card) : !about ? (agents ? t('{name}: {text}', { name: shortByline(agents), text: said(agents) }) : '') : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
+    : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: said(about) });
   if (linked) elements.replyText.dataset.jumpMessage = about.id;
   else delete elements.replyText.dataset.jumpMessage;
   element('cancel-reply').setAttribute('aria-label', t(card ? 'Leave this card out' : goal ? 'Leave this message out' : linked ? 'Not an answer to it' : 'Cancel reply'));
