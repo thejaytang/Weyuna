@@ -61,14 +61,14 @@ test('Mia finds six chats among friends, with what waits for her, who has read w
 test('on whatever day and at whatever hour the demo is opened its story lies ahead: every card has a date on its day of the week, and no hour of it has passed', async () => {
   const monday = '2027-01-04T10:00', WEEK = '日一二三四五六', on = (due) => `周${WEEK[new Date(due).getDay()]}`, dayOf = (iso) => new Date(iso).setHours(0, 0, 0, 0);
   try {
-    for (const day of ['21', '22', '23', '24', '25', '26', '27']) for (const hour of ['08:30', '16:35', '22:10']) {
-      const now = `2026-12-${day}T${hour}`;
+    for (const day of ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-31', '2027-01-01', '2027-01-03']) for (const hour of ['08:30', '16:35', '22:10']) {
+      const now = `${day}T${hour}`;
       itIs(now);
       const { store, as, chat, goal, answer, waiting, first, until, s } = await demo({ chinese: true }), text = (id) => s.messages.find((m) => m.id === id).text;
       const checks = (o, what) => { assert.ok(o.due && Date.parse(o.due) > Date.now(), `${now}: ${what} has passed or has no date: ${o.text} ${o.due}`); assert.ok(o.text.startsWith(on(o.due)), `${now}: ${o.text} on ${o.due}`); return o; };
       checks(chat('chat-birthday').outcomes[0], 'the birthday');
       // Leo names the Saturday of the stall once, by its date; the practice run and the evening nobody can lie before it.
-      const [, month, date] = text('s1').match(/^摊位批下来了！！(\d+)月(\d+)号周六 靠门口$/), stall = new Date(new Date().getFullYear() + (month === '1' ? 1 : 0), month - 1, date);
+      const [, month, date] = text('s1').match(/^摊位批下来了！！(\d+)月(\d+)号周六 靠门口$/), stall = new Date(new Date().getFullYear() + (month - 1 < new Date().getMonth() ? 1 : 0), month - 1, date);
       assert.equal(stall.getDay(), 6, now);
       // The ski trip a week later by its date too. Nobody says 周六 for the stall, which a visitor would take for the next one.
       const trip = new Date(stall); trip.setDate(trip.getDate() + 7);
