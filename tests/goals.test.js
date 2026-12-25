@@ -494,6 +494,11 @@ test('a result that comes back at the very time I had asked for has my yes, and 
   f.store.typedYes = true;
   assert.deepEqual((await again(wish, { tap: false })).yes, ['leo', 'mia']);
   f.store.typedYes = false;
+  // Her own name before it is her time still, but not a first name that somebody else there has too.
+  assert.deepEqual((await again(`Mia ${wish}`)).yes, ['leo', 'mia']);
+  await f.ava('/profile', 'PATCH', { name: 'Mia Chen' });
+  assert.deepEqual([(await again(`Mia ${wish}`)).yes, (await again(wish)).yes], [['leo'], ['leo', 'mia']]);
+  await f.ava('/profile', 'PATCH', { name: 'Ava Chen' });
   // Put up by Leo's agent, he reads whose yes it has before he sends it, and with his own it is agreed: she taps nothing, and finds it as news.
   const hers = await f.say('mia', 'chat-studio', { text: 'When is the stall?' }), bring = async (d, h) => (await muse(`${chat}/outcomes`, 'POST', { text: `${d.name} ${h}:00 at the stall`, due: d.at(h), sourceId: hers.id })).outcome.id, sends = (id) => f.leo(`${chat}/outcomes/${id}`, 'PATCH', { action: 'confirm' });
   await f.goal({ agentUid: 'leo/muse', text: 'Find a time with her', messageId: hers.id }, 'chat-studio', 'leo');

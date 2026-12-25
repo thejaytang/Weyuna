@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
 import { isLine, isZone, otherwise, ownLines, ownTime, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
@@ -101,7 +101,7 @@ export function typedYeses(s, c, o) {
     const goal = s.messages.find((m) => m.assist?.outcomeId === o.id)?.id, same = (m) => (under && m.id === o.sourceId) || (m.senderId === o.proposedBy && (!under || m.replyToId === o.sourceId || (goal && m.goalId === goal)));
     const waited = before.slice(before.findLastIndex(theirs) + 1).some((m) => !same(m) && (age(m) < 600_000 || (under && age(m) < DAY && (toHer(m) || m.call || !answered(m)))) && meant(m) && (m.call || asksSomething(m.text) || WANTS.test(m.text)));
     if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || (m.replyToId ? m.replyToId !== q?.id : (waited || since.slice(0, since.indexOf(m)).some(meant))))) return null;
-    const about = { names, hers, asker: by, asked: at, typed: said.at(-1).createdAt, zone, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
+    const about = { names, hers, asker: alone(s, c, by), asked: at, typed: said.at(-1).createdAt, zone, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
     const words = said.map((m) => m.text).join('\n');
     return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };
@@ -126,7 +126,7 @@ export function ownTimes(s, c, o, typedToo) {
     s.messages.some((v) => v.conversationId === c.id && v.call?.participants?.includes(uid) && v.createdAt > m.createdAt) || s.calls.some((v) => v.conversationId === c.id && !v.endedAt && v.participants?.includes(uid))) return {};
   // At 换到什么时候？ they were asked for it (`sheet`), so there more is an answer than in the chat, also where the demo takes up what somebody typed there.
   const sheet = tapped >= 0 && Boolean(was.due) && !theirs.some((v) => !v.privateTo && !v.declines && v.seq > was.seq && v.text === m.text);
-  return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due, sheet }) ? { [uid]: m } : {};
+  return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), mine: alone(s, c, nameOf(uid)), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due, sheet }) ? { [uid]: m } : {};
 }
 // Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not
 // what replies to something else, nor what they wrote once another card or somebody's question had come between, nor a long text: it is read anew for
@@ -153,8 +153,13 @@ export function inOwnWords(s, c, goal, { text, due }, any) {
   }));
   return ownLines(text, q.lines.map((m) => m.text).join('\n'), wrote, namesIn(s, c), any).filter((uid) => q.asked.includes(uid));
 }
-// What a list may call each of them.
-export const namesIn = (s, c) => Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, firstName(actor(s, uid).displayName), uid]]));
+const sharedIn = (s, c) => sharedFirst(c.memberIds.map((uid) => actor(s, uid).displayName));
+// Of these names, those that tell who is meant: not the first name of two people there.
+const alone = (s, c, names) => names.filter((name) => !sharedIn(s, c).has(name.toLowerCase()));
+// What this chat calls somebody.
+export const calledIn = (s, c, uid) => { const name = actor(s, uid).displayName; return alone(s, c, [firstName(name)])[0] ?? name; };
+// What a list may call each of them; the second is what the chat does.
+export const namesIn = (s, c) => Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, calledIn(s, c, uid), firstName(actor(s, uid).displayName), uid]]));
 // Whether this message has their line for a list: something of their own, and nothing that is said to somebody else here than whoever asks.
 export function lineIn(s, o, m, question) {
   const asks = [o.proposedBy, s.messages.find((v) => v.id === o.sourceId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid)), text = m.text.trimStart().toLowerCase();
@@ -282,7 +287,7 @@ export const toRemind = (s, m, now) => m.assist.asksAt && !m.assist.calledAt && 
 // it has words of theirs to ask, which it puts itself, as it does its own question (no `text`).
 export function reminderOf(s, goal) {
   if (goal.text && !askedOn(s, goal).length) return null;
-  const { lines, missing } = questionBehind(s, goal), nameOf = (uid) => firstName(actor(s, uid).displayName), mentions = missing.length > 5 ? [] : missing;
+  const { lines, missing } = questionBehind(s, goal), nameOf = (uid) => calledIn(s, s.conversations.find((c) => c.id === goal.conversationId), uid), mentions = missing.length > 5 ? [] : missing;
   return { ...(lines[0].senderId === goal.privateTo && { text: reminder(inOneLine(lines, nameOf), nameOf(goal.privateTo), mentions) }), mentions, missing };
 }
 // Its time came without a result, though somebody had answered: its agent is asked once more, for what there is.

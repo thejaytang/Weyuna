@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, sharedFirst, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -32,6 +32,7 @@ test('what I had typed went with a goal I made of it, and stays for the chat whe
 
 test('someone whose name starts with an emoji is called by the word after it, in a sentence and in a mention', () => {
   assert.deepEqual(['Ava Chen', '🌿 Ava', '🌸 小雨', '🌸小雨', '✨ ✨', '李雷', "O'Neil B."].map(firstName), ['Ava', 'Ava', '小雨', '🌸小雨', '✨ ✨', '李雷', "O'Neil"]);
+  assert.deepEqual([...sharedFirst(['Leo Martin', '🌿 leo Kim', 'Ava Chen', '阿乐', '阿乐 二号', '小雨'])], ['leo', '阿乐']); // there they go by their whole names
   assert.equal(speakerView({ id: 'ava/pip', name: 'pip', ownerUid: 'ava', type: 'agent' }, 'me', { name: '🌿 Ava' }).name, '🌿 Ava');
   assert.deepEqual(mentionsIn('@ava and @🌿 Ava', [['ava', '🌿 Ava']]).mentions, ['ava']);
 });

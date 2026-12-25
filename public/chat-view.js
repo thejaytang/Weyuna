@@ -2,6 +2,8 @@ import { t, language } from './i18n.js';
 
 // What someone is called in a sentence: the first word of their name that is one, so "🌿 Ava" is Ava.
 export const firstName = (name) => name.split(' ').find((word) => /[\p{L}\p{N}]/u.test(word)) ?? name;
+// First names that two of these people have, in small letters. There each of them goes by the whole name, and the first alone tells nobody who is meant.
+export const sharedFirst = (names) => new Set(names.map((v) => firstName(v).toLowerCase()).filter((v, i, all) => all.indexOf(v) !== i));
 
 // What the row for notifications and sounds says: off only where both are.
 export const eitherOn = (...switches) => (switches.some(Boolean) ? 'On' : 'Off');
