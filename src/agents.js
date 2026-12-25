@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
-import { aboutCard, isLine, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { aboutCard, isLine, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -52,12 +52,19 @@ export const lostTo = (s, uid, item) => {
   }
   return false;
 };
-// On a card that others have made, a row that begins with their name has that name and none of their words; also one they share with somebody.
+// On a card that others have made, a row of theirs keeps their name and none of their words: one that begins with it, with a colon or without; also one they share with somebody, and a line
+// under it that names nobody. The first line says what the card is about, unless it is such a row itself, "Ava: the cloth".
 function hush(s, c, o, uid) {
   const kept = c.memberIds.filter((who) => who !== ownerOf(s, uid) && lostTo(s, uid, { senderId: who, createdAt: o.at }));
   if (!kept.length) return o.text;
-  const names = namesIn(s, c), theirs = (label) => kept.some((who) => names[who].some((name) => label.toLowerCase().includes(name.toLowerCase())));
-  return o.text.split('\n').map((row, i) => { const [, label, sign] = (i && /^([^:：]+)([:：])/.exec(row)) || []; return label && theirs(label) ? `${label}${sign}${sign === ':' ? ' ' : ''}…` : row; }).join('\n');
+  const names = namesIn(s, c), low = (v) => v.toLowerCase(), called = kept.flatMap((who) => names[who]), speaks = (text, uids) => uids.some((who) => speaksOf(text, who, names));
+  let under = false;
+  return o.text.split('\n').map((row, i) => {
+    const [, label = '', sign = ''] = /^([^:：]+)([:：])/.exec(row) ?? [], [mark] = /^[\s\d.)、•·*–—-]*/.exec(row), first = i > 0 && called.find((name) => low(row.slice(mark.length)).startsWith(low(name)) && !(/^\w/.test(name) && /^\p{L}/u.test(row.slice(mark.length + name.length))));
+    const hers = i > 0 ? speaks(label, kept) : called.some((name) => low(label.trim()) === low(name));
+    under = hers || Boolean(first) || (under && !speaks(label, c.memberIds));
+    return hers ? `${label}${sign}${sign === ':' ? ' ' : ''}…` : first ? `${row.slice(0, mark.length + first.length)} …` : under ? '…' : row;
+  }).join('\n');
 }
 // The message each goal of its owner is about, and each talk it is in; where that is a question of theirs, all its lines and the answers.
 export function givenTo(s, c, uid) {

@@ -308,6 +308,18 @@ test('a line that was passed on, and passed on again, goes back to the one who w
   assert.equal(await reads(), false, 'what he wrote until then stays lost, in a copy of today as well');
 });
 
+test('a row of whoever keeps the agent away has their name alone in whatever form it was written, and everything else on the card stays', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots')), c = f.chat('chat-trip'), day = new Date(Date.now() + 2 * 864e5).toISOString();
+  c.openAgents = [...new Set([...c.openAgents, 'mia/dots'])];
+  await keep(f, 'leo', 'mia/dots');
+  const q = await f.say('ava', 'chat-trip', 'Who brings what?');
+  for (const [card, reads] of [['Leo: the table and two chairs', 'Leo: …'], ['Who brings what?\nLeo: the table\n  and two chairs\nSora: her lamp', 'Who brings what?\nLeo: …\n…\nSora: her lamp'],
+    ['Who brings what?\n1. Leo – the table\n2. Sora: her lamp\nWe meet at nine', 'Who brings what?\n1. Leo …\n2. Sora: her lamp\nWe meet at nine'], ["Leo's evening: who comes?\n9:00 the train\nLeonie: yes", "Leo's evening: who comes?\n9:00 the train\nLeonie: yes"]]) {
+    const { outcome } = await (await f.ava('/conversations/chat-trip/outcomes', 'POST', { text: card, due: day, sourceId: q.id, people: ['mia', 'sora'] })).json();
+    assert.equal((await (await dots('/conversations/chat-trip/outcomes')).json()).outcomes.find((o) => o.id === outcome.id).text, reads);
+  }
+});
+
 test('of two agents of one person each reads the talks it is in itself, and none of the other\'s: no turn, no result, no event', async (t) => {
   const f = await fixture(t), other = f.agent(await f.token('mia', 'mia/duvet')), c = f.chat('chat-trip'), json = async (path) => JSON.stringify(await (await other(path)).json());
   c.openAgents = [...new Set([...c.openAgents, 'mia/duvet'])];
