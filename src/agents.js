@@ -40,11 +40,11 @@ export function mayRead(s, c, item, uid, given) {
 const handed = (s, c, item, uid, given) => Boolean(item.privateTo) || (item.parties ?? negotiationOf(c, item.negotiationId)?.parties ?? [item.proposedBy]).includes(uid) ||
   (!item.parties && !item.proposedBy && (given ?? givenTo(s, c, uid)).has(item.id));
 // What somebody who keeps this agent away has written, themselves or through an agent of theirs, is lost to it on every route, what it had read before as well; so is a copy that somebody forwarded.
-// Once they have let it back (`agentLetBack`), only what they write from then on comes to it.
-export const lostTo = (s, uid, item) => [item.senderId ?? item.proposedBy, item.forwardedFrom?.senderId].filter(Boolean).map((by) => ownerOf(s, by)).some((who) => {
-  const back = s.agentLetBack?.[who]?.[uid];
-  return who !== ownerOf(s, uid) && (keptAway(s, who, uid) || (back && !((item.createdAt ?? item.at) >= back)));
-});
+// Once they have let it back (`agentLetBack`: when they had written their last line until then), only what they write from then on comes to it.
+export const lostTo = (s, uid, item) => {
+  const from = item.forwardedFrom, lost = (by, at) => { const who = ownerOf(s, by), back = s.agentLetBack?.[who]?.[uid]; return who !== ownerOf(s, uid) && (keptAway(s, who, uid) || (Boolean(back) && !(at() > back))); };
+  return [[item.senderId ?? item.proposedBy, () => item.createdAt ?? item.at], [from?.senderId, () => s.messages.find((m) => m.id === from.messageId)?.createdAt]].some(([by, at]) => by && lost(by, at));
+};
 // On a card that others have made, a row that begins with their name has that name and none of their words; also one they share with somebody.
 function hush(s, c, o, uid) {
   const kept = c.memberIds.filter((who) => who !== ownerOf(s, uid) && lostTo(s, uid, { senderId: who, createdAt: o.at }));

@@ -930,7 +930,9 @@ export class Store {
     const s = this.state, me = this.viewer;
     if (keptAway(s, me, uid)) await this.commit('block.changed', () => {
       s.agentBlocks[me] = s.agentBlocks[me].filter((h) => (h.uid ?? h) !== uid);
-      ((s.agentLetBack ||= {})[me] ||= {})[uid] = new Date().toISOString(); // what I wrote until now stays lost to it
+      // What I have written until now stays lost to it, my agents' words too.
+      const mine = [...s.messages.map((m) => [m.senderId, m.createdAt]), ...s.conversations.flatMap((c) => c.outcomes ?? []).map((o) => [o.proposedBy, o.at])].filter(([by]) => ownerOf(s, by) === me).map(([, at]) => at).sort();
+      ((s.agentLetBack ||= {})[me] ||= {})[uid] = mine.at(-1) ?? '';
       return { by: me, uid };
     });
   }

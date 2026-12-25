@@ -285,7 +285,12 @@ test('what somebody who keeps an agent away has written is lost to it by every r
   assert.deepEqual([await has(), (await f.mia('/conversations/chat-trip/goals', 'POST', { messageId: later.id, agentUid: 'mia/dots' })).status, JSON.stringify(await f.view('mia')).includes('HERS-later')], [[], 403, true]);
   await undo(f, 'leo', 'mia/dots');
   assert.deepEqual(await has('n-trip'), [], 'what he wrote until then stays lost to it');
+  // Also in a copy that somebody makes of it now.
+  const passes = async (m) => assert.equal((await f.sora(`/messages/${m.id}/forward`, 'POST', { conversationId: 'chat-trip' })).status, 201);
+  await passes(line);
+  assert.deepEqual(await has('n-trip'), []);
   const now = await f.say('leo', 'chat-trip', 'HERS-now I come after all');
+  await passes(now);
   assert.deepEqual([await has('n-trip'), (await f.mia('/conversations/chat-trip/goals', 'POST', { messageId: now.id, agentUid: 'mia/dots' })).status], [['HERS-now'], 201]);
   assert.equal((await dots(`/conversations/chat-trip/messages`, 'POST', { text: 'About that.', replyToId: line.id, clientMessageId: 'old' })).status, 400);
 });
