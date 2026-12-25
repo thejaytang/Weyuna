@@ -243,7 +243,7 @@ test('what I do myself is over whatever became of it: with what I added beside i
   await f.ava('/blocks/mia%2Fdots', 'DELETE');
   const last = await question(handed);
   await mine(last);
-  assert.deepEqual([ended(handed), f.live(last.id).ended, (await f.goal({ text: 'Once more', messageId: hers.id })).message.assist.with], ['returned', 'self', undefined]);
+  assert.deepEqual([ended(handed), f.live(last.id).ended, (await f.goal({ text: 'Once more', messageId: hers.id })).status], ['returned', 'self', 403]);
 });
 
 test('how to go about what it may write to others comes with it, in the server\'s own words, for as long as there is something', async (t) => {
@@ -1261,25 +1261,27 @@ test('given twice, as when the answer got lost on a bad line, it is one goal: th
   assert.notEqual(await group(), a);
 });
 
-test('whoever keeps my agent away is not asked by it, which can still help me alone', async (t) => {
+test('whoever keeps my agent away is not asked by it and not read by it: nothing they wrote is handed over, also later, and what they write once they let it back is as ever', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots');
-  const ask = await f.say('ava', 'chat-mia', { text: 'Can we talk about the move?' });
-  await f.goal({ messageId: ask.id });
+  const ask = await f.say('ava', 'chat-mia', { text: 'Can we talk about the move?' }), { message: goal } = await f.goal({ messageId: ask.id });
   await dots.write('chat-mia', { text: 'What would suit you, Ava?', replyToId: ask.id });
+  const { message: note } = await dots.write('chat-mia', { text: 'May I say why?', replyToId: goal.id, private: true });
   assert.equal((await f.ava('/blocks', 'POST', { uid: 'mia/dots' })).status, 200);
-  const { message: goal } = await f.goal({ text: 'Draft an answer', messageId: ask.id });
-  assert.equal(goal.assist.with, undefined);
-  assert.equal((await dots.write('chat-mia', { text: 'Ava?', replyToId: ask.id })).status, 403);
-  assert.equal((await dots.write('chat-mia', { text: 'Of course, call me at six.', replyToId: goal.id })).status, 201);
+  const refused = await f.goal({ text: 'Draft an answer', messageId: ask.id });
+  assert.deepEqual([refused.status, refused.error, (await dots.write('chat-mia', { text: 'Ava?', replyToId: ask.id })).status], [403, 'They would rather hear it from you.', 403]);
   const other = await f.say('ava', 'chat-mia', { text: 'And the keys?' });
-  assert.equal((await f.goal({ messageId: other.id })).message.assist.with, undefined, 'nor about anything else she writes, until she undoes it');
-  // From then on it may ask Ava about that; what went back to Mia stays hers to answer, whichever of her agents gets it.
-  const later = await f.say('ava', 'chat-mia', { text: 'It is about the kitchen', replyToId: ask.id });
+  assert.equal((await f.goal({ messageId: other.id })).status, 403);
+  // What I say on what stands between the two of us it still gets, without her message and for me alone.
+  await dots.news();
+  const { message: mine } = await f.goal({ text: 'No, leave it to me', messageId: note.id }), [told] = await dots.news();
+  assert.deepEqual([mine.assist.alone, mine.assist.targetId, mine.assist.with, told.message.content.text, told.request], [true, undefined, undefined, 'No, leave it to me', undefined]);
+  // A note of its own that names her message goes to me without it.
+  assert.deepEqual(await dots.write('chat-mia', { text: 'Ava would rather have you.', replyToId: ask.id, private: true }).then((r) => [r.status, r.message.replyToId]), [201, null]);
   await f.ava('/blocks/mia%2Fdots', 'DELETE');
-  for (const agentUid of ['mia/dots', 'mia/duvet']) {
-    const asks = async (messageId) => (await f.goal({ agentUid, messageId })).message.assist.with;
-    assert.deepEqual([await asks(other.id), await asks(ask.id), await asks(later.id)], ['ava', undefined, undefined], agentUid);
-  }
+  for (const id of [ask.id, other.id]) assert.equal((await f.goal({ messageId: id })).status, 403);
+  const later = await f.say('ava', 'chat-mia', { text: 'It is about the kitchen', replyToId: ask.id }), next = await f.say('ava', 'chat-mia', { text: 'And the garden?' });
+  // What went back to me stays mine to answer, whichever of my agents gets it; anything else she writes now it may ask her about.
+  for (const agentUid of ['mia/dots', 'mia/duvet']) assert.deepEqual([(await f.goal({ agentUid, messageId: next.id })).message.assist.with, (await f.goal({ agentUid, messageId: later.id })).message.assist.with], ['ava', undefined], agentUid);
 });
 
 test('the scripted agents understand a goal, so the demo shows what one does', async (t) => {

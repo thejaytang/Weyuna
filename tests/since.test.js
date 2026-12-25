@@ -263,10 +263,11 @@ test('let in again an agent begins anew, but for the talks it was in; one that w
   await as(c.ownerUid, () => store.answerRequest(CHAT, { uid: 'mia/dots', decision: 'accept' }));
   assert.deepEqual([talk(), outcomesOf(store, dots, c).outcomes.map((o) => o.id)], [before, ['o-trip']]);
 
-  const now = structuredClone(c.agentSince), all = reads(agent('leo/muse'));
+  // All that the chat has but the turns of a talk that another agent of Mia's is in: those are that one's.
+  const now = structuredClone(c.agentSince), muse = reads(agent('leo/muse')), turns = talk().messages.map((m) => m.content.text), all = muse.filter((text) => !turns.includes(text));
   assert.deepEqual(Object.keys(now), ['mia/pal', 'mia/dots']);
   delete c.agentSince;
-  assert.deepEqual(reads(pal).filter((text) => all.includes(text)), all);
+  assert.deepEqual(reads(pal).filter((text) => muse.includes(text)), all);
   upgrade(s);
-  assert.deepEqual([c.agentSince, reads(pal).at(-1), reads(pal).length, reads(agent('leo/muse'))], [now, 'THREE', 2, all]);
+  assert.deepEqual([c.agentSince, reads(pal).at(-1), reads(pal).length, reads(agent('leo/muse'))], [now, 'THREE', 2, muse]);
 });

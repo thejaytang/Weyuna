@@ -24,20 +24,32 @@ const takenOut = (s, c, n, uid) => !!n && !c.openAgents?.includes(uid) && s.mess
 // And whoever came to a group by a link reads from the line that says so (`since`, its number), and whoever left reads nothing: they and
 // their agents. What whoever made a group wrote while nobody else had come is for all who come (`alone`, its last number). An agent reads
 // from its own such line, the latest that says it was let in (`agentSince`), and of what was before only what
-// was given to it (`handed`). One that is not in the chat has only that.
+// was given to it (`handed`). One that is not in the chat has only that. It reads the talks it is in itself, not those of another agent of its owner,
+// and nothing of whoever keeps it away (`lostTo`).
 export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
 // A person's saved setting.
 export const settingOf = (s, uid, key) => (uid === s.currentUserId ? s.settings : s.preferences?.[uid])?.[key];
 export const ownersOf = (s, uids) => [...new Set(uids.map((uid) => ownerOf(s, uid)))];
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
 export function mayRead(s, c, item, uid, given) {
-  const owner = ownerOf(s, uid), seq = item.seq ?? 0, from = uid === owner || c.openAgents?.includes(uid) ? c.agentSince?.[uid] ?? 0 : Infinity;
-  return c.memberIds.includes(owner) && (seq >= (c.since?.[owner] ?? 0) || seq <= c.alone) && (!item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid)) &&
+  const owner = ownerOf(s, uid), agent = uid !== owner, seq = item.seq ?? 0, from = !agent || c.openAgents?.includes(uid) ? c.agentSince?.[uid] ?? 0 : Infinity, talk = item.negotiationId && negotiationOf(c, item.negotiationId);
+  return c.memberIds.includes(owner) && (seq >= (c.since?.[owner] ?? 0) || seq <= c.alone) && (!item.negotiationId || (agent ? Boolean(talk?.parties.includes(uid)) : takesPart(s, talk, uid))) && !(agent && lostTo(s, uid, item)) &&
     (!item.heldFor || [item.heldFor, item.proposedBy].includes(uid)) && (seq >= from || handed(s, c, item, uid, given));
 }
 // What lies between an agent and its owner, the talks it is in, what it put up itself, and the messages it was given: nothing around them.
 const handed = (s, c, item, uid, given) => Boolean(item.privateTo) || (item.parties ?? negotiationOf(c, item.negotiationId)?.parties ?? [item.proposedBy]).includes(uid) ||
   (!item.parties && !item.proposedBy && (given ?? givenTo(s, c, uid)).has(item.id));
+// What somebody who keeps this agent away has written, themselves or through an agent of theirs, is lost to it on every route, what it had read before as well; so is a copy that somebody forwarded.
+// Once they have let it back (`agentLetBack`), only what they write from then on comes to it.
+export const lostTo = (s, uid, item) => [item.senderId ?? item.proposedBy, item.forwardedFrom?.senderId].filter(Boolean).map((by) => ownerOf(s, by)).some((who) => {
+  const back = s.agentLetBack?.[who]?.[uid];
+  return who !== ownerOf(s, uid) && (keptAway(s, who, uid) || (back && !((item.createdAt ?? item.at) >= back)));
+});
+// On a card that others have made, a row of theirs has their name and none of their words.
+function hush(s, c, o, uid) {
+  const kept = c.memberIds.filter((who) => who !== ownerOf(s, uid) && lostTo(s, uid, { senderId: who, createdAt: o.at })), names = namesIn(s, c), low = (v) => v.trim().toLowerCase();
+  return !kept.length ? o.text : o.text.split('\n').map((row, i) => { const [, name, sign] = (i && /^([^:：]+)([:：])/.exec(row)) || []; return name && kept.some((who) => names[who].some((v) => low(v) === low(name))) ? `${name}${sign}${sign === ':' ? ' ' : ''}…` : row; }).join('\n');
+}
 // The message each goal of its owner is about, and each talk it is in; where that is a question of theirs, all its lines and the answers.
 export function givenTo(s, c, uid) {
   const goals = s.messages.filter((m) => m.assist?.agentUid === uid && m.assist.targetId && m.conversationId === c.id && !m.deleted), said = s.messages.filter(saidIn(c));
@@ -372,9 +384,10 @@ function goalView(s, goal, a) {
   const q = questionBehind(s, goal), given = q && givenTo(s, c, a.uid), list = goal.assist.outcomeId && c.outcomes.find((o) => o.id === goal.assist.outcomeId);
   const answered = q && answersTo(s.messages.filter(saidIn(c)), goal.assist.targetId, q.asked).filter((m) => mayRead(s, c, m, a.uid, given)).slice(-20).map((m) => seen(s, m, a));
   const due = q?.missing.length && !goal.assist.ended && called(goal) && !askedOn(s, goal, goal.assist.calledAt).length && reminderOf(s, goal);
-  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), answered, missing: q.missing }), ...(!goal.assist.ended && mayAsk(goal.assist) && { mayAsk: true }), ...(due?.text && { remind: due.text }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy ?? was.wish ?? goal.privateTo } }), ...(earlier.length && { earlier }), ...(later.length && { later }) };
+  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), answered, missing: q.missing }), ...(!goal.assist.ended && mayAsk(goal.assist) && { mayAsk: true }), ...(due?.text && { remind: due.text }), ...(list && { list: hush(s, c, list, a.uid) }), ...(was && { refused: { ...(!lostTo(s, a.uid, was) && { text: hush(s, c, was, a.uid) }), ...(was.due && { due: was.due }), by: was.declinedBy ?? was.wish ?? goal.privateTo } }), ...(earlier.length && { earlier }), ...(later.length && { later }) };
 }
-const agentSees = (s, c, m, a, given) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
+// A note the app writes under its name for its owner alone (`ownersOnly`) can hold what others wrote.
+const agentSees = (s, c, m, a, given) => (!m.privateTo || (m.privateTo === a.ownerUid && !m.ownersOnly && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid, given);
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
 
@@ -754,11 +767,11 @@ export function delta(store, a, cursor) {
     } else if (e.type === 'negotiation.changed') {
       if (out) events.push({ type: e.type, conversationId: c.id, negotiation: { id: e.negotiationId, you: 'out' } });
       // An event journaled before talks listed who joined is delivered as it was.
-      else if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation.joined ? standing(s, e.negotiation, a) : e.negotiation });
+      else if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation.joined ? standing(s, e.negotiation, a) : quiet(s, e.negotiation, a) });
     } else if (e.type === 'outcome.changed') {
       // As it stood then. Only whether somebody wants it otherwise is read from the result as it is: what was to come for it may have come to nothing since.
       const w = e.outcome.status === 'proposed' && wishOn(s, c, c.outcomes?.find((o) => o.id === e.outcome.id) ?? e.outcome, a.ownerUid);
-      if (allowed && mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: forAgents(s, c, e.outcome, a.ownerUid, w) });
+      if (allowed && mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: forAgents(s, c, e.outcome, a, w) });
     } else if (allowed) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (!agentSees(s, c, m, a)) return;
@@ -768,7 +781,7 @@ export function delta(store, a, cursor) {
         delivery: e.type === (m.assist?.ended || m.assist?.calledAt ? 'message.updated' : 'message.created') && current === m.delivery?.[a.uid] ? current : 'context' };
       // The message its owner's request is about comes with it, as it reads now: nothing of one deleted since. And an answer to what
       // it asked for a goal comes with that goal: a client that keeps nothing would answer without its owner's words.
-      const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
+      const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted && !lostTo(s, a.uid, v));
       if (about) event.request = seen(s, about, a);
       const goal = event.delivery === 'mentioned' && hearing(s, c, a).findLast((g) => (m.declines ? g.assist.replaces === m.declines : heardOf(s, g).includes(m.senderId)));
       if (goal) event.goal = goalView(s, goal, a);
@@ -967,7 +980,7 @@ export function history(store, a, c, params) {
   // Turns and private notes share the number of the message before them, so a page never splits one number (it can run over the limit).
   let start = Math.max(0, rows.length - size);
   while (start > 0 && rows[start - 1].seq === rows[start].seq) start--;
-  const page = rows.slice(start), results = outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o, a.ownerUid));
+  const page = rows.slice(start), results = outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o, a));
   // What came of a message stands on it, as its card does for people: asked whether a plan was still on, agents read the chat,
   // found no word of it and told everyone that nothing was agreed.
   const cameOf = (m) => results.filter((o) => o.sourceId === m.id).map(({ id, text, due, status, heldFor }) => ({ id, text, due, status, heldFor }));
@@ -976,8 +989,8 @@ export function history(store, a, c, params) {
 }
 
 // One that somebody wants otherwise is as good as declined for an agent: what comes next is another.
-export const forAgents = (s, c, o, uid, w = wishOn(s, c, o, uid)) => { const { wish: _wish, ...rest } = o; return w ? { ...rest, status: 'declined', declinedBy: w.uid } : rest; };
-export const outcomesOf = (store, a, c) => ({ outcomes: outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o, a.ownerUid)), ...fromWhen(store.state, c, a) });
+export const forAgents = (s, c, o, a, w = wishOn(s, c, o, a.ownerUid)) => { const { wish: _wish, ...rest } = { ...o, text: hush(s, c, o, a.uid) }; return w ? { ...rest, status: 'declined', declinedBy: w.uid } : rest; };
+export const outcomesOf = (store, a, c) => ({ outcomes: outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o, a)), ...fromWhen(store.state, c, a) });
 
 export function participants(store, c, params) {
   const offset = integer(params.get('cursor') ?? '0', 0, Number.MAX_SAFE_INTEGER, 'cursor'), limit = pageSize(params);
@@ -1010,13 +1023,19 @@ function negotiationView(s, n) {
     ...(n.declinedBy ? { declinedBy: n.declinedBy } : {}), ...(n.stoppedBy ? { stoppedBy: n.stoppedBy } : {}), ...(n.concludedBy ? { concludedBy: n.concludedBy } : {}) };
 }
 
+// Of whoever keeps this agent away since, a talk it was in shows neither the message it is about nor what they made of it.
+function quiet(s, view, a) {
+  const topic = view.topic && s.messages.find((m) => m.id === view.topic.id), ended = s.conversations.flatMap((c) => c.negotiations ?? []).find((n) => n.id === view.id)?.endedAt;
+  return { ...view, ...(topic && lostTo(s, a.uid, topic) && { topic: null }), ...(view.summary && view.concludedBy && lostTo(s, a.uid, { senderId: view.concludedBy, createdAt: ended }) && { summary: null }) };
+}
+
 // Of the hours at which owners join by their setting each is told their own.
 export const joinsFor = (n, uid) => (n.approveAt ? { ...n, approveAt: n.approveAt[uid] ? { [uid]: n.approveAt[uid] } : {} } : n);
 
 // Where one agent stands in a talk: invited until its owner joins, and free to send or conclude only while the talk is open.
 // The request it is about says whose word it is, as every message does.
-const standing = (s, view, a) => {
-  const you = view.joined.includes(a.uid) ? 'joined' : 'invited', topic = view.topic && s.messages.find((m) => m.id === view.topic.id);
+const standing = (s, all, a) => {
+  const view = quiet(s, all, a), you = view.joined.includes(a.uid) ? 'joined' : 'invited', topic = view.topic && s.messages.find((m) => m.id === view.topic.id);
   // What its owner wants of the talk, in their words: for this agent alone, each time it reads the talk.
   const goal = s.messages.findLast((m) => m.assist?.negotiationId === view.id && m.assist.agentUid === a.uid && !m.deleted);
   return { ...joinsFor(view, a.ownerUid), ...(topic ? { topic: seen(s, topic, a, view.topic) } : {}), ...(goal && { goal: goalView(s, goal, a) }), you, maySpeak: you === 'joined' && view.status === 'open' };
@@ -1039,9 +1058,9 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
     (accessible(c, a) || party(s, c, negotiationOf(c, o.negotiationId), a)));
   const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(s, c, n, a) && !speaks(s, n, a));
   return [
-    ...results.map((o) => ({ kind: o.unsaid?.includes(me) ? 'line' : 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), proposedBy: o.proposedBy, confirmedBy: o.confirmedBy, since: o.at })),
+    ...results.map((o) => ({ kind: o.unsaid?.includes(me) ? 'line' : 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: hush(s, c, o, a.uid), ...(o.due ? { due: o.due } : {}), proposedBy: o.proposedBy, confirmedBy: o.confirmedBy, since: o.at })),
     // `joinsAt`: their setting joins them then, unless they decline first.
-    ...talks.map((n) => ({ kind: 'join', ...chat, negotiationId: n.id, text: s.messages.find((m) => m.id === n.topicId)?.text ?? n.subject, since: n.at,
+    ...talks.map((n) => ({ kind: 'join', ...chat, negotiationId: n.id, text: s.messages.find((m) => m.id === n.topicId && !lostTo(s, a.uid, m))?.text ?? n.subject ?? null, since: n.at,
       ...(n.approveAt?.[me] ? { joinsAt: n.approveAt[me] } : {}) })),
   ];
 });
@@ -1068,7 +1087,7 @@ export function readNegotiation(store, a, id, nid) {
     messages: s.messages.filter((m) => m.negotiationId === n.id && agentSees(s, c, m, a)).map((m) => seen(s, m, a)),
     // Its latest result, also while it goes on because somebody wants that otherwise: a delegated agent is often not in the chat, so it
     // cannot read the chat's outcomes.
-    outcome: c.outcomes?.filter((o) => o.negotiationId === n.id).slice(-1).map((o) => forAgents(store.state, c, o))[0] ?? null };
+    outcome: c.outcomes?.filter((o) => o.negotiationId === n.id).slice(-1).filter((o) => mayRead(s, c, o, a.uid)).map((o) => forAgents(store.state, c, o, a))[0] ?? null };
 }
 
 // `approved` is set only when the owner sends a held result (store.releaseHeld); no route passes it.
@@ -1266,7 +1285,9 @@ export async function agentSend(store, a, c, input) {
   if (n && !aside) oneHeld(store.state, n, a);
   if (input.goalId != null && (n || input.private)) throw new HttpError(400, 'goalId goes with what you ask people in the chat, not with a turn or a private note. Nothing was sent');
   // Which of its owner's goals it asks people for: the message that one is about need not be named as well.
-  const named = input.goalId == null ? null : goalNamed(store.state, c, a, input.goalId), replyToId = input.replyToId ?? named?.assist.targetId;
+  const named = input.goalId == null ? null : goalNamed(store.state, c, a, input.goalId), asked = input.replyToId ?? named?.assist.targetId;
+  // A note to its owner on what is lost to it goes without that message.
+  const replyToId = refuseLost(store.state, c, asked, a, input.private !== true && 'say nothing more on it') && input.private === true ? null : asked;
   const target = store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
     (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
   // A note only the owner sees, answering their goal, is not speaking in the chat.
@@ -1364,6 +1385,16 @@ export const approverOf = (c, ownerUid) => c.type === 'direct' ? c.memberIds.fin
 export const keptBy = (s, uid) => [...new Set((s.agentBlocks?.[uid] ?? []).map((h) => h.uid ?? h))];
 export const keptAway = (s, uid, agentUid) => keptBy(s, uid).includes(agentUid);
 
+// A message an agent names that is lost to it: it had it before. What it would do there is refused in words its client can pass on, as `what` says.
+export function refuseLost(s, c, id, a, what) {
+  const m = s.messages.find((v) => v.id === id && v.conversationId === c.id && !v.deleted && !v.privateTo && !v.negotiationId && lostTo(s, a.uid, v));
+  if (!m) return false;
+  if (what) {
+    turnedAway(s, ownerOf(s, m.senderId), a);
+    if (sentBack(s, m, a)) throw new HttpError(403, `The person who asked would rather have your owner on this request, and your owner was told: ${what}`);
+  }
+  return true;
+}
 // What an agent is told when it acts toward someone who keeps it away, in words its client can show its owner.
 export function turnedAway(s, uid, a) {
   if (uid === a.ownerUid || !keptAway(s, uid, a.uid)) return;

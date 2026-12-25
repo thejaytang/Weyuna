@@ -243,7 +243,7 @@ test('what went back as its writer kept the agent away stays closed to it by eve
   assert.equal((await post(dots, 'chat-mia', { text: 'Mia is away until two.', replyToId: next.id, clientMessageId: 'next' })).status, 201);
 });
 
-test('whoever keeps an agent away is asked nothing by it: a goal on what they wrote is for its owner alone, and one it has goes back', async (t) => {
+test('whoever keeps an agent away is asked nothing by it: no goal is given on what they wrote, and one it has goes back', async (t) => {
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
   const notes = () => f.store.state.messages.filter((m) => m.privateTo === 'mia' && !m.assist && !m.deleted && m.conversationId === 'chat-studio').map((m) => [m.senderId, m.replyToId, m.text]);
   const ask = await f.say('ava', 'Mia, who presents on Friday?', ['mia'], 'chat-studio');
@@ -253,16 +253,14 @@ test('whoever keeps an agent away is asked nothing by it: a goal on what they wr
   assert.equal(f.requestFor(ask.id).assist.ended, 'returned');
   assert.deepEqual(notes(), [['mia/dots', ask.id, 'Ava would rather hear it from you.']]);
   assert.equal((await post(dots, 'chat-studio', { text: 'Would you like to, Ava?', replyToId: ask.id, clientMessageId: 'q1' })).status, 403);
-  // What dots is given of hers from then on it can only answer to Mia.
+  // Nothing of hers is handed to it from then on.
   const next = await f.say('ava', 'Mia, and who takes notes?', ['mia'], 'chat-studio');
-  assert.equal((await f.give('mia', next.id, 'mia/dots', 'chat-studio')).status, 201);
-  assert.deepEqual([f.requestFor(next.id).assist.with, (await post(dots, 'chat-studio', { text: 'Do you, Ava?', replyToId: next.id, clientMessageId: 'q2' })).status], [undefined, 403]);
-  // Undone, it may ask about what she writes, and the one that went back stays Mia's.
+  assert.deepEqual([(await f.give('mia', next.id, 'mia/dots', 'chat-studio')).status, (await post(dots, 'chat-studio', { text: 'Do you, Ava?', replyToId: next.id, clientMessageId: 'q2' })).status], [403, 403]);
+  // Undone, it may ask about what she writes then. What she wrote before stays Mia's.
   await f.ava('/blocks/mia%2Fdots', 'DELETE');
-  await f.store.requestUser.run('mia', () => f.store.deleteMessage(f.requestFor(next.id).id));
-  await f.give('mia', next.id, 'mia/dots', 'chat-studio');
-  await f.give('mia', ask.id, 'mia/dots', 'chat-studio');
-  assert.deepEqual([f.requestFor(next.id).assist.with, f.requestFor(ask.id).assist.with, (await f.view('ava')).agentBlocks], ['ava', undefined, []]);
+  const now = await f.say('ava', 'Mia, and who books the room?', ['mia'], 'chat-studio');
+  assert.equal((await f.give('mia', now.id, 'mia/dots', 'chat-studio')).status, 201);
+  assert.deepEqual([f.requestFor(now.id).assist.with, (await f.give('mia', next.id, 'mia/dots', 'chat-studio')).status, (await f.give('mia', ask.id, 'mia/dots', 'chat-studio')).status, (await f.view('ava')).agentBlocks], ['ava', 403, 403, []]);
 });
 
 test('a no for good to one that asks to read our chat ends what it had to ask me in another', async (t) => {
