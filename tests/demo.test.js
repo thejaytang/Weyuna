@@ -798,10 +798,13 @@ test('where a line names one day and says that she can, but not plainly, Leo ask
       ['下周三中午能抽一小时，够了吧', '下周三你行吗？', '行', '周三六点以后可以', '周三 18:00'], ['下周末之前的话，就下周三吧我轮休', '下周三你行吗？', '对', '周三六点以后可以', '周三 18:00'], ['这周末两天都行，看苏苏', '这周六你行吗？', '行', '我也可以', '周六 18:00'],
       ['明晚吧明晚，顺便蹭个饭嘿嘿', '明晚娜娜生日呀 换一天？', '行', '那你哪天行', undefined], ['明天中午吧，午休溜过去一趟hhh', '明天你行吗？', '行，几点？', '我也可以', '周五 12:00'], ['周日休息', '周日你行吗？', '好呀', '我也可以', '周日 18:00'], ['周末吧', '周六你行吗？', '行', '我也可以', '周六 18:00'],
       // A no is for the day it stands with, and any day but one is another one.
-      ['下周末之前除了周三我都可以', '周四你行吗？', '行', '我也可以', '周四 18:00'], ['周六周日选一个，我都空着呢', '周六你行吗？', '行', '我也可以', '周六 18:00'], ['can do sat this week, not sunday pls', 'Saturday works for you?', 'yes', 'works for me too', 'Saturday 18:00'],
+      ['下周末之前除了周三我都可以', '周四你行吗？', '行', '我也可以', '周四 18:00'], ['周六周日选一个，我都空着呢', '周六你行吗？', '行', '我也可以', '周六 18:00'],
       // Noon stays noon, a day named at the end of a longer line is no question, and one can be free in many words.
       ['thursday lunchtime could work', 'Thursday works for you?', 'yes', 'works for me too', 'Thursday 12:00'], ['fri the day before the stall is my only one tbh', 'Friday works for you?', 'yes', 'works for me too', 'Friday 15:00'], ['周四午休可以', '周四你行吗？', '行', '我也可以', '周四 12:00'],
       ['我都可以，就下周四不行。。哦那我直接说下周三吧', '下周三你行吗？', '行', '周三六点以后可以', '周三 18:00'], ['俺周六全天待命🫡', '周六你行吗？', '行', '我也可以', '周六 18:00'],
+      // The other half of the day, an hour named as a limit, and of two days the one without the dinner.
+      ['周日上午不行 下午随叫随到', '周日你行吗？', '行', '我也可以', '周日 15:00'], ['明儿个中午能抽一小时', '明天你行吗？', '行', '我也可以', '周五 12:00'], ['im good mon or wed, after 7 both days', 'Monday works for you?', 'yes', 'works for me too', 'Monday 19:00'],
+      ['tmrw night or sunday, both fine by me', 'Sunday works for you?', 'yes', 'works for me too', 'Sunday 18:00'], ['any day but tues and thurs next week works for me', 'Wednesday works for you?', 'yes', 'Wednesday from six works', 'Wednesday 18:00'],
       // Sora cannot on Tuesday, and says so as she does to a plain yes.
       ...['下周二上午没课，可以可以', '下周二下班我可以，七点左右到', '我下周二调休，那天都行'].map((v) => [v, '下周二你行吗？', '行', '周二不行 周三六点以后可以', '周三 18:00']),
       ['sry only just saw this. sunday arvo works', 'Sunday works for you?', 'yes', 'works for me too', 'Sunday 18:00'], ["wed's the only one i can manage this side of new year", 'Wednesday works for you?', 'yep', 'Wednesday from six works', 'Wednesday 18:00'],
@@ -814,7 +817,7 @@ test('where a line names one day and says that she can, but not plainly, Leo ask
       ['明天终于发工资啦🎉', '好呀'], ['周五那个快递到底谁签收的？', '我想想'], ['周五看电影吧', '好呀'], ['周日店开门吗', '我想想'], ...["friday i've got the dentist at 4, pray for me", 'monday nearly broke me i swear', 'I work on Thursday', "tuesday's my driving test, i'm not ok"].map((v) => [v, 'so which day works for you?']),
     ].map(async ([line, reply]) => assert.deepEqual(await answered(line), [reply, undefined], line)));
     // And these are plain enough, in short as well.
-    await Promise.all([['i can do weds after 7', 'Wednesday from six works', 'Wednesday 19:00'], ["anything but friday for me.. so let's say sat?", 'works for me too', 'Saturday 18:00'], ['明早我没事，十点能到不', '我也可以', '周五 10:00'], ['除了周六哪天都成，最好周日', '我也可以', '周日 18:00'],
+    await Promise.all([['i can do weds after 7', 'Wednesday from six works', 'Wednesday 19:00'], ['could do weds evening, not before 7 tho', 'Wednesday from six works', 'Wednesday 19:00'], ['周四晚上可以，七点前不行', '我也可以', '周四 19:00'], ["next fri evening? i've got the whole night", 'works for me too', 'Friday 18:00'], ['can do sat this week, not sunday pls', 'works for me too', 'Saturday 18:00'], ["anything but friday for me.. so let's say sat?", 'works for me too', 'Saturday 18:00'], ['明早我没事，十点能到不', '我也可以', '周五 10:00'], ['除了周六哪天都成，最好周日', '我也可以', '周日 18:00'],
       ['emmm下周二晚上吧', '周二不行 周三六点以后可以', '周三 18:00'], ['大后天可以，就周日那天', '我也可以', '周日 18:00'], ['明天不行，后天可以！', '我也可以', '周六 18:00'], ['周六吧，也就是后天，八点左右到', '我也可以', '周六 20:00'], ['hmm mon or tue, not fussed which', 'works for me too', 'Monday 18:00'], ["honestly sunday. sat i'll be dead", 'works for me too', 'Sunday 18:00'], ['saturdayyy (this one not market one lol)', 'works for me too', 'Saturday 18:00'],
     ].map(async ([line, ...out]) => assert.deepEqual(await answered(line), out, line)));
   } finally { itIs('2027-01-04T10:00'); }
