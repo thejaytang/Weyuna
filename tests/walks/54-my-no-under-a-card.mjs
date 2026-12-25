@@ -2,7 +2,7 @@ import { must } from './walk.mjs';
 
 // The demo's friends answer from a script. Whoever does not tap but writes is read all the same: a no is a no, and another time is another time.
 export default {
-  n: 54, title: 'Start with nothing written, and my agent asks which day; under the card I write what I would say: a no gets no cheer and agrees to nothing, another time is taken up and has my yes', home: ['zh', 'phone'], clock: 15, days: [4],
+  n: 54, title: 'Start with nothing written, and my agent asks which day; under the card I write what I would say: a no gets no cheer and agrees to nothing, another time is taken up and asks me', home: ['zh', 'phone'], clock: 15, days: [4],
   evening: () => ({ demo: true }),
   async run({ me, server, step, zh, word }) {
     const SOON = 20_000, waits = async () => { const it = me.page.getByRole('button', { name: word('works'), exact: true }).last(); await it.waitFor({ state: 'visible', timeout: SOON }).catch(() => { throw new Error('No card waits for me after twenty seconds'); }); };
@@ -11,6 +11,6 @@ export default {
     await step('I tell it, and a card for Wednesday waits for me', async () => { await me.tap('answerIt', { name: 'dots' }); await me.field(word('forAgent', { name: 'dots' })).fill(zh ? '周三五点以后' : 'Wednesday after five'); await me.tap('tellIt'); await waits(); await me.sees(zh ? /^周三 18:00/ : /^Wednesday 18:00/); });
     await step('I write that I cannot come: nobody cheers, and the card still waits', async () => { await me.say(zh ? '不行，我去不了' : "no, I can't make it"); await me.sees(zh ? '那你哪天行' : 'so which day works for you?', SOON); await waits(); await me.seesNot(cheers); });
     await step('what I say after that is no yes to it either', async () => { await me.say(zh ? '好的' : 'ok'); await me.page.waitForTimeout(9000); await waits(); await me.seesNot(zh ? '那你点下“可以”呀😂' : 'then tap “Works for me” 😂'); });
-    await step('I write another time: the next card has it, and my words are my yes to it, so that nothing waits for me and the others settle it', async () => { const mine = zh ? '周三不行，周五晚上七点吧' : 'Wednesday is no good, Friday evening at seven'; await me.say(mine); await me.sees(later, SOON); await me.sees(word('agreed'), SOON); await me.sees(zh ? `你说：${mine}` : `You said: ${mine}`); await me.seesNot(cheers); must(await me.page.evaluate(() => fetch('/api/bootstrap').then((r) => r.json()).then((all) => all.conversations.find((c) => c.id === 'chat-stall').outcomes.filter((o) => o.status === 'agreed').length)) === 1, 'Not one plan is agreed, but none or several'); });
+    await step('I write another time: the next card has it and asks me, though I wrote it myself; with my tap it is settled', async () => { const mine = zh ? '周三不行，周五晚上七点吧' : 'Wednesday is no good, Friday evening at seven'; await me.say(mine); await me.sees(later, SOON); await waits(); await me.page.waitForTimeout(6000); await waits(); await me.seesNot(word('agreed')); await me.seesNot(cheers); await me.tap('works'); await me.sees(word('agreed'), SOON); must(await me.page.evaluate(() => fetch('/api/bootstrap').then((r) => r.json()).then((all) => all.conversations.find((c) => c.id === 'chat-stall').outcomes.filter((o) => o.status === 'agreed').length)) === 1, 'Not one plan is agreed, but none or several'); });
   },
 };

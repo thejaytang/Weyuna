@@ -1579,7 +1579,7 @@ export class Store {
   }
 
   // Whose words stand for a yes to this result: { uid: message }.
-  yeses(c, o) { return { ...(this.typedYes && typedYeses(this.state, c, o)), ...ownTimes(this.state, c, o, this.typedYes) }; }
+  yeses(c, o) { return { ...(this.typedYes && typedYeses(this.state, c, o)), ...ownTimes(this.state, c, o) }; }
 
   // Those words, given or about to count once its owner sends it, as this person may read them: { uid: text }. What somebody told their agent alone,
   // about what a talk came to, nobody else has (`assist.counted`, the result it stands for).
