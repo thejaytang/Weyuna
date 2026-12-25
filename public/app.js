@@ -1013,15 +1013,16 @@ async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } 
 // When it happens: today, tomorrow, or its date with the weekday, so that an agent which wrote the wrong date beside "Friday" is caught by
 // whoever says yes. Opened, it names the zone where my clock is not the one it was agreed by, and nobody takes their own hour for the one its
 // words give. The card says the day alone where its title has the weekday and the hour of my clock, and nothing where it has the date too.
-const dueInFull = (due) => formatFullDate(due, { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
+// In the sheet of a card: the date also where the card says Tomorrow, and nothing that its title has already.
+const dueInFull = (due, alone) => formatFullDate(due, alone && onMyClock(due) ? { hour: undefined, minute: undefined } : { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
 function formatDue(due, alone) {
   const days = daysTo(due), day = days !== undefined && t(days ? 'Tomorrow' : 'Today');
   return day ? [day, !alone && formatTime(due)].filter(Boolean).join(' ') : formatFullDate(due, alone ? { hour: undefined, minute: undefined } : { weekday: 'short' });
 }
-function whenOf(o) {
+function whenOf(o, inWords = formatDue) {
   if (!o.due) return '';
   const title = headOf(o), says = (more) => title.includes(new Intl.DateTimeFormat(language, more).format(new Date(o.due))), hour = saysHour(title, o.due);
-  return hour && says({ month: 'short', day: 'numeric' }) ? '' : formatDue(o.due, hour && (says({ weekday: 'short' }) || says({ weekday: 'long' })));
+  return hour && says({ month: 'short', day: 'numeric' }) ? '' : inWords(o.due, hour && (says({ weekday: 'short' }) || says({ weekday: 'long' })));
 }
 
 // What the agents said in the talk behind it.
@@ -1082,7 +1083,7 @@ function resultCard(c, o) {
   const how = cardState(o, me), sentence = then && !rows.length && how === t('You see it first') && t('You see it first. Once it is sent, waiting for {names}', { names: then });
   const state = sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, typed, after, seen, state,
-    words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && dueInFull(o.due), result: true, turns, goal, source,
+    words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
