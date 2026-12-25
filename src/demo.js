@@ -722,7 +722,7 @@ const isText = (text, en) => !!text && [text, text.replace(WHOSE_WEEK, '')].some
 function tidy(text, me) {
   return text.trim().replace(/^(帮我)?([问跟和约]|告诉)(问|一下)?(大家|他们|[他她])[说约]?[，,：:\s]*|^(please )?(ask|tell) (everyone|them|her|him)( if| whether| about| that)?\s+/i, '')
     .replace(/^(帮我)?(问问|问一下)[，,：:\s]*|^(how|what) about\s+|^(can|could) we (do|meet|say)\s+|^would\s+(?=.*\bwork\b)|^(let's (do|say)|make it|maybe)\s+/i, '').replace(/^(能不能|可不可以|要不|不如)?(改到|改成|换到|换成)?/, '')
-    .replace(/[\s，,]*(行不行|[也都]行|行吗|[也都]?可以吗?|可不可以|好不好|好吗|怎么样|(?<!酒)吧|[呢啊呀嘛]|((would|does) (that|it) work|works?|is that ok(ay)?|is (ok(ay)?|fine)|instead)( for (you|them|her|him))?)?[\s。.!！?？]*$/i, '')
+    .replace(/[\s。.!！?？]+$/, '').replace(/(行不行|[也都]行|行吗|[也都]?可以吗?|可不可以|好不好|好吗|怎么样|(?<!酒)吧|[呢啊呀嘛]|((would|does) (that|it) work|works?|is that ok(ay)?|is (ok(ay)?|fine)|instead)( for (you|them|her|him))?)$/i, '').replace(/[\s，,]+$/, '')
     .replace(/我们|咱们/g, '大家').replaceAll('我', me).replace(/\bI('m| am)\b/g, `${me} is`).replace(/\b(I|me)\b/g, me).replace(/\bmy\b/gi, `${me}'s`) || text.trim();
 }
 const LATER = /^再?晚([一半]个?小时|一?点儿?)$|^((half )?an hour|a bit|a little) later$/i;
@@ -757,7 +757,7 @@ const CLOCK = '(?:(?:\\d{1,2}|十[一二]?|[一二两三四五六七八九])点(
 const O_CLOCK = '(?:\\d{1,2}(?::\\d\\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon)', HALF_EN = '(?:morning|noon|afternoon|evening|night)\\b';
 const AT_ZH = `${CLOCK}(?:[到至~～-]${CLOCK})?(?:以后|之后|后|以前|之前|前|左右)?`, DAY_EN = '\\b(?:(?:this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|this weekend)\\b';
 const AT_EN = `(?:\\b(?:(?:at|after|before|from|around) (?:half past )?|half past )${O_CLOCK}\\b(?! of)(?: ?[ap]\\.?m\\b| o'clock)?|\\b${O_CLOCK} ?(?:[ap]\\.?m\\b|o'clock)|\\b\\d{1,2}:\\d\\d\\b)`;
-const MOMENT = new RegExp(`(?:[这下]?(?:周|星期|礼拜)[一二三四五六日天]|今[天晚]|明[天晚早]|(?<!大)后天|[这下]?周末)\\s*${HALF}?\\s*(?:${AT_ZH})?|${HALF}?\\s*${AT_ZH}|${HALF}|再?晚(?:半|一)?个?(?:小时|点儿?)|` +
+const MOMENT = new RegExp(`(?:[这下]?(?:周|星期|礼拜)[一二三四五六日天]|今[天晚]|明[天晚早]|(?<!大)后天|[这下]?周末)\\s*(?:${HALF}\\s*)?(?:${AT_ZH})?|(?:${HALF}\\s*)?${AT_ZH}|${HALF}|再?晚(?:半|一)?个?(?:小时|点儿?)|` +
   `${DAY_EN}(?: ${HALF_EN})?(?: ${AT_EN})?|${AT_EN}(?: (?:on )?${DAY_EN}(?: ${HALF_EN})?)?|\\b${HALF_EN}|\\b(?:(?:half )?an hour|a (?:bit|little)) later\\b`, 'gi');
 const MOMENT_ALONE = new RegExp(`^(?:${MOMENT.source})$`, 'i'), HOUR_IN = new RegExp(`${CLOCK}|${AT_EN}`, 'i');
 const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|so)\b|或者?|还是|(?<!\w) +(?=[㐀-鿿])/i;
@@ -857,7 +857,7 @@ function oneDay(s, text, sure) {
 const inFull = (text) => text.replace(/([今明])儿个?/g, '$1天').replace(/后儿个?/g, '后天').replace(/请了?(个|一天|半天)?假/g, '请假')
   // The half that will not do, and then the one that does; and an hour before which it will not.
   .replace(/([上下中]午|早上|晚上)(不行|不可以|没空|有事|不太行)[，,。\s]*(?=[上下中]午|早上|晚上)/g, '').replace(/([\d一二两三四五六七八九十]+点半?)(?:以前|之前|前)(?:都|我)?(?:不行|不可以|没空|到不了|来不了|不方便)/g, '$1以后').replace(/\bnot before (?=\d|\w+\b)/gi, 'after ').replace(/[,.]?\s*\b(tho|though)\b/gi, '')
-  .replace(/[（(][^（()）]*[）)]/g, '').replace(/\bif (that|it|you|u|ur)('s|'re| is| are)? not [^,.!?，。！？]*/gi, '').replace(/[呜嘤哈嘿嘻]+(?=\P{L}*$)/u, '').replace(/阔以/g, '可以').replace(/俺|咱(?!们)/g, '我').replace(/^(e?m{2,}|[呃额唔]+|hmm+|um+|uh+|嗯+(?=[这下]?周|今|明|后|大后))[，,。.…~～\s]*(?=\S)/i, '')
+  .replace(/[（(][^（()）]*[）)]/g, '').replace(/\bif (that|it|you|u|ur)('s|'re| is| are)? not [^,.!?，。！？]*/gi, '').replace(/(?<![呜嘤哈嘿嘻])[呜嘤哈嘿嘻]+(?=\P{L}*$)/u, '').replace(/阔以/g, '可以').replace(/俺|咱(?!们)/g, '我').replace(/^(e?m{2,}|[呃额唔]+|hmm+|um+|uh+|嗯+(?=[这下]?周|今|明|后|大后))[，,。.…~～\s]*(?=\S)/i, '')
   .replace(/\b(any ?(thing|day|time)|every ?(thing|day)) but\b/gi, 'except').replace(/day{1}y+\b/gi, 'day').replace(/\b(only|the|this|that|next) one\b/gi, '$1 day').replace(/\b(mon|tue|wed|thu|fri|sat|sun)(s|rs?)?\b/gi, (all, v) => WEEKDAYS.find((day) => day.toLowerCase().startsWith(v.toLowerCase()))).replace(/\b(\w+day) (next|this) week\b/gi, '$2 $1').replace(/(?<=day )pm\b/gi, 'afternoon').replace(/(?<=day )am\b/gi, 'morning').replace(/\bone (hr|hour)\b/gi, '').replace(/(我[^，,。.!！?？你]*)呢(?=\P{L}*$)/u, '$1').replace(/\b(tmrw?|tmw)\b/gi, 'tomorrow');
 function dayTyped(s, c, line) {
   const found = typedDay(s, c, line), day = found?.word ?? found?.ask;

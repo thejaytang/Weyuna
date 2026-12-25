@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, sharedFirst, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, sharedFirst, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -213,6 +213,13 @@ test('a line of one letter over and over is read as fast as any other', () => {
   const at = performance.now();
   for (const letter of ['啊', '嗯', '@a', 'hi', 'um', '哈', 'ha', '好', '？']) for (const end of ['', '好看', 'x', '？']) isAnswer({ text: letter.repeat(2000) + end }, '周六谁带什么？');
   assert.ok(performance.now() - at < 2000);
+});
+
+test('a line is read without the names it is addressed to, and one made of names is read as fast as any other', () => {
+  for (const [line, rest] of [['@米粒 @苏苏 哪天有空', '哪天有空'], ['周六谁来？ @米粒，@苏苏', '周六谁来？'], ['@Leo, does Friday suit you?', 'does Friday suit you?'], ['周六', '周六']]) assert.equal(withoutNames(line), rest, line);
+  const at = performance.now();
+  for (const names of ['@a', ',@a', ' @a，', '@@']) for (const end of ['', ' x', '？']) withoutNames(`hello ${names.repeat(1000)}${end}`);
+  assert.ok(performance.now() - at < 1000);
 });
 
 test('what a friend confides in me is not put before my agent by itself', () => {
