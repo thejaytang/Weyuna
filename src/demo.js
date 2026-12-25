@@ -402,8 +402,8 @@ export function simulate(store) {
   };
 
   // Mia's own answer about the stall (dayTyped): Sora says when she can as well, and Leo's agent puts up a time.
-  const dayAnswered = (c, m, under) => {
-    const s = store.state, muse = scripted('leo/muse'), day = muse && dayTyped(s, c, m, under);
+  const dayAnswered = (c, m) => {
+    const s = store.state, muse = scripted('leo/muse'), day = muse && dayTyped(s, c, m);
     if (!day) return false;
     if (day.party) return answer(c, 'leo', m, onParty(s, day.party, m.text), { seconds: 4 }) ?? true;
     if (day.word) day.word = day.word.replace(/^([今明])[晚早]$/, '$1天').replace(/^tonight$/i, 'today'); // the hour says it
@@ -413,17 +413,10 @@ export function simulate(store) {
       if (hour >= parseInt(day.at)) { if (hour > 19) return answer(c, 'leo', m, STALL.typed.tomorrow, { seconds: 4 }) ?? true; day.at = `${hour + 2}:00`; }
     }
     answer(c, day.word ? 'sora' : 'leo', m, day.says === 'late' ? sayBefore(s.stallDay) : day.ask ? STALL.typed.ask(day.ask) : STALL.typed[day.says], { seconds: 4 });
-    if (day.word) later(9, () => dayTyped(s, c, m, under) && !s.messages.some((v) => v.seq > m.seq && dayTyped(s, c, v)?.word) &&
+    if (day.word) later(9, () => dayTyped(s, c, m) && !s.messages.some((v) => v.seq > m.seq && dayTyped(s, c, v)?.word) &&
       store.proposeOutcome(c.id, { ...timeCard(s, voice(s, m.senderId, m.text).tryOut(day.word, day.at)), sourceId: 's8', people: [m.senderId, 'sora'] }, muse));
     return true;
   };
-  // The card goes back with her words, to her own agent where it was in the matter; else they are her answer to the question once more.
-  const takeUp = async (c, card, m) => {
-    const hers = takesOn(store.state, c, card, m.senderId)?.ownerUid === m.senderId;
-    await as(m.senderId, () => store.respondOutcome(c.id, card.id, { action: 'decline', ...(hers && { text: m.text }) }));
-    if (!hers) dayAnswered(c, m, true);
-  };
-
   // Something was written in a chat, and the others read it, except friends whose app somebody has open. An agent that asked about its
   // owner's goal proposes what it was told, an absent owner's agent takes up a question, and of the friends whoever was meant answers.
   const heard = (c, m) => {
@@ -454,14 +447,13 @@ export function simulate(store) {
     for (const goal of agents.flatMap((a) => hearing(s, c, a))) if (goal.assist.targetId !== 's8' && goal.assist.asked?.includes(m.senderId) && before.includes(goal)) later(2, () => collect(c, goal), `${goal.id} is answered`);
     // `played`: someone else speaks for the friends (PAGE/cast.js). A no is for the agent whose result it was.
     if (store.played || (scriptWrote(m) && !m.senderId.includes('/'))) return;
-    // What she writes under a card that waits for her: another time is taken up as if she had tapped for it. This is the script's alone, nothing
-    // but a tap changes a card elsewhere.
+    // What she writes under a card that waits for her changes nothing on it, as on a server: for another time a friend says where to tap (ANOTHER). Only a day
+    // that will not do at all is told as such.
     const text = inWeekdays(m.text.trim()), waits = (o) => o.status === 'proposed' && !o.heldFor && o.required.includes(m.senderId) && !o.confirmedBy.includes(m.senderId), under = !m.senderId.includes('/') && c.outcomes?.findLast(waits);
     if (under?.sourceId === 's8' && !s.friends && namesOther(under, text)) {
       if (tooLate(s, 's8', whenTold(text).when)) return answer(c, 'leo', m, sayBefore(s.stallDay));
       const [day, at] = otherTime(under.text, whenTold(text).when);
       if (!freeAt(s, day, at, text)) return answer(c, 'leo', m, onParty(s, day, text));
-      return later(3, () => waits(under) && !s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && v.senderId === m.senderId && !v.privateTo) && takeUp(c, under, m));
     }
     if (dayAnswered(c, m)) return;
     if (m.declines) return;
@@ -519,7 +511,7 @@ export function simulate(store) {
       return saysBack(m, turns++, true);
     });
     // About the day on the card no invitation is meant: "周三我得接娃，能带着一起去吗". And nobody says yes to another time while the card stays.
-    else if (who) answer(c, who, m, suited || (asks(about) ? timed && !invites(about) && (namesOther(under, about, true) || inWeekdays(about).search(DATES) >= 0) ? ANOTHER : ofRun || saysTo(c, who, timed && daysIn(about, weekday(s.friends?.offset)).join() === day ? about.replace(dayWord(about), '') : about) : has(c, who) ?? undefined));
+    else if (who) answer(c, who, m, suited || (asks(about) ? timed && (namesOther(under, about) || (!invites(about) && (namesOther(under, about, true) || inWeekdays(about).search(DATES) >= 0))) ? ANOTHER : ofRun || saysTo(c, who, timed && daysIn(about, weekday(s.friends?.offset)).join() === day ? about.replace(dayWord(about), '') : about) : has(c, who) ?? undefined));
   };
 
   // What a friend says to a question, whoever asks it: whether the day it names suits them, what they think of what one of them started here,
@@ -865,8 +857,8 @@ const inFull = (text) => text.replace(/([今明])儿个?/g, '$1天').replace(/�
   .replace(/([上下中]午|早上|晚上)(不行|不可以|没空|有事|不太行)[，,。\s]*(?=[上下中]午|早上|晚上)/g, '').replace(/([\d一二两三四五六七八九十]+点半?)(?:以前|之前|前)(?:都|我)?(?:不行|不可以|没空|到不了|来不了|不方便)/g, '$1以后').replace(/\bnot before (?=\d|\w+\b)/gi, 'after ').replace(/[,.]?\s*\b(tho|though)\b/gi, '')
   .replace(/[（(][^（()）]*[）)]/g, '').replace(/\bif (that|it)('s| is) not [^,.!?，。！？]*/gi, '').replace(/阔以/g, '可以').replace(/俺|咱(?!们)/g, '我').replace(/^(e?m{2,}|[呃额唔]+|hmm+|um+|uh+|嗯+(?=[这下]?周|今|明|后|大后))[，,。.…~～\s]*(?=\S)/i, '')
   .replace(/\b(any ?(thing|day|time)|every ?(thing|day)) but\b/gi, 'except').replace(/day{1}y+\b/gi, 'day').replace(/\b(only|the) one\b/gi, '$1 day').replace(/\b(mon|tue|wed|thu|fri|sat|sun)(s|rs?)?\b/gi, (all, v) => WEEKDAYS.find((day) => day.toLowerCase().startsWith(v.toLowerCase()))).replace(/\b(\w+day) (next|this) week\b/gi, '$2 $1').replace(/(?<=day )pm\b/gi, 'afternoon').replace(/(?<=day )am\b/gi, 'morning').replace(/\bone (hr|hour)\b/gi, '').replace(/(我[^，,。.!！?？你]*)呢(?=\P{L}*$)/u, '$1').replace(/\b(tmrw?|tmw)\b/gi, 'tomorrow');
-function dayTyped(s, c, line, under) {
-  const found = typedDay(s, c, line, under), day = found?.word ?? found?.ask;
+function dayTyped(s, c, line) {
+  const found = typedDay(s, c, line), day = found?.word ?? found?.ask;
   if (!day) return found;
   const at = freeAt(s, day, found.at ?? hourIn(line.text), `${line.text} ${found.before ?? ''}`);
   return !at ? { party: day } : found.word ? { ...found, at } : found;
@@ -880,13 +872,9 @@ function freeAt(s, day, at, said) {
   return !SAYS_HOUR.test(said) ? '15:00' : parseInt(at) >= 18 ? null : at;
 }
 const PARTY = /晚上?娜娜生日呀 换一天？$|^that's Nina's birthday\. another day\?$/, onParty = (s, day, about) => voice(s, 'leo', about).party(ahead(day, s.friends?.offset));
-function typedDay(s, c, line, under) {
+function typedDay(s, c, line) {
   const m = { ...line, text: inWeekdays(inFull(line.text)) }, was = c.outcomes?.findLast((o) => o.sourceId === 's8');
   if (c.id !== 'chat-stall' || m.senderId !== s.currentUserId || (was && was.status !== 'declined') || c.negotiations?.some((n) => n.topicId === 's8')) return null;
-  if (under) { // she had read a time, and names another
-    const [word, at] = otherTime(was.text, whenTold(m.text).when), sora = daysIn(word, weekday()).join() === '3' && parseInt(at) < 18; // on Wednesday from six
-    return { says: sora ? 'wednesday' : 'other', word, at: sora ? '18:00' : at };
-  }
   const last = s.messages.findLast((v) => v.conversationId === c.id && v.seq < m.seq && !v.privateTo && !v.negotiationId), back = last?.senderId === 'leo' && last.text.match(ASKED_BACK), party = last?.senderId === 'leo' && PARTY.test(last.text), here = back || party || [m.replyToId, last?.id].includes('s8') || [STALL.typed.none, sayBefore(s.stallDay)].some((v) => isText(last?.text, v));
   const other = (text) => { const [word, at] = otherTime(was.text, text); return { says: 'other', word, at }; }, plain = m.text.trim().replace(/[吧。.！!]+$/, '');
   if (was && LATER.test(plain)) return other(plain);

@@ -689,7 +689,7 @@ test('a friend answers the line Mia writes, whatever stands above it: only a yes
   }
 });
 
-test('a no under the card gets no cheer, and another time typed there is taken up as if Mia had tapped for it', async () => {
+test('a no under the card gets no cheer, and another time typed there changes nothing: a friend says where to tap', async () => {
   const card = async (typed) => { // of a talk of her agent's, or put up by Leo's when she had answered it herself
     const d = await demo({ chinese: true });
     if (typed) await d.as('mia', () => d.store.sendMessage('chat-stall', { text: '周三晚上可以' }));
@@ -698,14 +698,12 @@ test('a no under the card gets no cheer, and another time typed there is taken u
     return { ...d, o: await d.waiting('chat-stall'), say: (text) => d.as('mia', () => d.store.sendMessage('chat-stall', { text })), last: () => d.said('chat-stall').at(-1).join() };
   };
   for (const typed of [false, true]) {
-    for (const [text, next] of [['周三不行，周四晚上七点吧', '周四 19:00'], ['八点行吗', '周三 20:00'], ['晚一小时行吗', '周三 19:00'], ['要不周四下午？', '周四 15:00'], ['周三不行，周二晚上可以', '周二 18:00']]) {
-      const { chat, waiting, said, say, o, store, as } = await card(typed), before = said('chat-stall').length;
+    for (const text of ['周三不行，周四晚上七点吧', '八点行吗', '晚一小时行吗', '要不周四下午？', '周三不行，周二晚上可以']) {
+      const { chat, until, say, last, o } = await card(typed);
       await say(text);
-      const other = await waiting('chat-stall', 1);
-      assert.deepEqual([o.status, other.text, said('chat-stall').slice(before).filter(([, v]) => /^(好|行|👌|嗯)/.test(v))], ['declined', `${next} 在阿乐家试摆一次`, []], `${typed} ${text}`);
-      // And a yes after that is to the new one.
-      await as('mia', () => store.respondOutcome('chat-stall', other.id, { action: 'confirm' }));
-      assert.deepEqual(chat('chat-stall').outcomes.map((v) => v.status), ['declined', 'agreed']);
+      await until(`an answer to ${text}`, () => last() !== `mia,${text}`);
+      await wait(40);
+      assert.deepEqual([last().replace(/^\w+,/, ''), o.status, o.text, chat('chat-stall').outcomes.length], ['那你点下“换个时间”呀😂', 'proposed', '周三 18:00 在阿乐家试摆一次', 1], `${typed} ${text}`);
     }
     for (const [text, reply] of [['不行，我去不了', '那你哪天行'], ['不可以', '那你哪天行'], ['不去了', '那你哪天行'], ['周三不行', '那你哪天行'], ['周三可以吗？我再看看', null], ['我晚点回你', null], ['在哪儿试摆？要带什么吗', typed ? '阿乐家 我带几个蜡烛去' : '我家 人来就行'], ['周三晚上可以', '那你点下“可以”呀😂'], ['行吧，不过我可能晚到十分钟', '那你点下“可以”呀😂']]) {
       const { chat, until, say, last, o } = await card(typed);
@@ -752,8 +750,8 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
     await goal('chat-stall', 's8', '周三晚上可以');
     const card = await waiting('chat-stall');
     await as('mia', () => store.sendMessage('chat-stall', { text }));
-    if (time) return assert.deepEqual([(await until(`another time after ${text}`, () => chat('chat-stall').outcomes[1])).text, card.status], [`${time} 在阿乐家试摆一次`, 'declined'], text);
-    const answer = await until(`an answer to ${text}`, () => said('chat-stall').at(-1)[0] === 'leo' && said('chat-stall').at(-1)[1]);
+    if (time) reply = '那你点下“换个时间”呀😂';
+    const answer = await until(`an answer to ${text}`, () => said('chat-stall').at(-1)[0] !== 'mia' && said('chat-stall').at(-1)[1]);
     await wait(40);
     const en = { [WHICH]: 'so which day works for you?', [LATER]: 'no rush' }[reply];
     assert.deepEqual([[reply, en].includes(answer) ? reply : answer, card.status, chat('chat-stall').outcomes.length], [reply, 'proposed', 1], text);
@@ -896,14 +894,17 @@ test('on the evening of Nina\'s dinner nobody comes to anything else: a friend s
     if (time) assert.equal(await card(), `${time} 在阿乐家试摆一次`); else assert.equal(chat('chat-stall').outcomes, undefined);
   }
   assert.equal(await (await talk(false)).say('Friday evening works'), "that's Nina's birthday. another day?");
-  // Without an hour it is the afternoon. Under a card that waits the evening changes nothing, the day does.
-  const { say, as, store, waiting } = await talk();
+  // Under a card that waits it is said too, and nothing changes.
+  const { say, waiting } = await talk();
   await say('周四可以');
   const thursday = await waiting('chat-stall');
   assert.equal(await say('改周五晚上呗'), PARTY);
   assert.deepEqual([thursday.text, thursday.status], ['周四 18:00 在阿乐家试摆一次', 'proposed']);
-  await as('mia', () => store.sendMessage('chat-stall', { text: '改到周五吧' }));
-  assert.equal((await waiting('chat-stall', 1)).text, '周五 15:00 在阿乐家试摆一次');
+  assert.equal(await say('改到周五吧'), '那你点下“换个时间”呀😂');
+  // Without an hour it is the afternoon.
+  const bare = await talk();
+  await bare.say('周五可以');
+  assert.equal(await bare.card(), '周五 15:00 在阿乐家试摆一次');
   // Told to dots it asks for another day, for Mia alone; and Ava, asked by it, says the same as a friend.
   const dots = await demo({ chinese: true });
   await dots.goal('chat-stall', 's8', '周五晚上可以');
