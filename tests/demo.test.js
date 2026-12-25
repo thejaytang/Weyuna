@@ -1257,3 +1257,10 @@ test('a friend\'s list that Leo\'s agent asks for is taken up by Mia\'s setting 
     assert.equal(store.state.messages.findLast((m) => m.negotiationId === talks[0].id).text, '阿乐也行。');
   }
 });
+
+test('one line with a long gap in it, or of nothing but laughs, stands nobody still', async () => {
+  const { store, as } = await demo({ chinese: true }), at = performance.now();
+  for (const text of [`周六${' '.repeat(3900)}!`, `Saturday${' '.repeat(3900)}!`, `${'哈'.repeat(3900)}x`]) await as('mia', () => store.sendMessage('chat-stall', { text }));
+  await wait(40); // the friends have read it
+  assert.ok(performance.now() - at < 3000, `${Math.round(performance.now() - at)} ms`);
+});
