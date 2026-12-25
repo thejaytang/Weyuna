@@ -1560,7 +1560,7 @@ export class Store {
     if (!o) throw new HttpError(404, 'Outcome not found');
     if (!['confirm', 'decline', 'leave', 'without', 'cancel'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, without or cancel');
     if (!o.required.includes(me)) throw new HttpError(403, 'This outcome is not yours to change');
-    if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, o.unsaid?.includes(me) ? 'This list waits for your line and for no yes: write it in the chat, as a reply to its question (sourceId)' : 'This result does not wait for that any more');
+    if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, o.unsaid?.includes(me) ? 'This list waits for your line, not for a yes: answer its question in the chat' : 'This result does not wait for that any more');
     // Whoever has said yes since I looked stays in.
     const waits = (uid) => uid !== me && o.required.includes(uid) && !o.confirmedBy.includes(uid);
     if (action === 'without' && !(Array.isArray(people) && people.length && people.every(waits))) throw new HttpError(409, 'people must name those who have not answered yet. This has changed since: nobody was left out');

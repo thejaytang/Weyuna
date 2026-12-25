@@ -99,7 +99,7 @@ export const zh = {
   'Choose one of your agents': '请选择你的一个 Agent',
   'This app asks to return to an address it did not name when it was added. In the app, remove Weyuna and add it again.': '这个应用要求返回的地址，与添加时登记的不同。请在应用里移除 Weyuna，再重新添加。',
   'Could not join': '无法加入', 'Weyuna does not know this app any more. In the app, remove Weyuna and add it again.': 'Weyuna 已经不认识这个应用。请在应用里移除 Weyuna，再重新添加。', 'Could not sign in': '无法登录', 'Search is temporarily unavailable': '搜索暂时不可用', 'Could not attach the file': '无法添加文件',
-  'This result does not wait for that any more': '这项结果已经处理过了', 'This has changed since. Open it again: nothing was sent': '这件事刚刚变了，重新打开看看。你写的还没发出去', 'Nothing is held here': '这条内容已经处理过了', 'This talk is no longer open': '这次对话已经结束', 'This call is full': '通话人数已满', 'Call not found': '通话已经结束',
+  'This result does not wait for that any more': '这项结果已经处理过了', 'This list waits for your line, not for a yes: answer its question in the chat': '这份清单等你说一句，不是点头。在聊天里回复那个问题就行', 'This has changed since. Open it again: nothing was sent': '这件事刚刚变了，重新打开看看。你写的还没发出去', 'Nothing is held here': '这条内容已经处理过了', 'This talk is no longer open': '这次对话已经结束', 'This call is full': '通话人数已满', 'Call not found': '通话已经结束',
   'People are asked to confirm something about this message. You can edit it once they have answered.': '有人正在确认与这条消息有关的结果，等他们答复后才能编辑。',
   'Could not reach Weyuna. Check the connection and try again.': '无法连接 Weyuna，请检查网络后再试。', 'Invalid local sign-in key': '登录文件无效', 'Human sign-in required': '请先登录',
   'Somebody in your chats has this name already': '你的聊天里已经有人叫这个名字了',
