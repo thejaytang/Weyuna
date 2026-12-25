@@ -1706,7 +1706,7 @@ function sayElsewhere(before) {
 }
 
 // The buttons that settle something for good, or for others too.
-const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device], [data-change], [data-call-accept], [data-call-decline], [data-join-call]';
+const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device], [data-change], [data-call-accept], [data-call-decline], [data-join-call], [data-end-reading], [data-switch]';
 
 // Those that send what is in the box, to the chat or to my agent, which may then go and ask; that ask a friend to let it in; and that ring somebody.
 const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure], #end-call';
@@ -3972,7 +3972,7 @@ function openRoomAgents(id = app.activeConversationId) {
       : asked === 'pending' ? t('Waiting for {name} to agree', { name }) : asked ? t('{name} did not let {agent} in', { name, agent })
         : by !== me && t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name });
     const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agent)}</strong><small>${escapeHtml([owner === me ? t('mine') : t("{name}'s", { name: bareName(calledBy(owner)) }), note].filter(Boolean).join(' · '))}</small></span>`;
-    return owner === me ? `<label class="face-row switch-control">${words}<input type="checkbox" role="switch" data-reads="${escapeHtml(uid)}" ${reads || asked === 'pending' ? 'checked' : ''}><span class="switch"></span></label>`
+    return owner === me ? `<label class="face-row switch-control" data-switch="${escapeHtml(uid)}">${words}<input type="checkbox" role="switch" data-reads="${escapeHtml(uid)}" ${reads || asked === 'pending' ? 'checked' : ''}><span class="switch"></span></label>`
       : `<div class="face-row">${words}${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}" aria-label="${escapeHtml(`${t('Stop it')} · ${agentOf(uid)}`)}">${t('Stop it')}</button>` : ''}</div>`;
   });
   openDialog(`<h2>${t('Agents here')}</h2>
