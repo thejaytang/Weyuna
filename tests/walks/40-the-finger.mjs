@@ -49,6 +49,11 @@ export default {
       }
       await me.tap('pickUp'); await wait(600); must((await rung()).status === 'active', 'A moment later I cannot take it'); await me.tap('hangUp');
     });
+    await step('In the window of a plan I have said yes to I tap Another time, and the next tap lands on Leave me out in the window that comes: I am still in', async () => {
+      const text = zh ? '周四晚上六点搬桌子' : 'Moving the table on Thursday at 6 pm', plan = async () => (await friend('leo').results('leo')).findLast((o) => o.text.startsWith(text) && o.confirmedBy.includes('mia'));
+      await me.open('leo'); await me.press((await plan()).text); await wait(450); const { x, y } = await middle(page.locator('#app-dialog [data-change]')); await page.touchscreen.tap(x, y); await wait(60); const next = await middle(page.locator('#app-dialog [data-outcome-action="leave"]')); await page.touchscreen.tap(next.x, next.y); await wait(700);
+      const after = await plan(); must(after?.required.includes('mia') && !after.without?.length, 'I am out of the plan'); await page.keyboard.press('Escape'); await wait(400);
+    });
     await step('A window closes under two taps, with Start of the box for my agent beneath: nobody is set to work', async () => {
       await me.open('stall'); await me.tap('agent'); await me.field(word('forAgent', { name: 'dots' })).fill(zh ? '问问大家谁带灯' : 'Ask who brings the lamps'); const goals = async () => (await dots.inbox()).waiting.filter((w) => w.message?.assist).length, had = await goals(), { x, y } = await middle(button('start'));
       // A window with its own Close just there, as the one that asks whether another agent of mine may read here has it on some phones.
