@@ -1539,7 +1539,7 @@ function syncComposerHint() {
     return void (box.placeholder = goal.leaving ? t('Sending…') : example ? example
       : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
       : boxAsks() ? t('Anything else to ask? (optional)') : goal.messageId ? t('What should it say? (optional)')
-      : c.type === 'direct' ? t('What should it do? Such as: find an evening for dinner with {name}', { name: calledBy(decides(c)) }) : t("What should it do? Such as: I'm off to bed, ask who brings what and when we meet"));
+      : c.type === 'direct' ? t('What should it do? Such as: find an evening for dinner with {name}', { name: calledBy(decides(c)) }) : t("What should it do? Such as: I'm off to bed, ask who brings what"));
   }
   const ask = !app.replyToId && !app.editingMessageId && composerAnswers();
   // What it says as I begin to write is what I answer: a question that comes meanwhile is not what my words are about.
@@ -1947,15 +1947,15 @@ function goalNote(text) {
   if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
   const c = activeConversation();
   // What a friend asks me there I answer myself: without a word my agent only thinks of a sentence for me.
-  if (twoWays()) return !text && by === decides(c) ? t('Only {agent} sees what you write here. It puts its answer into your message box, and you send it.', { agent })
-    : t('Only {agent} sees what you write here, and it asks you before anything is settled. When it asks {name}, it says it is your AI.', { agent, name: calledBy(decides(c)) });
+  if (twoWays()) return !text && by === decides(c) ? t('Only {agent} sees this. It writes, you send.', { agent })
+    : t('Only {agent} sees this. It tells {name} it is your AI, and asks you before anything is settled.', { agent, name: calledBy(decides(c)) });
   if (!app.goal.messageId && !readyMade(text) && c.memberIds.length > 1) {
     const others = c.memberIds.filter((uid) => uid !== app.data.currentUserId), some = goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
     if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
-    return t('Only {agent} sees what you write here. It asks the others for you, and asks you before anything is settled.', { agent });
+    return t('Only {agent} sees this. It asks the others, and asks you before anything is settled.', { agent });
   }
   return by && by !== app.data.currentUserId && !readyMade(text)
-    ? t('Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
+    ? t('Only {agent} sees this. It asks {name}, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
     : t('Only {agent} sees what you write here.', { agent });
 }
 
