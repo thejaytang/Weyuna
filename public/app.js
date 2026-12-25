@@ -1716,7 +1716,7 @@ function sayElsewhere(before) {
 const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device], [data-change], [data-call-accept], [data-call-decline], [data-join-call], [data-end-reading], [data-switch]';
 
 // Those that send what is in the box, to the chat or to my agent, which may then go and ask; that ask a friend to let it in; and that ring somebody.
-const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure], #end-call';
+const SENDS = '#send-button, #send-recording, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure], #end-call';
 
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => JSON.stringify(el.dataset);
@@ -1976,8 +1976,10 @@ function wake(uid, about, asked) {
 // shortcut: until the page is loaded anew; keep it on the device once somebody minds.
 function turnBox() {
   const c = activeConversation(), q = c && questionFor(c), last = q && conversationMessages(c.id).findLast((m) => !m.deleted && !m.negotiationId && !m.system) === q && !c.outcomes.some((o) => movedAt(o) > q.createdAt);
-  const inField = document.activeElement === elements.messageInput;
-  if (!c || elements.messageInput.value.trim() || (inField && performance.now() - app.typedAt < 3000)) return; // I may go on writing
+  const inField = document.activeElement === elements.messageInput, still = 3000 - (performance.now() - app.typedAt);
+  clearTimeout(app.turnTimer);
+  if (!c || elements.messageInput.value.trim()) return;
+  if (inField && still > 0) return void (app.turnTimer = setTimeout(turnBox, still)); // I may go on writing: it looks again once I have not
   const back = app.goal?.turned && !(last && app.goal.messageId === q.id);
   if (back) closeGoal();
   const turn = last && !app.goal && !app.editingMessageId && !app.recording && !app.attachment && !app.replyToId && elements.plusPanel.hidden && !draftsFor().get(c.id)?.goal && !app.given.has(q.id);
@@ -2213,7 +2215,7 @@ function renderComposerBanner() {
 // Whom what I write goes to, short enough for a button beside the field: a long name gives way to the chat.
 function toWhom(c) {
   const name = c.type === 'direct' && calledBy(decides(c));
-  return !name ? t('To group') : name.length > (/\p{sc=Han}/u.test(name) ? 4 : 8) ? t('To chat') : t('To {name}', { name });
+  return !name ? t('To group') : name.length > (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u.test(name) ? 4 : 8) ? t('To chat') : t('To {name}', { name });
 }
 
 // One slot at the end: what else there is, until there is something to send. An edit and a goal always end in their button.
@@ -2230,6 +2232,9 @@ function syncSendSlot() {
   elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
   elements.sendButton.textContent = named ? toWhom(c) : t(!goal ? 'Send' : boxCard() || messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
   element('plus-button').hidden = sends;
+  const voice = element('send-recording'); // it says so for a voice note as well
+  voice.textContent = named ? toWhom(c) : t('Send');
+  voice.setAttribute('aria-label', [t('Send voice note'), named && toWhom(c)].filter(Boolean).join(' · '));
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
   // Under the field: my words' two ways in a chat of two; a time for my own question, which what I add to it goes along with; or what is ready-made.
   const row = element('goal-ready'), choice = (data, label) => `<button class="secondary-button" type="button" ${data}>${escapeHtml(label)}</button>`;
