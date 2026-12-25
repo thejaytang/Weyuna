@@ -1678,7 +1678,7 @@ function pressedInPassing(button, x, y) {
   const seen = app.moved?.find((m) => performance.now() - m.at < IN_PASSING)?.before;
   if (!seen) return false;
   const there = [...seen].find(([, r]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)?.[0];
-  return there ? there !== decisionOf(button) : button.matches(DECIDES) && !seen.has(decisionOf(button));
+  return there ? there !== decisionOf(button) : button.matches(DECIDES); // new, or pushed there by what somebody wrote
 }
 
 function renderMessages({ scroll = false } = {}) {
