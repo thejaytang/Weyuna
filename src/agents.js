@@ -439,7 +439,9 @@ function goalView(s, goal, a) {
   // What its owner told it about the same message since, in a goal of its own: that one may be over, and its words hold here too.
   const later = goal.assist.targetId ? s.messages.slice(s.messages.indexOf(goal) + 1).filter((m) => m.assist?.agentUid === a.uid && m.assist.targetId === goal.assist.targetId && m.text && !m.deleted).slice(-20).map((m) => seen(s, m, a)) : [];
   const q = questionBehind(s, goal), given = q && givenTo(s, c, a.uid), list = goal.assist.outcomeId && c.outcomes.find((o) => o.id === goal.assist.outcomeId);
-  const answered = q && answersTo(s.messages.filter(saidIn(c)), goal.assist.targetId, q.asked).filter((m) => mayRead(s, c, m, a.uid, given)).slice(-20).map((m) => seen(s, m, a));
+  // To what it asked itself only a reply is an answer.
+  const own = q?.lines[0].senderId === a.uid, toIt = (m) => { const to = repliesTo(s, m, a); return Boolean(to) && (to.goalId === goal.id || [to.id, to.replyToId].includes(goal.assist.targetId)); };
+  const answered = q && answersTo(s.messages.filter(saidIn(c)), goal.assist.targetId, q.asked).filter((m) => mayRead(s, c, m, a.uid, given) && (!own || toIt(m))).slice(-20).map((m) => seen(s, m, a));
   const due = q?.missing.length && !goal.assist.ended && called(goal) && !askedOn(s, goal, goal.assist.calledAt).length && reminderOf(s, goal);
   return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), answered, missing: q.missing }), ...(!goal.assist.ended && mayAsk(goal.assist) && { mayAsk: true }), ...(due?.text && { remind: due.text }), ...(list && { list: hush(s, c, list, a.uid) }), ...(was && { refused: { ...(!lostTo(s, a.uid, was) && { text: hush(s, c, was, a.uid), ...(was.due && { due: was.due }) }), by: was.declinedBy ?? was.wish ?? goal.privateTo } }), ...(earlier.length && { earlier }), ...(later.length && { later }) };
 }

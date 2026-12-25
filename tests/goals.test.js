@@ -99,6 +99,10 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   await send('ava', { ...under, text: 'I lost my job, by the way' }); // sent under it, and not for an agent: by hand it would go
   assert.deepEqual(await heard(), ['good morning', 'let me check, @mia', 'Works for me', 'but not before three'].map((text) => [text, goal.id]));
   assert.deepEqual(await asks('leo'), [{ id: q.id }], 'Leo has yet to answer');
+  // What it finds beside its goal are those answers, and nothing else she wrote meanwhile.
+  await send('ava', { text: 'My knee hurts again' });
+  const { waiting } = await dots('/sync?duty=test'), answered = (await dots.tool('check_inbox')).waiting.findLast((e) => e.goal)?.goal.answered.map((m) => m.content.text);
+  assert.deepEqual([waiting.length > 0, answered], [true, ['good morning', 'let me check, @mia', 'Works for me', 'but not before three']]);
   // Asked something else by somebody meanwhile, or two minutes later, she writes to the chat again.
   await send('leo', { text: '@ava are you hungry?', mentions: ['ava'] });
   assert.deepEqual(await asks('ava'), []);
