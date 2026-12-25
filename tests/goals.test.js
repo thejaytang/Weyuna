@@ -143,6 +143,27 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   assert.deepEqual(await asks('ava'), []);
 });
 
+test('what I tell my agent at its card reaches it, and with no other question of mine, also once I have taken back the question the card is about', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-studio', c = f.store.state.conversations.find((v) => v.id === chat), at = `/conversations/${chat}/outcomes`;
+  const first = await f.say('mia', chat, { text: 'Does Saturday work for the rehearsal?' });
+  await f.goal({ messageId: first.id }, chat);
+  await dots.news();
+  const { outcome: held } = await dots(at, 'POST', { text: 'Rehearsal on Saturday', sourceId: first.id, people: ['ava', 'leo'] });
+  await f.say('mia', chat, { text: 'Who brings the cables?' });
+  await f.say('ava', chat, { text: 'I do' });
+  await f.mia(`/messages/${first.id}`, 'DELETE');
+  await dots.tool('check_inbox');
+  assert.equal((await f.mia(`${at}/${held.id}`, 'PATCH', { action: 'decline', text: 'Sunday instead', agentUid: 'mia/dots' })).status, 200);
+  const goal = (await dots.tool('check_inbox')).waiting.find((e) => e.delivery === 'assist');
+  assert.deepEqual([goal.message.content.text, goal.message.refused.text, goal.message.mayAsk, goal.message.question, goal.message.answered, goal.request], ['Sunday instead', 'Rehearsal on Saturday', true, undefined, undefined, undefined]);
+  // It asks them anew, in a message of its own, and brings another in its place.
+  // Without a name it asks those the card had asked, and not the other two of the group.
+  const { status, message: asks } = await dots.write(chat, { text: 'Asking for Mia: Sunday instead?', goalId: goal.message.id });
+  assert.deepEqual([status, f.live(goal.message.id).assist.asked.toSorted(), c.memberIds.length > 3], [201, ['ava', 'leo'], true]);
+  const { outcome } = await dots(at, 'POST', { text: 'Rehearsal on Sunday', sourceId: asks.id, goalId: goal.message.id });
+  assert.deepEqual([outcome.heldFor, outcome.required.toSorted(), c.outcomes.filter((o) => o.status === 'proposed').map((o) => o.text)], ['mia', ['ava', 'leo', 'mia'], ['Rehearsal on Sunday']]);
+});
+
 test('what somebody writes at a friend\'s card is not said to the agent on whose line that card stands', async (t) => {
   const f = await fixture(t), muse = await f.agent('leo/muse'), chat = 'chat-studio', { message: goal } = await f.goal({ text: 'Ask when we rehearse', agentUid: 'leo/muse' }, chat, 'leo');
   const { message: q } = await muse.write(chat, { text: 'Asking for Leo: when do we rehearse?', goalId: goal.id });

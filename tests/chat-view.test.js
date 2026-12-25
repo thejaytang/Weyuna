@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, sharedFirst, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from '../public/chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asksTheSame, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, sharedFirst, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -213,6 +213,13 @@ test('a line of one letter over and over is read as fast as any other', () => {
   const at = performance.now();
   for (const letter of ['啊', '嗯', '@a', 'hi', 'um', '哈', 'ha', '好', '？']) for (const end of ['', '好看', 'x', '？']) isAnswer({ text: letter.repeat(2000) + end }, '周六谁带什么？');
   assert.ok(performance.now() - at < 2000);
+});
+
+test('my question to all is known again as I put it to one of them in my own way, and another matter is not taken for it', () => {
+  for (const [question, same, other] of [['周六谁带什么？', ['周六谁带什么？', '周六你带什么呀', '小雅 周六你带啥', '你带什么'], ['今晚吃啥', '周六一起吃饭吗', '周六你来吗', '在吗']], ['周日几点集合？', ['周日几点集合呀', '你周日几点能到集合点'], ['周日一起看电影吗', '几点睡的']],
+    ['Who brings what on Saturday?', ['What do you bring on Saturday?', 'hey, Saturday: what are you bringing?'], ['are you free on Saturday?', 'What is for dinner?', 'who won?']]]) {
+    assert.deepEqual([same.filter((v) => !asksTheSame(question, v)), other.filter((v) => asksTheSame(question, v))], [[], []], question);
+  }
 });
 
 test('a line is read without the names it is addressed to, and one made of names is read as fast as any other', () => {
