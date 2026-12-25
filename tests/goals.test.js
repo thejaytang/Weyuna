@@ -157,8 +157,9 @@ test('what I tell my agent at its card reaches it, and with no other question of
   const goal = (await dots.tool('check_inbox')).waiting.find((e) => e.delivery === 'assist');
   assert.deepEqual([goal.message.content.text, goal.message.refused.text, goal.message.mayAsk, goal.message.question, goal.message.answered, goal.request], ['Sunday instead', 'Rehearsal on Saturday', true, undefined, undefined, undefined]);
   // It asks them anew, in a message of its own, and brings another in its place.
-  const { status, message: asks } = await dots.write(chat, { text: 'Asking for Mia: @ava @leo Sunday instead?', goalId: goal.message.id, mentions: ['ava', 'leo'] });
-  assert.equal(status, 201);
+  // Without a name it asks those the card had asked, and not the other two of the group.
+  const { status, message: asks } = await dots.write(chat, { text: 'Asking for Mia: Sunday instead?', goalId: goal.message.id });
+  assert.deepEqual([status, f.live(goal.message.id).assist.asked.toSorted(), c.memberIds.length > 3], [201, ['ava', 'leo'], true]);
   const { outcome } = await dots(at, 'POST', { text: 'Rehearsal on Sunday', sourceId: asks.id, goalId: goal.message.id });
   assert.deepEqual([outcome.heldFor, outcome.required.toSorted(), c.outcomes.filter((o) => o.status === 'proposed').map((o) => o.text)], ['mia', ['ava', 'leo', 'mia'], ['Rehearsal on Sunday']]);
 });

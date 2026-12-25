@@ -1036,8 +1036,8 @@ export class Store {
       return this.write(change, 'message.created', c, { text, mentions, replyToId: source ?? null, ...(!n && { declines: o.id }) }); // of a talk's result only those in it know
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
-      // With the message it was about gone there is nothing to ask them under: then it is a goal like one that came without a message.
-      ...(n ? { negotiationId: n.id } : source && (goal?.assist.asked ? { asked: goal.assist.asked } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) })) }, text, goal?.id));
+      // With the message it was about gone there is nothing to ask them under: then it is a goal like one that came without a message, but for those the card asks (`among`), not for everybody here.
+      ...(n ? { negotiationId: n.id } : !source ? { among: o.required.filter((uid) => uid !== me) } : goal?.assist.asked ? { asked: goal.assist.asked } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
     // What an agent had held for its owner before the result would have the talk wait for that person.
     for (const m of n ? s.messages.filter((v) => v.negotiationId === n.id && v.held && !v.deleted) : []) change('message.deleted', () => this.dropHeld(m, 'discarded'));
     if (n) change('negotiation.changed', () => {
@@ -1412,7 +1412,7 @@ export class Store {
   // names or else from everybody here it may ask. One that came to it after the time I named has a day from now.
   asksAround(c, goal, m) {
     const s = this.state, a = s.agents.find((v) => v.uid === goal.assist.agentUid), named = [...new Set(m.mentions.map((uid) => ownerOf(s, uid)))].filter((uid) => uid !== a.ownerUid);
-    const asked = named.length ? named : m.mentions.length ? [] : c.memberIds.filter((uid) => uid !== a.ownerUid && !keptAway(s, uid, a.uid));
+    const asked = named.length ? named : m.mentions.length ? [] : c.memberIds.filter((uid) => uid !== a.ownerUid && !keptAway(s, uid, a.uid) && (!goal.assist.among || goal.assist.among.includes(uid)));
     if (goal.assist.targetId || goal.assist.ended || !asked.length) return;
     Object.assign(goal.assist, { targetId: m.id, asked }, !(Date.parse(goal.assist.deadline) > Date.now() + HOUR) && { deadline: new Date(Date.now() + DAY).toISOString(), asksAt: null });
   }
