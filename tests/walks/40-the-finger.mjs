@@ -22,6 +22,11 @@ export default {
       await me.open('ava'); await me.write(line); await turns('With a line in the box for Ava'); must(await mine().inputValue() === line, 'What I wrote is not in the box for my agent'); must(!(await friend('ava').messages('ava')).some((m) => /^mia/.test(m.senderId) && m.text), 'Ava was written to');
       await me.tap('goAsk', { name: word('ava') }); await wait(600); must((await goals()).at(-1)?.content.text === line, 'A moment later I tap "Ask her", and my agent is told nothing');
     });
+    await step('I tap a friend among my contacts twice: their page opens, and no chat, which would begin one that they see too', async () => {
+      const begin = page.getByRole('button', { name: zh ? '发送消息' : 'Send message', exact: true }).last();
+      await me.home(); await me.tap('contacts'); await wait(450); const { x, y } = await middle(page.getByRole('button', { name: word('leo') }).filter({ visible: true }).last());
+      for (const ms of [120, 700]) { await page.touchscreen.tap(x, y); await wait(ms); } must(await begin.isVisible(), 'The second tap opened a chat'); await begin.tap(); await wait(500); must(!await begin.isVisible(), 'A moment later I tap it, and no chat opens'); await me.home(); await me.tap('chats').catch(() => {});
+    });
     await step('I tap + twice: the panel comes up with the calls in it, and nobody is rung', async () => {
       const calls = async () => (await friend('leo').ask('GET', '/api/bootstrap')).calls.length, { x, y } = await (async () => { await me.open('leo'); await wait(450); return middle(button('more')); })();
       for (const ms of [60, 900]) { await page.touchscreen.tap(x, y); await wait(ms); } must(!await calls(), 'The second tap rings Leo'); await page.keyboard.press('Escape'); await wait(400);

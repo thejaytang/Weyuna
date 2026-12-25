@@ -1716,7 +1716,7 @@ function sayElsewhere(before) {
 const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device], [data-change], [data-call-accept], [data-call-decline], [data-join-call], [data-end-reading], [data-switch]';
 
 // Those that send what is in the box, to the chat or to my agent, which may then go and ask; that ask a friend to let it in; and that ring somebody.
-const SENDS = '#send-button, #send-recording, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure], #end-call';
+const SENDS = '#send-button, #send-recording, [data-start-direct], [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure], #end-call';
 
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => JSON.stringify(el.dataset);
@@ -4763,6 +4763,7 @@ function bindStaticEvents() {
       section.scrollIntoView({ block: 'start' });
       section.querySelector('button').focus({ preventScroll: true });
     } else if (button.dataset.contactProfile) {
+      app.turnedAt = performance.now(); // on a phone Send message comes where the name was, and would begin a chat that they see too
       navigateWorkspace(`#contacts/${encodeURIComponent(button.dataset.contactProfile)}`);
       element('contact-profile').querySelector('[data-start-direct]').focus({ preventScroll: true });
     } else if (button.hasAttribute('data-contact-back')) {
