@@ -1039,6 +1039,19 @@ test('my own question to the group is a goal: my agent asks those I asked, hears
   assert.deepEqual([assist.asked, Math.round((Date.parse(assist.deadline) - Date.now()) / 36e5)], [['leo'], 24]);
 });
 
+test('what I answer to a question of my own agent reaches it, also while the friend it has asked has not answered', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), inbox = async () => (await dots.tool('check_inbox')).waiting.map((e) => e.message.content?.text);
+  const hers = await f.say('ava', 'chat-mia', { text: 'The stickers are done, shall I show you on Saturday?' }), { message: goal } = await f.goal({ text: 'Find a time, something came up on Saturday', messageId: hers.id });
+  assert.deepEqual(await inbox(), [goal.text]);
+  await dots.write('chat-mia', { text: 'Asking for Mia: the stickers on Sunday?', replyToId: hers.id, mentions: ['ava'] });
+  const { message: asks } = await dots.write('chat-mia', { text: 'Ava may ask about Saturday. Shall I say that something came up?', replyToId: goal.id, private: true });
+  assert.deepEqual(await inbox(), []);
+  await f.goal({ text: 'No, tell them I have to work', messageId: asks.id });
+  assert.deepEqual([await inbox(), await inbox()], [['No, tell them I have to work'], []]); // once: it has read it, and goes on waiting for her
+  await f.say('ava', 'chat-mia', { text: 'Sunday is fine' });
+  assert.deepEqual(await inbox(), ['Sunday is fine']);
+});
+
 test('at my time my agent is asked for what there is; an answer that comes later still goes into its list, which waits while it asks once more', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), trip = f.store.state.conversations.find((c) => c.id === 'chat-trip'), soon = () => new Date(Date.now() + 36e5).toISOString();
   trip.openAgents.push('mia/dots');

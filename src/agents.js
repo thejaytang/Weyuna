@@ -869,6 +869,9 @@ export function dealtWith(s, m, a) {
   if (!askedOf(m.assist)) return under(m.id).length > 0;
   if (m.assist.ended) return false;
   const c = s.conversations.find((v) => v.id === m.conversationId), topic = s.messages.find((x) => x.id === m.assist.targetId);
+  // What its owner answers to its own question it has to read, also while it waits for the others.
+  const asked = s.messages.find((x) => x.id === m.replyToId && x.privateTo && x.senderId === a.uid), since = asked && s.messages.slice(s.messages.indexOf(m) + 1);
+  if (since && !since.some((x) => x.senderId === a.uid && !x.deleted && [m.id, topic?.id].includes(x.replyToId))) return false;
   return !topic || waitsForAnswer(s, c, topic, a) || under(topic.id).some((x) => x.held && !x.deleted);
 }
 
