@@ -1426,6 +1426,8 @@ function messageRow(m, inside, first, look = '') {
 const lineMarkup = (m, words) => `<p class="moment" id="message-${escapeHtml(m.id)}">${m.system?.kind === 'reads' ? `<button type="button" data-agents-here aria-haspopup="dialog">${escapeHtml(words)}</button>` : escapeHtml(words)}</p>`;
 const isPicture = (a) => servedUrl(a.url) && /^(image\/(?!svg)|video\/)/.test(a.type || '');
 // Under a bubble, as in WeChat; whoever does not know it from there is told by the arrow. Without `m` it is one the reader came after.
+// What stands before it in the chat for everybody there.
+const lineBefore = (m) => { const all = conversationMessages(m.conversationId); return all.slice(0, all.indexOf(m)).findLast((v) => !v.privateTo && !v.negotiationId && !v.system && !v.deleted); };
 const quoteMarkup = (m) => (!m ? `<span class="reply-quote">${t('A message from before you came')}</span>` : `<button class="reply-quote" data-jump-message="${escapeHtml(m.id)}" type="button">${language === 'zh-CN' ? '' : icon('reply')}${escapeHtml(lineOf(m))}</button>`);
 
 // The last word between my agent and me, and it was the agent's, a question: what I say to it belongs there and not into the chat. Not
@@ -1505,6 +1507,8 @@ function renderMessage(message, previous) {
   const from = message.forwardedFrom?.senderId;
   // An agent that asks for its person says so in its words: the line of theirs it goes on is not quoted under it as well.
   const goesOn = reply && ownerOf(message.senderId) === reply.senderId && message.senderId !== reply.senderId;
+  // Nor is the line right above it that it answers. Whoever replies by hand quotes on purpose.
+  const under = reply && message.senderId.includes('/') && lineBefore(message) === reply;
   const files = message.attachments || [], pictures = files.filter(isPicture), inside = files.filter((a) => !isPicture(a)).map((a) => attachmentMarkup(a, message)).join('') +
     (message.text ? `<p class="message-text" dir="auto">${richText(message.text, message.mentions, message.senderId.includes('/'), nameInWords)}</p>` : '');
   const parts = [...pictures.map((a) => attachmentMarkup(a, message)), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
@@ -1512,7 +1516,7 @@ function renderMessage(message, previous) {
   return messageRow(message, `
         ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
         ${parts.join('')}
-        ${message.replyToId && !reply?.deleted && !goesOn ? quoteMarkup(reply) : ''}
+        ${message.replyToId && !reply?.deleted && !goesOn && !under ? quoteMarkup(reply) : ''}
         ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         <button class="message-more" data-message-action="more" data-message-id="${id}" aria-haspopup="menu" aria-label="${t('More')}" title="${t('More')}">${icon('more')}</button>`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
