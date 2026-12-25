@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1014,17 +1014,19 @@ function firstState(c, o) {
   const missing = asked ? missingFor(c, { asked, targetId }) : [];
   // Somebody has answered since it wrote this: the next one says so.
   if (!missing.length && asked && missingFor(c, { asked, targetId }, o.at).length) return notCome(o.id, o.proposedBy, o.at)?.state ?? t('{agent} is on it…', { agent: agentLabel(o.proposedBy) });
+  if (missing.length === 1 && askedAlone(c, o)?.said) return t('{name} has answered you alone', { name: calledBy(missing[0]) });
   if (missing.length) return timeIsUp(goal) ? overState(c, { targetId }, missing) : notHeard(c, missing, targetId);
   return t('You see it first');
 }
 // Its time has come with somebody missing: one friend I ask myself, where they are not alone with me already. `last` is what else there is to do.
 const askAloneButton = (uid, about) => `<button type="button" data-ask-alone="${escapeHtml(uid)}" data-about="${escapeHtml(about)}">${escapeHtml(t('Ask {name} alone', { name: calledBy(uid) }))}</button>`;
 const overWords = (c, id, missing, last) => (missing.length === 1 && c.type !== 'direct' ? askAloneButton(missing[0], id) : '') + last;
-// The one friend whom the list waits for, once I have written to them in our own chat since it came: what they say there only I can bring in.
+// The one friend whom the list waits for, once I have written to them in our own chat since it came: what they say there only I can bring in. `said`: they have.
 function askedAlone(c, o) {
   const goal = goalBehind(c, o)?.assist, missing = o.heldFor && goal?.asked ? missingFor(c, goal) : [], me = app.data.currentUserId;
   const ours = missing.length === 1 && app.data.conversations.find((v) => v.type === 'direct' && decides(v) === missing[0]);
-  return ours && conversationMessages(ours.id).some((m) => m.senderId === me && !m.privateTo && m.createdAt > o.at) ? missing[0] : null;
+  const since = ours ? saidIn(ours).filter((m) => m.createdAt > o.at) : [], mine = since.find((m) => m.senderId === me);
+  return mine ? { uid: missing[0], said: since.some((m) => m.senderId === missing[0] && m.createdAt > mine.createdAt && isAnswer(m, mine.text)) } : null;
 }
 // What was last asked of somebody, my agent's words or my own, in my box in our chat of two: I send it, as mine.
 async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } } }) {
@@ -1334,7 +1336,7 @@ function tapCard({ target }) {
 function openChange(id) {
   const [c, o] = outcomeById(id);
   if (!o?.may.includes('decline')) return;
-  const friend = askedAlone(c, o), asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks));
+  const friend = askedAlone(c, o)?.uid, asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks));
   // Before it goes: who reads it. My own agent alone, or the chat, also where somebody else's agent takes it up there. And who is asked again: nobody where no agent brings another.
   const mine = o.goesTo && ownerOf(o.goesTo) === app.data.currentUserId, asked = o.required.filter((uid) => o.goesTo && uid !== app.data.currentUserId && !o.unsaid?.includes(uid));
   const note = o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) })
