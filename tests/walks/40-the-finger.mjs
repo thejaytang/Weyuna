@@ -34,5 +34,11 @@ export default {
       const { id } = await leo.say('leo', `${(zh ? '东西不少 一趟搬不完 ' : 'There is a lot to carry, and one trip will not do. ').repeat(zh ? 14 : 8)}${zh ? '哪天搬？' : 'Which day?'}`); await leo.ask('POST', '/api/conversations/leo/outcomes', { sourceId: id, text }); await under('works', 110); must(!await yes(), 'A card that has only just come in has my yes'); await me.tap('works'); await wait(400); must(await yes(), 'A moment later my yes does not count');
       await leo.ask('POST', '/api/calls', { conversationId: 'leo', type: 'voice' }); await under('pickUp', 60); must((await rung()).status === 'ringing', `A call that has only just come in is taken: ${(await rung())?.status}`); await me.tap('pickUp'); await wait(600); must((await rung()).status === 'active', 'A moment later I cannot take it'); await me.tap('hangUp');
     });
+    await step('I call off a plan of mine with two taps where some phones count each as the first: I am asked, and nobody reads anything yet', async () => {
+      await page.evaluate(() => { const { get } = Object.getOwnPropertyDescriptor(UIEvent.prototype, 'detail'); Object.defineProperty(UIEvent.prototype, 'detail', { get() { return Math.min(get.call(this), 1); } }); });
+      const text = zh ? '周日上午收拾帐篷' : 'Packing the tent on Sunday morning', status = async () => (await friend('ava').results('ava')).findLast((o) => o.text === text)?.status;
+      await page.evaluate(async (body) => { await fetch('/api/conversations/ava/outcomes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }, { sourceId: (await friend('ava').say('ava', zh ? '帐篷怎么办？' : 'What about the tent?')).id, text });
+      await me.open('ava'); await me.press(text); await wait(450); const r = await button('callOff').boundingBox(); for (const ms of [150, 700]) { await page.touchscreen.tap(r.x + r.width * 0.75, r.y + r.height / 2); await wait(ms); } must(await status() === 'proposed', `The second tap answers the question: ${await status()}`);
+    });
   },
 };

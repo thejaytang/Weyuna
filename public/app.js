@@ -1661,7 +1661,7 @@ function sayElsewhere(before) {
 const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device], [data-change], [data-call-accept], [data-call-decline], [data-join-call]';
 
 // Those that send what is in the box, to the chat or to my agent, which may then go and ask; that ask a friend to let it in; and that ring somebody.
-const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again]';
+const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure]';
 
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => JSON.stringify(el.dataset);
@@ -2744,6 +2744,7 @@ function ask(question, lost, verb, yes, no = 'Cancel') {
     ${lost.filter(Boolean).map((line) => `<p class="dialog-subtitle">${line}</p>`).join('')}
     <div class="dialog-actions"><button class="secondary-button" data-dialog-action="close">${t(no)}</button>
       <button class="danger-button" ${yes} data-sure>${verb}</button></div>`);
+  app.turnedAt = performance.now(); // also where it comes in place of the window whose button I tapped
   app.askedOn = page;
 }
 
