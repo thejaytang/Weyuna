@@ -4,11 +4,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
+import { answersTo, asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, linesFor, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
-import { isZone } from './typed-yes.js';
+import { DAY, accessible, actor, answersList, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
+import { isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -956,6 +956,12 @@ export class Store {
     for (const n of (c.negotiations ?? []).filter((v) => v.bySetting && LIVE.includes(v.status) && takesPart(this.state, v, me) && !v.approvedBy.includes(me))) {
       if (isAnswer(message, this.state.messages.find((m) => m.id === n.topicId)?.text)) this.leaveTalk(change, c, n, me, 'decline');
     }
+    // What a list still wants to know of me: with this answer to its question my row is there.
+    for (const o of (c.outcomes ?? []).filter((v) => !v.heldFor && v.status === 'proposed' && v.unsaid?.includes(me) && answersList(this.state, v, message))) change('outcome.changed', () => {
+      this.takeLine(c, o, [message]);
+      this.confirm(c, o, [], message.createdAt, [me]);
+      return { ...o, conversationId: c.id };
+    });
     // 可以 typed under a card that waits for me is my yes: the card is the question.
     const card = this.typedYes && c.outcomes?.findLast((o) => !o.heldFor && typedYeses(this.state, c, o)[me]);
     if (card) {
@@ -1487,6 +1493,8 @@ export class Store {
     // Whoever wrote the message a goal is about confirms what the agent proposes on it, whoever else it names.
     const required = [...new Set([proposer, ...people, ...Object.keys(said), handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
+    // Whoever has said nothing for a list is asked for their line, and for no yes to a row that is not there.
+    const silent = agent && handed?.assist.asked ? questionBehind(s, handed)?.missing : [], unsaid = text.includes('\n') ? unsaidIn(text, namesIn(s, c), silent).filter((uid) => uid !== proposer && required.includes(uid) && !own[uid]) : [];
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, uid, agent);
     // Each proposal turns the chat unread for everyone asked to confirm, so an agent has at most three waiting on people in a
@@ -1502,7 +1510,7 @@ export class Store {
       made = change('outcome.changed', () => {
         const at = new Date().toISOString();
         const o = { id: randomUUID(), text, sourceId: source.id, proposedBy: by, required,
-          confirmedBy: agent ? Object.keys(own) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(own).length && { typed: own }), status: 'proposed', at, seq: c.lastSeq || 0,
+          confirmedBy: agent ? Object.keys(own) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(own).length && { typed: own }), ...(unsaid.length && { unsaid }), status: 'proposed', at, seq: c.lastSeq || 0,
           ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
         c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
         if (!agent) this.confirm(c, o, [], at, [proposer]); // it may be at the time that one of them has asked for
@@ -1528,8 +1536,16 @@ export class Store {
     const c = this.state.conversations.find((v) => v.id === m.conversationId), uid = m.senderId, seqOf = (id) => this.state.messages.find((v) => v.id === id)?.seq;
     const mine = (o) => (m.privateTo ? m.assist?.counted === o.id && o.confirmedBy.includes(uid) : o.typed?.[uid] && (o.typed[uid] === m.id || (m.seq > seqOf(o.sourceId) && m.seq <= o.seq)));
     const stood = (o) => !o.heldFor && ['proposed', 'agreed'].includes(o.status) && Date.parse(o.at) + 7 * DAY > Date.now() && mine(o);
+    // A line that they gave a list themselves changes with the message, and goes with it: then they have said nothing.
+    const line = (o) => o.unsaid !== undefined && o.typed?.[uid] === m.id && m.seq > o.seq;
     for (const o of m.negotiationId ? [] : (c.outcomes ?? []).filter(stood)) change('outcome.changed', () => {
       if (o.status === 'agreed') for (const other of o.confirmedBy) if (other !== uid) this.bumpResult(c, other, o);
+      if (line(o)) {
+        const still = answersList(this.state, o, m);
+        o.text = withLine(o.text, namesIn(this.state, c), uid, still ? this.lineOf([m]) : undefined);
+        if (still) return { ...o, conversationId: c.id };
+        o.unsaid.push(uid);
+      }
       delete o.typed?.[uid];
       if (o.typed && !Object.keys(o.typed).length) delete o.typed;
       delete o.confirmedAt?.[uid];
@@ -1546,7 +1562,7 @@ export class Store {
     if (!o) throw new HttpError(404, 'Outcome not found');
     if (!['confirm', 'decline', 'leave', 'without', 'cancel'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, without or cancel');
     if (!o.required.includes(me)) throw new HttpError(403, 'This outcome is not yours to change');
-    if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, 'This result does not wait for that any more');
+    if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, o.unsaid?.includes(me) ? 'This list waits for your line and for no yes: write it in the chat, as a reply to its question (sourceId)' : 'This result does not wait for that any more');
     // Whoever has said yes since I looked stays in.
     const waits = (uid) => uid !== me && o.required.includes(uid) && !o.confirmedBy.includes(uid);
     if (action === 'without' && !(Array.isArray(people) && people.length && people.every(waits))) throw new HttpError(409, 'people must name those who have not answered yet. This has changed since: nobody was left out');
@@ -1595,11 +1611,15 @@ export class Store {
       const now = new Date().toISOString();
       // My agent showed it to me first: with my yes it goes out, and the others are asked from now on.
       if (action === 'confirm' && o.heldFor) {
+        // Whoever had said nothing and has answered since has their line in it now.
+        const goal = this.state.messages.findLast((m) => m.assist?.outcomeId === o.id), q = o.unsaid && goal && questionBehind(this.state, goal);
+        const late = q ? o.unsaid.filter((uid) => !q.missing.includes(uid)).map((uid) => answersTo(this.state.messages.filter(saidIn(c)), q.lines.at(-1).id, [uid]).filter((m) => m.senderId === uid && m.text)).filter((lines) => lines.length) : [];
         // Whoever has typed something else since, or changed it, is asked.
         if (o.typed) {
-          const own = this.ownWords(c, this.state.messages.findLast((m) => m.assist?.outcomeId === o.id), o, o.typed);
+          const own = this.ownWords(c, goal, { ...o, text: late.reduce((text, lines) => withLine(text, namesIn(this.state, c), lines[0].senderId, this.lineOf(lines)), o.text) }, o.typed);
           Object.assign(o, { confirmedBy: Object.keys(own), typed: own, confirmedAt: Object.fromEntries(Object.entries(own).map(([uid, id]) => [uid, this.state.messages.find((m) => m.id === id).createdAt])) });
         }
+        for (const lines of late) this.takeLine(c, o, lines);
         this.takeTyped(c, o);
         delete o.heldFor;
         delete o.reason;
@@ -1612,7 +1632,7 @@ export class Store {
       if (['leave', 'without'].includes(action)) {
         // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
         const rest = (uids) => uids.filter((uid) => !out.includes(uid));
-        Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), [action === 'leave' ? 'without' : 'notAwaited']: [...((action === 'leave' ? o.without : o.notAwaited) ?? []), ...out] });
+        Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), ...(o.unsaid && { unsaid: rest(o.unsaid) }), [action === 'leave' ? 'without' : 'notAwaited']: [...((action === 'leave' ? o.without : o.notAwaited) ?? []), ...out] });
         const talk = negotiationOf(c, o.negotiationId);
         if (talk) talk.confirmedBy = rest(talk.confirmedBy);
         if (o.required.length < 2) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
@@ -1624,6 +1644,18 @@ export class Store {
       if (o.endedAt === now && !o.heldFor) this.overUnread(c, o.required.filter((uid) => uid !== me && !o.confirmedBy.includes(uid)), o);
       return { ...o, conversationId: c.id };
     });
+  }
+
+  // What somebody wrote, as a row of a list has it.
+  lineOf(lines) {
+    const words = lines.map((m) => this.wordsOf(m)).join(' ').replace(/\s+/g, ' ').trim();
+    return words.length > 120 ? `${words.slice(0, 119)}…` : words;
+  }
+  // Inside a commit: who had said nothing for a list has answered its question. Their words go into their row as they wrote them, and are their yes to it.
+  takeLine(c, o, lines) {
+    const { senderId: uid } = lines[0], m = lines.at(-1);
+    Object.assign(o, { text: withLine(o.text, namesIn(this.state, c), uid, this.lineOf(lines)), typed: { ...o.typed, [uid]: m.id }, confirmedAt: { ...o.confirmedAt, [uid]: m.createdAt }, unsaid: o.unsaid.filter((v) => v !== uid) });
+    o.confirmedBy.push(uid);
   }
 
   // `confirmedAt` says when each person confirmed; results stored before it have none for whoever confirmed until then.

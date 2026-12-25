@@ -32,7 +32,7 @@
 // the card, and what she writes a minute later, 不过我四点得走, stands in the chat for them to read; in one message with it, it is no yes.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
-import { asksSomething } from '../public/chat-view.js';
+import { UNSAID, asksSomething } from '../public/chat-view.js';
 
 const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
 const number = (w) => { if (/^\d+$/.test(w)) return Number(w); if (HOURS.includes(w.toLowerCase())) return HOURS.indexOf(w.toLowerCase()) + 1; if (w === '两') return 2; const [tens, ones] = w.split('十'); return w.includes('十') ? (tens ? NUM.indexOf(tens) : 1) * 10 + (ones ? NUM.indexOf(ones) : 0) : NUM.indexOf(w); };
@@ -249,16 +249,28 @@ export function ownTime(was, card, words, { names, hers, typed, at, zone, due, b
 // asked for the tap. So are all where one line is no quotation, or a home or money stands in the list.
 //   wrote   { uid: { lines, sure } }: each thing they typed; `sure`: all of it is an answer to this
 //   names   { uid: what this chat calls them }
-const UNSAID = /^(?:还没说|not said yet)$/i, wordsIn = (v = '') => (v.normalize('NFKC').replace(/@\S+/g, ' ').replace(PICTURE, ' ').replace(LAUGH, ' ').toLowerCase().match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{M}\p{N}])+/gu) ?? []).join(' ');
+const wordsIn = (v = '') => (v.normalize('NFKC').replace(/@\S+/g, ' ').replace(PICTURE, ' ').replace(LAUGH, ' ').toLowerCase().match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{M}\p{N}])+/gu) ?? []).join(' ');
+// Whose row it is, by the name before its colon: one person's, or nobody's.
+const rowOf = (row, names) => { const [, name, text = ''] = /^([^:：]+)[:：](.*)$/.exec(row.trim()) ?? [], who = Object.keys(names).filter((uid) => name && names[uid].some((v) => wordsIn(v) === wordsIn(name))); return { uid: who.length === 1 ? who[0] : null, text: text.trim() }; };
 export function ownLines(list, question, wrote, names) {
   const [head, ...rows] = list.split('\n').filter((v) => v.trim()), own = new Map();
   if (!rows.length || PRIVATE.test(list) || !wordsIn(head) || wordsIn(head) !== wordsIn(question.replace(FOR, ''))) return [];
   for (const row of rows) {
-    const [, name, text = ''] = /^([^:：]+)[:：](.*)$/.exec(row.trim()) ?? [], who = Object.keys(names).filter((uid) => name && names[uid].some((v) => wordsIn(v) === wordsIn(name)));
-    if (who.length !== 1) return [];
-    const { lines, sure } = wrote[who[0]], words = wordsIn(text), all = lines.join('\n');
-    if (words ? ![all, ...lines].some((v) => wordsIn(v) === words) && !(UNSAID.test(text.trim()) && !wordsIn(all)) : true) return [];
-    own.set(who[0], sure && wordsIn(all) === words && !/[?？]/.test(all) && !unhappy(all));
+    const { uid, text } = rowOf(row, names);
+    if (!uid) return [];
+    const { lines, sure } = wrote[uid], words = wordsIn(text), all = lines.join('\n');
+    if (words ? ![all, ...lines].some((v) => wordsIn(v) === words) && !(UNSAID.test(text) && !wordsIn(all)) : true) return [];
+    own.set(uid, sure && wordsIn(all) === words && !/[?？]/.test(all) && !unhappy(all));
   }
   return [...own].filter(([, yes]) => yes).map(([uid]) => uid);
+}
+
+// Who has said nothing yet, by a list: their row says so, or they were asked and have not answered (`silent`), and it does not speak of them.
+export const unsaidIn = (list, names, silent = []) => [...new Set([...list.split('\n').slice(1).map((row) => rowOf(row, names)).filter(({ uid, text }) => uid && UNSAID.test(text)).map(({ uid }) => uid),
+  ...silent.filter((uid) => !names[uid].some((name) => list.toLowerCase().includes(name.toLowerCase())))])];
+// The list with what this person says in their row, the last one where they had none. Without `words` they have said nothing.
+export function withLine(list, names, uid, words) {
+  const rows = list.split('\n'), chinese = /：/.test(rows.slice(1).join('')) || !/:/.test(rows.slice(1).join('')), at = rows.findIndex((row, i) => i > 0 && rowOf(row, names).uid === uid);
+  const line = `${at < 0 ? names[uid][1] : rows[at].split(/[:：]/)[0].trim()}${chinese ? '：' : ': '}${words ?? (chinese ? '还没说' : 'not said yet')}`;
+  return (at < 0 ? [...rows, line] : rows.with(at, line)).join('\n');
 }

@@ -152,7 +152,7 @@ export const zh = {
   Photos: '照片', File: '文件',
   'Could not ask your agent': '无法联系你的 Agent', 'Could not close it': '没能关掉', 'That did not work. Try again': '没成功，再试一次',
   // The card: how it stands, in one line, and the words to tap.
-  '{count} people': '{count} 个人', '{a} and {b}': '{a}和{b}',
+  '{count} people': '{count} 个人', '{count} others': '另外 {count} 个人', '{a} and {b}': '{a}和{b}',
   'Waiting for {names}': '等{names}点头', '{name} said yes, waiting for {others}': '{name}可以，还等{others}点头',
   '{name} said yes, waiting for you': '{name}可以，就等你点头', '{names} said yes, waiting for you': '{names}都可以，就等你点头', 'Everyone but you said yes': '大家都可以，就等你点头',
   '{name} said yes, still waiting for {others}. If it does not suit you, tap {word}': '{name}可以，还在等{others}。不行就点“{word}”',
@@ -237,6 +237,7 @@ export const zh = {
   'an email address': '邮箱地址', 'a password or code': '密码或验证码', 'an address': '地址', 'an account number': '账号',
   'a card or account number': '卡号或账号', 'a phone number': '电话号码',
   'Waiting for {name}': '等{name}回',
+  'Still missing: {name}': '就差{name}还没说', 'Still missing: {names}': '还差{names}没说', 'Waiting for {others}. Still missing: {names}': '等{others}点头，{names}还没说', 'Nothing from {names}': '{names}没说', 'Add yours': '补一句', '{count} waiting for you': '{count} 件事等你',
   'Waiting for your yes': '等你点头', '{count} waiting for your yes': '{count} 件事等你点头',
   'Agreed: {text}': '说好了：{text}',
   'See it as {name}': '以 {name} 的身份查看', 'Every device': '所有设备',

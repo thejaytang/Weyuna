@@ -583,7 +583,7 @@ export function simulate(store) {
   };
 
   // Made-up people say yes to what they are asked, one after the other, or no where the day does not suit them; to a list with what they
-  // typed themselves at once. While somebody has that person's app open it waits there for a tap, as for anybody.
+  // typed themselves at once, and whoever had said nothing says it now. While somebody has that person's app open it waits there for a tap, as for anybody.
   const confirm = (c, id) => {
     const s = store.state, o = c.outcomes?.find((v) => v.id === id);
     if (o?.status !== 'proposed' || o.required.some(off)) return;
@@ -591,7 +591,8 @@ export function simulate(store) {
     (o.heldFor ? [o.heldFor] : o.required).filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
       const waits = () => o.status === 'proposed' && !o.confirmedBy.includes(uid) && !store.connections.get(uid);
       const says = () => (suits(uid, o.text, o.due) ? { action: 'confirm' } : { action: 'decline', text: voice(s, uid, o.text).say(BUSY[uid][1]) });
-      if (waits()) later(isList(o.text) ? (unsaid(s, uid, o.text) ? 5 : 0) : 2 + 3 * i, () => waits() && as(uid, () => store.respondOutcome(c.id, o.id, says())), `${o.id} ${uid}`);
+      const line = () => store.sendMessage(c.id, { text: voice(s, uid, o.text).say(saysTo(c, uid, s.messages.find((m) => m.id === o.sourceId).text)), replyToId: o.sourceId, clientMessageId: `demo:${o.id}:${uid}` });
+      if (waits()) later(isList(o.text) ? (o.unsaid?.includes(uid) ? 5 : 0) : 2 + 3 * i, () => waits() && as(uid, () => (o.unsaid?.includes(uid) ? line() : store.respondOutcome(c.id, o.id, says()))), `${o.id} ${uid}`);
     });
   };
 
@@ -985,7 +986,7 @@ function gathering(s, c, goal, q) {
     },
   };
 }
-const isList = (text) => text.includes('\n'), unsaid = (s, uid, text) => ['en', 'zh'].some((v) => text.includes(WORDS[v].row(first(s, uid), WORDS[v].unsaid)));
+const isList = (text) => text.includes('\n');
 
 // "I'll bring the table": it goes from whoever had it to my row. Anything else I want of the list is a row of its own.
 // Out of my words come only the things themselves, and an hour (whenTold).

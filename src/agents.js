@@ -55,6 +55,7 @@ export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRe
 // it off for everyone, which takes a yes of theirs, or having put it up. Who put it up may also go ahead without those who have not
 // answered, once somebody else has said yes. A day after its time it stays as it is. What only the agent's
 // owner has goes out with their yes, or never once the agent may not say it here any more: it was taken out, or someone wants to hear it from them.
+// Whoever has said nothing for a list (`unsaid`) gives it their line, a message of theirs (takeLine), and no yes.
 export function mayDo(s, c, o, uid) {
   if (!o.required.includes(uid)) return [];
   const yes = o.confirmedBy.includes(uid), mine = ownerOf(s, o.proposedBy) === uid, live = ['proposed', 'agreed'].includes(o.status) && !(Date.parse(o.due) + DAY <= Date.now());
@@ -63,6 +64,7 @@ export function mayDo(s, c, o, uid) {
     return ['proposed', 'expired'].includes(o.status) ? ['cancel'] : [];
   }
   const waits = mine && o.status === 'proposed' && o.confirmedBy.some((who) => who !== uid) && o.required.some((who) => who !== uid && !o.confirmedBy.includes(who));
+  if (o.unsaid?.includes(uid)) return live && o.status === 'proposed' ? ['say'] : [];
   return live ? [!yes && 'confirm', 'decline', 'leave', waits && 'without', (yes || mine) && 'cancel'].filter(Boolean) : [];
 }
 // What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
@@ -79,7 +81,7 @@ export function typedYeses(s, c, o) {
   if (o.status !== 'proposed' || Date.parse(o.due) <= Date.now()) return {};
   const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), nameOf = (uid) => actor(s, uid).displayName;
   const by = [o.proposedBy, ownerOf(s, o.proposedBy)].flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))]), names = [...by, ...c.memberIds.flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))])];
-  const zone = settingOf(s, ownerOf(s, o.proposedBy), 'timeZone'), missing = o.required.filter((uid) => !o.confirmedBy.includes(uid)), others = [...s.messages.filter((m) => m.conversationId === c.id && !m.deleted), ...(c.negotiations ?? []), ...c.outcomes].filter((v) => ![o.id, o.negotiationId].includes(v.id));
+  const zone = settingOf(s, ownerOf(s, o.proposedBy), 'timeZone'), missing = o.required.filter((uid) => !o.confirmedBy.includes(uid) && !o.unsaid?.includes(uid)), others = [...s.messages.filter((m) => m.conversationId === c.id && !m.deleted), ...(c.negotiations ?? []), ...c.outcomes].filter((v) => ![o.id, o.negotiationId].includes(v.id));
   // What this person sees between the card and that line of theirs, but for what they wrote there themselves.
   const between = (uid, line) => others.some((v) => (v.privateTo ? v.privateTo === uid : v.senderId !== uid) && mayRead(s, c, v, uid) &&
     (v.senderId && !v.privateTo ? v.seq > o.seq && v.seq < line.seq : [v.createdAt, v.at, v.agreedAt, v.endedAt].some((at) => at >= o.at && at <= line.createdAt)));
@@ -149,8 +151,14 @@ export function inOwnWords(s, c, goal, { text, due }) {
     const told = uid === owner ? s.messages.filter((m) => m.assist?.agentUid === goal.assist.agentUid && m.conversationId === c.id && !m.deleted) : []; // she sends the list, and may have told only her agent
     return [uid, { lines: [...mine.filter(plain), ...told].map((m) => m.text), sure: mine.every((m) => plain(m) && (!apart || asks.has(m.replyToId))) }];
   }));
-  const names = Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, firstName(actor(s, uid).displayName), uid]]));
-  return ownLines(text, q.lines.map((m) => m.text).join('\n'), wrote, names).filter((uid) => q.asked.includes(uid));
+  return ownLines(text, q.lines.map((m) => m.text).join('\n'), wrote, namesIn(s, c)).filter((uid) => q.asked.includes(uid));
+}
+// What a list may call each of them.
+export const namesIn = (s, c) => Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, firstName(actor(s, uid).displayName), uid]]));
+// Whether this message answers the question a list is about, or what its agent asked for it: as a reply, and not with a laugh or a question back.
+export function answersList(s, o, m) {
+  const to = s.messages.find((v) => v.id === m.replyToId && !v.deleted), goal = s.messages.find((v) => v.assist?.outcomeId === o.id)?.id;
+  return Boolean(to && m.text && isAnswer(m, to.text)) && (to.id === o.sourceId || (to.senderId === o.proposedBy && (to.replyToId === o.sourceId || (goal && to.goalId === goal))));
 }
 
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
@@ -210,7 +218,7 @@ const hears = (s, { assist, deleted, conversationId }) => !deleted && (!assist.e
   (assist.ended === 'proposed' && s.conversations.find((c) => c.id === conversationId).outcomes?.some((o) => o.id === assist.outcomeId && o.heldFor && o.status === 'proposed')));
 export const hearing = (s, c, a) => s.messages.filter((m) => askedOf(m.assist) && m.assist.agentUid === a.uid && m.conversationId === c.id && hears(s, m));
 // What was said in a chat, as everyone there reads it.
-const saidIn = (c) => (m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted;
+export const saidIn = (c) => (m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted;
 // The question an owner put to a group themselves, by its last line: who was asked, and who has yet to write. `people`: a goal keeps its own.
 export const questionOf = (s, c, id, owner, people = c.memberIds) => openQuestion(s.messages.filter(saidIn(c)), owner, people.filter((uid) => uid !== owner && c.memberIds.includes(uid)), { id, since: c.since, alone: c.alone });
 export const questionBehind = (s, { assist, conversationId, privateTo }) => (assist.asked ? questionOf(s, s.conversations.find((c) => c.id === conversationId), assist.targetId, privateTo, assist.asked.filter((uid) => !keptAway(s, uid, assist.agentUid))) : null);
@@ -941,7 +949,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
     (accessible(c, a) || party(s, c, negotiationOf(c, o.negotiationId), a)));
   const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(s, c, n, a) && !speaks(s, n, a));
   return [
-    ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), proposedBy: o.proposedBy, confirmedBy: o.confirmedBy, since: o.at })),
+    ...results.map((o) => ({ kind: o.unsaid?.includes(me) ? 'line' : 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), proposedBy: o.proposedBy, confirmedBy: o.confirmedBy, since: o.at })),
     // `joinsAt`: their setting joins them then, unless they decline first.
     ...talks.map((n) => ({ kind: 'join', ...chat, negotiationId: n.id, text: s.messages.find((m) => m.id === n.topicId)?.text ?? n.subject, since: n.at,
       ...(n.approveAt?.[me] ? { joinsAt: n.approveAt[me] } : {}) })),

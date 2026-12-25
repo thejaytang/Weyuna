@@ -21,8 +21,8 @@ export default {
       await step(`${on}3, a friend asks me`, async () => { text = await read(3); await row(mia, '小雅'); await press(mia, 'AI', word('agent')); await press(mia, '帮我想想怎么回'); const draft = await ends('Nothing stands in my box', mia, async () => (await mia.field().isVisible().catch(() => false)) && mia.field().inputValue()); await mia.tap('send'); await toPhone('小雅'); await row(ava, '米粒'); await ends('Ava does not have it', ava, async () => (await ava.screen()).includes(draft.trim().split(/\s+/).at(-1))); });
       await step(`${on}4, Ava connects an agent of her own`, async () => {
         text = await read(4); await toPhone('小雅'); await row(ava, '周末滑雪'); await press(ava, 'AI', word('agent')); await press(ava, 'Duet', /^Duet/); await press(ava, 'Add', /Add$/); await press(ava, 'Connect', /Connect$/); await press(ava, '让它看'); await goal(ava, 'duet');
-        await ends('Mia is not the only one missing', ava, async () => { const now = await ava.screen(); return /米粒：还没说/.test(now) && !/(阿乐|苏苏)：还没说/.test(now); });
-        await toPhone('米粒'); await row(mia, '周末滑雪'); const mine = '我带零食 七点出发'; await mia.say(mine); await toPhone('小雅'); await ends('What Mia answers does not come into the list', ava, async () => { const now = await ava.screen(); return !/米粒：还没说/.test(now.slice(now.lastIndexOf('先给你看') - 160)) && /米粒：[^ ]*(零食|七点)/.test(now); });
+        await ends('Mia is not the only one missing', ava, async () => { const now = await ava.screen(); return /米粒还没回/.test(now) && !/(阿乐|苏苏)[^ ]*还没回/.test(now); });
+        await toPhone('米粒'); await row(mia, '周末滑雪'); const mine = '我带零食 七点出发'; await mia.say(mine); await toPhone('小雅'); await ends('What Mia answers does not come into the list', ava, async () => { const now = await ava.screen(); return /先给你看/.test(now) && /米粒：[^ ]*(零食|七点)/.test(now); });
       });
       await leave();
     }
