@@ -598,7 +598,7 @@ An outcome is what people agree on, a plan, a decision or a list of who brings w
 
 | Action | When | Effect |
 |---|---|---|
-| `unsay` | a list in which their row holds what they typed themselves | Their row says "not said yet" again, they are in `unsaid`, and their messages stay in the chat. To put another line in its place instead, they send a message with `line`, the list's ID, and its source as `replyToId` (`POST /api/conversations/:id/messages`; `409` where they have no line there) |
+| `say` | proposed, while they are in `unsaid` and the list has an `offer` for them | With `messageId`, that offer: the line goes into their row, as a reply to the question would (`409` where another is offered by now, or none) |
 | `confirm` | proposed, until they have | Added to `confirmedBy`, with the time in `confirmedAt`; `status` becomes `agreed` when everyone required has confirmed, and then each other required person's unread count rises |
 | `decline` | proposed or agreed, also after their own yes | `status: "declined"`, `declinedBy`, `endedAt`. With `text` (up to 500 characters, with `mentions` as in a message) it says what they want instead: see **Otherwise**. Where an agent is to bring another result for it, this one stays `proposed` until then, with a `wish` |
 | `keep` | proposed with a `wish`, from whoever wanted it otherwise | The wish is off: the goal is over, or the talk, and what the agent had brought and they had not sent is `cancelled`. It is no yes, and the result waits for theirs |

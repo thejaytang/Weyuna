@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, asksMe, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
+import { DAY, accessible, actor, answersList, askedOf, asksMe, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -489,9 +489,9 @@ export class Store {
     const first = (n) => LIVE.includes(n.status) && n.approvedBy && !n.approvedBy.includes(uid) && this.setting(uid, 'agentTalks') === '10m' && !n.approveAt?.[uid] && !this.haveAllTalked(uid, ownersOf(this.state, n.parties));
     const waits = (n) => { const heldFor = awaited(this.state, n); return { ...n, ...(first(n) && { first: true }), ...(n.status === 'open' && { turn: turnIn(this.state, n), ...(heldFor.length && { heldFor }), ...(willSettle(this.state, c, n, uid) && { settles: true }) }) }; };
     // `may`: what I can do about a result, `goesTo`: the agent that takes what I want otherwise, and `wantsOwner`: who would rather hear from
-    // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send.
+    // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send. `offer`: what I typed and may put into my open row (offeredLine).
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id && !(['proposed', 'agreed'].includes(o.status) && v.heldFor && v.endedAt)) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
-      .map((o) => { const may = mayDo(this.state, c, o, uid), wish = wishOn(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, wish: wish ? { by: wish.uid, agent: wish.agent, ...(wish.uid === uid && wish.own && { goal: wish.goal }) } : undefined, may, ...(!o.replaces && may.includes('confirm') && o.heldFor && { instead: givesWay(this.state, c, o, uid).map((v) => v.text)[0] }), ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(!o.heldFor && (o.status === 'agreed' ? may.includes('leave') : o.status === 'proposed' && may.includes('confirm')) && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
+      .map((o) => { const may = mayDo(this.state, c, o, uid), wish = wishOn(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o), offer = may.includes('say') && offeredLine(this.state, c, o, uid); return { ...o, wish: wish ? { by: wish.uid, agent: wish.agent, ...(wish.uid === uid && wish.own && { goal: wish.goal }) } : undefined, may, ...(!o.replaces && may.includes('confirm') && o.heldFor && { instead: givesWay(this.state, c, o, uid).map((v) => v.text)[0] }), ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(offer && { offer: offer.id }), ...(!o.heldFor && (o.status === 'agreed' ? may.includes('leave') : o.status === 'proposed' && may.includes('confirm')) && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
@@ -654,7 +654,7 @@ export class Store {
       throw new HttpError(400, 'Reply target must be a shared message in this chat');
     }
     // It takes the place of what stands in my row of this list (`line`).
-    const list = input.line != null && conversation.outcomes?.find((o) => o.id === input.line && mayDo(this.state, conversation, o, this.viewer).includes('unsay'));
+    const list = input.line != null && conversation.outcomes?.find((o) => o.id === input.line && mayDo(this.state, conversation, o, this.viewer).includes('line'));
     if (input.line != null && !(list && input.replyToId === list.sourceId && /[\p{L}\p{N}]/u.test(text))) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
     const mentions = validateMentions(this, conversation, input.mentions);
     // An uploaded file is named by its ID, and only its uploader can send it, in the chat it was uploaded to, once.
@@ -1623,12 +1623,13 @@ export class Store {
     return tellsCard(this.state, c, o, this.viewer, assertText(text, 'text', 500));
   }
 
-  async respondOutcome(id, oid, { action, text, mentions: named, goesTo, people, agentUid }) {
+  async respondOutcome(id, oid, { action, text, mentions: named, goesTo, people, agentUid, messageId }) {
     const c = this.getConversation(id), me = this.viewer, o = outcomesFor(this.state, c, me).find((v) => v.id === oid);
     if (!o) throw new HttpError(404, 'Outcome not found');
-    if (!['confirm', 'decline', 'leave', 'without', 'cancel', 'unsay', 'keep'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, without, cancel, unsay or keep');
+    if (!['confirm', 'decline', 'leave', 'without', 'cancel', 'say', 'keep'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, without, cancel, say or keep');
     if (!o.required.includes(me)) throw new HttpError(403, 'This outcome is not yours to change');
     if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, o.unsaid?.includes(me) ? 'This list waits for your line, not for a yes: answer its question in the chat' : 'This result does not wait for that any more');
+    if (action === 'say' && (!messageId || offeredLine(this.state, c, o, me)?.id !== messageId)) throw new HttpError(409, 'messageId must be the line that this list offers you now (offer). Nothing was added');
     // Whoever has said yes since I looked stays in.
     const waits = (uid) => uid !== me && o.required.includes(uid) && !o.confirmedBy.includes(uid);
     if (action === 'without' && !(Array.isArray(people) && people.length && people.every(waits))) throw new HttpError(409, 'people must name those who have not answered yet. This has changed since: nobody was left out');
@@ -1647,8 +1648,8 @@ export class Store {
     }
     let result;
     await this.commitAll((change) => {
-      // My answer to a list ends what still runs for it.
-      for (const m of this.state.messages.filter((v) => v.assist?.outcomeId === o.id && !v.assist.ended)) change('message.updated', () => this.endGoal(m, 'proposed'));
+      // My answer to a list ends what still runs for it; a line put into it does not, as a reply would not.
+      if (action !== 'say') for (const m of this.state.messages.filter((v) => v.assist?.outcomeId === o.id && !v.assist.ended)) change('message.updated', () => this.endGoal(m, 'proposed'));
       if (action === 'confirm' && o.heldFor) this.takeOver(change, c, o, me);
       // My wish is off, and that is all: a yes I give in so many words.
       if (action === 'keep') {
@@ -1753,10 +1754,10 @@ export class Store {
       if (action === 'confirm') this.confirm(c, o, o.unsaid?.includes(me) ? [] : [me], now, [me]); // my own row may still be open as I send it: then I am asked for my line as well
       if (action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
       if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
-      if (action === 'unsay') { // what I typed was not meant for this list: my row is open again, and my message stays where it is
-        o.lines = { ...o.lines, [me]: [] };
-        this.takeLines(c, o, me);
-        this.withoutYes(c, o, me);
+      if (action === 'say') { // what I had typed was meant for this list
+        const line = offeredLine(this.state, c, o, me);
+        this.takeLines(c, o, me, [line]);
+        this.confirm(c, o, [], now, [me]); // agreed now, not when I typed it
       }
       if (['leave', 'without'].includes(action)) {
         // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.

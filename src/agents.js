@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withoutForWhom } from '../public/chat-view.js';
-import { aboutCard, answersUnder, isLine, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, asksWhen, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withoutForWhom } from '../public/chat-view.js';
+import { aboutCard, answersUnder, brings, isLine, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -137,7 +137,7 @@ export function mayDo(s, c, o, uid) {
   if (o.unsaid?.includes(uid)) return live && o.status === 'proposed' ? ['say', ...(mine ? [waits && 'without', 'cancel'] : [])].filter(Boolean) : [];
   // Their row holds what they typed: they may put another in its place (a message with `line`), or say that it was none.
   const own = o.text.includes('\n') && (o.lines?.[uid]?.length || o.typed?.[uid]);
-  return live ? [!yes && 'confirm', 'decline', 'leave', waits && 'without', (yes || mine) && 'cancel', own && 'unsay'].filter(Boolean) : [];
+  return live ? [!yes && 'confirm', 'decline', 'leave', waits && 'without', (yes || mine) && 'cancel', own && 'line'].filter(Boolean) : [];
 }
 // What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
 // them, or under the card itself once it waits for them. It has to be all they sent since, none of it a reply to something else, and each line
@@ -273,6 +273,13 @@ export function lineIn(s, o, m, question) {
   const asks = [o.proposedBy, s.messages.find((v) => v.id === o.sourceId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid)), text = m.text.trimStart().toLowerCase();
   const others = Object.entries(namesIn(s, s.conversations.find((v) => v.id === m.conversationId))).filter(([uid]) => !asks.includes(uid)).flatMap(([, names]) => names);
   return text !== '' && isAnswer(m, question) && isLine(m.text, question) && !others.some((name) => text.startsWith(`@${name.toLowerCase()}`));
+}
+
+// What somebody whose row is still open has typed here since the question of that list and that sounds like their line, the last of it: a day where it asks for one, else what says that they bring something, or
+// a thing or two that stand right under the card. Nobody knows whether it was meant for the list: it is offered to them alone, and goes in with their tap.
+export function offeredLine(s, c, o, uid) {
+  const q = o.unsaid?.includes(uid) && s.messages.find((m) => m.id === o.sourceId), said = saidIn(c), under = q && s.messages.find((m) => said(m) && m.seq > o.seq);
+  return (q && s.messages.findLast((m) => m.senderId === uid && said(m) && m.seq > q.seq && !m.forwardedFrom && m.text.length <= 120 && (!m.replyToId || m.linked) && (asksWhen(q.text) ? answersUnder(q.text, m.text) : brings(m.text) || (m === under && isThing(m.text))) && lineIn(s, o, m, q.text))) || null;
 }
 
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.

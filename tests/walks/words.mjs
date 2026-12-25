@@ -32,7 +32,7 @@ export const WORDS = {
   // the card
   works: ['可以', 'Works for me'], another: ['换个时间', 'Another time'], when: ['换到什么时候？', 'When instead?'], change: ['改一下', 'Change it'], toAll: ['发给大家', 'Send to everyone'], toOne: ['发给{name}', 'Send to {name}'],
   allIn: ['问齐了，先给你看', 'All in, and you see it first'], agreed: ['说好了', 'Agreed'], again: ['再问一次', 'Ask again'], myself: ['我自己来', "I'll do it myself"], stop: ['停下', 'Stop'], stopped: ['你停下了', 'You stopped it'],
-  nobodyYet: ['到点了，还没人回', 'Time is up, and nobody has answered'], oneMissing: ['到点了，{name}还没回', 'Time is up, and {name}'], askAlone: ['单独问{name}', 'Ask {name} alone'],
+  nobodyYet: ['到点了，还没人回', 'Time is up, and nobody has answered'], oneMissing: ['到点了，{name}还没回', 'Time is up, and {name}'], askAlone: ['单独问{name}', 'Ask {name} alone'], answeredAlone: ['{name}单独回你了', '{name} has answered you alone'],
   remindsBox: ['在群里用你这句话提醒一次', 'reminds them once'], remindsCard: ['下午 6 点提醒一次', 'Reminds at 6 pm'], stillMissing: ['还差{name}', '{name} is missing'], whatTheySay: ['{name}怎么说？', 'What did {name} say?'],
   stillWaits: ['还在等你。不行就点“换个时间”', 'still waiting for you. If it does not suit you, tap Another time'], youSaidYes: ['你说：行呀', 'You said: Sure'],
   callOff: ['不约了', 'Call it off'], calledOff: ['{name}说不约了', '{name} called it off'], youCalledOff: ['你说不约了', 'You called it off'],
@@ -61,7 +61,7 @@ export const WORDS = {
   // the page about my agent
   myAgents: ['我的 Agent', 'My agents'], maySay: ['关于我，它可以说什么', 'What it may say about me'], disconnect: ['断开', 'Disconnect'], tookBackMine: ['你撤回了一条消息', 'You took back a message'],
   // the demo
-  guide: ['演示指南', 'Demo guide'], contacts: ['通讯录', 'Contacts'], demo: ['演示', 'Demo'], switch: ['切换', 'Switch'], go: ['前往', 'Go'], ownWords: ['都回了', 'Everyone has replied'], changeLine: ['改我那句', 'Change my line'], notForList: ['那句不算', 'Not for the list'], addYours: ['补一句', 'Add yours'], yourLine: ['等你说一句', 'Add yours'], onlyMissing: ['就差{name}还没说', 'Still missing: {name}'], notAsked: ['这句没问：', 'This was not asked:'],
+  guide: ['演示指南', 'Demo guide'], contacts: ['通讯录', 'Contacts'], demo: ['演示', 'Demo'], switch: ['切换', 'Switch'], go: ['前往', 'Go'], ownWords: ['都回了', 'Everyone has replied'], changeLine: ['改我那句', 'Change my line'], offered: ['“{text}”，写进去吗？', '“{text}”: add it?'], addIt: ['写进去', 'Add it'], addYours: ['补一句', 'Add yours'], yourLine: ['等你说一句', 'Add yours'], onlyMissing: ['就差{name}还没说', 'Still missing: {name}'], notAsked: ['这句没问：', 'This was not asked:'],
   // who may read here
   askFriend: ['问{name}', 'Ask {name}'], letRead: ['让它看', 'Let it'], agentsHere: ['这里的 Agent', 'Agents here'], takeOut: ['不让它看了 · {agent}（{name}的 Agent）', "Stop it · {agent} ({name}'s agent)"], cameIn: ['进来了，从现在起看得到这里的消息', 'is in and sees the messages here from now on'],
   // a friend's agent that comes to me, and what I have chosen for that under Me

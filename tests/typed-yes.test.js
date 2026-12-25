@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { aboutCard, answersUnder, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { aboutCard, answersUnder, brings, isThing, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
 const under = JSON.parse(readFileSync(new URL('./fixtures/answers-under.json', import.meta.url), 'utf8'));
@@ -533,19 +533,19 @@ test('whoever nodded to a row in the words of an agent is asked again once someb
   assert.deepEqual([own.o.status, own.o.confirmedBy.toSorted()], ['agreed', ['ava', 'leo', 'mia']]);
 });
 
-test('somebody puts another line in the place of theirs, or says that it was none: the row follows, the messages stay, and nobody nods to it', async () => {
+test('somebody puts another line in the place of theirs, or takes it back: the row follows, and nobody nods to it', async () => {
   const open = ['proposed', ['leo', 'mia'], ['ava'], ['Leo: the table', 'Ava: not said yet']], done = (words) => ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${words}`]];
   const f = await missing(), instead = (text, more) => f.line(text, { replyToId: f.ask.id, line: f.o.id, ...more });
   await assert.rejects(instead('tape'), { status: 409 }); // she has none yet
   await f.line("I'll tell you later");
-  assert.deepEqual([f.stands(), f.may('ava').includes('unsay'), f.may('mia').includes('unsay')], [done("I'll tell you later"), true, false]);
+  assert.deepEqual([f.stands(), f.may('ava').includes('line'), f.may('mia').includes('line')], [done("I'll tell you later"), true, false]);
   await instead('stickers and tape');
   await f.line('and scissors');
   assert.deepEqual(f.stands(), done('stickers and tape and scissors'));
   for (const wrong of [{ line: 'nothing' }, { replyToId: f.table.id }]) await assert.rejects(instead('glue', wrong), { status: 409 });
   await assert.rejects(instead('😂'), { status: 409 });
-  await f.as('ava', () => f.store.respondOutcome('chat-trip', f.o.id, { action: 'unsay' }));
-  assert.deepEqual([f.stands(), f.may('ava'), f.s.messages.filter((m) => m.senderId === 'ava' && m.replyToId === f.ask.id && !m.deleted).length], [open, ['say'], 3]);
+  for (const m of f.s.messages.filter((v) => v.senderId === 'ava' && v.replyToId === f.ask.id && !v.deleted)) await f.as('ava', () => f.store.deleteMessage(m.id));
+  assert.deepEqual([f.stands(), f.may('ava')], [open, ['say']]);
   await f.line('stickers');
   assert.deepEqual(f.stands(), done('stickers'));
   // Leo's row is a quotation by the agent: his to change as well, and nobody else's.
@@ -563,6 +563,33 @@ test('whoever sends a list in which their own row says that they have said nothi
   assert.deepEqual([f.stands(), f.may('mia')], [['proposed', ['ava', 'leo'], ['mia'], ['Leo: the table', 'Ava: stickers', 'Mia: not said yet']], ['say', 'cancel']]);
   await f.say('mia', 'the lamps', { replyToId: f.ask.id });
   assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', 'Ava: stickers', 'Mia: the lamps']]);
+});
+
+test('what somebody types under a list without a reply is offered to them alone, the last that sounds like their line, and goes into their row with their tap', async () => {
+  const f = await missing(), offer = (uid) => f.as(uid, () => f.store.snapshot(uid)).conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === f.o.id).offer, was = f.stands();
+  const tap = (messageId) => f.as('ava', () => f.store.respondOutcome('chat-trip', f.o.id, { action: 'say', messageId }));
+  assert.equal(offer('ava'), undefined);
+  await f.say('ava', 'my mum wants me home for dinner');
+  await f.say('ava', 'let me think');
+  assert.equal(offer('ava'), undefined);
+  const first = await f.say('ava', 'I have stickers'), second = await f.say('ava', "I'll bring the lamps"), leo = await f.say('leo', 'I bring a drill too');
+  await f.say('ava', 'pizza'); // one word may be anything, but right under the card
+  await f.say('ava', 'haha');
+  assert.deepEqual([offer('ava'), offer('leo'), offer('mia'), f.stands()], [second.id, undefined, undefined, was]);
+  for (const id of [undefined, first.id, leo.id, 'nothing']) await assert.rejects(tap(id), { status: 409 });
+  f.s.messages.find((m) => m.id === second.id).createdAt = new Date(Date.now() - 7 * 36e5).toISOString(); // she typed it hours ago
+  const now = new Date().toISOString();
+  await tap(second.id);
+  assert.deepEqual([f.stands(), offer('ava')], [['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', "Ava: I'll bring the lamps"]], undefined]);
+  assert.ok(f.s.conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === f.o.id).agreedAt >= now, 'it is agreed with her tap, or it stands in the list of chats under what came since');
+  // Taken back, it leaves the row again.
+  await f.as('ava', () => f.store.deleteMessage(second.id));
+  assert.deepEqual([f.stands()[2], offer('ava')], [['ava'], first.id]);
+  // What says somebody's own part, also as people type it, and what is a thing or two.
+  for (const [is, lines] of [[brings, ['灯我带', '冰块我搞定', '空手去哈哈', 'me: candles', 'ill bring the frisbee', 'nothing from me', 'put me down for napkins']], [isThing, ['桌布', '灯和桌布，周五去拿', '两把椅子，挺重的', 'two chairs', "cash box + change, I'll go to the bank Friday"]]]) assert.deepEqual(lines.filter((text) => !is(text)), []);
+  for (const text of ['隔壁大哥还帮我拿进去了', '我弟把我的草稿纸拿去折飞机了', '困', 'back', '奶茶，谁要', 'i have so many questions', "i've got 3% battery so if i vanish that's why"]) assert.deepEqual([brings(text), isThing(text)], [false, false], text);
+  const right = await missing(), { id } = await right.say('ava', 'stickers');
+  assert.equal(right.as('ava', () => right.store.snapshot('ava')).conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === right.o.id).offer, id);
 });
 
 test('what somebody only chats before a list goes out is no row of theirs: they are asked for their line', async () => {
