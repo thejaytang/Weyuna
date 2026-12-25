@@ -1984,18 +1984,17 @@ function goalNote(text) {
   const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
   const asks = boxAsks();
   if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
-  const c = activeConversation();
-  // What a friend asks me there I answer myself: without a word my agent only thinks of a sentence for me.
-  if (twoWays()) return !text && by === decides(c) ? t('Only {agent} sees this. It writes, you send.', { agent })
-    : t('Only {agent} sees this. It tells {name} it is your AI, and asks you before anything is settled.', { agent, name: calledBy(decides(c)) });
-  if (!app.goal.messageId && !readyMade(text) && c.memberIds.length > 1) {
-    const others = c.memberIds.filter((uid) => uid !== app.data.currentUserId), some = goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
-    if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
-    return t('Only {agent} sees this. It asks the others, and asks you before anything is settled.', { agent });
-  }
-  return by && by !== app.data.currentUserId && !readyMade(text)
-    ? t('Only {agent} sees this. It answers {name} for you, and asks you before anything is settled.', { agent, name: calledBy(by) })
-    : t('Only {agent} sees what you write here.', { agent });
+  const c = activeConversation(), two = twoWays(), others = c.memberIds.filter((uid) => uid !== app.data.currentUserId);
+  const some = two || app.goal.messageId || readyMade(text) ? [] : goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
+  if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
+  // The box calls my agent by name alone, so the first time this row says who that is.
+  const known = app.data.messages.some((m) => m.assist), sees = t(known ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent }), and = (then) => `${sees}${language === 'zh-CN' ? '' : ' '}${then}`;
+  // What a friend asks me in a chat of two I answer myself: without a word of mine it only thinks of a sentence for me. With one the two buttons say
+  // whom it asks. In a group this row does.
+  if (two) return !text && by === decides(c) ? and(t('It writes, you send.')) : t(known ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
+  if (readyMade(text) || !others.length || by === app.data.currentUserId) return sees;
+  const one = { name: calledBy(by ?? others[0]) }; // whoever wrote what I bring along has asked me, and is answered
+  return and(by ? t('It answers {name} for you, and asks you before anything is settled.', one) : others.length > 1 ? t('It asks the others, and asks you before anything is settled.') : t('It asks {name}, and asks you before anything is settled.', one));
 }
 
 // `alone`: the answer is for me and nobody else is asked, whoever wrote the message.
@@ -2083,10 +2082,8 @@ function renderComposerBanner() {
   button.setAttribute('aria-label', button.title);
   to.hidden = !goal;
   if (goal) {
-    const name = escapeHtml(agentLabel(goal.agentUid)), known = app.data.messages.some((m) => m.assist);
-    const at = gone(goal.agentUid) && lastHere(goal.agentUid).at, away = at && t('looked in {ago}', { ago: agoText(at) });
-    draw(to, `${t(known ? 'For {name}' : 'For my AI assistant {name}', { name: ownedAgents().length > 1
-      ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : `<b>${name}</b>` })}${away ? ` <small>${away}</small>` : ''}`);
+    const name = `<span>@${escapeHtml(agentLabel(goal.agentUid))}</span>`;
+    draw(to, ownedAgents().length > 1 ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : name);
   }
   const from = !goal && !app.editingMessageId && fromAgent(), line = element('draft-from');
   line.hidden = !from;
@@ -2128,13 +2125,15 @@ function syncSendSlot() {
   const row = element('goal-ready'), choice = (data, label) => `<button class="secondary-button" type="button" ${data}>${escapeHtml(label)}</button>`;
   row.hidden = !goal || (typed && !asks && !two);
   row.classList.toggle('is-two', two && typed);
-  draw(row, (!goal ? [] : two && typed ? [choice('data-goes="me"', t('Write it for me')), choice('data-goes="ask"', t('Ask {person}', { person: calledBy(decides(activeConversation())) }))]
+  const way = (goes, label, then) => `<button class="secondary-button" type="button" data-goes="${goes}" aria-label="${escapeHtml(label)}" aria-describedby="goes-${goes}">${escapeHtml(label)}<small id="goes-${goes}">${then}</small></button>`;
+  draw(row, (!goal ? [] : two && typed ? [way('me', t('Write it for me'), t('Into your box, you send it')), way('ask', t('Ask {person}', { person: calledBy(decides(activeConversation())) }), t('Says it is your AI'))]
     : asks ? [`<p>${t('Tap a time, and you get the answers then')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, capital(formatSoon(iso).replace(/^at /, ''))))]
     : readyGoals().map((key) => choice(`data-ready="${key}"`, t(key)))).join(''));
   const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
   element('goal-note').hidden = !goal && !unsent;
   const turn = asks && !unsent && remindsAt(asks) ? ` <button class="text-button" type="button" data-silent>${t(goal.silent ? 'Remind once' : 'No reminder')}</button>` : '';
-  draw(element('goal-note'), escapeHtml(unsent ? notSent() : goal ? goalNote(words) : '') + turn);
+  const at = goal && gone(goal.agentUid) && lastHere(goal.agentUid).at;
+  draw(element('goal-note'), wholeWords(unsent ? notSent() : goal ? [at && capital(t('looked in {ago}', { ago: agoText(at) })), goalNote(words)].filter(Boolean).join(' · ') : '') + turn);
   if (sends) togglePlus(false);
 }
 
@@ -4753,6 +4752,10 @@ function bindStaticEvents() {
     else app.fromEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
   }).observe(elements.messageScroller);
   new ResizeObserver(([{ target }]) => document.documentElement.style.setProperty('--arrival', `${target.offsetHeight}px`)).observe(element('arrival'), { box: 'border-box' });
+  // What I write to my agent begins behind its name, and the name scrolls away with that line.
+  const named = element('goal-to');
+  new ResizeObserver(() => { elements.messageForm.style.setProperty('--named', `${named.offsetWidth}px`); if (app.goal) resizeComposer(); }).observe(named);
+  elements.messageInput.addEventListener('scroll', ({ target: { scrollTop: up } }) => { named.style.translate = `0 ${-up}px`; named.style.clipPath = up ? `inset(${Math.max(0, up - 7)}px 0 0)` : ''; });
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
