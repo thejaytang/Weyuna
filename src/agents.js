@@ -754,7 +754,9 @@ export function delta(store, a, cursor) {
       // An event journaled before talks listed who joined is delivered as it was.
       else if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation.joined ? standing(s, e.negotiation, a) : e.negotiation });
     } else if (e.type === 'outcome.changed') {
-      if (allowed && mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: forAgents(s, c, e.outcome, null, e.outcome.wish && { uid: e.outcome.wish }) }); // as it stood then
+      // As it stood then. Only whether somebody wants it otherwise is read from the result as it is: what was to come for it may have come to nothing since.
+      const w = e.outcome.status === 'proposed' && wishOn(s, c, c.outcomes?.find((o) => o.id === e.outcome.id) ?? e.outcome, a.ownerUid);
+      if (allowed && mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: forAgents(s, c, e.outcome, a.ownerUid, w) });
     } else if (allowed) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (!agentSees(s, c, m, a)) return;

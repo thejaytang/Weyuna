@@ -700,6 +700,29 @@ test('a typed yes is none to a card that is to change: mine while my agent looks
   }
 });
 
+test('what an agent hears of a card is what it reads of it: declined while another is to come for it, and once nothing comes as it is, also when it is agreed without whoever wanted it otherwise', async (t) => {
+  const f = await fixture(t), muse = await f.agent('leo/muse'), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', day = (n) => new Date(Date.now() + n * 864e5), ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' });
+  await f.leo(`${chat}/goals`, 'POST', { agentUid: 'leo/muse', text: 'Find a time', messageId: ask.id });
+  const { outcome: { id } } = await muse(`${chat}/outcomes`, 'POST', { text: 'Trying the stall at 15:00', due: day(2).toISOString(), sourceId: ask.id, people: ['mia', 'ava'] }), act = (who, action, more) => f[who](`${chat}/outcomes/${id}`, 'PATCH', { action, ...more });
+  const nothingComes = () => { for (const m of f.store.state.messages) if (m.assist?.replaces === id) m.assist.deadline = new Date(Date.now() - 1000).toISOString(); };
+  const both = async () => { // the last it heard, and what it reads
+    const told = async (agent) => { const of = (o) => [o.status, o.declinedBy], heard = (await agent.news()).findLast((e) => e.outcome?.id === id), read = (await agent(`${chat}/outcomes`)).outcomes.find((o) => o.id === id); assert.deepEqual(of(heard.outcome), of(read)); return read.status; };
+    return [await told(muse), await told(dots)];
+  };
+  await act('leo', 'confirm');
+  await act('mia', 'decline', { text: day(4).toLocaleDateString('en-US', { weekday: 'long' }), agentUid: 'mia/dots' }); // only she and her dots know
+  await act('ava', 'confirm');
+  assert.deepEqual(await both(), ['proposed', 'declined']);
+  nothingComes();
+  await act('ava', 'decline', { text: 'Not at three' });
+  assert.deepEqual(await both(), ['declined', 'declined']);
+  nothingComes();
+  await act('mia', 'confirm');
+  assert.deepEqual(await both(), ['proposed', 'proposed']);
+  assert.equal((await act('leo', 'without', { people: ['ava'] })).status, 200);
+  assert.deepEqual(await both(), ['agreed', 'agreed']);
+});
+
 test('while my agent looks for another time the others answer the card as before: a yes counts, they may settle it without me, which ends my wish, or want it otherwise', async (t) => {
   const chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), text = (n) => `${name(n)} 15:00 at the stall`;
   // Leo asks Ava and me; I want another day. `first`: what happens before that.
