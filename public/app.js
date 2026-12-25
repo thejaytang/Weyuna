@@ -120,7 +120,6 @@ const app = {
   typedAt: -Infinity,
   given: new Set(), // questions of my agent's from which I gave the box back to the chat
   linkedTo: null, // the question of a friend's agent that stands under my field: what I send goes to it (strip)
-  passed: new Set(), // those I tapped away
   data: null,
   activeConversationId: null,
   search: '',
@@ -1587,9 +1586,10 @@ function renderMessage(message, previous) {
 const liveTalkOn = (message) => !!conversationById(message?.conversationId)?.negotiations.some((n) => n.topicId === message.id && isLive(n));
 
 // The question of a friend's agent that waits for me here: the newest one, or this one, until I have answered it and two minutes more. The server says which (asksMe).
-const waitsUnder = (c, only) => c?.asksMe?.find(({ id, until }) => (!only || id === only) && !app.passed.has(id) && !(Date.parse(until) <= serverNow()) && messageById(id) && !messageById(id).deleted)?.id ?? null;
+const waitsUnder = (c, only) => c?.asksMe?.find(({ id, until }) => (!only || id === only) && !(Date.parse(until) <= serverNow()) && messageById(id) && !messageById(id).deleted)?.id ?? null;
 // What stands under my field by itself comes, goes and gives its place free only as my fingers go to the keys: with the keyboard on a phone, with the first letter of a line anywhere. In between
-// nothing at the box moves, so that no finger on its way to Send meets the ×, and none that has met it meets Send. A line I have begun keeps what stood there at its first letter, or nothing: also as a draft.
+// nothing at the box moves, so that no finger on its way to Send meets the ×, and none that has met it meets Send. A line I have begun keeps what stood there at its first letter, or nothing: also as a draft,
+// and after the ×, which is for that line alone.
 function strip(away) {
   const c = activeConversation(), was = app.linkedTo;
   app.linkedTo = away || !c || app.goal || app.replyToId || app.editingMessageId || app.attachment || app.recording ? null : waitsUnder(c);
@@ -2188,7 +2188,7 @@ function renderComposerBanner() {
   elements.replyBanner.classList.toggle('is-kept', Boolean(app.placeKept));
   elements.replyBanner.hidden = !about && !card && !app.placeKept;
   // What waits for my first letter whoever hears the field hears with it already.
-  const asks = boxAsks(), agents = !goal && !about && c && !app.placeKept && messageById(waitsUnder(c));
+  const asks = boxAsks(), agents = !goal && !about && c && !app.begun && messageById(waitsUnder(c));
   // Whom an agent names before or after its question stands over there, in the chat.
   const said = (m) => (m.senderId.includes('/') && withoutNames(previewForMessage(m))) || previewForMessage(m);
   elements.replyText.textContent = card ? headOf(card) : !about ? (agents ? t('{name}: {text}', { name: shortByline(agents), text: said(agents) }) : '') : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
@@ -4924,7 +4924,12 @@ function bindStaticEvents() {
   if (matchMedia('(hover: none)').matches) {
     elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden && !app.begun) strip(); });
     // The cursor leaves for a moment as a finger comes down on Send: gone then, it would take the button from under it. Under a line I have begun it stays: it says where that goes.
-    elements.messageInput.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== elements.messageInput && (app.placeKept || (app.linkedTo && !elements.messageInput.value.trim()))) strip(true); }, 400));
+    elements.messageInput.addEventListener('blur', () => setTimeout(() => {
+      if (document.activeElement === elements.messageInput) return;
+      const empty = !elements.messageInput.value.trim();
+      if (empty) app.begun = false;
+      if (app.placeKept || (app.linkedTo && empty)) strip(true);
+    }, 400));
   }
   elements.composer.addEventListener('mousedown', (event) => { if (event.target === elements.composer || elements.replyBanner.contains(event.target)) event.preventDefault(); }); // the keyboard stays, also for a tap on the empty place
   elements.replyText.addEventListener('click', ({ currentTarget: { dataset } }) => { if (dataset.jumpMessage) void goToMessage(dataset.jumpMessage); });
@@ -4955,9 +4960,8 @@ function bindStaticEvents() {
     // Whatever stood there, its place stays until the next letter or until the keyboard goes: closed at once, it would put Send under the finger, and a second tap would send half a sentence.
     const keep = () => { app.placeKept = true; renderComposerBanner(); };
     if (linkedTo && !app.goal && !app.replyToId && !app.editingMessageId) {
-      app.passed.add(linkedTo);
-      app.linkedTo = null;
-      void api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { passed: linkedTo } }).catch(() => {}); // offline it stays away until the page is loaded anew
+      Object.assign(app, { linkedTo: null, begun: true }); // for the line that I write, or am about to
+      void api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { passed: linkedTo } }).catch(() => {}); // offline it has one try more
       return keep();
     }
     if (!app.goal) { cancelComposerContext(); return keep(); }
