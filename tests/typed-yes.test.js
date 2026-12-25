@@ -71,6 +71,19 @@ test('a card says that it is not on the day or at the time I had told my agent, 
     [undefined, '周六出摊，提前约个时间试摆', '问问大家哪天有空', '周六前先试一次', '别太早', '帮我约一下', 'before Saturday', 'ask them when they are free']]) for (const said of lines) assert.equal(notAsSaid(said, /[a-z]/i.test(said) ? en : card, about), want, said);
 });
 
+test('a no typed once it is agreed is told to whoever typed it, on their card; another day, a question and what friends say besides are none', async () => {
+  const has = async (said, due = thursday()) => {
+    const f = await asked(), { id: sourceId } = await f.say('ava', 'When?');
+    await f.as('ava', () => f.store.proposeOutcome('chat-mia', { text: 'Thursday 15:00, see the stickers', ...(due && { due }), sourceId, people: ['mia'] }));
+    await f.yes('mia', f.c.outcomes.at(-1));
+    await f.say('mia', said);
+    return ['mia', 'ava'].map((uid) => [f.card(uid).status, f.card(uid).otherwise]);
+  };
+  for (const said of ['啊不对 周四我去不了了', '去不了了', '那天不行', "no wait, I can't make it on Thursday", 'sorry, not Thursday after all']) assert.deepEqual(await has(said), [['agreed', true], ['agreed', undefined]], said);
+  for (const said of ['周四见～', '周六见！', '周六我加班', '改到周日吧', '周日行不行？', '哈哈哈', 'see you there', 'busy on Saturday']) assert.deepEqual(await has(said), [['agreed', undefined], ['agreed', undefined]], said);
+  assert.deepEqual((await has('去不了了', null))[0], ['agreed', undefined]); // nothing to come to
+});
+
 test('no card and no line, however odd, takes long to compare with what I had named', () => {
   const about = { names, hers: ['米粒'], typed: '2026-12-28T04:00:00Z', at: '2026-12-28T05:00:00Z', zone: 'Asia/Shanghai', due: '2027-01-01T19:00:00+08:00', before: '2026-12-30T18:00:00+08:00' }, from = performance.now();
   for (const letters of [70, 480]) { // the longest there can be only once the short ones have shown it does not double with every letter
