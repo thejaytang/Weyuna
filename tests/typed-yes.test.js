@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { aboutCard, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
 const { lines, offers, noOffers, cards, otherwise: other, own, sheet } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
@@ -82,6 +82,16 @@ test('a no typed once it is agreed is told to whoever typed it, on their card; a
   for (const said of ['啊不对 周四我去不了了', '去不了了', '那天不行', "no wait, I can't make it on Thursday", 'sorry, not Thursday after all']) assert.deepEqual(await has(said), [['agreed', true], ['agreed', undefined]], said);
   for (const said of ['周四见～', '周六见！', '周六我加班', '改到周日吧', '周日行不行？', '哈哈哈', 'see you there', 'busy on Saturday']) assert.deepEqual(await has(said), [['agreed', undefined], ['agreed', undefined]], said);
   assert.deepEqual((await has('去不了了', null))[0], ['agreed', undefined]); // nothing to come to
+});
+
+test('what I tell my agent is about the card that waits for me only where it names another time or says no to this one, and nothing else stands beside that', () => {
+  const about = { names, asked: '2026-12-28T03:00:00Z', typed: '2026-12-28T04:00:00Z', zone: 'Asia/Shanghai', due: '2027-01-02T15:00:00+08:00' }, card = '周六 15:00 在阿乐家试摆一次', en = "Saturday 15:00, trying the stall out at Leo's", is = (said) => aboutCard(said, /[a-z]{2}/i.test(said) ? en : card, about); // told on a Monday
+  assert.deepEqual(['改到周日吧', '周日下午三点吧', '周日行吗？', '能不能改到周五呀', '晚一小时', '六点以后', '周日试摆', '去不了', '周六不行', '周六要加班', '换个时间吧', '不去了', '周日吧 周六我去医院', '周日吧，顺便问问谁带饮料', '问问大家周日行不行',
+    'Sunday instead', 'can we do Sunday at 3?', 'Sunday at seven', 'an hour later', "I can't make it", 'Saturday is no good', 'Sunday, I see the doctor on Saturday'].filter((said) => !is(said)), []);
+  assert.deepEqual(['算了', 'later', 'never mind', '周六开会，帮我准备资料', '周六要加班，跟我妈说一声', 'busy on Saturday, book me a taxi'].filter(is), []); // a card takes no no from that
+  assert.deepEqual(['周六开会，来不了，帮我准备资料', '周六要加班，帮我跟大家说一声'].filter((said) => !is(said)), []);
+  assert.deepEqual(['问问大家谁带饮料', '谁带饮料', '提醒我周五买灯', '帮我约小雅周五吃饭', '我没时间买饮料，帮我问问谁能带', '可以', '周五不行', '周六下午三点可以', '明天提醒我带伞', '看看大家都说了啥', '谁不能吃辣', '别告诉苏苏', '周日的电影票订了吗',
+    'ask who brings drinks', 'remind me on Friday to buy lamps', 'Friday dinner with Ava?', 'thanks', "find out who can't eat nuts"].filter(is), []);
 });
 
 test('no card and no line, however odd, takes long to compare with what I had named', () => {
@@ -539,7 +549,12 @@ test('somebody puts another line in the place of theirs, or says that it was non
   assert.deepEqual(f.stands(), done('stickers'));
   // Leo's row is a quotation by the agent: his to change as well, and nobody else's.
   await f.as('leo', () => f.store.sendMessage('chat-trip', { text: 'two tables', replyToId: f.ask.id, line: f.o.id }));
-  assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: two tables', 'Ava: stickers']]);
+  const both = ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: two tables', 'Ava: stickers']];
+  assert.deepEqual(f.stands(), both);
+  // What stood there before counts for nothing any more: changed or taken back, it leaves the row and his yes alone.
+  await f.as('leo', () => f.store.editMessage(f.table.id, 'the big table'));
+  await f.as('leo', () => f.store.deleteMessage(f.table.id));
+  assert.deepEqual(f.stands(), both);
 });
 
 test('whoever sends a list in which their own row says that they have said nothing yet is asked for their line as anybody is, and can go on without it', async () => {
