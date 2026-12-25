@@ -975,9 +975,12 @@ function outcomeState(o) {
   const rows = o.text.split('\n').slice(1), inRow = (uid) => uid === ownerOf(o.proposedBy) || rows.some((row) => row.startsWith(calledBy(uid)));
   return rows.length && o.confirmedBy.every(inRow) ? t('Agreed') : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
 }
+const dayName = (day) => new Date(Date.UTC(2023, 0, 1 + 'sun mon tue wed thu fri sat'.split(' ').indexOf(day))).toLocaleDateString(language, { weekday: language === 'zh-CN' ? 'short' : 'long', timeZone: 'UTC' }); // that year began on a Sunday
 // The same until I have said yes, asked or not: it says besides that what was agreed has changed, and to me alone that a no I typed did not
 // end it, for nobody has taken it up.
 function cardState(o, me) {
+  if (o.status === 'agreed') return o.otherwise ? t('{state}. If you cannot make it, open this card', { state: outcomeState(o) }) : outcomeState(o);
+  if (o.off && !o.otherwise) return t(o.off === 'time' ? 'Not the time you said. {state}' : 'Not the {day} you said. {state}', { day: dayName(o.off), state: outcomeState(o) }); // the reason is behind the tap
   const waits = o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !o.confirmedBy.includes(me), yes = o.confirmedBy, names = capital(peopleIn(yes)), others = missingFrom(o);
   if (!waits || (o.unsaid?.length && !leftOf(o).includes(me))) return outcomeState(o);
   if (o.otherwise) return t(!yes.length ? 'Still waiting for {others}. If it does not suit you, tap {word}' : yes.length > 1 ? '{names} said yes, still waiting for {others}. If it does not suit you, tap {word}'
@@ -1105,7 +1108,7 @@ function resultCard(c, o) {
   const state = sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
   const late = missing.length ? missing : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], silent = late.length > 3 ? late.filter((uid) => uid === me) : late;
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
-  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state,
+  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state, inside: o.status === 'agreed' && outcomeState(o),
     words: o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
@@ -1158,6 +1161,7 @@ function talkCard(n) {
     : n.heldFor || n.status === 'pending' ? t('Waiting for {name}', { name: peopleIn(n.heldFor ?? missing, { pair: true }) })
     : !n.turn ? t(missing.length > 1 ? '{names} still missing' : 'Only {name} has not answered yet', { name: calledBy(missing[0]), names: peopleIn(missing, { pair: true }) })
     : come ? come.state
+    : n.settles ? t(others.length > 1 ? 'If it suits {names}, it is settled' : 'If it suits {name}, it is settled', who)
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, working: isLive(n) && !held && !invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
@@ -1255,7 +1259,7 @@ function openCard(id, far = null) {
     ${v.rows?.length ? `<p class="slip-body" dir="auto">${v.rows.map(escapeHtml).join('<br>')}</p>` : ''}
     ${v.when ? `<p class="dialog-subtitle">${escapeHtml(v.when)}</p>` : ''}
     ${v.typed?.length ? `<p class="slip-body" dir="auto">${v.typed.map(escapeHtml).join('<br>')}</p>` : ''}
-    <p class="list-caption">${[[v.state, v.after].filter(Boolean).join(' · '), v.seen || (v.goal?.text && !told.length && t('Only you see this'))].filter(Boolean).map(escapeHtml).join('<br>')}</p>
+    <p class="list-caption">${[[v.inside || v.state, v.after].filter(Boolean).join(' · '), v.seen || (v.goal?.text && !told.length && t('Only you see this'))].filter(Boolean).map(escapeHtml).join('<br>')}</p>
     ${told.length ? `<p class="told">${escapeHtml(t('You said: {text}', { text: told.join('\n') }))}<small>${t('Only you see this')}</small></p>` : ''}
     ${turns.length ? `<p class="list-caption">${t('What they said')}</p><ol class="turns">${turns.map((m) => `<li>${avatarMarkup(userById(ownerOf(m.senderId)))}<p><small>${escapeHtml(calledBy(m.senderId))} <span>AI · ${escapeHtml(agentName(m.senderId))}</span></small>${escapeHtml(wordsOf(m))}</p></li>`).join('')}</ol>` : ''}
     ${v.body ? `<p class="slip-body" dir="auto">${escapeHtml(v.body)}</p>` : ''}
@@ -1692,7 +1696,7 @@ function sayElsewhere(before) {
 const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device], [data-change], [data-call-accept], [data-call-decline], [data-join-call]';
 
 // Those that send what is in the box, to the chat or to my agent, which may then go and ask; that ask a friend to let it in; and that ring somebody.
-const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure]';
+const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure], #end-call';
 
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => JSON.stringify(el.dataset);
@@ -4168,6 +4172,7 @@ function setCallStatus(text) {
 // It covers the app, so the keyboard and a screen reader stay on it, and come back to what opened it (or to the bar).
 function toggleCallScreen(open) {
   const was = !elements.callScreen.hidden, from = document.activeElement;
+  if (open !== was) app.turnedAt = performance.now(); // Hang up comes where Voice call was, and what lies under Hang up may ring again
   if (open && !was) openLayer('call');
   if (!open) closedLayer('call');
   elements.callScreen.hidden = !open;

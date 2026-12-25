@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
 const { lines, offers, noOffers, cards, otherwise: other, own, sheet } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
@@ -46,6 +46,42 @@ test('a yes to a day is one to that date alone: an agent that writes another bes
     const counts = Array.from({ length: 20 }, (_, i) => 23 + i).filter((d) => sameTime(question, '15:00 看贴纸', { names, asked: '2026-12-23T02:00:00.000Z', zone: 'Asia/Shanghai', due: day(d), matter: '看贴纸' }));
     assert.deepEqual(counts, dates, question);
   }
+});
+
+test('what the working card promises is what the rule does: the moment my words name, and none where they will not count', () => {
+  const about = { names, hers: ['米粒', 'Mia'], typed: '2026-12-28T04:00:00Z', zone: 'Asia/Shanghai', before: '2026-12-30T18:00:00+08:00' }, named = (said, more) => { const at = momentIn(said, { ...about, ...more }); return at && Date.parse(at); }, due = Date.parse('2027-01-01T19:00:00+08:00');
+  assert.deepEqual([[...sheet.yes, ...own.yes].filter((said) => named(said) !== due), sheet.no.filter((said) => named(said) === due)], [[], []]);
+  for (const said of ['周五晚上', '晚一小时行吗？', '哪天都行', '周五七点左右', '周五七点或者八点', '阿乐周五晚上七点有空']) assert.equal(named(said), null, said);
+  assert.deepEqual([named('Friday at 7 pm', { card: 'Dinner on Wednesday at six' }), named('Friday at 7 pm', { card: 'Dinner on Wednesday 18:00' })], [null, due]);
+  // Another hour, a quarter past, a date, and a day on which the clocks have changed.
+  for (const [said, at, more] of [['周六晚上八点一刻', '2027-01-02T20:15:00+08:00'], ['1月5号下午三点', '2027-01-05T15:00:00+08:00'], ['Saturday at 10 am', '2027-01-02T10:00:00+08:00'], ['Sunday at 7 pm', '2026-03-29T19:00:00+02:00', { zone: 'Europe/Berlin', typed: '2026-03-27T11:00:00Z', before: '2026-03-28T18:00:00Z' }]]) assert.equal(named(said, more), Date.parse(at), said);
+  const from = performance.now();
+  for (const long of ['周五 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 '.repeat(4), '周五晚上七点 '.repeat(28)]) named(long.slice(0, 200));
+  assert.ok(performance.now() - from < 1500);
+});
+
+test('a card says that it is not on the day or at the time I had told my agent, only where my words gave one and it is another', () => {
+  const about = { names, typed: '2026-12-28T04:00:00Z', zone: 'Asia/Shanghai', due: '2026-12-30T18:00:00+08:00' }, card = '周三 18:00 在阿乐家试摆一次', en = "Wednesday 18:00, trying the stall out at Leo's"; // told on a Monday, and the card is for Wednesday at six
+  for (const [want, ...lines] of [
+    ['tue', '周二', '周二可以', '周二晚上七点以后', '那就周二吧', '约周二试摆', '周二晚上都行', '周二下午三点，行吗？', 'Tuesday', 'Tuesday evening works for me', 'find a time on Tuesday'],
+    // Another hour, several days and none of them, or a day not called by its weekday.
+    ['time', '周三八点', '周三早上', '周三上午都行', '周三七点以后', '六点半', '周二或者周四', '周二 周四都可以', '明天', '1月5号', '下周三', 'Wednesday after seven', 'Tuesday or Thursday'],
+    [null, '周三', '周三六点', '周三五点以后', '周三可以，五点以后', '周三晚上', '六点以后都行', '周二不行 周三六点以后可以', '周二或者周三', '周二到周四都行', '周二以后都行', '哪天都行', '随便', '12月30号', '后天晚上', 'Wednesday from five', 'Wednesday evening', 'any day after five'],
+    // No time for this in them: that of the stall itself, a limit, or none at all.
+    [undefined, '周六出摊，提前约个时间试摆', '问问大家哪天有空', '周六前先试一次', '别太早', '帮我约一下', 'before Saturday', 'ask them when they are free']]) for (const said of lines) assert.equal(notAsSaid(said, /[a-z]/i.test(said) ? en : card, about), want, said);
+});
+
+test('a no typed once it is agreed is told to whoever typed it, on their card; another day, a question and what friends say besides are none', async () => {
+  const has = async (said, due = thursday()) => {
+    const f = await asked(), { id: sourceId } = await f.say('ava', 'When?');
+    await f.as('ava', () => f.store.proposeOutcome('chat-mia', { text: 'Thursday 15:00, see the stickers', ...(due && { due }), sourceId, people: ['mia'] }));
+    await f.yes('mia', f.c.outcomes.at(-1));
+    await f.say('mia', said);
+    return ['mia', 'ava'].map((uid) => [f.card(uid).status, f.card(uid).otherwise]);
+  };
+  for (const said of ['啊不对 周四我去不了了', '去不了了', '那天不行', "no wait, I can't make it on Thursday", 'sorry, not Thursday after all']) assert.deepEqual(await has(said), [['agreed', true], ['agreed', undefined]], said);
+  for (const said of ['周四见～', '周六见！', '周六我加班', '改到周日吧', '周日行不行？', '哈哈哈', 'see you there', 'busy on Saturday']) assert.deepEqual(await has(said), [['agreed', undefined], ['agreed', undefined]], said);
+  assert.deepEqual((await has('去不了了', null))[0], ['agreed', undefined]); // nothing to come to
 });
 
 test('no card and no line, however odd, takes long to compare with what I had named', () => {

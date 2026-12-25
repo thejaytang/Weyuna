@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
-import { isLine, isZone, otherwise, ownLines, ownTime, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
+import { isLine, isZone, momentIn, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -114,22 +114,44 @@ export function typedYeses(s, c, o) {
 export function ownTimes(s, c, o) {
   const was = o.status === 'proposed' && Date.parse(o.due) > Date.now() && c.outcomes.find((v) => v.id === o.replaces), uid = was && was.declinedBy, zone = uid && settingOf(s, uid, 'timeZone');
   if (!zone || o.heldFor === uid || o.confirmedBy.includes(uid) || [...o.required].sort().join() !== [...was.required].sort().join()) return {};
-  const theirs = s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && !m.deleted && !m.system && !m.call), at = theirs.findLastIndex((m) => m.declines === was.id || m.assist?.replaces === was.id), m = theirs[at], nameOf = (v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)];
+  const m = wishFor(s, c, was, uid);
+  return m && ownTime(was.text, o.text, m.text, { ...wishAbout(s, c, was, uid, m), at: o.at, due: o.due }) ? { [uid]: m } : {};
+}
+// Whether what somebody named there will be their yes once this talk comes back with just that: then it is settled without asking them again.
+export function willSettle(s, c, n, uid) {
+  const was = c.outcomes?.findLast((o) => o.negotiationId === n.id), m = was?.due && was.declinedBy === uid && settingOf(s, uid, 'timeZone') && [...ownersOf(s, n.parties)].sort().join() === [...was.required].sort().join() && wishFor(s, c, was, uid);
+  return Boolean(m && !waitsForTap(was.text, wishAbout(s, c, was, uid, m)) && momentIn(m.text, { ...wishAbout(s, c, was, uid, m), card: was.text }));
+}
+const wishAbout = (s, c, was, uid, m) => { const nameOf = (v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)];
+  return { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), mine: alone(s, c, nameOf(uid)), typed: m.createdAt, zone: settingOf(s, uid, 'timeZone'), before: was.due, sheet: Boolean(was.due) }; };
+// The words they wrote there, as long as those can still count.
+function wishFor(s, c, was, uid) {
+  const theirs = s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && !m.deleted && !m.system && !m.call), at = theirs.findLastIndex((m) => m.declines === was.id || m.assist?.replaces === was.id), m = theirs[at];
   if (!m || m.text.length > 200 || m.forwardedFrom || m.attachments?.length || !mayRead(s, c, m, uid) || theirs.slice(at + 1).some((v) => v.attachments?.length || /[\p{L}\p{N}]/u.test(v.text.replace(LAUGHS, ''))) ||
-    s.messages.some((v) => v.conversationId === c.id && v.call?.participants?.includes(uid) && v.createdAt > m.createdAt) || s.calls.some((v) => v.conversationId === c.id && !v.endedAt && v.participants?.includes(uid))) return {};
+    s.messages.some((v) => v.conversationId === c.id && v.call?.participants?.includes(uid) && v.createdAt > m.createdAt) || s.calls.some((v) => v.conversationId === c.id && !v.endedAt && v.participants?.includes(uid))) return null;
   // The demo takes up what somebody typed in the chat as their wish; and what they changed or took back there since may have been that.
-  if (s.messages.some((v) => v.conversationId === c.id && v.senderId === uid && !v.privateTo && !v.declines && !v.system && !v.call && v.seq > was.seq && (v.deleted || v.editedAt || v.text === m.text))) return {};
-  return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), mine: alone(s, c, nameOf(uid)), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due, sheet: Boolean(was.due) }) ? { [uid]: m } : {};
+  if (s.messages.some((v) => v.conversationId === c.id && v.senderId === uid && !v.privateTo && !v.declines && !v.system && !v.call && v.seq > was.seq && (v.deleted || v.editedAt || v.text === m.text))) return null;
+  return m;
+}
+// Whether a result is at another time than this person had told an agent of theirs on the matter, by the last words there that gave one (notAsSaid).
+export function offWhatISaid(s, c, o, uid) {
+  if (!o.due) return null;
+  const told = s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && m.privateTo === uid && m.assist && m.text && !m.deleted && (m.assist.targetId === o.sourceId || [m.assist.negotiationId, m.assist.outcomeId].some((v) => v && [o.id, o.negotiationId].includes(v))));
+  const names = c.memberIds.flatMap((v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)]);
+  for (const m of told.reverse()) { const off = notAsSaid(m.text, o.text, { names, typed: m.createdAt, zone: settingOf(s, uid, 'timeZone'), due: o.due }); if (off !== undefined) return off; }
+  return null;
 }
 // Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not
 // what replies to something else, nor what they wrote once another card or somebody's question had come between, nor a long text: it is read anew for
-// every view of theirs.
+// every view of theirs. Once it is agreed, and has a time, a no they type since: their last twenty lines.
 export function typedOtherwise(s, c, o, uid) {
-  const until = Math.min(...c.outcomes.filter((v) => v !== o && v.at >= o.at && v.seq >= o.seq && v.required.includes(uid) && !v.heldFor).map((v) => v.seq)); // the next card that asks them
-  const since = s.messages.filter((m) => m.conversationId === c.id && m.seq > o.seq && m.seq <= until && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
+  const settled = o.status === 'agreed', from = settled ? o.agreedAt : o.at;
+  if (settled && !(o.due && from)) return false;
+  const until = Math.min(...c.outcomes.filter((v) => v !== o && v.at >= from && v.seq >= o.seq && v.required.includes(uid) && !v.heldFor).map((v) => v.seq)); // the next card that asks them
+  const since = s.messages.filter((m) => m.conversationId === c.id && m.seq > o.seq && (!settled || m.createdAt > from) && m.seq <= until && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
   const asked = since.findIndex((m) => ownerOf(s, m.senderId) !== uid && asksSomething(m.text)), names = c.memberIds.flatMap((v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)]);
-  return (asked < 0 ? since : since.slice(0, asked)).some((m) => m.senderId === uid && m.text.length <= 200 && !m.forwardedFrom && [null, undefined, o.sourceId].includes(m.replyToId) &&
-    otherwise(o.text, m.text, { names, asked: o.at, typed: m.createdAt, zone: settingOf(s, uid, 'timeZone'), due: o.due }));
+  return (asked < 0 ? since : since.slice(0, asked)).filter((m) => m.senderId === uid && m.text.length <= 200 && !m.forwardedFrom && [null, undefined, o.sourceId].includes(m.replyToId)).slice(-20)
+    .some((m) => otherwise(o.text, m.text, { names, asked: o.at, typed: m.createdAt, zone: settingOf(s, uid, 'timeZone'), due: o.due, settled }));
 }
 // Of those its owner asked, whom a list quotes, where it does nothing else (ownLines): nobody taps for their own words.
 // What they typed is all they have sent here since they were asked; if somebody else asked something before they did, each line of it is a
