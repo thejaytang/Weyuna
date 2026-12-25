@@ -3,15 +3,15 @@ import { must } from './walk.mjs';
 // The box while it is for my agent says as little as it can: a name in the field, one grey line, a few words in each button. Every one of them is a
 // promise, so this walk reads them to the letter, and then looks whether that is what happens.
 export default {
-  n: 57, title: 'The box for my agent: its name stands in the field, one grey line says who reads it and whom it asks, each button what it does, and nothing else; that is what happens, and no word of it reaches a chat', home: ['zh', 'phone'],
+  n: 57, title: 'The box for my agent: its name stands in the field, one grey line says who reads it and whom it asks, each button what it does, and nothing else; that is what happens, and no word of it reaches a chat', home: ['zh', 'phone'], clock: 15,
   evening: (lang) => ({ said: [['ava', 'ava', lang === 'zh' ? '想当面给你看 这周哪天有空？' : 'I want to show you in person, which day are you free?', 9], ['stall', 'leo', lang === 'zh' ? '@米粒 周六你带桌布吗？' : '@Mia do you bring the tablecloth on Saturday?', 8, { mentions: ['mia'] }]] }),
-  async run({ me, friend, agent, also, step, zh, word }) {
+  async run({ me, friend, agent, also, later, step, zh, word }) {
     const { page } = me, dots = agent('mia/dots'), others = ['leo', 'sora', 'ava'].map(friend), who = { agent: 'dots' }, mine = word('forAgent', { name: 'dots' }), toMe = me.field(mine), box = page.getByRole('group', { name: mine, exact: true });
     const pack = zh ? '周四晚上一起打包' : 'packing together on Thursday evening', lamp = zh ? '灯串他那儿还有没有多的' : 'whether there is a spare string of lights', free = zh ? '周四下午可以' : 'Thursday afternoon is fine', when = zh ? '问苏苏几点到' : 'ask Sora when they come';
     const idea = zh ? '周四晚上来我家打包不？' : 'Packing at my place on Thursday?', asks = zh ? '帮米粒问一下：你那儿还有多的灯串吗？' : 'Asking for Mia: do you have a string of lights to spare?';
     const quote = (uid, text) => `${word(uid)}${zh ? '：' : ': '}${text}`, two = (name) => [word('writeIt'), word('intoBox'), word('goAsk', { name: word(name) }), word('saysAI')], then = (line) => `${word('onlyIt', who)}${zh ? '' : ' '}${line}`;
-    // Every word that stands at the box, in its order. How long ago my agent looked in is not what this is about.
-    const stands = async (...lines) => { const all = lines.join(' '); for (const until = Date.now() + 3000; ;) { const now = (await box.innerText()).replace(/\s+/g, ' ').replace(word('lookedIn'), '').trim(); if (now === all) return; must(Date.now() < until, `At the box stands "${now}", and not "${all}"`); await page.waitForTimeout(100); } };
+    // Every word that stands at the box, in its order. What holds two names together on one line is no word.
+    const stands = async (...lines) => { const all = lines.join(' '); for (const until = Date.now() + 3000; ;) { const now = (await box.innerText()).replace(/\s+/g, ' ').replace(/\u2060/g, '').trim(); if (now === all) return; must(Date.now() < until, `At the box stands "${now}", and not "${all}"`); await page.waitForTimeout(100); } };
     const nobodyHas = async (...words) => { for (const f of others) for (const v of words) must(!await f.comesAcross(new RegExp(v.replace(/[?？]/g, '.'))), `${f.uid} came across "${v}", which I wrote for my agent`); };
     await step('for the first time in a chat of two: @dots stands in the field where my words begin, nothing above it, and the line below says who that is', async () => {
       await me.open('leo'); await me.tap('agent'); await stands('@dots', word('firstTime', who));
@@ -34,10 +34,11 @@ export default {
       const hers = quote('ava', zh ? '想当面给你看 这周哪天有空？' : 'I want to show you in person, which day are you free?'); await me.open('ava'); await me.tap('agent'); await stands('@dots', hers, then(word('itWrites')), word('helpReply'), word('whatMeans'));
       await toMe.fill(free); await stands('@dots', hers, word('onlyItAsks', who), ...two('ava')); await me.tap('leaveOut'); await stands('@dots', word('onlyItAsks', who), ...two('ava')); await me.tap('typing');
     });
-    await step('in the group the line says whom it asks: Leo gets an answer, everybody a question, or Sora alone while the others read it', async () => {
+    await step('in the group the line says whom it asks: Leo gets an answer, everybody a question, or Sora alone while the others read it; and there is no Start before there is something to send', async () => {
       await me.open('stall'); await me.tap('agent'); await stands('@dots', word('start'), quote('leo', zh ? '@米粒 周六你带桌布吗？' : '@Mia do you bring the tablecloth on Saturday?'), then(word('answersFor', { name: word('leo') })), word('helpReply'), word('whatMeans'));
-      await me.tap('leaveOut'); await stands('@dots', word('start'), then(word('asksOthers'))); await toMe.fill(when); await stands('@dots', word('start'), word('asksSome', { names: word('sora'), others: zh ? '阿乐、小雅' : 'Leo and Ava' })); await me.tap('start'); must((await dots.goal()).content.text === when, 'dots did not get it');
+      await me.tap('leaveOut'); await stands('@dots', then(word('asksOthers'))); await toMe.fill(when); await stands('@dots', word('start'), word('asksSome', { names: word('sora'), others: zh ? '阿乐、小雅' : 'Leo and Ava' })); await me.tap('start'); must((await dots.goal()).content.text === when, 'dots did not get it');
     });
+    await step('that dots was here just now it did not say; once that is twelve minutes ago, it does', async () => { await later(12); await me.open('sora'); await me.tap('agent'); await stands('@dots', word('lookedIn', { count: '12' }), word('onlyItAsks', who)); });
     await step('at the end nobody has come across a word that I wrote for dots', () => nobodyHas(pack, lamp, free, when));
   },
 };
