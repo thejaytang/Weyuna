@@ -193,7 +193,7 @@ const STALL = { asks: both('Ask Mia and Sora which day suits them for a practice
 // The second: Mia answers a5 herself, with the sentence dots thought of, and Ava comes by at the time in it. Or dots asks Ava. Given no day it asks
 // Mia for one first; and what she says besides, "周三要去医院，周四下午可以", it keeps: Ava reads of the Thursday alone. She asks
 // whether no other day would do, and names none, for nobody has told her of one; and dots asks Mia whether it may pass on her own words, with two answers to tap. If Mia has said 别说 already, it does not even ask.
-const STICKERS = both('seeing the stickers', '看贴纸'), MAY_I = [both("Don't say why, go on", '别说，接着约'), both('You may say it', '可以说')];
+const STICKERS = both('seeing the stickers', '看贴纸'), UNCLEAR = both('I did not get that. Just tap one of the two.', '我没听懂，点“可以说”或“别说”就行。'), WHICH_OF_TWO = both('Saturday or Sunday?', '周六还是周日？'), TWO_DAYS = [both('Saturday', '周六'), both('Sunday', '周日')], MAY_I = [both("Don't say why, go on", '别说，接着约'), both('You may say it', '可以说')];
 const WHY_NOT = /为什么|为啥|怎么(不|没)|不(行|可以|方便)(吗|嘛|么)|\bwhy\b|\bno other day\b|\bnot (on )?\w+day\b.*\?/i, ILL = /医院|看病|手术|\b(hospital|doctor|surgery)\b/i;
 
 // What an agent tells its person alone about these messages; to catch up, for as long as they are the last. Whence it knows the time in a draft:
@@ -984,19 +984,29 @@ function matter(s, c, goal) {
   const L = voice(s, goal.privateTo, about), me = first(s, goal.privateTo), them = first(s, person), given = goal.text.trim();
   // What its owner says to MAY_I goes on from what they had told it before (`leave`), unless it names a time.
   const at = (id) => s.messages.find((m) => m.id === id), asked = at(goal.replyToId), leave = asked?.answers && !whenTold(given).when;
-  const told = leave ? at(asked.replyToId)?.text ?? '' : given, { when, no } = whenTold(told), meets = findsTime(given), before = results(c, targetId).at(-1), open = !when || before?.declinedBy === person; // or the time I gave did not suit them
+  // The words its owner gave it at first, behind whatever it asked them since.
+  const first_ = (m) => { const mine = at(m?.replyToId), before = at(mine?.replyToId); return before?.answers ? first_(before) : mine?.text ?? ''; }, weekend = asked && isText(asked.text, WHICH_OF_TWO) && dayWord(given);
+  const told = (leave ? first_(asked) : weekend ? first_(asked).replace(/[这下]?周末|\b(this|the|next) weekend\b/i, dayWord(given)) : given).replace(/(周末|周[六日])找?个?(?=上午|中午|下午|晚上)/, '$1'), { when, no } = whenTold(told), meets = findsTime(given), before = results(c, targetId).at(-1), open = !when || before?.declinedBy === person; // or the time I gave did not suit them
   if (meets && open && !before && forTime(about)) return { question: { text: L.say(WHICH_DAY) } };
+  if (A_WEEKEND.test(dayWord(when))) return { question: { text: L.say(WHICH_OF_TWO), answers: TWO_DAYS.map(L.say) } };
+  // More than a yes or a no to whether it may say why: it cannot tell what of it.
+  if (leave && !MAY_I.some((v) => isText(given, v)) && !/^(可以|行|好|说吧|别说|不要说|不用说?|不行|yes|ok|sure|no|don't)[^\p{L}\p{N}]*$/iu.test(given)) return { question: { text: L.say(UNCLEAR), answers: MAY_I.map(L.say) } };
   if (given && !meets && !when && before?.declinedBy !== person) return { question: { text: L.script(actor(s, agentUid).displayName) } };
   // One time that she says yes to: the card has its day and hour, so that her typed yes can count, and what it is about. Where I named none, she does: "行 三点吧".
   const spare = dayWord(when) ? freeAt(s, dayWord(when), hourIn(when), when) : '', party = spare === null; // Nina's dinner
   const named = when && Boolean(momentIn(when, s.friends?.offset)), hour = !named && !party && dayWord(when) ? (spare === hourIn(when) ? spare : '10:00') : '', full = hour ? L.atHour(HOUR_IN.test(when) ? dayWord(when) : when, hour) : when;
   const sure = hour ? both(`sure, at ${spoken(hour, 1)} then`, `行 ${spoken(hour, 0)}吧`) : SURE, agreed = () => timeCard(s, L.about(full, L.say(targetId === 'a5' ? STICKERS : MEETING)));
-  const why = !s.friends && no.length > 0 && clauses(told).find((v) => whenTold(v).no.length && besides(v.replace(PLAIN_NO, ''))), says = leave ? Number(isText(given, MAY_I[1])) : -1, day = dayWord(when); // anything else than 可以说 is no leave to
+  const why = !s.friends && no.length > 0 && clauses(told).find((v) => whenTold(v).no.length && besides(v.replace(PLAIN_NO, ''))), says = leave ? Number(isText(given, MAY_I[1]) || /^(可以|行|好|说吧|yes|ok|sure)[^\p{L}\p{N}]*$/iu.test(given)) : -1, day = dayWord(when); // anything else than 可以说 is no leave to
+  // Or she names another day in words of her own, "周日吧 周六我想补觉": the card has that day, at her hour or else at mine, and quotes nothing.
+  const hers = (said) => {
+    const { when: another } = whenTold(inWeekdays(said)), its = !PARTY.test(said) && dayWord(another), hour = SAYS_HOUR.test(another) ? hourIn(another) : SAYS_HOUR.test(when) ? hourIn(when) : '15:00';
+    return its ? timeCard(s, L.about(momentIn(another, s.friends?.offset) ? another : L.atHour(HOUR_IN.test(another) || !SAYS_HOUR.test(another) ? its : another, hour), L.say(targetId === 'a5' ? STICKERS : MEETING))) : null;
+  };
   const only = L.onlyAsks(me, day), then = L.thenOn(hour ? L.atHour(day, hour) : day, says === 1 && ILL.test(why)), again = s.messages.filter((m) => m.goalId === goal.id && m.senderId === agentUid && !m.privateTo).length > 1;
   return { asks: open ? L.when(me, them) : says === 1 ? L.because(me, why, when) : says === 0 ? only : L.passOn(me, when), says: open ? FRIDAY : party ? L.party(dayWord(when)) : says >= 0 || again ? then : why ? L.otherDay : sure,
     // They ask back about another day than the one they were asked for.
     back: (said) => (open || !WHY_NOT.test(said) || daysIn(said, weekday()).some((v) => daysIn(when, weekday()).includes(v)) ? null : why && says < 0 && !again && !KEEP_BACK.test(told) ? { text: L.mayI(them, daysIn(said, weekday()).length > 0 && dayWord(why), why.trim(), ['leo', 'noah'].includes(person)), answers: MAY_I.map(L.say) } : { text: only }),
-    result: (said) => (!open && (isText(said, sure) || said === then) ? agreed() : meets && isText(said, FRIDAY) ? timeCard(s, L.say(MEET)) : { text: L.settled(them, said, clip(about)) }) };
+    result: (said) => (!open && (isText(said, sure) || said === then) ? agreed() : meets && isText(said, FRIDAY) ? timeCard(s, L.say(MEET)) : hers(said) ?? { text: L.settled(them, said, clip(about)) }) };
 }
 // That a day will not do, and nothing on why.
 const PLAIN_NO = /没(空|时间|办?法)|不(太|大)?(行|可以|方便|能|在)|[来去]不了|有事|忙|\b(no|not|can't|cannot|won't work|doesn't work|busy)\b/gi;

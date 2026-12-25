@@ -256,7 +256,7 @@ test('scene 2 the other way: dots asks Ava itself, with what Mia wrote or withou
   for (const [text, asks, says, result] of [
     ['周四下午三点', '帮米粒问一下：周四下午三点，行吗？', '行呀', '周四下午三点，看贴纸'],
     ['问问小雅周四下午来我家行不行？', '帮米粒问一下：周四下午，行吗？', '行 三点吧', '周四下午三点，看贴纸'],
-    ['', '帮米粒问一下：小雅什么时候方便？', '周五上午可以', '小雅说“周五上午可以”（关于“想当面给你看 半小时就行 最近哪天有空？”）'],
+    ['', '帮米粒问一下：小雅什么时候方便？', '周五上午可以', '周五上午十点，看贴纸'],
   ]) {
     const { store, as, said, until, goal, first } = await demo({ chinese: true }), before = said('chat-ava').length;
     await goal('chat-ava', 'a5', text);
@@ -318,16 +318,16 @@ test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava,
   const { store, as, chat, said, goal, first } = await demo({ chinese: true }), respond = (who, o, body) => as(who, () => store.respondOutcome('chat-ava', o.id, body));
   await goal('chat-ava', 'a5', '周四下午三点');
   await respond('mia', await first('chat-ava'), { action: 'decline', text: '周四下午四点' });
-  const about = '（关于“想当面给你看 半小时就行 最近哪天有空？”）', second = await first('chat-ava', '周四下午四点，看贴纸');
+  const second = await first('chat-ava', '周四下午四点，看贴纸');
   assert.deepEqual([said('chat-ava').at(-2), chat('chat-ava').outcomes.length], [['mia/dots', '帮米粒问一下：周四下午四点，行吗？'], 1]);
   // Someone who plays Ava says no before the script says yes for her.
   await respond('mia', second, { action: 'confirm' });
   await respond('ava', second, { action: 'decline', text: '周六行吗' });
-  const third = await first('chat-ava', `小雅说“周六行吗”${about}`);
+  const third = await first('chat-ava', '周六下午四点，看贴纸'); // her day, at my hour
   assert.equal(third.replaces, second.id);
   await respond('mia', third, { action: 'confirm' });
   await respond('ava', third, { action: 'decline' });
-  assert.equal((await first('chat-ava', `小雅说“周五上午可以”${about}`)).replaces, third.id);
+  assert.equal((await first('chat-ava', '周五上午十点，看贴纸')).replaces, third.id);
 });
 
 // What stands in the field as an example, in both languages: whoever types it word for word gets it done.
@@ -558,7 +558,7 @@ test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whe
   for (const [text, says, lines, card = CARD] of [
     [WHY, '可以说', [PASS, ASKS, ['mia/dots', '米粒周三要去医院。周四下午行吗？'], ['ava', '没事吧？那就周四下午三点']]], // she named no day: nobody had told her of one
     [WHY, '别说，接着约', [PASS, ASKS, ONLY, THEN]],
-    [WHY, '就说那天有事', [PASS, ASKS, ONLY, THEN]], // no leave either
+    [WHY, '可以', [PASS, ASKS, ['mia/dots', '米粒周三要去医院。周四下午行吗？'], ['ava', '没事吧？那就周四下午三点']]], // as good as the tap
     [WHY, '那周五上午十点吧', [PASS, ASKS, ['mia/dots', '帮米粒问一下：周五上午十点，行吗？'], ['ava', '行呀']], '周五上午十点，看贴纸'],
     ['我周三要陪我妈，周四下午可以', '可以说', [PASS, ASKS, ['mia/dots', '米粒周三要陪她妈。周四下午行吗？'], THEN]],
     // She has said it already, or there is nothing to say.
@@ -574,7 +574,7 @@ test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whe
     }
     assert.deepEqual([(await first('chat-ava')).text, said('chat-ava').slice(before)], [card, lines], `${text} ${says}`);
     assert.equal(notes().length, says ? 1 : 0, text);
-    if (says !== '可以说') assert.doesNotMatch(JSON.stringify(store.snapshot('ava')), /医院|陪/);
+    if (!says?.startsWith('可以')) assert.doesNotMatch(JSON.stringify(store.snapshot('ava')), /医院|陪/);
   }
   const { said, goal, first, until, s } = await demo(), before = said('chat-ava').length;
   await goal('chat-ava', 'a5', "I'm at the hospital on Wednesday, Thursday afternoon works");
@@ -585,7 +585,24 @@ test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whe
   assert.deepEqual(said('chat-ava').slice(before + 1).map(([, v]) => v), ['no other day?', "Mia says: “I'm at the hospital on Wednesday.” Would Thursday afternoon work?", 'oh, everything ok? Thursday at 3 pm then']);
 });
 
-test('on Ava\'s own phone somebody may ask as well, and a time she would rather have comes to Mia as she wrote it', async () => {
+test('dots says when it cannot follow a longer answer, and to a weekend it asks which of the two, and keeps the half of the day', async () => {
+  for (const [first, notes, answers, card] of [
+    ['周三要去医院，周四下午可以', ['小雅问别的天行不行。能告诉她“周三要去医院”吗？', '我没听懂，点“可以说”或“别说”就行。'], ['可以说，但别说太细，就说家里有事', '可以说'], '周四下午三点，看贴纸'],
+    ['周三要去医院，周四下午可以', ['小雅问别的天行不行。能告诉她“周三要去医院”吗？', '我没听懂，点“可以说”或“别说”就行。'], ['可以告诉她，不过别讲太细', '别说，接着约'], '周四下午三点，看贴纸'],
+    ['这周末下午都行', ['周六还是周日？'], ['周日'], '周日下午三点，看贴纸'], ['这周末找个下午跟小雅见一面', ['周六还是周日？'], ['周六'], '周六下午三点，看贴纸']]) {
+    const world = await demo({ chinese: true }), mine = () => world.s.messages.filter((m) => m.senderId === 'mia/dots' && m.privateTo === 'mia' && m.conversationId === 'chat-ava');
+    await world.goal('chat-ava', 'a5', first);
+    for (const [i, answer] of answers.entries()) {
+      const note = await world.until(`note ${i} of ${first}`, () => mine()[i]);
+      assert.deepEqual([note.text, note.answers?.length], [notes[i], 2]);
+      if (i === 1) assert.ok(!world.said('chat-ava').some(([, v]) => /医院|家里|别的得问/.test(v)), 'nothing goes to her before I have answered');
+      await world.goal('chat-ava', note.id, answer);
+    }
+    assert.equal((await world.first('chat-ava')).text, card);
+  }
+});
+
+test('on Ava\'s own phone somebody may ask as well, and a time she would rather have comes to Mia as a day and an hour', async () => {
   for (const [text, reply] of [['为什么周三不行', '先只问周四，别的得问米粒。'], ['周三不行吗？', '先只问周四，别的得问米粒。'], ['周四不行 周五可以吗', null]]) {
     const { store, as, said, until, goal, first } = await demo({ chinese: true, replyDelay: 20 });
     await goal('chat-ava', 'a5', '周四下午三点');
@@ -593,7 +610,7 @@ test('on Ava\'s own phone somebody may ask as well, and a time she would rather 
     await as('ava', () => store.typing('chat-ava'));
     await as('ava', () => store.sendMessage('chat-ava', { text }));
     if (reply) await until('dots', () => said('chat-ava').at(-1).join() === `mia/dots,${reply}`);
-    else assert.equal((await first('chat-ava')).text, `小雅说“${text}”（关于“想当面给你看 半小时就行 最近哪天有空？”）`);
+    else assert.equal((await first('chat-ava')).text, '周五下午三点，看贴纸');
   }
   // Whoever is Ava there names the day themselves, or asks for any other: dots asks Mia about what was asked.
   for (const [text, asks] of [['为什么周三不行', '小雅问周三为什么不行，能说吗？'], ['那别的天不行吗', '小雅问别的天行不行。能告诉她“周三要去医院”吗？']]) {
@@ -1053,7 +1070,7 @@ test('a friend lets dots into a chat when Mia asks, and whoever runs the demo ca
   await until('dots to ask', () => said('chat-ava').at(-1)[0] === 'mia/dots');
   as('ava', () => store.typing('chat-ava'));
   await as('ava', () => store.sendMessage('chat-ava', { text: 'sunday at noon' }));
-  assert.match((await first('chat-ava')).text, /^Ava: "sunday at noon"/);
+  assert.match((await first('chat-ava')).text, /^Sunday at 12 pm, seeing the stickers/);
   assert.deepEqual(said('chat-ava').filter(([uid]) => uid === 'ava').at(-1), ['ava', 'sunday at noon']);
 });
 
@@ -1206,10 +1223,10 @@ test('one time that Ava says yes to: the card has its day, says what it is about
     await as('mia', () => store.respondOutcome('chat-ava', card.id, { action: 'confirm' }));
     assert.deepEqual([chat('chat-ava').outcomes.at(-1).status, card.confirmedBy.toSorted()], ['agreed', ['ava', 'mia']]); // at once: nobody waits for her tap
   }
-  // Two times, or none: nothing to say yes to by typing, and no day on the card.
+  // I named none: hers is on the card.
   const none = await demo({ chinese: true, typedYes: true });
   await none.goal('chat-ava', 'a5', '');
-  assert.equal((await none.first('chat-ava')).due, undefined);
+  assert.equal((await none.first('chat-ava')).text, '周五上午十点，看贴纸'); // what she says, with its moment
   // A day without an hour: she names one, and once Mia has sent the card it is agreed, by itself.
   for (const [wish, says, title, hour] of [['周四下午来我家', '行 三点吧', '周四下午三点，看贴纸', 15], ['周四上午', '行 十点吧', '周四上午十点，看贴纸', 10], ['周四', '行 六点吧', '周四晚上六点，看贴纸', 18]]) {
     const { store, as, chat, said, until, goal, first } = await demo({ chinese: true, typedYes: true });
