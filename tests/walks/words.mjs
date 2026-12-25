@@ -7,6 +7,11 @@ export const WORDS = {
   // the message box: mine, and the same box while it is for my agent
   box: [/^发[给到].+的消息$/, /^Message to /], forAgent: ['交给 {name}', 'For {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], writeIt: ['写好给我看', 'Write it for me'], goAsk: ['去问{name}', 'Ask {name}'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
   jumps: [/^演示快进：/, /^Demo, fast forward: /], answerIt: ['回答 {name}', 'Answer {name}'], leaveOut: ['不带这条消息', 'Leave this message out'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
+  // what stands at that box: who reads it, whom it asks, and what each button does
+  lookedIn: ['刚刚来看过 · ', 'Looked in just now · '], firstTime: ['只有你的 AI 助手 {agent} 看得到，定下来之前先问你。', 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.'],
+  onlyIt: ['只有 {agent} 看得到。', 'Only {agent} sees this.'], onlyItAsks: ['只有 {agent} 看得到，定下来之前先问你。', 'Only {agent} sees this, and it asks you before anything is settled.'], itWrites: ['它写好，你来发。', 'It writes, you send.'],
+  answersFor: ['它会替你回{name}，定下来之前先问你。', 'It answers {name} for you, and asks you before anything is settled.'], asksOthers: ['它去问大家，定下来之前先问你。', 'It asks the others, and asks you before anything is settled.'],
+  asksSome: ['它在群里问{names}，{others}也看得到。定下来之前先问你。', 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.'], intoBox: ['放进输入框，你来发', 'Into your box, you send it'], saysAI: ['会说是 AI 帮你问的', 'Says it is your AI'], whatMeans: ['这是什么意思', 'What does this mean?'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], keepIt: ['别说，接着约', "Don't say why, go on"], tellIt: ['告诉它', 'Tell it'],
   tonight: ['今晚 10 点', '10 tonight'], noon: ['明天中午', 'Tomorrow at noon'], noonToday: ['今天中午', 'Noon'], tomorrowNight: ['明晚 10 点', '10 tomorrow night'],
   // a message
