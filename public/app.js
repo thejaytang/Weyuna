@@ -2101,7 +2101,7 @@ function syncSendSlot() {
   row.hidden = !goal || (typed && !asks && !two);
   row.classList.toggle('is-two', two && typed);
   draw(row, (!goal ? [] : two && typed ? [choice('data-goes="me"', t('Write it for me')), choice('data-goes="ask"', t('Ask {person}', { person: calledBy(decides(activeConversation())) }))]
-    : asks ? [`<p>${t('Tap a time to hand it over')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, t('The answers {when}', { when: formatSoon(iso) })))]
+    : asks ? [`<p>${t('Tap a time, and you get the answers then')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, capital(formatSoon(iso).replace(/^at /, ''))))]
     : readyGoals().map((key) => choice(`data-ready="${key}"`, t(key)))).join(''));
   const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
   element('goal-note').hidden = !goal && !unsent;
