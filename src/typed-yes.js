@@ -32,7 +32,7 @@
 // the card, and what she writes a minute later, 不过我四点得走, stands in the chat for them to read; in one message with it, it is no yes.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
-import { UNSAID, asksSomething } from '../public/chat-view.js';
+import { UNSAID, asksSomething, firstName } from '../public/chat-view.js';
 
 const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
 const number = (w) => { if (/^\d+$/.test(w)) return Number(w); if (HOURS.includes(w.toLowerCase())) return HOURS.indexOf(w.toLowerCase()) + 1; if (w === '两') return 2; const [tens, ones] = w.split('十'); return w.includes('十') ? (tens ? NUM.indexOf(tens) : 1) * 10 + (ones ? NUM.indexOf(ones) : 0) : NUM.indexOf(w); };
@@ -221,10 +221,10 @@ function atSheet(line, read, others) {
   }
   return mine.join(' ');
 }
-export function ownTime(was, card, words, { names, hers, typed, at, zone, due, before, sheet }) {
+export function ownTime(was, card, words, { names, hers, mine: myName = hers, typed, at, zone, due, before, sheet }) {
   const alone = swap(words, names.map((n) => `@${n}`)).replace(/@[\w-]+(?:\/[\w-]+)?/g, ' '); // whom I call, but not what I say of them: @苏苏没空
   // 苏苏周五晚上七点有空 says when 苏苏 can, not that I can: a line that names somebody else is no yes of mine.
-  if (DOUBT.test(words) || (sheet ? SAYS_NO.test(words) : TRAILS.test(words) || unhappy(words)) || swap(alone, names.filter((n) => !hers.includes(n)), '\0').includes('\0')) return false;
+  if (DOUBT.test(words) || (sheet ? SAYS_NO.test(words) : TRAILS.test(words) || unhappy(words)) || swap(alone, names.filter((n) => !myName.includes(n)), '\0').includes('\0')) return false;
   const on = clock(due, zone), from = clock(typed, zone), next = (d) => (/^next/i.test(d.far) ? { ...d, far: '下' } : d); // next Friday is next week's
   const that = (text, when) => { const read = timesIn(text, when, zone), said = { ...read, days: read.days.map(next) }; return { ...said, other: said.times.some((m) => minutes(m) !== on.at || apart(halfOf(m), on.half)) || !said.days.every((d) => isThat(d, on, clock(when, zone))) }; };
   // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
@@ -252,6 +252,11 @@ export function ownTime(was, card, words, { names, hers, typed, at, zone, due, b
 const wordsIn = (v = '') => (v.normalize('NFKC').replace(/@\S+/g, ' ').replace(PICTURE, ' ').replace(LAUGH, ' ').toLowerCase().match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{M}\p{N}])+/gu) ?? []).join(' ');
 // Whose row it is, by the name before its colon: one person's, or nobody's.
 const rowOf = (row, names) => { const [, name, text = ''] = /^([^:：]+)[:：](.*)$/.exec(row.trim()) ?? [], who = Object.keys(names).filter((uid) => name && names[uid].some((v) => wordsIn(v) === wordsIn(name))); return { uid: who.length === 1 ? who[0] : null, text: text.trim() }; };
+// Whether a text speaks of somebody, by any name they have here. The whole name of another with the same first name does not.
+const speaksOf = (text, uid, names, called = names[uid]) => {
+  const low = (v) => v.toLowerCase(), first = (v) => low(firstName(names[v][0])), whole = Object.keys(names).filter((v) => first(v) === first(uid) && ![first(uid), low(names[uid][0])].includes(low(names[v][0]))).map((v) => names[v][0]), rest = low(swap(text, whole));
+  return called.some((name) => rest.includes(low(name)));
+};
 // `any`: each of them who has a row in such a list, also where the row is not all they wrote and the
 // title is only a part of the question.
 export function ownLines(list, question, wrote, names, any = false) {
@@ -274,25 +279,28 @@ const EVERYBODY = /大家|每(?:个人|人|位)|人均|所有|全[体员部]|各
 export function onlyRows(list, question, uid, names) {
   const [head, ...rows] = list.split('\n').filter((v) => v.trim()), whose = rows.map((row) => rowOf(row, names).uid), others = rows.filter((_, i) => whose[i] !== uid).join('\n');
   return titled(head, question) && whose.includes(uid) && whose.every(Boolean) && new Set(whose).size === whose.length && !EVERYBODY.test(others) &&
-    !names[uid].some((name) => others.toLowerCase().includes(name.toLowerCase())) && !waitsForTap(others, { names: Object.values(names).flat(), hers: names[uid] });
+    !speaksOf(others, uid, names) && !waitsForTap(others, { names: Object.values(names).flat(), hers: names[uid] });
 }
 
 // Whether what somebody writes into their own row is of somebody else in the chat, of everybody or of money: "我带灯，阿乐出场地费".
 export const bindsOthers = (words, uid, names) => PRIVATE.test(words) || /大家|每(?:个人|人|位)|人均|所有人|各[自人位]|你们|\b(?:every(?:body|one)|each of|all of (?:us|you)|you|the rest)\b/i.test(words) ||
-  Object.entries(names).some(([who, list]) => who !== uid && list.some((name) => name !== who && words.toLowerCase().includes(name.toLowerCase())));
+  Object.keys(names).some((who) => who !== uid && speaksOf(words, who, names, names[who].filter((name) => name !== who)));
 
 // Who has said nothing yet, by a list: their row says so, or they were asked and have not answered (`silent`), and it does not speak of them.
 export const unsaidIn = (list, names, silent = []) => [...new Set([...list.split('\n').slice(1).map((row) => rowOf(row, names)).filter(({ uid, text }) => uid && UNSAID.test(text)).map(({ uid }) => uid),
-  ...silent.filter((uid) => !names[uid].some((name) => list.toLowerCase().includes(name.toLowerCase())))])];
+  ...silent.filter((uid) => !speaksOf(list, uid, names))])];
 // Whether an answer says something for such a row: not that they do not know yet, and to who brings what no bare yes. Read bit by bit: 桌子我带，灯还没想好 does.
 // shortcut: words and no sense; what it takes wrongly stands under their own name, and goes with the message.
 const NOT_KNOWN = /没(?:有)?(?:想好|想到|想|定(?!金)|决定|说|看|问)|不(?:知道|清楚|确定|一定|好说)|想一?想|看一?看|考虑|问一?问|问一?下|等我|等[等下会]|稍等|晚(?:一?点|会儿?)(?:再|说|回|告诉|看)|待会|回头|到时候?(?:再|看|说)|再(?:说|看|想|定|议)|\b(?:not sure|no idea|don'?t know|dunno|haven'?t (?:decided|thought|checked)|not (?:decided|said|yet)|let me (?:check|think|see|ask|get back)|(?:i'?ll|i will|will) (?:check|see|think|ask|let you know|tell you|get back)|later|tbd)\b/iu;
 const ONLY_YES = /^(?:(?:我?都|那|就)?(?:行|可以|好|成|没问题|ok(?:ay)?|[嗯恩]|收到|知道了|随便|无所谓|听你们?的|yes|yep|yeah|sure|fine|great|sounds good|works(?: for me)?|anything|whatever|got it|noted)[的呀啊哦噢哈啦嘞呢吧滴哒\s]*){1,6}$/iu, BRINGS = /谁.{0,6}[带拿买出做]|谁.{0,4}负责|[带拿买](?:点|些)?(?:什么|啥)|\bwho\b.{0,12}\b(?:bring|get|buy|do|make|cook|drive)|\bbring/i;
 export const isLine = (text, question) => text.replace(PICTURE, ' ').replace(LAUGH, ' ').split(/[，,。.!！~～?？;；\n]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+|\s(?:but|and)\s/iu).map((v) => v.trim()).some((v) => /[\p{L}\p{N}]/u.test(v) && !NOT_KNOWN.test(v) && !(ONLY_YES.test(v) && BRINGS.test(question)));
 // The list with what this person says in their row, the last one where they had none. Without `words` they have said nothing.
+// Whoever is called Leo and no more finds the row that has just that before its colon, though it is no yes of theirs while a Leo Kim is there.
+// shortcut: two people of the very same whole name get a row for each time they write; tell them apart once that happens.
 export function withLine(list, names, uid, words) {
-  const rows = list.split('\n'), chinese = /：/.test(rows.slice(1).join('')) || !/:/.test(rows.slice(1).join('')), at = rows.findIndex((row, i) => i > 0 && rowOf(row, names).uid === uid);
-  const said = words?.replace(/^([^:：]+)[:：]\s*(?=\S)/, (all, name) => (names[uid].some((v) => wordsIn(v) === wordsIn(name)) ? '' : all)); // who writes their name before it
+  const isMine = (row) => rowOf(row, names).uid === uid || (row.split(/[:：]/)[0].trim() === names[uid][0] && Object.values(names).filter(([name]) => name === names[uid][0]).length === 1);
+  const rows = list.split('\n'), chinese = /：/.test(rows.slice(1).join('')) || !/:/.test(rows.slice(1).join('')), at = rows.findIndex((row, i) => i > 0 && isMine(row));
+  const own = words && rowOf(words, names), said = own?.uid === uid && own.text ? own.text : words; // who writes their name before it
   const line = `${at < 0 ? names[uid][1] : rows[at].split(/[:：]/)[0].trim()}${chinese ? '：' : ': '}${said ?? (chinese ? '还没说' : 'not said yet')}`;
   return (at < 0 ? [...rows, line] : rows.with(at, line)).join('\n');
 }
