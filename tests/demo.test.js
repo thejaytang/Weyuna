@@ -78,7 +78,7 @@ test('on whatever day and at whatever hour the demo is opened its story lies ahe
       const run = checks(await waiting('chat-stall'), 'the practice run');
       assert.ok(Date.parse(run.due) < stall.getTime(), `${now}: ${run.due} is not before ${stall}`);
       // Nina's Friday, as one speaks of it two days before and today: in the week after, it is the next.
-      const party = dayOf(chat('chat-birthday').outcomes[0].due), week = (at) => Math.floor((dayOf(at) / 864e5 + 3) / 7), next = (id) => week(party) > week(s.messages.find((m) => m.id === id).createdAt);
+      const party = dayOf(chat('chat-birthday').outcomes[0].due), week = (at) => { const d = new Date(at); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 3) / 7); }, next = (id) => week(party) > week(s.messages.find((m) => m.id === id).createdAt);
       assert.deepEqual([text('b1'), text('n1')], [`娜娜${next('b1') ? '下' : ''}周五生日 都记得吧`, `${next('n1') ? '下' : ''}周五晚上你有事吗`], now);
       // A day Mia names, and "tomorrow", which no card says: it would be wrong the day after.
       for (const words of ['周四晚上可以', '明天上午可以']) {
