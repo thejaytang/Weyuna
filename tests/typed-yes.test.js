@@ -170,8 +170,7 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
     assert.equal((await run(story)).now.status, counts ? 'agreed' : 'proposed', JSON.stringify(story));
   }
   // Three o'clock is three by the clock of whoever asks, wherever the server runs; a friend with another clock taps on her own hour.
-  const seven = new Date(thursday());
-  seven.setUTCHours(7, 0, 0, 0);
+  const day = new Date(thursday()), seven = new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), 7)); // of that Thursday, wherever this runs
   for (const [status, zones] of [['agreed', { mia: 'Asia/Shanghai' }], ['agreed', { mia: 'Asia/Shanghai', ava: 'Asia/Singapore' }], ['proposed', { mia: 'Asia/Shanghai', ava: 'Europe/London' }], ['proposed', { mia: 'America/New_York' }]]) {
     assert.equal((await run({ said: ['works for me'], due: seven.toISOString(), zones })).now.status, status, JSON.stringify(zones));
   }

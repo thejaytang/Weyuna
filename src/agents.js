@@ -313,6 +313,9 @@ function integer(value, min, max, field) {
   return n;
 }
 
+// Whose a group is once its owner has left, or where nobody is said to be: its first member's. On a server of one's own no made-up friend decides who
+// reads what real people write there: the first of those who are not.
+export const heir = (state, uids) => uids.find((uid) => !(state.friends && state.users.find((u) => u.id === uid)?.demo)) ?? uids[0];
 export function upgrade(state) {
   state.id ??= secret().slice(0, 8);
   state.devices ??= [];
@@ -323,6 +326,7 @@ export function upgrade(state) {
   for (const c of state.conversations) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
     if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0] }); delete c.subscribers; }
+    if (c.ownerUid) c.ownerUid = heir(state, [c.ownerUid, ...c.memberIds]);
     delete c.allowDelegatedReplies;
     // There were tasks, decisions and plans. What was agreed on a task, or done, stands; `was`, and who did it, are for whoever wants them back.
     for (const o of c.outcomes ?? []) {
@@ -376,7 +380,7 @@ export function upgrade(state) {
   Object.assign(state, { agentJournal: [], agentCursor: 0 });
   for (const c of state.conversations) {
     c.openAgents ??= [];
-    if (c.type === 'group') c.ownerUid = c.memberIds[0];
+    if (c.type === 'group') c.ownerUid = heir(state, c.memberIds);
     let seq = 0;
     for (const m of state.messages.filter((m) => m.conversationId === c.id)
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = m.negotiationId || m.privateTo ? seq : ++seq;
