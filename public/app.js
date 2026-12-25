@@ -1021,17 +1021,22 @@ function firstState(c, o) {
 // Its time has come with somebody missing: one friend I ask myself, where they are not alone with me already. `last` is what else there is to do.
 const askAloneButton = (uid, about) => `<button type="button" data-ask-alone="${escapeHtml(uid)}" data-about="${escapeHtml(about)}">${escapeHtml(t('Ask {name} alone', { name: calledBy(uid) }))}</button>`;
 const overWords = (c, id, missing, last) => (missing.length === 1 && c.type !== 'direct' ? askAloneButton(missing[0], id) : '') + last;
-// The one friend whom the list waits for, once I have written to them in our own chat since it came: what they say there only I can bring in. `said`: they have.
+// The one friend whom the list waits for, once I have asked them in our own chat since it came: what they say there only I can bring in. `said`: they have answered. That I asked is known by the words of
+// the question; 今晚吃啥 is another matter.
 function askedAlone(c, o) {
   const goal = goalBehind(c, o)?.assist, missing = o.heldFor && goal?.asked ? missingFor(c, goal) : [], me = app.data.currentUserId;
   const ours = missing.length === 1 && app.data.conversations.find((v) => v.type === 'direct' && decides(v) === missing[0]);
-  const since = ours ? saidIn(ours).filter((m) => m.createdAt > o.at) : [], mine = since.find((m) => m.senderId === me);
-  return mine ? { uid: missing[0], said: since.some((m) => m.senderId === missing[0] && m.createdAt > mine.createdAt && isAnswer(m, mine.text)) } : null;
+  const since = ours ? saidIn(ours).filter((m) => m.createdAt > o.at) : [], asks = since.find((m) => m.senderId === me && madeFrom(aloneWords(c, missing[0], goal), m.text));
+  return asks ? { uid: missing[0], said: since.some((m) => m.senderId === missing[0] && m.createdAt > asks.createdAt && isAnswer(m, asks.text)) } : null;
 }
-// What was last asked of somebody, my agent's words or my own, in my box in our chat of two: I send it, as mine.
-async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } } }) {
+// What was last asked of somebody, my agent's words or my own, as I would write it to them alone.
+function aloneWords(c, uid, { agentUid, asked, targetId }) {
   const said = saidIn(c), last = said.findLast((m) => m.senderId === agentUid && (m.mentions?.includes(uid) || (m.replyToId === targetId && !m.mentions?.length)) && m.seq > messageById(targetId).seq);
-  const text = (last ? [last] : openQuestion(said, app.data.currentUserId, asked, { id: targetId }).lines).map((m) => asMyOwn(m.text, m.mentions, nameInWords)).join('\n');
+  return (last ? [last] : openQuestion(said, app.data.currentUserId, asked, { id: targetId }).lines).map((m) => asMyOwn(m.text, m.mentions, nameInWords)).join('\n');
+}
+// It stands in my box in our chat of two: I send it, as mine.
+async function askAlone(uid, { c, goal }) {
+  const text = aloneWords(c, uid, goal.assist);
   closeDialog();
   await openDirectConversation(uid);
   if (activeConversation()?.type !== 'direct' || decides(activeConversation()) !== uid) return;
