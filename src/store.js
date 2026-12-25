@@ -652,6 +652,9 @@ export class Store {
     if (target && (target.conversationId !== conversationId || target.privateTo || target.negotiationId)) {
       throw new HttpError(400, 'Reply target must be a shared message in this chat');
     }
+    // It takes the place of what stands in my row of this list (`line`).
+    const list = input.line != null && conversation.outcomes?.find((o) => o.id === input.line && mayDo(this.state, conversation, o, this.viewer).includes('unsay'));
+    if (input.line != null && !(list && input.replyToId === list.sourceId && /[\p{L}\p{N}]/u.test(text))) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
     const mentions = validateMentions(this, conversation, input.mentions);
     // An uploaded file is named by its ID, and only its uploader can send it, in the chat it was uploaded to, once.
     const ids = attachments.map((a) => a?.url === undefined && a?.id);
@@ -678,7 +681,7 @@ export class Store {
       delete a.bytes;
     }
 
-    return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null, clientMessageId });
+    return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null, clientMessageId }, list?.id);
   }
 
   async editMessage(messageId, textInput, mentions) {
@@ -943,13 +946,13 @@ export class Store {
   }
 
   // A message I write in a chat, or forward into it.
-  async commitWritten(type, c, fields) {
+  async commitWritten(type, c, fields, line) {
     let message;
-    await this.commitAll((change) => { message = this.write(change, type, c, fields); });
+    await this.commitAll((change) => { message = this.write(change, type, c, fields, line); });
     return clone(message);
   }
   // The same inside commitAll.
-  write(change, type, c, fields) {
+  write(change, type, c, fields, line) {
     const me = this.viewer, message = change(type, () => {
       for (const uid of c.memberIds) if (uid !== me) this.bump(c, uid, fields.mentions?.includes(uid));
       this.chatPrefs(c).archived = false;
@@ -961,7 +964,8 @@ export class Store {
       if (isAnswer(message, this.state.messages.find((m) => m.id === n.topicId)?.text)) this.leaveTalk(change, c, n, me, 'decline');
     }
     // What a list still wants to know of me: with this answer to its question my row is there, and with another it has that too.
-    for (const o of (c.outcomes ?? []).filter((v) => !v.heldFor && (v.status === 'proposed' ? v.unsaid?.includes(me) || v.lines?.[me] : v.status === 'agreed' && v.lines?.[me]) && answersList(this.state, v, message))) change('outcome.changed', () => {
+    for (const o of (c.outcomes ?? []).filter((v) => !v.heldFor && (v.id === line || (v.status === 'proposed' ? v.unsaid?.includes(me) || v.lines?.[me] : v.status === 'agreed' && v.lines?.[me])) && answersList(this.state, v, message))) change('outcome.changed', () => {
+      if (o.id === line) o.lines = { ...o.lines, [me]: [] };
       this.takeLines(c, o, me, [message]);
       if (o.status === 'proposed') this.confirm(c, o, [], message.createdAt, [me]);
       return { ...o, conversationId: c.id };
@@ -1549,21 +1553,24 @@ export class Store {
     for (const o of m.negotiationId ? [] : (c.outcomes ?? []).filter(stood)) change('outcome.changed', () => {
       if (o.status === 'agreed') for (const other of o.confirmedBy) if (other !== uid) this.bumpResult(c, other, o);
       if (line(o) && this.takeLines(c, o, uid)) return { ...o, conversationId: c.id };
-      delete o.typed?.[uid];
-      if (o.typed && !Object.keys(o.typed).length) delete o.typed;
-      delete o.confirmedAt?.[uid];
-      delete o.agreedAt;
-      const talk = negotiationOf(c, o.negotiationId);
-      for (const v of [o, talk].filter(Boolean)) v.confirmedBy = v.confirmedBy.filter((who) => who !== uid);
-      o.status = 'proposed';
+      this.withoutYes(c, o, uid);
       return { ...o, conversationId: c.id };
     });
+  }
+  // Inside a commit: this person's yes is gone, and what was agreed waits for them again.
+  withoutYes(c, o, uid) {
+    delete o.typed?.[uid];
+    if (o.typed && !Object.keys(o.typed).length) delete o.typed;
+    delete o.confirmedAt?.[uid];
+    delete o.agreedAt;
+    for (const v of [o, negotiationOf(c, o.negotiationId)].filter(Boolean)) v.confirmedBy = v.confirmedBy.filter((who) => who !== uid);
+    o.status = 'proposed';
   }
 
   async respondOutcome(id, oid, { action, text, mentions: named, goesTo, people }) {
     const c = this.getConversation(id), me = this.viewer, o = outcomesFor(this.state, c, me).find((v) => v.id === oid);
     if (!o) throw new HttpError(404, 'Outcome not found');
-    if (!['confirm', 'decline', 'leave', 'without', 'cancel'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, without or cancel');
+    if (!['confirm', 'decline', 'leave', 'without', 'cancel', 'unsay'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, without, cancel or unsay');
     if (!o.required.includes(me)) throw new HttpError(403, 'This outcome is not yours to change');
     if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, o.unsaid?.includes(me) ? 'This list waits for your line, not for a yes: answer its question in the chat' : 'This result does not wait for that any more');
     // Whoever has said yes since I looked stays in.
@@ -1632,6 +1639,11 @@ export class Store {
       if (action === 'confirm') this.confirm(c, o, o.unsaid?.includes(me) ? [] : [me], now, [me]); // my own row may still be open as I send it: then I am asked for my line as well
       if (action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
       if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
+      if (action === 'unsay') { // what I typed was not meant for this list: my row is open again, and my message stays where it is
+        o.lines = { ...o.lines, [me]: [] };
+        this.takeLines(c, o, me);
+        this.withoutYes(c, o, me);
+      }
       if (['leave', 'without'].includes(action)) {
         // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
         const rest = (uids) => uids.filter((uid) => !out.includes(uid));

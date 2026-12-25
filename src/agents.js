@@ -65,7 +65,9 @@ export function mayDo(s, c, o, uid) {
   }
   const waits = mine && o.status === 'proposed' && o.confirmedBy.some((who) => who !== uid) && o.required.some((who) => who !== uid && !o.confirmedBy.includes(who));
   if (o.unsaid?.includes(uid)) return live && o.status === 'proposed' ? ['say', ...(mine ? [waits && 'without', 'cancel'] : [])].filter(Boolean) : [];
-  return live ? [!yes && 'confirm', 'decline', 'leave', waits && 'without', (yes || mine) && 'cancel'].filter(Boolean) : [];
+  // Their row holds what they typed: they may put another in its place (a message with `line`), or say that it was none.
+  const own = o.text.includes('\n') && (o.lines?.[uid]?.length || o.typed?.[uid]);
+  return live ? [!yes && 'confirm', 'decline', 'leave', waits && 'without', (yes || mine) && 'cancel', own && 'unsay'].filter(Boolean) : [];
 }
 // What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
 // them, or under the card itself once it waits for them. It has to be all they sent since, none of it a reply to something else, and each line

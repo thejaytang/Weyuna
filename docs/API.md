@@ -593,6 +593,7 @@ An outcome is what people agree on, a plan, a decision or a list of who brings w
 
 | Action | When | Effect |
 |---|---|---|
+| `unsay` | a list in which their row holds what they typed themselves | Their row says "not said yet" again, they are in `unsaid`, and their messages stay in the chat. To put another line in its place instead, they send a message with `line`, the list's ID, and its source as `replyToId` (`POST /api/conversations/:id/messages`; `409` where they have no line there) |
 | `confirm` | proposed, until they have | Added to `confirmedBy`, with the time in `confirmedAt`; `status` becomes `agreed` when everyone required has confirmed, and then each other required person's unread count rises |
 | `decline` | proposed or agreed, also after their own yes | `status: "declined"`, `declinedBy`, `endedAt`. With `text` (up to 500 characters, with `mentions` as in a message) it says what they want instead: see **Otherwise** |
 | `leave` | proposed or agreed | It goes on without them: they are taken out of `required` and `confirmedBy` and named in `without`. The others' yes stands, so it may be agreed by this; when only one person is left, it is `declined` |

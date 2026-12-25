@@ -503,6 +503,26 @@ test('whose row is in other words than their own says yes to it, and so does eve
   assert.deepEqual(asks(await list('Ava: stickers', { list: () => 'Saturday\nLeo: the table\nAva: stickers' })), ['leo', 'ava']);
 });
 
+test('somebody puts another line in the place of theirs, or says that it was none: the row follows, the messages stay, and nobody nods to it', async () => {
+  const open = ['proposed', ['leo', 'mia'], ['ava'], ['Leo: the table', 'Ava: not said yet']], done = (words) => ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${words}`]];
+  const f = await missing(), instead = (text, more) => f.line(text, { replyToId: f.ask.id, line: f.o.id, ...more });
+  await assert.rejects(instead('tape'), { status: 409 }); // she has none yet
+  await f.line("I'll tell you later");
+  assert.deepEqual([f.stands(), f.may('ava').includes('unsay'), f.may('mia').includes('unsay')], [done("I'll tell you later"), true, false]);
+  await instead('stickers and tape');
+  await f.line('and scissors');
+  assert.deepEqual(f.stands(), done('stickers and tape and scissors'));
+  for (const wrong of [{ line: 'nothing' }, { replyToId: f.table.id }]) await assert.rejects(instead('glue', wrong), { status: 409 });
+  await assert.rejects(instead('😂'), { status: 409 });
+  await f.as('ava', () => f.store.respondOutcome('chat-trip', f.o.id, { action: 'unsay' }));
+  assert.deepEqual([f.stands(), f.may('ava'), f.s.messages.filter((m) => m.senderId === 'ava' && m.replyToId === f.ask.id && !m.deleted).length], [open, ['say'], 3]);
+  await f.line('stickers');
+  assert.deepEqual(f.stands(), done('stickers'));
+  // Leo's row is a quotation by the agent: his to change as well, and nobody else's.
+  await f.as('leo', () => f.store.sendMessage('chat-trip', { text: 'two tables', replyToId: f.ask.id, line: f.o.id }));
+  assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: two tables', 'Ava: stickers']]);
+});
+
 test('whoever sends a list in which their own row says that they have said nothing yet is asked for their line as anybody is, and can go on without it', async () => {
   const f = await missing({ list: (Q) => `${Q}\nLeo: the table\nAva: stickers\nMia: not said yet`, before: (v) => v.say('ava', 'stickers') });
   assert.deepEqual([f.stands(), f.may('mia')], [['proposed', ['ava', 'leo'], ['mia'], ['Leo: the table', 'Ava: stickers', 'Mia: not said yet']], ['say', 'cancel']]);
