@@ -1328,10 +1328,13 @@ function tapCard({ target }) {
 // Whoever wants it otherwise says how; until it is sent nobody sees a thing. An agent in the matter (`goesTo`) comes back with a new
 // result for all; without one the words are a message in the chat, and it is for the people to go on. What only I have goes back to my agent.
 function openChange(id) {
-  const [c, o] = outcomeById(id), others = o && peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId && !o.unsaid?.includes(uid)));
+  const [c, o] = outcomeById(id);
   if (!o?.may.includes('decline')) return;
   const friend = askedAlone(c, o), asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks));
-  const note = o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) }) : o.goesTo ? t('Nobody has seen this yet. Sending it asks {names} again.', { names: others }) : '';
+  // Before it goes: who reads it. My own agent alone, or the chat, also where somebody else's agent takes it up there.
+  const mine = o.goesTo && ownerOf(o.goesTo) === app.data.currentUserId, asked = o.required.filter((uid) => uid !== app.data.currentUserId && !o.unsaid?.includes(uid));
+  const note = o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) })
+    : sentences(mine ? seesIt(agentLabel(o.goesTo)) : t('What you write goes into the chat.'), asked.length && t(asked.length > 1 ? '{names} are asked again.' : '{name} is asked again.', { name: peopleIn(asked), names: peopleIn(asked) }));
   openDialog(`<h2>${asks}</h2>
     <form id="change-form" data-outcome="${escapeHtml(id)}" data-goes-to="${escapeHtml(o.goesTo ?? '')}">
       <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${asks}" placeholder="${escapeHtml(messageById(o.sourceId)?.demoHint ?? '')}" aria-describedby="change-note"></textarea>
@@ -2051,7 +2054,7 @@ function remindNote({ lines, missing }, text, agent) {
 // The box calls my agent by name alone, so the first time the row under it says who that is: until I have handed one of mine anything.
 const metMine = () => app.data.agents.some((a) => a.met);
 const seesIt = (agent) => t(metMine() ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent });
-const sentences = (...parts) => parts.join(language === 'zh-CN' ? '' : ' ');
+const sentences = (...parts) => parts.filter(Boolean).join(language === 'zh-CN' ? '' : ' ');
 
 // What becomes of a card that waits for my yes when my words are about it: the others see nothing of that until the new one is there.
 function cardSays(card) {
