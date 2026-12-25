@@ -1982,7 +1982,7 @@ function turnBox() {
     restoreBox(draftsFor().get(c.id));
     boxChanged();
   }
-  if (!inField || !(back || turn)) return;
+  if (!inField || !turn) return; // given back to the chat the cursor stays out of it (restoreBox): I was about to answer my agent, and would now be writing that to my friends
   elements.messageInput.focus();
   say(elements.messageInput.getAttribute('aria-label')); // whoever is in the field hears nowhere else whose it is now
 }

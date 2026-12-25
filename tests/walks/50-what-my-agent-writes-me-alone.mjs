@@ -15,6 +15,11 @@ export default {
         await me.page.getByRole('button', { name: zh ? '回到打字' : 'Back to typing', exact: true }).click(); await box.fill(mine); const label = chat === 'stall' ? (zh ? '发到群里' : 'Send to the group') : zh ? '发给阿乐' : 'Send to Leo'; must(await said() === label, `The button says ${await said()}`);
         await box.fill(''); must(!await turned(), 'It turned again'); await me.page.getByRole('button', { name: zh ? '回答 dots' : 'Answer dots', exact: true }).last().click(); await box.fill(mine); await me.tap('tellIt'); must((await dots.goal()).content.text === mine, 'dots did not get my answer'); must(!await leo.comesAcross(new RegExp(mine)), 'Leo came across my answer to dots');
       });
+      await step(`${where}: the cursor stands in the box to answer dots, and Leo writes something before I begin: what I type then does not stand in the box for my friends`, async () => {
+        const asks = zh ? `几点呢，${chat}？` : `And at what time, ${chat}?`, line = zh ? `我到了，${chat}` : `I am here, ${chat}`, box = me.page.locator('#message-input'), turned = () => me.page.locator('#goal-to').isVisible();
+        await box.blur(); await dots.call('send_message', { chatId: chat, text: asks, private: true }); await me.sees(asks); await me.page.waitForTimeout(400); must(await turned(), 'The box did not turn');
+        await box.click(); await me.page.waitForTimeout(3200); await leo.say(chat, line); await me.sees(line); await me.page.waitForTimeout(300); await me.page.keyboard.type(zh ? '三点，先别说' : 'At three, keep it to yourself'); must(await turned() || !await box.inputValue(), 'What I was about to tell dots stands in the box for my friends'); await box.fill('');
+      });
       // Choosing a photo takes a while, and my agent may ask me something meanwhile.
       if (me.phone) await step(`${where}: it asks while I am on my way to a photo for my friends: the plus stays open under my finger, and the photo is theirs`, async () => {
         const [first, second] = zh ? [`带几块布，${chat}？`, `要不要带灯，${chat}？`] : [`How many cloths, ${chat}?`, `Bring a lamp too, ${chat}?`], ask = async (text) => { await dots.call('send_message', { chatId: chat, text, private: true }); await me.sees(text); await me.page.waitForTimeout(400); };
