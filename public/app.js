@@ -2742,7 +2742,6 @@ const toItsRow = () => focusAt(elements.conversationList.querySelector(`[data-co
 function openDialog(markup, again = null) {
   if (app.following && markup === app.dialogMarkup) return false;
   if (app.following) decisionsMoved(decisionsShown());
-  else if (!elements.dialog.open) app.turnedAt = performance.now(); // it comes up under the finger that opened it
   Object.assign(app, { dialogMarkup: markup, dialogAgain: again, askedOn: null });
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
@@ -2753,6 +2752,7 @@ function openDialog(markup, again = null) {
   const title = elements.dialogContent.querySelector('h2');
   for (const [name, value] of [['id', 'dialog-title'], ['tabindex', '-1']]) title?.setAttribute(name, value); // the dialog's name
   const same = app.following || title?.textContent === was;
+  if (!same) app.turnedAt = performance.now(); // it comes up under the finger that opened it, also in place of another window
   // Words left in a region that comes back from under a dialog could be read a second time.
   if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); renderIncomingCall(); openLayer('dialog'); }
   if (!elements.dialog.contains(document.activeElement)) {
