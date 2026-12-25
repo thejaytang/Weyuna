@@ -1036,7 +1036,8 @@ export class Store {
       return this.write(change, 'message.created', c, { text, mentions, replyToId: source ?? null, ...(!n && { declines: o.id }) }); // of a talk's result only those in it know
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
-      ...(n ? { negotiationId: n.id } : goal?.assist.asked ? { asked: goal.assist.asked } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
+      // With the message it was about gone there is nothing to ask them under: then it is a goal like one that came without a message.
+      ...(n ? { negotiationId: n.id } : source && (goal?.assist.asked ? { asked: goal.assist.asked } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) })) }, text, goal?.id));
     // What an agent had held for its owner before the result would have the talk wait for that person.
     for (const m of n ? s.messages.filter((v) => v.negotiationId === n.id && v.held && !v.deleted) : []) change('message.deleted', () => this.dropHeld(m, 'discarded'));
     if (n) change('negotiation.changed', () => {
