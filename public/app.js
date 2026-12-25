@@ -1051,10 +1051,10 @@ function announceCard(id, state, fresh = state) {
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `after`: what my yes sets going, which
 // under a list its own word says, "Send to everyone". `face`: the rows that stand on it, without those whose person the sentence names as missing.
 // It opens only where its sheet says or offers more than it does itself.
-const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, after, ready = '', words = '', own = false, working, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
     <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${wholeWords(line)}</small>`).join('')}
-      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}${!rows.length && after ? `<br>${wholeWords(after)}` : ''}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
+      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}${!rows.length && after ? `<br>${wholeWords(after)}` : ''}</span>${own && !result ? `<span class="${working ? 'slip-mine' : 'sr-only'}">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
     ${answersTo(body || title, ready, words)}</div>`;
 // What I can answer there: a group with its matter for a name, since the Tab key alone comes to the words and to nothing before them.
 const answersTo = (matter, ready, words) => (ready || words) && `<div role="group" aria-label="${escapeHtml(matter)}">${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
@@ -1139,8 +1139,6 @@ function talkCard(n) {
   const people = [...new Set(n.parties.map(ownerOf))], others = people.filter((uid) => uid !== me), inIt = (uid) => !n.approvedBy || n.approvedBy.includes(ownerOf(uid)), missing = people.filter((uid) => !inIt(uid));
   const turns = turnsOf(c, n.id), was = c.outcomes.findLast((o) => o.negotiationId === n.id);
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
-  // The last thing said there. What my own agent passes on of what I told it I have just read in my own words.
-  const last = turns.findLast((m) => !said || ownerOf(m.senderId) !== me);
   const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, isGone = (uid) => !c.memberIds.includes(uid), out = leaverOf(n);
   // What an agent asks by itself its person has not said, and may not even know of.
   const wants = n.startedBy !== me ? t(n.askedBy?.includes('/') ? "{name}'s AI would like your agents to work it out" : '{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
@@ -1158,7 +1156,7 @@ function talkCard(n) {
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, working: isLive(n) && !held && !invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
-    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), last && lineOf(last)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : come?.words ?? '', come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }

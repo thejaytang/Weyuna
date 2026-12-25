@@ -492,7 +492,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip-row { display: -webkit-box; padding-left: 1em; overflow: hidden; font-size: var(--type-note); line-height: 1.5; text-indent: -1em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens no sheet that says the rest */
 .slip-state { padding: 0 0 10px; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; word-break: keep-all; overflow-wrap: anywhere; } /* it breaks where it pauses */
-.slip:has(.slip-words) .slip-state { padding-bottom: 0; }
+.slip:has(.slip-words) .slip-state, .slip-state:has(+ .slip-mine) { padding-bottom: 0; }
+.slip-mine { padding-bottom: 10px; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; } /* at work its title is what I wrote, and a dashed edge alone did not say who reads that */
 .slip-words { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 22px; margin: 0 12px; } /* at the end of the card, one below the other where the two do not fit on one line */
 .slip-words :is(button, a) { position: relative; min-height: 44px; padding: 0; color: inherit; font-size: var(--type-body); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
 .slip .slip-words :is(button, a)::after { position: absolute; inset: 0 -11px; content: ''; }
