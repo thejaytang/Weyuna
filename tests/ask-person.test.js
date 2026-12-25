@@ -295,6 +295,19 @@ test('what somebody who keeps an agent away has written is lost to it by every r
   assert.equal((await dots(`/conversations/chat-trip/messages`, 'POST', { text: 'About that.', replyToId: line.id, clientMessageId: 'old' })).status, 400);
 });
 
+test('a line that was passed on, and passed on again, goes back to the one who wrote it: they keep the agent away, and it reads neither copy', async (t) => {
+  const f = await fixture(t), secret = await f.token('mia', 'mia/dots'), c = f.chat('chat-trip'), reads = async () => /HERS/.test(await allOf(f, secret, 'chat-trip'));
+  c.openAgents = [...new Set([...c.openAgents, 'mia/dots'])];
+  const passes = async (who, m) => { const r = await f[who](`/messages/${m.id}/forward`, 'POST', { conversationId: 'chat-trip' }); assert.equal(r.status, 201); return (await r.json()).message; };
+  const again = await passes('ava', await passes('sora', await f.say('leo', 'chat-trip', 'HERS my back hurts again')));
+  assert.equal(await reads(), true);
+  await keep(f, 'leo', 'mia/dots');
+  assert.equal(await reads(), false);
+  await undo(f, 'leo', 'mia/dots');
+  await passes('sora', again);
+  assert.equal(await reads(), false, 'what he wrote until then stays lost, in a copy of today as well');
+});
+
 test('of two agents of one person each reads the talks it is in itself, and none of the other\'s: no turn, no result, no event', async (t) => {
   const f = await fixture(t), other = f.agent(await f.token('mia', 'mia/duvet')), c = f.chat('chat-trip'), json = async (path) => JSON.stringify(await (await other(path)).json());
   c.openAgents = [...new Set([...c.openAgents, 'mia/duvet'])];

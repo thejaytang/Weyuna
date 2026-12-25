@@ -42,8 +42,15 @@ const handed = (s, c, item, uid, given) => Boolean(item.privateTo) || (item.part
 // What somebody who keeps this agent away has written, themselves or through an agent of theirs, is lost to it on every route, what it had read before as well; so is a copy that somebody forwarded.
 // Once they have let it back (`agentLetBack`: when they had written their last line until then), only what they write from then on comes to it.
 export const lostTo = (s, uid, item) => {
-  const from = item.forwardedFrom, lost = (by, at) => { const who = ownerOf(s, by), back = s.agentLetBack?.[who]?.[uid]; return who !== ownerOf(s, uid) && (keptAway(s, who, uid) || (Boolean(back) && !(at() > back))); };
-  return [[item.senderId ?? item.proposedBy, () => item.createdAt ?? item.at], [from?.senderId, () => s.messages.find((m) => m.id === from.messageId)?.createdAt]].some(([by, at]) => by && lost(by, at));
+  const lost = (by, at) => { const who = ownerOf(s, by), back = s.agentLetBack?.[who]?.[uid]; return who !== ownerOf(s, uid) && (keptAway(s, who, uid) || (Boolean(back) && !(at > back))); }, by = item.senderId ?? item.proposedBy;
+  if (by && lost(by, item.createdAt ?? item.at)) return true;
+  // A copy of a copy names whoever passed the first one on: it goes back to the one who wrote it.
+  for (let m = item, hops = 0; m?.forwardedFrom && hops < 50; hops += 1) {
+    const { senderId, messageId } = m.forwardedFrom;
+    m = s.messages.find((v) => v.id === messageId);
+    if (lost(senderId, m?.createdAt)) return true;
+  }
+  return false;
 };
 // On a card that others have made, a row that begins with their name has that name and none of their words; also one they share with somebody.
 function hush(s, c, o, uid) {
