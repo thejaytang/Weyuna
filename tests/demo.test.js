@@ -838,6 +838,7 @@ test('told a time once the practice run is settled, called off or its agent shut
     const card = await waiting('chat-stall');
     await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'confirm' }));
     assert.equal(await told(say('Wednesday after five', '周三五点以后')), say(`This is agreed already: ${card.text}. To change it, open the card and tap “Another time”.`, `这件已经说好了：${card.text}。想改就点开卡片，点“换个时间”。`));
+    assert.match(await told(say('tell me what Leo eats on Friday', '告诉我阿乐周五吃了什么')), /稿子|script/); // about something else
     await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'cancel' }));
     assert.equal(await told(say('Wednesday after five', '周三五点以后')), say(`You called this off: ${card.text}. So I asked nobody.`, `这件说过不约了：${card.text}。所以我没去问。`));
     const other = await demo({ chinese });
