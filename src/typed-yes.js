@@ -299,8 +299,10 @@ export function notAsSaid(words, card, { names, typed, zone, due }) {
 const SO_MUCH = /(?:晚|早|推[迟后]|提前|延后)(?:[一二两三四半\d]+)?个?半?(?:小时|钟头|分钟|刻钟|点儿?|些)|\b(?:an|one|two|half an|\d+) (?:hours?|minutes?) (?:later|earlier)\b|\b(?:later|earlier)\b/giu, ELSEWHEN = /^\s*(?:那|还是|要不|能不能|可以|帮我)?(?:换个?(?:时间|日子)|改天|改个?(?:时间|日子|期)|换一?天)\s*[吧呗呀啊吗?？]*$|^\s*(?:maybe |rather |can we (?:find |do )?)?another (?:time|day)\b[\s?]*$/iu, CHANGES = /[改换挪调推移]|延后|提前|再|\b(?:push|shift|change|reschedule|switch|back|forward)\b/giu;
 // Whether two cards speak of the same thing: beside their days and hours, the people and their places, they have a word in common, or one of them says nothing besides.
 // shortcut: 搬桌子 and 搬家具 are two things to it, and then two cards stand; nobody's yes to hot pot is lost over the stall.
-export function sameThing(a, b, names) {
+// `whole`: all that the shorter of the two says, for where nobody has said that the one is to take the place of the other: trying the stall and painting the stall are two things.
+export function sameThing(a, b, names, whole) {
   const [x, y] = [a, b].map((text) => new Set(wordsOf(swap([TIME, DATE, DAY, PARTS, placesOf(names)].reduce((left, list) => left.replace(list, ' '), text), names)).filter((w) => w.length > 1)));
+  if (whole) return x.size > 0 && y.size > 0 && ([...x].every((w) => y.has(w)) || [...y].every((w) => x.has(w)));
   return !x.size || !y.size || [...x].some((w) => y.has(w));
 }
 

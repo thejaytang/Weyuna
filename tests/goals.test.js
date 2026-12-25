@@ -644,6 +644,21 @@ test('the card I wanted otherwise is as before once nothing comes for it, with e
   for (const who of ['mia', 'ava']) assert.deepEqual(await films(who), [[next.id, 'proposed', ['mia'], undefined]], who);
 });
 
+test('what my agent brings leaves an older card alone that only shares a word with it, and whoever wants a card of somebody else\'s agent otherwise learns nothing of that person\'s goal', async (t) => {
+  const f = await fixture(t), muse = await f.agent('leo/muse'), chat = '/conversations/chat-studio', day = (n) => new Date(Date.now() + n * 864e5).toISOString(), ask = await f.say('leo', 'chat-studio', { text: 'What do we do for the stall?' });
+  const card = (id, who = 'ava') => f.view(who).then((v) => v.conversations.find((c) => c.id === 'chat-studio').outcomes.find((o) => o.id === id)), patch = (who, id, body) => f[who](`${chat}/outcomes/${id}`, 'PATCH', body);
+  const { outcome: trying } = await f.leo(`${chat}/outcomes`, 'POST', { text: 'Trying the stall at 15:00', due: day(2), sourceId: ask.id, people: ['mia', 'ava'] });
+  await patch('mia', trying.id, { action: 'confirm' });
+  await f.leo(`${chat}/goals`, 'POST', { agentUid: 'leo/muse', text: 'A day to paint it, Mia is slow', messageId: ask.id });
+  const { outcome: paint } = await muse(`${chat}/outcomes`, 'POST', { text: 'Painting the stall at 18:00', due: day(4), sourceId: ask.id, people: ['mia', 'ava'] });
+  assert.equal((await card(paint.id, 'leo')).instead, undefined);
+  await patch('leo', paint.id, { action: 'confirm' });
+  assert.deepEqual([(await card(trying.id)).status, (await card(trying.id)).confirmedBy.toSorted()], ['proposed', ['leo', 'mia']]);
+  await patch('ava', paint.id, { action: 'decline', text: 'A day later' });
+  assert.deepEqual([(await card(paint.id)).wish, /slow/.test(JSON.stringify(await f.view('ava')))], [{ by: 'ava', agent: 'leo/muse' }, false]);
+  assert.ok((await card(paint.id, 'mia')).confirmedBy.includes('leo'));
+});
+
 test('a wish for another time that my agent got as a goal of its own: what it brings on the same message takes the place of the card that waits, and I read that before I send it; anything else leaves it', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
   await f.mia('/settings', 'PATCH', { timeZone: 'UTC' });

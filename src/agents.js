@@ -58,15 +58,15 @@ export function wishOn(s, c, o) {
   if (n) return LIVE.includes(n.status) ? { uid, agent: n.parties.find((v) => ownerOf(s, v) === uid) ?? n.parties[0] } : null;
   const forIt = (id) => { for (let v = c.outcomes.find((w) => w.id === id), steps = 0; v && steps < 100; v = c.outcomes.find((w) => w.id === v.replaces), steps += 1) if (v === o) return true; return false; };
   const goal = s.messages.findLast((m) => m.assist?.replaces && m.conversationId === c.id && !m.deleted && (m.assist.ended ? c.outcomes.some((v) => v.id === m.assist.outcomeId && v.heldFor && v.status === 'proposed') : !(Date.parse(m.assist.deadline) <= Date.now())) && forIt(m.assist.replaces));
-  return goal ? { uid, agent: goal.assist.agentUid, goal: goal.id } : null;
+  return goal ? { uid, agent: goal.assist.agentUid, goal: goal.id, own: goal.privateTo === uid } : null;
 }
 // Whether a card that is out is about the matter of one that somebody wanted otherwise (`was`), and newer: it came in its place, or it is about the same message and like it,
 // with a time where that had one and a list where that was one. And it speaks of the same thing: whoever puts up a second card on a message has it stand in the place of
 // their first, also where the one is the stall and the other hot pot.
-export function onMatter(s, c, was, o) {
+export function onMatter(s, c, was, o, whole) {
   if (o === was || o.heldFor || o.at < (was.endedAt ?? was.at)) return false;
   const list = o.text.includes('\n'), names = c.memberIds.flatMap((uid) => [actor(s, uid).displayName, firstName(actor(s, uid).displayName)]);
-  if (!list && !sameThing(o.text, was.text, names)) return false;
+  if (!list && !sameThing(o.text, was.text, names, whole)) return false;
   for (let v = o, steps = 0; v?.replaces && steps < 100; v = c.outcomes.find((w) => w.id === v.replaces), steps += 1) if (v.replaces === was.id) return true;
   return o.sourceId === was.sourceId && !o.negotiationId && Boolean(o.due) === Boolean(was.due) && list === was.text.includes('\n');
 }
@@ -75,7 +75,7 @@ export function onMatter(s, c, was, o) {
 export function givesWay(s, c, o, me) {
   const was = c.outcomes.find((v) => v.id === o.replaces), asks = c.outcomes.filter((v) => v.status === 'proposed' && !v.heldFor && v.required.includes(me) && !v.required.some((uid) => keptAway(s, uid, o.proposedBy)));
   if (was) return asks.filter((v) => onMatter(s, c, was, v));
-  return o.due && !o.text.includes('\n') ? asks.filter((v) => onMatter(s, c, v, { ...o, heldFor: undefined })) : [];
+  return o.due && !o.text.includes('\n') ? asks.filter((v) => onMatter(s, c, v, { ...o, heldFor: undefined }, true)) : [];
 }
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
