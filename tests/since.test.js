@@ -110,10 +110,10 @@ test('an agent that is not in the chat has of it what it was given, never what t
   assert.deepEqual([words(spare), reads(spare).includes(question.content.text)], [[], true]);
   await as('mia', () => store.respondOutcome(CHAT, talk().outcomeId, { action: 'decline', text: 'WISH: at six' }));
   assert.deepEqual([words(spare), reads(spare).includes('WISH')], [[], true]);
-  // muse reads the chat. If it did not, it would have the answers to what it asked: the first, and what replies to it.
+  // muse reads the chat. If it did not, it would have of what it asked only what replies to it.
   assert.deepEqual(words(muse), ['ELSE', 'FIRST', 'REPLY']);
   c.openAgents = c.openAgents.filter((uid) => uid !== muse.uid);
-  assert.deepEqual(words(muse), ['FIRST', 'REPLY']);
+  assert.deepEqual(words(muse), ['REPLY']);
 });
 
 test('what a group\'s maker wrote before anybody had come is for all who come, one after the other; nothing that was written once somebody had', async () => {

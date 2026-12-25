@@ -1578,10 +1578,10 @@ function renderMessage(message, previous) {
 // A talk I take part in that is still going on about this message (talks I take no part in never reach me).
 const liveTalkOn = (message) => !!conversationById(message?.conversationId)?.negotiations.some((n) => n.topicId === message.id && isLive(n));
 
-// The question of a friend's agent that waits for me here: the newest one, until I have answered it and two minutes more. The server says which (asksMe).
-const waitsUnder = (c) => c.asksMe?.find(({ id, until }) => !app.passed.has(id) && !(Date.parse(until) <= serverNow()) && messageById(id) && !messageById(id).deleted)?.id ?? null;
+// The question of a friend's agent that waits for me here: the newest one, or this one, until I have answered it and two minutes more. The server says which (asksMe).
+const waitsUnder = (c, only) => c?.asksMe?.find(({ id, until }) => (!only || id === only) && !app.passed.has(id) && !(Date.parse(until) <= serverNow()) && messageById(id) && !messageById(id).deleted)?.id ?? null;
 // What stands under my field by itself comes, goes and gives its place free only as my fingers go to the keys: with the keyboard on a phone, with the first letter of a line anywhere. In between
-// nothing at the box moves, so that no finger on its way to Send meets the ×, and none that has met it meets Send.
+// nothing at the box moves, so that no finger on its way to Send meets the ×, and none that has met it meets Send. A line I have begun keeps what stood there at its first letter, or nothing: also as a draft.
 function strip(away) {
   const c = activeConversation(), was = app.linkedTo;
   app.linkedTo = away || !c || app.goal || app.replyToId || app.editingMessageId || app.attachment || app.recording ? null : waitsUnder(c);
@@ -3621,7 +3621,7 @@ function useDraft(note) {
   const c = activeConversation(), draft = draftsFor().get(c.id), was = draft?.from, typed = was?.text === draft?.text ? '' : draft?.text ?? '';
   const about = messageById(messageById(note.replyToId)?.assist?.targetId), last = conversationMessages(c.id).findLast((m) => !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
   draftsFor().set(c.id, { ...draft, text: [typed, note.text].filter((v) => v.trim()).join('\n'), from: { id: note.id, text: note.text, agentUid: note.senderId, knownFrom: note.knownFrom },
-    replyToId: about && !about.deleted && !(c.type === 'direct' && about === last) ? about.id : null }); // the last word of the other needs no quote
+    replyToId: about && !about.deleted && !(c.type === 'direct' && about === last) ? about.id : null, linkedTo: about?.id ?? draft?.linkedTo }); // the last word of the other needs no quote
   restoreBox(draftsFor().get(c.id));
   boxChanged();
   say(element('draft-from').textContent);
@@ -3829,7 +3829,7 @@ function takeBack(id, message) {
   message.take?.();
   app.taken = { ...message, to: id };
   const draft = { text: [message.typed, now?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: now?.replyToId ?? message.replyToId,
-    attachment: now?.attachment ?? message.attachment, goal: now?.goal, from: now?.from };
+    linkedTo: now?.linkedTo ?? (message.linked && message.answers), attachment: now?.attachment ?? message.attachment, goal: now?.goal, from: now?.from };
   draftsFor().set(id, draft);
   saveDrafts();
   if (!app.editingMessageId) restoreBox(draft);
@@ -4152,7 +4152,7 @@ function saveDrafts() {
   // A message that waits with a file cannot outlive the page as it is: its words go to the draft.
   const chats = draftsFor(), words = [...new Set([...chats.keys(), ...app.outbox.keys()])].map((id) => {
     const draft = chats.get(id);
-    return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId,
+    return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, linkedTo: draft?.linkedTo,
       from: draft?.from, goal: draft?.goal && { ...draft.goal, leaving: undefined } }];
   }).filter(([, d]) => d.text || d.goal);
   const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, linked, at, key, line }) => ({ typed, text, mentions, replyToId, answers, linked, at, key, line }))])
@@ -4175,7 +4175,7 @@ function saveDrafts() {
 function syncDraft() {
   const id = app.activeConversationId, { goal } = app;
   if (!app.data || !id || app.editingMessageId) return;
-  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, attachment: app.attachment, goal: draftsFor().get(id)?.goal, from: draftsFor().get(id)?.from };
+  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, linkedTo: app.linkedTo, attachment: app.attachment, goal: draftsFor().get(id)?.goal, from: draftsFor().get(id)?.from };
   if (!goal && draft.from && !text.trim()) {
     dropDraft(draft.from);
     delete draft.from;
@@ -4200,9 +4200,8 @@ function restoreBox(draft) {
   elements.messageInput.readOnly = Boolean(goal?.leaving);
   app.replyToId = stillThere(held.replyToId);
   app.attachment = held.attachment || null;
-  // A line that I had begun has the question it goes to under it from the start.
   app.begun = Boolean(!goal && held.text?.trim());
-  if (app.begun || to !== app.writesTo) Object.assign(app, { placeKept: false, linkedTo: app.begun && !app.replyToId && !app.attachment && activeConversation() ? waitsUnder(activeConversation()) : null });
+  if (app.begun || to !== app.writesTo) Object.assign(app, { placeKept: false, linkedTo: app.begun && held.linkedTo ? waitsUnder(activeConversation(), held.linkedTo) : null });
   elements.fileInput.value = '';
   if (to !== app.writesTo && elements.composer.contains(document.activeElement) && document.activeElement !== element('agent-button')) {
     focusAt(elements.composer);
@@ -4906,9 +4905,14 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('scroll', ({ target: { scrollTop: up } }) => { named.style.translate = `0 ${-up}px`; named.style.clipPath = up ? `inset(${Math.max(0, up - 7)}px 0 0)` : ''; });
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('input', checkCard);
-  elements.messageInput.addEventListener('input', () => { const typed = Boolean(elements.messageInput.value.trim()); if ((typed && !app.begun) || app.placeKept) strip(); app.begun = typed; });
+  elements.messageInput.addEventListener('input', () => {
+    const typed = Boolean(elements.messageInput.value.trim());
+    if (typed && !app.begun) strip();
+    else if (app.placeKept) { app.placeKept = false; renderComposerBanner(); }
+    app.begun = typed;
+  });
   if (matchMedia('(hover: none)').matches) {
-    elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden) strip(); });
+    elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden && !app.begun) strip(); });
     // The cursor leaves for a moment as a finger comes down on Send: gone then, it would take the button from under it. Under a line I have begun it stays: it says where that goes.
     elements.messageInput.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== elements.messageInput && (app.placeKept || (app.linkedTo && !elements.messageInput.value.trim()))) strip(true); }, 400));
   }

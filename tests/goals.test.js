@@ -115,6 +115,9 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   assert.deepEqual([(await asks('ava')).map((v) => v.id), await asks('leo')], [[more.id], [{ id: q.id }]]);
   assert.equal((await f.ava(`/conversations/${chat}`, 'PATCH', { passed: more.id })).status, 200);
   assert.deepEqual([await asks('ava'), JSON.stringify(await f.view('leo')).includes('passed'), JSON.stringify(await f.view('mia')).includes('passed')], [[], false, false]);
+  // What it only tells them is no question; the one before stands there still.
+  await ask('Mia brings the cable, @leo.', ['leo']);
+  assert.deepEqual(await asks('leo'), [{ id: q.id }]);
   // Leo keeps the agent away; and Mia takes her goal back.
   await f.leo('/blocks', 'POST', { uid: 'mia/dots' });
   assert.deepEqual(await asks('leo'), []);
