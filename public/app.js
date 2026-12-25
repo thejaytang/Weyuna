@@ -1985,7 +1985,7 @@ function goalNote(text) {
     return t('Only {agent} sees this. It asks the others, and asks you before anything is settled.', { agent });
   }
   return by && by !== app.data.currentUserId && !readyMade(text)
-    ? t('Only {agent} sees this. It asks {name}, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
+    ? t('Only {agent} sees this. It answers {name} for you, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
     : t('Only {agent} sees what you write here.', { agent });
 }
 
