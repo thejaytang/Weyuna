@@ -168,7 +168,7 @@ export const zh = {
   // What my agent has in hand, holds back or tells me: the same card, for me alone.
   'You said: {text}': '你说：{text}', 'You answered: {text}': '你答：{text}', 'about to write': '马上去说', 'Say more': '再说一句', '{agent} is on it…': '{agent} 在办…', '{agent} asked {names} and waits for an answer': '{agent} 问了{names}，等{names}回',
   "{agent} is working it out with {name}'s agent, and asks you before it is settled": '{agent} 在和{name}的 Agent 商量，定之前先问你',
-  'If it suits {names}, it is settled': '{names}都可以的话，就定这个时间', 'If it suits {name}, it is settled': '{name}可以的话，就定这个时间',
+  '{agent} is asking {names}. If it suits them, it is settled': '{agent} 在问{names}，都可以就定这个时间', '{agent} is asking {name}. If it suits them, it is settled': '{agent} 在问{name}，可以就定这个时间',
   '{agent} is working it out with the agents of {names}, and asks you before it is settled': '{agent} 在和{names}的 Agent 商量，定之前先问你',
   'Only {name} has not answered yet': '就差{name}还没回', '{names} still missing': '还差{names}', 'Waiting for {agent} to look in': '等 {agent} 来看',
   '"Look in on Weyuna" is copied, just paste it': '已复制“去 Weyuna 看看”，贴给它就行',
