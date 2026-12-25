@@ -1384,9 +1384,9 @@ const localInput = (at) => new Date(at - new Date(at).getTimezoneOffset() * 6e4)
 // An agreed result as plain text, for whoever its reader shows it to: everyone by full name, each time with its year and zone.
 const formatExact = (iso, more) => new Intl.DateTimeFormat(language, { ...more, year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
 function recordText(c, o) {
-  return [t('Agreed: {text}', o), o.due && formatExact(o.due, { weekday: 'short' }),
-    ...o.confirmedBy.map((uid, i, all) => { const at = o.confirmedAt?.[uid] ?? (i === all.length - 1 && o.agreedAt); return [t('Works for {name}', { name: personName(uid) }), at && formatExact(at)].filter(Boolean).join(' '); }),
-    t('Chat: {name}', { name: c.type === 'direct' ? andNames(c.memberIds.map(personName)) : c.title }), t('Agreed in Weyuna')].filter(Boolean).join('\n');
+  return [t(ownWords(o) ? 'Everyone has replied: {text}' : 'Agreed: {text}', o), o.due && formatExact(o.due, { weekday: 'short' }),
+    ...(ownWords(o) ? [] : o.confirmedBy).map((uid, i, all) => { const at = o.confirmedAt?.[uid] ?? (i === all.length - 1 && o.agreedAt); return [t('Works for {name}', { name: personName(uid) }), at && formatExact(at)].filter(Boolean).join(' '); }),
+    t('Chat: {name}', { name: c.type === 'direct' ? andNames(c.memberIds.map(personName)) : c.title }), !ownWords(o) && t('Agreed in Weyuna')].filter(Boolean).join('\n');
 }
 
 // What this chat has agreed, the latest first; each opens as its card does.

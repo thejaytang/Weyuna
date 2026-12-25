@@ -326,6 +326,8 @@ export function nodders(list, question, wrote, names, written = []) {
   }
   return nods;
 }
+// Whether what somebody types into their own row is something for this other person to say yes to: it speaks of them, of everybody, of money or of a home.
+export const concerns = (words, uid, names) => PRIVATE.test(words) || EVERYBODY.test(words) || speaksOf(words, uid, names);
 // And whose words are their yes to it: those whom it asks for none, where their row is all that they typed since they were asked.
 export function ownLines(list, question, wrote, names) {
   const nods = nodders(list, question, wrote, names), rows = list.split('\n').slice(1).map((row) => rowOf(row, names));

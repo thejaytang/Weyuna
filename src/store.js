@@ -8,7 +8,7 @@ import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../pub
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
 import { DAY, accessible, actor, answersList, askedOf, asksToNod, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, underList, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
-import { isZone, unsaidIn, withLine } from './typed-yes.js';
+import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1676,6 +1676,12 @@ export class Store {
     Object.assign(o, { text: withLine(o.text, namesIn(s, c), uid, last && this.lineOf(lines)), unsaid: last ? rest(o.unsaid) : [...rest(o.unsaid), uid], lines: { ...o.lines, [uid]: lines.map((m) => m.id) } });
     if (!last) return false;
     const nods = asksToNod(s, c, s.messages.findLast((v) => v.assist?.outcomeId === o.id), o);
+    // Own words ask nobody, for nothing is settled by them. But whoever has nodded to a row that an agent wrote has nodded to the list as it stood: what is in it about them only
+    // now, or about everybody or money, they are asked about again.
+    for (const who of rest(o.confirmedBy).filter((v) => !o.typed?.[v] && (!nods || nods.has(v)) && concerns(this.lineOf(lines), v, namesIn(s, c)))) {
+      this.withoutYes(c, o, who);
+      this.bump(c, who);
+    }
     if (!nods || nods.has(uid)) return true;
     if (!o.confirmedBy.includes(uid)) o.confirmedBy.push(uid);
     Object.assign(o, { typed: { ...o.typed, [uid]: last.id }, confirmedAt: { ...o.confirmedAt, [uid]: last.createdAt } });

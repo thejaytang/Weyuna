@@ -513,6 +513,24 @@ test('the first line typed straight under a list is theirs without a tap, if it 
   assert.equal(await typed('stickers', {}, (f) => f.line('tape')), 'Ava: tape'); // she has given her line: what she says next is talk
 });
 
+test('whoever nodded to a row in the words of an agent is asked again once somebody writes of them, of everybody or of money into their own; whoever typed theirs is not', async () => {
+  const f = await missing({ list: (Q) => `${Q}\nLeo: table, 9:00\nAva: not said yet`, quote: false }), said = () => [f.o.status, f.o.confirmedBy.toSorted()];
+  await f.yes('leo', f.o);
+  await f.line('stickers');
+  assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']]);
+  const mine = f.s.messages.at(-1).id, edit = (text) => f.as('ava', () => f.store.editMessage(mine, text));
+  for (const text of ['stickers, and Leo pays the van', 'stickers, everybody else cooks', 'stickers, 20 euros each']) {
+    await edit(text);
+    assert.deepEqual([said(), f.may('leo').includes('confirm')], [['proposed', ['ava', 'mia']], true], text);
+    await f.yes('leo', f.o);
+    await edit('stickers and tape');
+    assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']], text);
+  }
+  const own = await missing(); // Leo's row is what he typed: nothing is settled by such a list, and nobody nods to it
+  await own.line('stickers, and Leo pays the van');
+  assert.deepEqual([own.o.status, own.o.confirmedBy.toSorted()], ['agreed', ['ava', 'leo', 'mia']]);
+});
+
 test('somebody puts another line in the place of theirs, or says that it was none: the row follows, the messages stay, and nobody nods to it', async () => {
   const open = ['proposed', ['leo', 'mia'], ['ava'], ['Leo: the table', 'Ava: not said yet']], done = (words) => ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${words}`]];
   const f = await missing(), instead = (text, more) => f.line(text, { replyToId: f.ask.id, line: f.o.id, ...more });

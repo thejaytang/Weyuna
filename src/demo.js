@@ -1190,7 +1190,7 @@ export function demoNote(s, c, goal) {
   // "Help me reply" without a message is about the last one somebody wrote here.
   const wish = kindOf(goal), on = wish === 'ask' && last && GOALS.find(([, words]) => words.test(goal.text))?.[0], kind = on || wish;
   const m = on ? last : shared.find((v) => v.id === targetId), told = (v) => { const line = v && TOLD[kind]?.[v.id]; return typeof line === 'function' ? line(s) : line; };
-  const all = outcomesFor(s, c, owner).filter((o) => !(o.seq < from)), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);
+  const all = outcomesFor(s, c, owner).filter((o) => !(o.seq < from)), texts = (status) => all.filter((o) => o.status === status && !isList(o.text)).map((o) => o.text); // of a list nobody says that it is agreed
   const settled = [texts('proposed').length && L.open(texts('proposed')), texts('agreed').length && L.agreed(texts('agreed'))].filter(Boolean);
 
   const helps = m && ['a5', 's8'].includes(m.id) && (kind === 'draft' || (goal.assist.ownerSends && findsTime(goal.text))), theirs = !helps && goal.assist.ownerSends && ['ask', 'time'].includes(kind) && inTheirWords(s, c, goal, m);
