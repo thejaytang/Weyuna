@@ -1882,11 +1882,28 @@ function comesAlong(c) {
 // While a card waits for my yes, what I tell my agent is another time, or a change, on that card: one matter has never two. The newest comes along to the box, whoever put it
 // up; one that an agent of mine showed me first, or that came of a talk, only for the agent that has it.
 const takesCard = (o, uid) => o.status === 'proposed' && o.may.includes('confirm') && o.may.includes('decline') && (!(o.heldFor || o.negotiationId) || o.goesTo === uid);
-const boxCard = (goal = app.goal) => (goal?.outcomeId && activeConversation()?.outcomes.find((o) => o.id === goal.outcomeId && takesCard(o, goal.agentUid))) || null;
+const cardOf = (goal) => (goal?.outcomeId && activeConversation()?.outcomes.find((o) => o.id === goal.outcomeId && takesCard(o, goal.agentUid))) || null;
+const boxCard = (goal = app.goal) => (goal?.off ? null : cardOf(goal));
+// As I write, the server says whether it is about the card. At other words the card goes from the box by itself (`off`), and they are a new goal; it comes back with
+// words that are. Where the server cannot be asked nothing changes.
+const isAbout = (c, goal, text) => api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes/${encodeURIComponent(goal.outcomeId)}/about`, { method: 'POST', body: { text } }).then((r) => r.about, () => !goal.off);
+function cardGoes(goal, off) {
+  if (app.goal !== goal || Boolean(goal.off) === off) return;
+  goal.off = off;
+  boxChanged();
+  say(element('goal-note').textContent);
+}
+function checkCard() {
+  const { goal } = app, c = activeConversation(), text = elements.messageInput.value.trim();
+  clearTimeout(app.aboutTimer);
+  if (!goal?.outcomeId || goal.leaving) return;
+  if (!text) return cardGoes(goal, false);
+  app.aboutTimer = setTimeout(async () => { const about = await isAbout(c, goal, text); if (elements.messageInput.value.trim() === text) cardGoes(goal, !about); }, 400);
+}
 // What comes along may have changed since: a message is gone, a card is settled, or another has taken its place.
 function keepBrought(goal) {
   goal.messageId = stillThere(goal.messageId);
-  if (goal.outcomeId && !goal.leaving && !boxCard(goal)) goal.outcomeId = activeConversation()?.outcomes.find((o) => o.replaces === goal.outcomeId && takesCard(o, goal.agentUid))?.id ?? null;
+  if (goal.outcomeId && !goal.leaving && !cardOf(goal)) goal.outcomeId = activeConversation()?.outcomes.find((o) => o.replaces === goal.outcomeId && takesCard(o, goal.agentUid))?.id ?? null;
 }
 // The one that stands on top of the box now, if one does.
 const boxAsks = () => (app.goal?.messageId ? myQuestion(activeConversation(), app.goal.messageId) : null);
@@ -1920,8 +1937,8 @@ function wake(uid, about, asked) {
   if (was?.leaving) delete was.aside;
   else {
     const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? (asksOthers(asked ?? called ?? draft.text) ? null : comesAlong(c)));
-    const brought = about ?? draft.from?.id ?? draft.replyToId, card = was ? boxCard({ ...was, agentUid: uid }) : !asksOthers(asked ?? called ?? draft.text) && c.outcomes.findLast((o) => takesCard(o, uid) && [null, undefined, o.sourceId].includes(brought));
-    draft.goal = { agentUid: uid, ...(card ? { messageId: null, outcomeId: card.id } : { messageId }), text: [was?.text, asked ?? called ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') };
+    const brought = about ?? draft.from?.id ?? draft.replyToId, card = was ? cardOf({ ...was, agentUid: uid }) : !asksOthers(asked ?? called ?? draft.text) && c.outcomes.findLast((o) => takesCard(o, uid) && [null, undefined, o.sourceId].includes(brought));
+    draft.goal = { agentUid: uid, ...(card ? { messageId: null, outcomeId: card.id, ...(was?.off && { off: true }) } : { messageId }), text: [was?.text, asked ?? called ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') };
     if (called !== undefined) draft.text = '';
   }
   draftsFor().set(c.id, draft);
@@ -1992,10 +2009,15 @@ function remindNote({ lines, missing }, text, agent) {
     : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group, in your words.' : 'If {name} has not answered by {time}, it reminds them once in the group, in your words.', { name: names, names, time: hourOf(at) });
 }
 
+function cardNote(card, agent) {
+  const others = card.required.filter((uid) => uid !== app.data.currentUserId && !card.unsaid?.includes(uid)), names = peopleIn(others), many = others.length > 1;
+  return isTime(card) ? t(many ? 'Only {agent} sees this. {names} see that you want another time, and are asked again.' : 'Only {agent} sees this. {name} sees that you want another time, and is asked again.', { agent, name: names, names })
+    : t(many ? 'Only {agent} sees this. {names} see that you want a change, and are asked again.' : 'Only {agent} sees this. {name} sees that you want a change, and is asked again.', { agent, name: names, names });
+}
 function goalNote(text) {
   const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
   const asks = boxAsks(), card = boxCard();
-  if (card) return card.heldFor ? t('Only {agent} sees what you write here.', { agent }) : t('Only {agent} sees what you write here. With the change it asks {names} again.', { agent, names: peopleIn(card.required.filter((uid) => uid !== app.data.currentUserId && !card.unsaid?.includes(uid))) });
+  if (card) return card.heldFor ? t('Only {agent} sees what you write here.', { agent }) : cardNote(card, agent);
   if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
   const c = activeConversation();
   // What a friend asks me there I answer myself: without a word my agent only thinks of a sentence for me.
@@ -2053,7 +2075,15 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
     closeGoal();
     return showToast(t('{agent} can no longer read this chat, so it did not get this. Your words are kept.', { agent: agentLabel(agentUid) }));
   }
-  const draft = draftsFor().get(c.id), card = boxCard();
+  const card = boxCard();
+  if (card) { // pressed before the server had said so: the card goes, and I see what my words will be
+    if (goal.asking) return;
+    goal.asking = true;
+    const about = await isAbout(c, goal, text);
+    delete goal.asking;
+    if (!about || app.goal !== goal) return cardGoes(goal, !about);
+  }
+  const draft = draftsFor().get(c.id);
   if (madeFrom(forAgent(draft.text), text)) Object.assign(draft, { text: '', replyToId: null });
   goal.leaving = true;
   restoreBox(draft);
@@ -4774,6 +4804,7 @@ function bindStaticEvents() {
   }).observe(elements.messageScroller);
   new ResizeObserver(([{ target }]) => document.documentElement.style.setProperty('--arrival', `${target.offsetHeight}px`)).observe(element('arrival'), { box: 'border-box' });
   elements.messageInput.addEventListener('input', resizeComposer);
+  elements.messageInput.addEventListener('input', checkCard);
   elements.messageInput.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
     if (!element('mention-picker').hidden && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key) && !event.shiftKey) {

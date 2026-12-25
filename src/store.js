@@ -1559,6 +1559,13 @@ export class Store {
     });
   }
 
+  // Whether what I am writing for my agent is about this card: the box asks as I write, and nothing is kept of it.
+  isAbout(id, oid, { text }) {
+    const c = this.getConversation(id), o = outcomesFor(this.state, c, this.viewer).find((v) => v.id === oid);
+    if (!o) throw new HttpError(404, 'Outcome not found');
+    return tellsCard(this.state, c, o, this.viewer, assertText(text, 'text', 500));
+  }
+
   async respondOutcome(id, oid, { action, text, mentions: named, goesTo, people, agentUid }) {
     const c = this.getConversation(id), me = this.viewer, o = outcomesFor(this.state, c, me).find((v) => v.id === oid);
     if (!o) throw new HttpError(404, 'Outcome not found');
