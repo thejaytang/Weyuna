@@ -21,7 +21,7 @@ export default {
     await step('I give a reason, and no word on keeping it: Ava asks, my agent asks me whether it may say it, and without my leave it does not', async () => {
       await me.open('ava'); await me.wake(zh ? '周三要去医院，周四下午可以' : "I'm at the hospital on Wednesday, Thursday afternoon works", 'ava');
       await me.sees(zh ? '小雅问别的天行不行。能告诉她“周三要去医院”吗？' : "Ava asks if another day works. May I tell her “I'm at the hospital on Wednesday”?", 20000); await clean(); await me.tap('keepIt');
-      await me.sees(zh ? '先只问周四，别的得问米粒。' : 'Just asking about Thursday. For anything else, ask Mia.', 20000); await me.sees(zh ? /^周四下午，看贴纸/ : /^Thursday afternoon, seeing the stickers/, 20000); await clean();
+      await me.sees(zh ? '先只问周四，别的得问米粒。' : 'Just asking about Thursday. For anything else, ask Mia.', 20000); await me.sees(zh ? /^周四下午三点，看贴纸/ : /^Thursday at 3 pm, seeing the stickers/, 20000); await clean();
     });
     for (const chat of ['ava', 'stall']) for (const { day, words } of LINES) { const mine = words[zh ? 0 : 1]; await step(`${word(chat)}: ${mine}`, async () => {
       const before = (await avaReads()).fromMine; await me.open(chat); await me.wake(mine, chat === 'ava' ? 'ava' : 'start'); let now;
