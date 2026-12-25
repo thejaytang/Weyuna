@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { demoNote, seed, speakChinese, whenTold } from '../src/demo.js';
+import { demoNote, seed, speakChinese, stepsDone, whenTold } from '../src/demo.js';
 import { standIn } from '../src/mcp.js';
 import { agentSend } from '../src/agents.js';
 import { Store } from '../src/store.js';
@@ -956,6 +956,35 @@ async function avasOwn({ store, as, until }) {
   await as('ava', () => store.setAccess('chat-ski', { openAgents: ['ava/duet'] }));
   return (text) => as('ava', () => store.giveGoal('chat-ski', { agentUid: 'ava/duet', text }));
 }
+
+test('the guide knows which of its steps are done, in whatever way, and a demo that starts over has none', async () => {
+  for (const chinese of [true, false]) {
+    const say = (en, zh) => (chinese ? zh : en), world = await demo({ chinese }), { store, as, chat, until, waiting } = world, done = () => stepsDone(store.state).map(Number).join('');
+    assert.equal(done(), '0000');
+    // Typed in the group, and dots had nothing to do with it. A card that still waits is not done.
+    await as('mia', () => store.sendMessage('chat-stall', { text: say('Thursday works', '周四可以') }));
+    const card = await waiting('chat-stall');
+    assert.equal(done(), '0000');
+    await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'confirm' }));
+    assert.equal(done(), '1000');
+    // Called off it cannot be played again either.
+    await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'cancel' }));
+    assert.equal(done(), '1000');
+    await as('mia', () => store.sendMessage('chat-ava', { text: say('Friday morning', '周五上午可以') }));
+    assert.equal(done(), '1010');
+    await own(world, say('Who brings what to the stall?', '出摊谁带什么？'), 5);
+    await until('everybody in the list', () => done() === '1110');
+    // Ava's list is whole once Mia is in it. Her phone is on the page, so it waits there for her.
+    store.connections.set('ava', 1);
+    await (await avasOwn(world))(say('Who brings what?', '谁带什么'));
+    await until('Ava\'s list', () => chat('chat-ski').outcomes?.length);
+    assert.equal(done(), '1110');
+    await as('mia', () => store.sendMessage('chat-ski', { text: say('snacks, leaving at seven', '我带零食 七点出发') }));
+    await until('Mia in it', () => done() === '1111');
+    await store.reset();
+    assert.equal(done(), '0000');
+  }
+});
 
 test('what Ava\'s own agent brings waits for her as long as somebody has her app open, and goes on by the script otherwise', async () => {
   for (const open of [true, false]) {

@@ -3370,14 +3370,14 @@ function switchPerson(uid, step) {
   location.href = `/api/demo-login?as=${encodeURIComponent(uid)}&lang=${language}`;
 }
 
-function openDemoGuide() {
-  const me = app.data.currentUserId, people = Object.fromEntries(app.data.users.map((u) => [u.id, u.name]));
+async function openDemoGuide() {
+  const { done = [] } = await api('/api/demo').catch(() => ({})), me = app.data.currentUserId, people = Object.fromEntries(app.data.users.map((u) => [u.id, u.name]));
   openDialog(`<h2>${t('Demo guide')}</h2>
     <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. Your AI assistant, called an agent here, is dots from ChatGPT. {leo} uses muse from Meta, {sora} uses duet from Claude, {ava} has none yet. Everybody here is a stand-in and follows a script.', people)
       : t('You are {name}. People stay in charge; agents act for them.', { name: people[me] }))}</p>
-    <ol class="demo-steps">${DEMO_STEPS.map((step, i) => { const there = conversationById(step.chat); return `<li class="demo-step">
-      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${wholeWords(there ? t(step.body, { ...people, chat: there.title, yes: t('Works for me') }) : t('You have left the chat for this. Reset the demo to get it back.'))}</small></span>
-      <button class="${there && step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" ${there ? `data-demo-step="${i}"` : 'data-demo-reset'}>${escapeHtml(!there ? t('Reset demo data') : step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
+    <ol class="demo-steps">${DEMO_STEPS.map((step, i) => { const left = !conversationById(step.chat), over = left || done[i]; return `<li class="demo-step${done[i] ? ' is-done' : ''}">
+      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${wholeWords(left ? t('You have left the chat for this. Reset the demo to get it back.') : done[i] ? t('This is done already. To do it once more, reset the demo.') : t(step.body, { ...people, chat: conversationById(step.chat).title, yes: t('Works for me') }))}</small></span>
+      <button class="${!over && step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" ${over ? 'data-demo-reset' : `data-demo-step="${i}"`}>${escapeHtml(over ? t('Reset demo data') : step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
     </li>`; }).join('')}</ol>
     <p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`);
 }

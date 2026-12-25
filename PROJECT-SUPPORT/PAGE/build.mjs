@@ -61,7 +61,9 @@ await writeFile(join(out, 'server.js'), swap(await readFile(join(out, 'server.js
 const authors = [...(await readFile(join(root, 'public/assets/people/CREDITS.md'), 'utf8')).matchAll(/^\| `.*?` \| \[(.*?)\]\((.*?)\) \| (.*?) \|$/gm)]
   .map(([, title, link, author]) => `<a href="${link}" title="${title.replaceAll('"', '&quot;')}" target="_blank" rel="noopener">${author}</a>`).join('、');
 // The steps are written once. In the sheet they all stand open; beside the phones one at a time does, or they run past the first screen.
-const steps = (await readFile(join(here, 'steps.html'), 'utf8')).trim(), folded = steps.replace(/<li><b>(.*?)<\/b>(.*?)<\/li>/g, '<li><details name="step"><summary>$1</summary>$2</details></li>').replace('<details ', '<details open ');
+// Each has the sentence it says once it is done (tick in outer.js).
+const steps = (await readFile(join(here, 'steps.html'), 'utf8')).trim().replaceAll('</li>', '<span class="done">这件已经办好了，想再来一遍就点“从头再来”。</span></li>');
+const folded = steps.replace(/<li><b>(.*?)<\/b>(.*?)<\/li>/g, '<li><details name="step"><summary>$1</summary>$2</details></li>').replace('<details ', '<details open ');
 const [head, body] = swap(await readFile(join(here, 'outer.html'), 'utf8'), [['<!--STEPS, ONE OPEN-->', folded, 1], ['<!--STEPS-->', steps, 1]]).split('<body>');
 // A name in quotes, as that of a button, is not torn at the end of a line.
 await writeFile(join(out, 'index.html'), swap(`${head}<body>${body.replace(/“[^”<>]{1,9}”/g, '<span class="whole">$&</span>')}`, [['<!--AUTHORS-->', authors, 2]]));

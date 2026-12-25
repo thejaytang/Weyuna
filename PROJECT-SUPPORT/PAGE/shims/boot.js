@@ -38,6 +38,7 @@ const history = {
     if (url) at = new URL(url, at);
     entries.splice(entry + 1, entries.length, { state: structuredClone(state), href: at.href });
     entry += 1;
+    if (state?.layer === 'chat') tell({ type: 'opened' }); // openLayer in the app
   },
   replaceState(state, _, url) {
     if (url) at = new URL(url, at);

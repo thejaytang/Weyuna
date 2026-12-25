@@ -1,4 +1,5 @@
 import { createApp } from 'weyuna/server.js';
+import { stepsDone } from 'weyuna/src/demo.js';
 import { Store } from 'weyuna/src/store.js';
 import { KNOWN, enter } from './cast.js';
 import { ask } from './shims/node.js';
@@ -67,6 +68,7 @@ const said = {
       head() {},
       part(text) {
         tell(device, { type: 'part', n, text });
+        tick();
         if (text.startsWith('event: state\ndata: {"type":"message.created"')) news(device);
       },
       end: () => tell(device, { type: 'ended', n }),
@@ -75,6 +77,7 @@ const said = {
   'hang-up': (device, { n }) => { device.streams.get(n)?.(); device.streams.delete(n); },
   keep(device, { area, key, value }) { if (value === undefined) delete device[area][key]; else device[area][key] = value; },
   load: (device, { href }) => load(device, href),
+  opened: () => { delete root.dataset.first; }, // a chat, on a phone
   other(device, { href }) {
     const next = devices[device.id === 'ava' ? 0 : 1];
     load(next, href);
@@ -101,6 +104,16 @@ function news(device) {
   if (device.id !== 'desk' && device.as !== devices.find((v) => v.id === root.dataset.show).as) document.querySelector(`[data-choose="${device.id}"]`).classList.add('has-news');
 }
 
+// The steps of the guide that are done already say so. After what is happening now, and once for all of it.
+let ticking;
+function tick() {
+  ticking ??= setTimeout(() => {
+    ticking = undefined;
+    const done = stepsDone(store.state);
+    for (const list of document.querySelectorAll('ol')) [...list.children].forEach((step, i) => step.classList.toggle('is-done', done[i]));
+  });
+}
+
 // The computer is drawn at its own size and made to fit.
 function fit() {
   const box = document.getElementById('at-desk');
@@ -117,6 +130,8 @@ async function start() {
     Object.assign(device, { cookie: '', local: { 'weyuna.demoGuideSeen': '1' }, session: {} });
     await load(device, `/api/demo-login?as=${device.as}&lang=zh-CN`);
   }
+  root.dataset.first = ''; // no chat has been opened yet
+  tick();
   if (leave) await play();
 }
 function again() {

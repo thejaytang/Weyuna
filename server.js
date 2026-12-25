@@ -8,7 +8,7 @@ import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError, JUST_IN, nobody } from './src/store.js';
-import { meetFriends, seed, speakChinese } from './src/demo.js';
+import { meetFriends, seed, speakChinese, stepsDone } from './src/demo.js';
 import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, joinsFor, manageAgent, moveInbox, outcomesOf, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, standIn, through, token, waysIn } from './src/mcp.js';
@@ -629,7 +629,7 @@ export async function createApp(options = {}) {
   // What works before anyone is signed in here.
   const OPEN_ROUTES = routes([
     // null outside demo mode, rather than a 404 every browser logs as an error.
-    ['GET', '/api/demo', 200, 0, ({ request }) => ({ people: local(request) ? demoPeople.map((uid) => ({ uid, name: store.state.users.find((u) => u.id === uid)?.name ?? uid })) : null })],
+    ['GET', '/api/demo', 200, 0, ({ request }) => ({ people: local(request) ? demoPeople.map((uid) => ({ uid, name: store.state.users.find((u) => u.id === uid)?.name ?? uid })) : null, ...(demo && local(request) && { done: stepsDone(store.state) }) })],
     ['GET', '/api/demo-login', null, 0, here((given) => demoSignIn(given, given.url.searchParams.get('as') ?? demoAutoLogin, given.url.searchParams.get('lang')))],
     // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
     ...(demo && options.phoneCode ? [['GET', `/api/phone/${options.phoneCode}`, null, 0, (given) => demoSignIn(given, 'mia', /^zh/i.test(given.request.headers['accept-language'] ?? '') && 'zh-CN')]] : []),
