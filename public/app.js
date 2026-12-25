@@ -117,6 +117,7 @@ const app = {
   skipPops: 0,
   goBack: 0,
   declinedCalls: new Set(),
+  typedAt: -Infinity,
   given: new Set(), // questions of my agent's from which I gave the box back to the chat
   data: null,
   activeConversationId: null,
@@ -1930,16 +1931,23 @@ function wake(uid, about, asked) {
 }
 
 // My agent waits for my answer, and its question is the last thing in the chat: what I type next is most likely that answer, and must not reach my friends. So the box turns to it by
-// itself, where nothing of mine is in it and I am not in the field, and back once something else has come. Given back by me it stays the chat's.
+// itself, where nothing of mine is in it and I am not about to write, and back once something else has come. Given back by me it stays the chat's.
 // shortcut: until the page is loaded anew; keep it on the device once somebody minds.
 function turnBox() {
   const c = activeConversation(), q = c && questionFor(c), last = q && conversationMessages(c.id).findLast((m) => !m.deleted && !m.negotiationId && !m.system) === q && !c.outcomes.some((o) => movedAt(o) > q.createdAt);
-  if (!c || elements.messageInput.value.trim() || document.activeElement === elements.messageInput) return;
-  if (app.goal?.turned && !(last && app.goal.messageId === q.id)) closeGoal();
-  if (!last || app.goal || app.editingMessageId || app.recording || app.attachment || app.replyToId || draftsFor().get(c.id)?.goal || app.given.has(q.id)) return;
-  draftsFor().set(c.id, { text: '', ...draftsFor().get(c.id), goal: { agentUid: q.senderId, messageId: q.id, text: '', turned: true } });
-  restoreBox(draftsFor().get(c.id));
-  boxChanged();
+  const inField = document.activeElement === elements.messageInput;
+  if (!c || elements.messageInput.value.trim() || (inField && performance.now() - app.typedAt < 3000)) return; // I may go on writing
+  const back = app.goal?.turned && !(last && app.goal.messageId === q.id);
+  if (back) closeGoal();
+  const turn = last && !app.goal && !app.editingMessageId && !app.recording && !app.attachment && !app.replyToId && !draftsFor().get(c.id)?.goal && !app.given.has(q.id);
+  if (turn) {
+    draftsFor().set(c.id, { text: '', ...draftsFor().get(c.id), goal: { agentUid: q.senderId, messageId: q.id, text: '', turned: true } });
+    restoreBox(draftsFor().get(c.id));
+    boxChanged();
+  }
+  if (!inField || !(back || turn)) return;
+  elements.messageInput.focus();
+  say(elements.messageInput.getAttribute('aria-label')); // whoever is in the field hears nowhere else whose it is now
 }
 // What an agent of mine asks me alone in this chat and waits for. `maybe`: also what may be the sentence I had asked it for.
 const questionFor = (c, maybe) => (indexed().byChat.get(c.id) || []).findLast((m) => m.privateTo && !m.deleted && c.openAgents?.includes(m.senderId) && ownedAgents().some((a) => a.uid === m.senderId && reachable(a)) && (maybe ? waitsForMe : asksHere)(m, requestOf(m)));
@@ -2146,9 +2154,11 @@ function syncSendSlot() {
   // To my agent nothing can go before it has my words or a message to answer: until then no grey button takes room from the field.
   elements.sendButton.hidden = !sends || two || Boolean(goal && !typed && !goal.leaving && (asks || !wordless(goal)));
   elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
-  const c = activeConversation(); // while my agent waits for an answer, it says that this goes to my friends
-  elements.sendButton.textContent = !goal && !app.editingMessageId && c && questionFor(c, true) ? (c.type === 'direct' ? t('Send to {name}', { name: calledBy(decides(c)) }) : t('Send to the group')) : t(!goal ? 'Send' : messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
-  element('plus-button').hidden = sends;
+  // While my agent waits for an answer it says that this goes to my friends, in a row of its own, for the sign of my agent keeps its place as I write.
+  const c = activeConversation(), named = !goal && !app.editingMessageId && Boolean(c && questionFor(c, true));
+  elements.messageForm.classList.toggle('is-named', named && sends);
+  elements.sendButton.textContent = named ? (c.type === 'direct' ? t('Send to {name}', { name: calledBy(decides(c)) }) : t('Send to the group')) : t(!goal ? 'Send' : messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
+  element('plus-button').hidden = sends && !named;
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
   // Under the field: my words' two ways in a chat of two; a time for my own question, which what I add to it goes along with; or what is ready-made.
   const row = element('goal-ready'), choice = (data, label) => `<button class="secondary-button" type="button" ${data}>${escapeHtml(label)}</button>`;
@@ -4628,6 +4638,7 @@ function bindStaticEvents() {
   });
   for (const typed of ['input', 'compositionend']) elements.messageInput.addEventListener(typed, calledWhileWriting);
   elements.messageInput.addEventListener('input', () => {
+    app.typedAt = performance.now();
     renderMentionPicker();
     const c = activeConversation();
     if (c && !app.goal && elements.messageInput.value.trim() && Date.now() - (app.typingSentAt || 0) > 3000) {

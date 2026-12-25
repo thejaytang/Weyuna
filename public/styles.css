@@ -533,6 +533,14 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .composer .primary-button, .recording-bar .primary-button { flex: none; min-height: 36px; margin: 4px var(--in) 4px 4px; padding: 0 16px; font-weight: 500; border-radius: var(--radius-m); }
 .recording-bar .primary-button { margin: 2px; }
 .composer > [hidden] + textarea { margin-left: var(--in); }
+/* On a phone too the sign of my agent keeps its place as I write: Send takes that of the + and no more, and one that says to whom has a row of its own.
+   A finger that went for the sign sent the words to a friend. */
+@media not all and (min-width: 821px) and (min-height: 600px) and (hover: hover) {
+  .composer > #plus-button { width: 64px; }
+  .composer:not(.is-private, .is-named) > #send-button { min-width: 52px; padding: 0 6px; }
+  .composer.is-named { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .composer.is-named > #send-button { grid-column: 1 / -1; justify-self: end; }
+}
 .primary-button:disabled { color: var(--text-faint); background: var(--fill); }
 /* To my agent alone: dashed, as everything is that only I see. */
 .composer-wrap:focus { outline: 0; } /* where the cursor goes when it leaves the field: nothing to see there, and nothing it does */
