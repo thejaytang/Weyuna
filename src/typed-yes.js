@@ -242,6 +242,24 @@ export function ownTime(was, card, words, { names, hers, mine: myName = hers, ty
     (sheet || !/[\p{L}\p{N}]/u.test(said.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ').replace(LAUGH, ' ').replace(OFFERS, ' ')));
 }
 
+// The moment that words at 换到什么时候？ name, if they will be a yes to a result at it. ownTime itself says so, of two bare cards, for each hour and day that
+// stand in them in any way; null where it takes none, or where the card before (`card`) has its hour in a word, "at seven", which no other is compared with.
+export function momentIn(words, { typed, zone, before, card = '', ...about }) {
+  const ofDay = (c) => c.at + (c.half === 'p' ? 720 : 0), from = clock(typed, zone), numbers = (words.match(new RegExp(`${ZH_HOUR}|\\b(?:${EN_HOUR})\\b`, 'gi')) ?? []).map(number);
+  if (new RegExp(`\\bat (?:${EN_HOUR})\\b`, 'i').test(card) || new Set(numbers).size > 6) return null; // no moment has so many
+  const bare = (at) => { const c = clock(at, zone); return `${new Date(c.days * 864e5).getUTCMonth() + 1}月${c.date}日 ${Math.floor(ofDay(c) / 60)}:${String(c.at % 60).padStart(2, '0')}`; };
+  const at = (days, minute) => { const rough = Math.floor(Date.parse(typed) / 6e4) + days * 1440 + minute - ofDay(from); return new Date((rough + minute - ofDay(clock(rough * 6e4, zone))) * 6e4).toISOString(); }; // the clocks may have changed between
+  const days = [...words.matchAll(DAY)].map((m) => dayOf(m, typed, zone)), dates = words.match(DATE) ?? [], hours = new Set(numbers.flatMap((n) => [n % 12, (n % 12) + 12])), parts = new Set([0, 15, 30, 45, ...numbers.filter((n) => n < 60)]);
+  for (let ahead = 0; ahead <= 31; ahead += 1) {
+    const on = clock(at(ahead, 720), zone);
+    if (days.some((d) => isThat(d, on, from)) || dates.some((w) => isDate(w, on))) for (const hour of hours) for (const minute of parts) {
+      const due = at(ahead, hour * 60 + minute);
+      if (ownTime(bare(before), bare(due), words, { ...about, typed, zone, before, due, at: typed, sheet: true })) return due;
+    }
+  }
+  return null;
+}
+
 // A list in everyone's own words (`said` in proposeOutcome): what somebody typed is their yes to it as it stands, so the list is nothing but
 // quotations. On top the question, whole, since "who can come" over the answers to "who can't come" turns them round; under it a line for
 // each person, the name before the colon and then what they typed since they were asked, or that they have said nothing yet. Letters and

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { momentIn, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
 const { lines, offers, noOffers, cards, otherwise: other, own, sheet } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
@@ -46,6 +46,18 @@ test('a yes to a day is one to that date alone: an agent that writes another bes
     const counts = Array.from({ length: 20 }, (_, i) => 23 + i).filter((d) => sameTime(question, '15:00 看贴纸', { names, asked: '2026-12-23T02:00:00.000Z', zone: 'Asia/Shanghai', due: day(d), matter: '看贴纸' }));
     assert.deepEqual(counts, dates, question);
   }
+});
+
+test('what the working card promises is what the rule does: the moment my words name, and none where they will not count', () => {
+  const about = { names, hers: ['米粒', 'Mia'], typed: '2026-12-28T04:00:00Z', zone: 'Asia/Shanghai', before: '2026-12-30T18:00:00+08:00' }, named = (said, more) => { const at = momentIn(said, { ...about, ...more }); return at && Date.parse(at); }, due = Date.parse('2027-01-01T19:00:00+08:00');
+  assert.deepEqual([[...sheet.yes, ...own.yes].filter((said) => named(said) !== due), sheet.no.filter((said) => named(said) === due)], [[], []]);
+  for (const said of ['周五晚上', '晚一小时行吗？', '哪天都行', '周五七点左右', '周五七点或者八点', '阿乐周五晚上七点有空']) assert.equal(named(said), null, said);
+  assert.deepEqual([named('Friday at 7 pm', { card: 'Dinner on Wednesday at six' }), named('Friday at 7 pm', { card: 'Dinner on Wednesday 18:00' })], [null, due]);
+  // Another hour, a quarter past, a date, and a day on which the clocks have changed.
+  for (const [said, at, more] of [['周六晚上八点一刻', '2027-01-02T20:15:00+08:00'], ['1月5号下午三点', '2027-01-05T15:00:00+08:00'], ['Saturday at 10 am', '2027-01-02T10:00:00+08:00'], ['Sunday at 7 pm', '2026-03-29T19:00:00+02:00', { zone: 'Europe/Berlin', typed: '2026-03-27T11:00:00Z', before: '2026-03-28T18:00:00Z' }]]) assert.equal(named(said, more), Date.parse(at), said);
+  const from = performance.now();
+  for (const long of ['周五 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 '.repeat(4), '周五晚上七点 '.repeat(28)]) named(long.slice(0, 200));
+  assert.ok(performance.now() - from < 1500);
 });
 
 test('no card and no line, however odd, takes long to compare with what I had named', () => {
