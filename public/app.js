@@ -2025,11 +2025,11 @@ const metMine = () => app.data.agents.some((a) => a.met);
 const seesIt = (agent) => t(metMine() ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent });
 const sentences = (...parts) => parts.join(language === 'zh-CN' ? '' : ' ');
 
-// What the others learn when my words are about a card that waits for my yes.
+// What becomes of a card that waits for my yes when my words are about it: the others see nothing of that until the new one is there.
 function cardSays(card) {
   const others = card.required.filter((uid) => uid !== app.data.currentUserId && !card.unsaid?.includes(uid)), names = peopleIn(others), many = others.length > 1;
-  return isTime(card) ? t(many ? '{names} see that you want another time, and are asked again.' : '{name} sees that you want another time, and is asked again.', { name: names, names })
-    : t(many ? '{names} see that you want a change, and are asked again.' : '{name} sees that you want a change, and is asked again.', { name: names, names });
+  return isTime(card) ? t(many ? 'When a new time comes, {names} are asked again.' : 'When a new time comes, {name} is asked again.', { name: names, names })
+    : t(many ? 'Once it has changed, {names} are asked again.' : 'Once it has changed, {name} is asked again.', { name: names, names });
 }
 function goalNote(text) {
   const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);

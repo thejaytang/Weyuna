@@ -491,7 +491,7 @@ export class Store {
     // `may`: what I can do about a result, `goesTo`: the agent that takes what I want otherwise, and `wantsOwner`: who would rather hear from
     // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send.
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id && !(['proposed', 'agreed'].includes(o.status) && v.heldFor && v.endedAt)) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
-      .map((o) => { const may = mayDo(this.state, c, o, uid), wish = wishOn(this.state, c, o), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, wish: wish ? { by: wish.uid, agent: wish.agent, ...(wish.uid === uid && wish.own && { goal: wish.goal }) } : undefined, may, ...(!o.replaces && may.includes('confirm') && o.heldFor && { instead: givesWay(this.state, c, o, uid).map((v) => v.text)[0] }), ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(!o.heldFor && (o.status === 'agreed' ? may.includes('leave') : o.status === 'proposed' && may.includes('confirm')) && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
+      .map((o) => { const may = mayDo(this.state, c, o, uid), wish = wishOn(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, wish: wish ? { by: wish.uid, agent: wish.agent, ...(wish.uid === uid && wish.own && { goal: wish.goal }) } : undefined, may, ...(!o.replaces && may.includes('confirm') && o.heldFor && { instead: givesWay(this.state, c, o, uid).map((v) => v.text)[0] }), ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(!o.heldFor && (o.status === 'agreed' ? may.includes('leave') : o.status === 'proposed' && may.includes('confirm')) && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
@@ -975,6 +975,7 @@ export class Store {
     const card = this.typedYes && c.outcomes?.findLast((o) => !o.heldFor && typedYeses(this.state, c, o)[me]);
     if (card) {
       card.typed = { ...card.typed, [me]: message.id };
+      this.endWish(change, c, card, me);
       this.answer(change, c, card, 'confirm');
     }
     return message;
@@ -1061,7 +1062,7 @@ export class Store {
     const s = this.state, c = s.conversations.find((v) => v.id === conversationId), o = c.outcomes.find((v) => v.id === id);
     for (const goal of s.messages.filter((m) => m.conversationId === c.id && m.assist?.replaces && !m.assist.negotiationId && !m.deleted)) {
       const { replaces, ended, outcomeId, agentUid, targetId } = goal.assist, owner = goal.privateTo, was = c.outcomes.find((v) => v.id === replaces), held = c.outcomes.find((v) => v.id === outcomeId && v.heldFor && v.status === 'proposed');
-      if (!was || (ended && !held) || !onMatter(s, c, was, o) || !outcomesFor(s, c, owner).includes(o)) continue;
+      if (!was || (ended && !held) || (was !== o && !onMatter(s, c, was, o)) || !outcomesFor(s, c, owner).includes(o)) continue;
       this.giveWay(was);
       if (was.status === 'declined' && was !== o) o.replaces ??= was.id; // the one matter has one card
       change('message.updated', () => this.endGoal(goal, 'settled'));
@@ -1075,7 +1076,9 @@ export class Store {
   // me, and what is theirs I cannot end. Called inside commitAll.
   takeOver(change, c, o, me) {
     const was = c.outcomes.find((v) => v.id === o.replaces), others = givesWay(this.state, c, o, me);
-    if (was) this.giveWay(was);
+    // The one it is to replace goes. If that went on without me, it stands beside mine, for it does not ask me any more.
+    this.giveWay(was, was?.wish ?? me);
+    if (['proposed', 'agreed'].includes(was?.status)) delete o.replaces;
     for (const other of others) change('outcome.changed', () => {
       Object.assign(other, { status: 'declined', declinedBy: me, endedAt: new Date().toISOString(), replaces: other.replaces && other.replaces !== was?.id ? other.replaces : o.replaces });
       delete other.wish;
@@ -1520,7 +1523,7 @@ export class Store {
         'Anything else you would settle goes to your owner, as a note (private: true)');
     }
     // Or it is to change a card for its owner, which another's agent may have put up: that one, until it has brought its own.
-    const card = handed?.assist.replaces && c.outcomes.find((o) => o.id === handed.assist.replaces), was = card && !(last?.at > card.at) ? card : (last?.endedAt || last?.heldFor || last?.wish) && last;
+    const card = handed?.assist.replaces && c.outcomes.find((o) => o.id === handed.assist.replaces), was = card && !(last?.at > card.at) ? card : (last?.endedAt || last?.heldFor || (last && wishOn(s, c, last))) && last;
     // One the others never saw leaves no trace: what they had before it is what this one replaces. In place of a card that somebody else put up it
     // asks everybody whom that one asked, also where the agent names fewer: nobody is left out of what was theirs to say yes to.
     const before = was?.heldFor ? was.replaces : was?.id, old = handed?.assist.replaces && c.outcomes.find((o) => o.id === before && o.proposedBy !== by);
@@ -1558,7 +1561,7 @@ export class Store {
           confirmedBy: agent ? Object.keys(own) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(own).length && { typed: own }), ...(unsaid.length && { unsaid }), status: 'proposed', at, seq: c.lastSeq || 0,
           ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
         c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
-        if (!agent && was) this.giveWay(was, at);
+        if (!agent && was) this.giveWay(was, was.wish, at);
         if (!agent) this.confirm(c, o, [], at, [proposer]); // it may be at the time that one of them has asked for
         for (const uid of agent ? [proposer] : required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
         return { ...o, conversationId: c.id };
@@ -1637,8 +1640,10 @@ export class Store {
       if (action === 'confirm' && o.heldFor) this.takeOver(change, c, o, me);
       if (action === 'keep') this.endWish(change, c, o, me);
       // While an agent is to bring another, this one stays as it is.
-      if (words && !o.heldFor && this.brings(c, o, by ?? takesOn(this.state, c, o, me))) {
-        result = this.wish(change, c, o, me);
+      const brings = words && !o.heldFor && (by ?? takesOn(this.state, c, o, me));
+      if (brings && this.brings(c, o, brings)) {
+        // Where my own agent goes, and nobody had relied on a yes of mine, nobody but me knows of it.
+        result = brings.ownerUid === me && !o.negotiationId && !o.confirmedBy.includes(me) ? { ...o, conversationId: c.id } : this.wish(change, c, o, me);
         return void this.goOn(change, c, o, words, by);
       }
       result = this.answer(change, c, o, action === 'keep' ? 'confirm' : action, me, action === 'without' ? people : [me]);
@@ -1689,16 +1694,18 @@ export class Store {
   }
   // I keep it after all: what was to come for it is called off.
   endWish(change, c, o, me) {
-    const w = wishOn(this.state, c, o), goal = w.goal && this.state.messages.find((m) => m.id === w.goal), held = goal && c.outcomes.find((v) => v.id === goal.assist.outcomeId && v.heldFor && v.status === 'proposed'), n = negotiationOf(c, o.negotiationId), now = new Date().toISOString();
+    const w = wishOn(this.state, c, o, me);
+    if (w?.uid !== me) return;
+    const goal = w.goal && this.state.messages.find((m) => m.id === w.goal), held = goal && c.outcomes.find((v) => v.id === goal.assist.outcomeId && v.heldFor && v.status === 'proposed'), n = negotiationOf(c, o.negotiationId), now = new Date().toISOString();
     if (held) change('outcome.changed', () => ({ ...Object.assign(held, { status: 'cancelled', cancelledBy: me, endedAt: now }), conversationId: c.id }));
     if (goal) change('message.updated', () => (goal.privateTo === me ? this.endGoal(goal, 'stopped') : this.endGoal(goal, 'proposed', { outcomeId: o.id })));
     if (n) change('negotiation.changed', () => { Object.assign(n, { status: 'concluded', outcomeId: o.id, endedAt: now }); return { ...n, conversationId: c.id }; });
     delete o.wish;
   }
   // A card that somebody wanted otherwise goes once the new one is out, and not before.
-  giveWay(o, now = new Date().toISOString()) {
-    if (o?.status !== 'proposed' || !o.wish) return;
-    Object.assign(o, { status: 'declined', declinedBy: o.wish, endedAt: now });
+  giveWay(o, uid = o?.wish, now = new Date().toISOString()) {
+    if (o?.status !== 'proposed' || o.heldFor || !o.required.includes(uid)) return;
+    Object.assign(o, { status: 'declined', declinedBy: uid, endedAt: now });
     delete o.wish;
   }
 

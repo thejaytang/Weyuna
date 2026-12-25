@@ -50,15 +50,17 @@ function firstAnswers(said, { lines, asked }) {
   const all = answersTo(said, lines.at(-1).id, asked), first = (m) => all.find((v) => v.senderId.split('/')[0] === m.senderId.split('/')[0]);
   return all.filter((m) => lines.some((v) => v.id === m.replyToId) || Date.parse(m.createdAt) - Date.parse(first(m).createdAt) <= 600_000);
 }
-// Who wants a card otherwise (`wish`) while an agent is still to bring another for it: { uid, agent, goal? }. Until that one comes it stays as it is, with every yes it has. Null once nothing is
-// coming any more, for the goal is over, or the talk: then it waits for that person as before.
-export function wishOn(s, c, o) {
-  const uid = o.status === 'proposed' && !o.heldFor && o.required.includes(o.wish) && o.wish, n = uid && negotiationOf(c, o.negotiationId);
-  if (!uid) return null;
-  if (n) return LIVE.includes(n.status) ? { uid, agent: n.parties.find((v) => ownerOf(s, v) === uid) ?? n.parties[0] } : null;
+// Who wants a card otherwise while an agent is still to bring another for it: { uid, agent, goal?, own?, told? }. Until that one comes the card stays as it is, and is asked about as before: nobody but that
+// person (`uid`, whoever looks) knows of it, for their words may have been about something else. All of them do (`told`, by `wish` on the card) where they had relied on that person's yes, where a talk is open
+// again for it, or where the words were a message in the chat; then they are asked nothing meanwhile. Null once nothing is coming any more, for the goal is over, or the talk.
+export function wishOn(s, c, o, uid) {
+  if (o.status !== 'proposed' || o.heldFor) return null;
+  const by = o.required.includes(o.wish) && o.wish, n = negotiationOf(c, o.negotiationId);
+  if (n) return by && LIVE.includes(n.status) ? { uid: by, told: true, agent: n.parties.find((v) => ownerOf(s, v) === by) ?? n.parties[0] } : null;
   const forIt = (id) => { for (let v = c.outcomes.find((w) => w.id === id), steps = 0; v && steps < 100; v = c.outcomes.find((w) => w.id === v.replaces), steps += 1) if (v === o) return true; return false; };
-  const goal = s.messages.findLast((m) => m.assist?.replaces && m.conversationId === c.id && !m.deleted && (m.assist.ended ? c.outcomes.some((v) => v.id === m.assist.outcomeId && v.heldFor && v.status === 'proposed') : !(Date.parse(m.assist.deadline) <= Date.now())) && forIt(m.assist.replaces));
-  return goal ? { uid, agent: goal.assist.agentUid, goal: goal.id, own: goal.privateTo === uid } : null;
+  const going = (m) => m.assist?.replaces && m.conversationId === c.id && !m.deleted && (m.assist.ended ? c.outcomes.some((v) => v.id === m.assist.outcomeId && v.heldFor && v.status === 'proposed') : !(Date.parse(m.assist.deadline) <= Date.now())) && forIt(m.assist.replaces);
+  const goal = by && s.messages.findLast(going), mine = !goal && o.required.includes(uid) && !o.confirmedBy.includes(uid) && s.messages.findLast((m) => m.privateTo === uid && going(m));
+  return goal ? { uid: by, told: true, agent: goal.assist.agentUid, goal: goal.id, own: goal.privateTo === by } : mine ? { uid, agent: mine.assist.agentUid, goal: mine.id, own: true } : null;
 }
 // Whether a card that is out is about the matter of one that somebody wanted otherwise (`was`), and newer: it came in its place, or it is about the same message and like it,
 // with a time where that had one and a list where that was one. And it speaks of the same thing: whoever puts up a second card on a message has it stand in the place of
@@ -90,8 +92,8 @@ export function mayDo(s, c, o, uid) {
     if (live && accessible(c, s.agents.find((v) => v.uid === o.proposedBy)) && !wantsOwner(s, c, o)) return ['confirm', 'decline', 'cancel'];
     return ['proposed', 'expired'].includes(o.status) ? ['cancel'] : [];
   }
-  // One that somebody wants otherwise waits for the new one: they may take their wish back, and nobody is asked meanwhile.
-  const wish = wishOn(s, c, o);
+  // Whoever wants it otherwise waits for the new one, and may keep this after all. So do the others where they know of it.
+  const wish = wishOn(s, c, o, uid);
   if (wish) return !live ? [] : (uid === wish.uid ? ['keep', mine && 'cancel'] : ['leave', (yes || mine) && 'cancel']).filter(Boolean);
   const waits = mine && o.status === 'proposed' && o.confirmedBy.some((who) => who !== uid) && o.required.some((who) => who !== uid && !o.confirmedBy.includes(who));
   if (o.unsaid?.includes(uid)) return live && o.status === 'proposed' ? ['say', ...(mine ? [waits && 'without', 'cancel'] : [])].filter(Boolean) : [];
@@ -366,7 +368,7 @@ function goalView(s, goal, a) {
   const q = questionBehind(s, goal), given = q && givenTo(s, c, a.uid), list = goal.assist.outcomeId && c.outcomes.find((o) => o.id === goal.assist.outcomeId);
   const answered = q && answersTo(s.messages.filter(saidIn(c)), goal.assist.targetId, q.asked).filter((m) => mayRead(s, c, m, a.uid, given)).slice(-20).map((m) => seen(s, m, a));
   const due = q?.missing.length && !goal.assist.ended && called(goal) && !askedOn(s, goal, goal.assist.calledAt).length && reminderOf(s, goal);
-  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), answered, missing: q.missing }), ...(!goal.assist.ended && mayAsk(goal.assist) && { mayAsk: true }), ...(due?.text && { remind: due.text }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy ?? was.wish } }), ...(earlier.length && { earlier }), ...(later.length && { later }) };
+  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), answered, missing: q.missing }), ...(!goal.assist.ended && mayAsk(goal.assist) && { mayAsk: true }), ...(due?.text && { remind: due.text }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy ?? was.wish ?? goal.privateTo } }), ...(earlier.length && { earlier }), ...(later.length && { later }) };
 }
 const agentSees = (s, c, m, a, given) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid, given);
@@ -750,7 +752,7 @@ export function delta(store, a, cursor) {
       // An event journaled before talks listed who joined is delivered as it was.
       else if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation.joined ? standing(s, e.negotiation, a) : e.negotiation });
     } else if (e.type === 'outcome.changed') {
-      if (allowed && mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: forAgents(s, c, e.outcome, e.outcome.wish && { uid: e.outcome.wish }) }); // as it stood then
+      if (allowed && mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: forAgents(s, c, e.outcome, null, e.outcome.wish && { uid: e.outcome.wish }) }); // as it stood then
     } else if (allowed) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (!agentSees(s, c, m, a)) return;
@@ -956,7 +958,7 @@ export function history(store, a, c, params) {
   // Turns and private notes share the number of the message before them, so a page never splits one number (it can run over the limit).
   let start = Math.max(0, rows.length - size);
   while (start > 0 && rows[start - 1].seq === rows[start].seq) start--;
-  const page = rows.slice(start), results = outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o));
+  const page = rows.slice(start), results = outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o, a.ownerUid));
   // What came of a message stands on it, as its card does for people: asked whether a plan was still on, agents read the chat,
   // found no word of it and told everyone that nothing was agreed.
   const cameOf = (m) => results.filter((o) => o.sourceId === m.id).map(({ id, text, due, status, heldFor }) => ({ id, text, due, status, heldFor }));
@@ -965,8 +967,8 @@ export function history(store, a, c, params) {
 }
 
 // One that somebody wants otherwise is as good as declined for an agent: what comes next is another.
-export const forAgents = (s, c, o, w = o.wish && wishOn(s, c, o)) => { const { wish: _wish, ...rest } = o; return w ? { ...rest, status: 'declined', declinedBy: w.uid } : rest; };
-export const outcomesOf = (store, a, c) => ({ outcomes: outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o)), ...fromWhen(store.state, c, a) });
+export const forAgents = (s, c, o, uid, w = wishOn(s, c, o, uid)) => { const { wish: _wish, ...rest } = o; return w ? { ...rest, status: 'declined', declinedBy: w.uid } : rest; };
+export const outcomesOf = (store, a, c) => ({ outcomes: outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o, a.ownerUid)), ...fromWhen(store.state, c, a) });
 
 export function participants(store, c, params) {
   const offset = integer(params.get('cursor') ?? '0', 0, Number.MAX_SAFE_INTEGER, 'cursor'), limit = pageSize(params);
@@ -1024,7 +1026,7 @@ export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiation
 // the agent: results of chats open to it (outcomesFor), and of talks it is a party to, which it reads without the chat.
 export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
   const chat = { chatId: c.id, link: `${origin}/?open=${encodeURIComponent(c.id)}` }, me = a.ownerUid;
-  const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && !waitedLong(o) && o.required.includes(me) && !o.confirmedBy.includes(me) &&
+  const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && !waitedLong(o) && o.required.includes(me) && !o.confirmedBy.includes(me) && !wishOn(s, c, o, me) &&
     (accessible(c, a) || party(s, c, negotiationOf(c, o.negotiationId), a)));
   const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(s, c, n, a) && !speaks(s, n, a));
   return [
@@ -1099,7 +1101,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     const o = { id: randomUUID(), text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
       required: ownersOf(store.state, n.parties), confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt, seq: c.lastSeq || 0, ...(before && { replaces: before.id }), ...due };
     if (approved) o.releasedBy = a.ownerUid; // held for its owner first, who sent it
-    store.giveWay(before, n.endedAt);
+    store.giveWay(before, before?.wish, n.endedAt);
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
     store.confirm(c, o, []); // it may be at the time that one of them has asked for

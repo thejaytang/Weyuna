@@ -2,7 +2,7 @@ import { must } from './walk.mjs';
 
 // One matter has never two cards: what I tell my agent while a card waits for my yes is another time on that card.
 export default {
-  n: 56, title: 'A card waits for my yes and I wake my agent: the card comes along to the box, what I write changes it for everybody, and without it my words are for something new', home: ['zh', 'phone'],
+  n: 56, title: 'A card waits for my yes and I wake my agent: the card comes along to the box, what I write brings another in its place, and without it my words are for something new', home: ['zh', 'phone'],
   evening: (lang) => ({ agents: { mia: ['dots'] }, said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60]] }),
   async run({ me, friend, agent, step, also, zh, word }) {
     const leo = friend('leo'), dots = agent('mia/dots'), at = (n) => { const d = new Date(Date.now() + n * 864e5); d.setHours(15, 0, 0, 0); return d; }, day = (n) => at(n).toISOString(), [one, two] = [2, 3].map((n) => at(n).toLocaleDateString(zh ? 'zh-CN' : 'en-US', { weekday: zh ? 'short' : 'long' })), first = zh ? `${one}下午三点在阿乐家试摆` : `${one} at 3 pm, trying the stall out`, next = zh ? `${two}下午三点在阿乐家试摆` : `${two} at 3 pm, trying the stall out`;
@@ -17,7 +17,7 @@ export default {
       await box().fill(drinks); await gone(true); await box().fill(''); await gone(false); await box().fill(drinks); await gone(true); await me.tap('start'); const goal = await dots.goal(); must(!goal.refused, 'My agent has it as a change of the card');
       const [card] = (await leo.all()).conversations.find((c) => c.id === 'stall').outcomes; must(card.status === 'proposed' && ['leo', 'sora'].every((uid) => card.confirmedBy.includes(uid)), `The card is ${card.status}, with the yes of ${card.confirmedBy}`); await me.tap('agent');
     });
-    await step('I write another day and why: the others read that I want another time, and not my reason', async () => { await box().fill(mine); await me.tap('tellIt'); sora = await also('sora'); await sora.open('stall'); await sora.sees(zh ? '米粒想换个时间' : 'Mia asks for another time'); await sora.seesNot(mine); });
+    await step('I write another day and why: the others see nothing of it, and still read that it waits for me', async () => { await box().fill(mine); await me.tap('tellIt'); sora = await also('sora'); await sora.open('stall'); await sora.sees(first); await sora.sees(zh ? '就等米粒点头' : 'waiting for Mia'); await sora.seesNot(zh ? '米粒想换个时间' : 'Mia asks for another time'); await sora.seesNot(mine); });
     await step('until my agent brings another, the card stands with every yes it has: I read whom it waits for, and one tap keeps the time', async () => {
       await me.sees(zh ? '你想换个时间，等 dots 来' : 'You want another time, waiting for dots'); await me.sees(first); must(await me.page.getByRole('button', { name: zh ? '还是这个时间' : 'Keep this time', exact: true }).isVisible(), 'I cannot keep the time');
       const [card] = (await leo.all()).conversations.find((c) => c.id === 'stall').outcomes; must(card.status === 'proposed' && ['leo', 'sora'].every((uid) => card.confirmedBy.includes(uid)), `The card is ${card.status}, with the yes of ${card.confirmedBy}`);
