@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { momentIn, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
 const { lines, offers, noOffers, cards, otherwise: other, own, sheet } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
@@ -58,6 +58,17 @@ test('what the working card promises is what the rule does: the moment my words 
   const from = performance.now();
   for (const long of ['周五 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 '.repeat(4), '周五晚上七点 '.repeat(28)]) named(long.slice(0, 200));
   assert.ok(performance.now() - from < 1500);
+});
+
+test('a card says that it is not on the day or at the time I had told my agent, only where my words gave one and it is another', () => {
+  const about = { names, typed: '2026-12-28T04:00:00Z', zone: 'Asia/Shanghai', due: '2026-12-30T18:00:00+08:00' }, card = '周三 18:00 在阿乐家试摆一次', en = "Wednesday 18:00, trying the stall out at Leo's"; // told on a Monday, and the card is for Wednesday at six
+  for (const [want, ...lines] of [
+    ['tue', '周二', '周二可以', '周二晚上七点以后', '那就周二吧', '约周二试摆', '周二晚上都行', '周二下午三点，行吗？', 'Tuesday', 'Tuesday evening works for me', 'find a time on Tuesday'],
+    // Another hour, several days and none of them, or a day not called by its weekday.
+    ['time', '周三八点', '周三早上', '周三上午都行', '周三七点以后', '六点半', '周二或者周四', '周二 周四都可以', '明天', '1月5号', '下周三', 'Wednesday after seven', 'Tuesday or Thursday'],
+    [null, '周三', '周三六点', '周三五点以后', '周三可以，五点以后', '周三晚上', '六点以后都行', '周二不行 周三六点以后可以', '周二或者周三', '周二到周四都行', '周二以后都行', '哪天都行', '随便', '12月30号', '后天晚上', 'Wednesday from five', 'Wednesday evening', 'any day after five'],
+    // No time for this in them: that of the stall itself, a limit, or none at all.
+    [undefined, '周六出摊，提前约个时间试摆', '问问大家哪天有空', '周六前先试一次', '别太早', '帮我约一下', 'before Saturday', 'ask them when they are free']]) for (const said of lines) assert.equal(notAsSaid(said, /[a-z]/i.test(said) ? en : card, about), want, said);
 });
 
 test('no card and no line, however odd, takes long to compare with what I had named', () => {

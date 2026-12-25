@@ -515,7 +515,11 @@ test('a result that comes back at the very time I had asked for has my yes, and 
   await woken(f.store, 'leo/muse', 'chat-studio');
   const { message: ask } = await muse.write('chat-studio', { text: 'When does Mia try the stall with Leo?', mentions: ['mia'] }), { message: goal } = await f.goal({ text: 'Some evening', messageId: ask.id }, 'chat-studio');
   const talk = `${chat}/negotiations/${goal.assist.negotiationId}`, settle = async (d, h) => { await dots.write('chat-studio', { text: `${d.name} at ${h}?`, negotiationId: goal.assist.negotiationId }); return (await muse(`${talk}/conclude`, 'POST', { summary: `${d.name} ${h}:00 at the stall`, due: d.at(h) })).negotiation.outcomeId; };
-  await f.mia(`${chat}/outcomes/${await settle(one, 18)}`, 'PATCH', { action: 'decline', text: `${one.name} is no good, ${wish}` });
+  // She had told it another day, and she alone reads that the result is not on that.
+  await f.goal({ text: `${two.name} evening`, messageId: ask.id }, 'chat-studio');
+  const first = await settle(one, 18), off = async (who) => (await f.view(who)).conversations.find((c) => c.id === 'chat-studio').outcomes.find((o) => o.id === first).off;
+  assert.deepEqual([await off('mia'), await off('leo')], [two.name.slice(0, 3).toLowerCase(), undefined]);
+  await f.mia(`${chat}/outcomes/${first}`, 'PATCH', { action: 'decline', text: `${one.name} is no good, ${wish}` });
   // While the two agents go on, the card tells her, and nobody else, that it is settled once it suits Leo.
   const settles = async (who) => (await f.view(who)).conversations.find((v) => v.id === 'chat-studio').negotiations.find((n) => n.id === goal.assist.negotiationId).settles;
   assert.deepEqual([await settles('mia'), await settles('leo')], [true, undefined]);

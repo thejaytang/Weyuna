@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
-import { isLine, isZone, momentIn, otherwise, ownLines, ownTime, sameClock, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { isLine, isZone, momentIn, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -132,6 +132,14 @@ function wishFor(s, c, was, uid) {
   // The demo takes up what somebody typed in the chat as their wish; and what they changed or took back there since may have been that.
   if (s.messages.some((v) => v.conversationId === c.id && v.senderId === uid && !v.privateTo && !v.declines && !v.system && !v.call && v.seq > was.seq && (v.deleted || v.editedAt || v.text === m.text))) return null;
   return m;
+}
+// Whether a result is at another time than this person had told an agent of theirs on the matter, by the last words there that gave one (notAsSaid).
+export function offWhatISaid(s, c, o, uid) {
+  if (!o.due) return null;
+  const told = s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && m.privateTo === uid && m.assist && m.text && !m.deleted && (m.assist.targetId === o.sourceId || [m.assist.negotiationId, m.assist.outcomeId].some((v) => v && [o.id, o.negotiationId].includes(v))));
+  const names = c.memberIds.flatMap((v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)]);
+  for (const m of told.reverse()) { const off = notAsSaid(m.text, o.text, { names, typed: m.createdAt, zone: settingOf(s, uid, 'timeZone'), due: o.due }); if (off !== undefined) return off; }
+  return null;
 }
 // Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not
 // what replies to something else, nor what they wrote once another card or somebody's question had come between, nor a long text: it is read anew for

@@ -975,9 +975,11 @@ function outcomeState(o) {
   const rows = o.text.split('\n').slice(1), inRow = (uid) => uid === ownerOf(o.proposedBy) || rows.some((row) => row.startsWith(calledBy(uid)));
   return rows.length && o.confirmedBy.every(inRow) ? t('Agreed') : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
 }
+const dayName = (day) => new Date(Date.UTC(2023, 0, 1 + 'sun mon tue wed thu fri sat'.split(' ').indexOf(day))).toLocaleDateString(language, { weekday: language === 'zh-CN' ? 'short' : 'long', timeZone: 'UTC' }); // that year began on a Sunday
 // The same until I have said yes, asked or not: it says besides that what was agreed has changed, and to me alone that a no I typed did not
 // end it, for nobody has taken it up.
 function cardState(o, me) {
+  if (o.off && !o.otherwise) return t(o.off === 'time' ? 'Not the time you said. {state}' : 'Not the {day} you said. {state}', { day: dayName(o.off), state: outcomeState(o) }); // the reason is behind the tap
   const waits = o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !o.confirmedBy.includes(me), yes = o.confirmedBy, names = capital(peopleIn(yes)), others = missingFrom(o);
   if (!waits || (o.unsaid?.length && !leftOf(o).includes(me))) return outcomeState(o);
   if (o.otherwise) return t(!yes.length ? 'Still waiting for {others}. If it does not suit you, tap {word}' : yes.length > 1 ? '{names} said yes, still waiting for {others}. If it does not suit you, tap {word}'
