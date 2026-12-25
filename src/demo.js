@@ -918,6 +918,14 @@ function offers(text, when) {
 const LEISURE = /有时间|没(什么|啥|有)?安排|闲着?|比较|挺|有?空(?![调气间])|一?整天|全天|(下班|[早午晚]?饭)?[以之]?后|选|如何|可(?=\P{L}*$)|\bafter (work|class|school|lunch|dinner)\b/giu;
 const besides = (clause) => aNotA(clause).replace(/\bi'm\b/gi, 'i').replace(/\bi (have to )?work\b/i, 'busy').replace(/(?<=[一二三四五六日天])(更|比较)?好的?$/, '').replace(LEISURE, '').replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家搞挪推成不呗诶欸哈]|要不|不如|或(者|是)?|和|只有?|一下|一次|阿乐|怎么样|咋样|同一时间|应该|\b(leo|meet|practice|run|push|move|change|shift|really|better|instead|all|me|do|should|probably|or|and|only|so|say)\b/gi, '').replace(AROUND, '');
 
+// Which of the guide's four steps are done already, in whatever way: followed once more they would not end in what they say.
+export function stepsDone(s) {
+  const chat = (id) => s.conversations.find((c) => c.id === id), results = (id) => chat(id)?.outcomes ?? [], from = s.messages.find((m) => m.id === 'a5')?.seq;
+  const listed = (id, owner) => results(id).some((o) => ownerOf(s, o.proposedBy) === owner && isList(o.text) && (!o.heldFor || !Object.values(WORDS).some((L) => o.text.includes(L.unsaid)))); // everybody is in it, or it has gone out
+  return [results('chat-stall').some((o) => o.sourceId === 's8' && !['proposed', 'declined'].includes(o.status)), listed('chat-stall', 'mia'),
+    results('chat-ava').length > 0 || s.messages.some((m) => m.conversationId === 'chat-ava' && m.senderId === 'mia' && m.seq > from), listed('chat-ski', 'ava')];
+}
+
 // What became of a message so far, when it is asked about once more.
 const results = (c, id) => (c.outcomes || []).filter((o) => o.sourceId === id && o.status !== 'proposed');
 
@@ -1003,13 +1011,6 @@ function gathering(s, c, goal, q) {
       return quoted?.text ?? inOrder();
     },
   };
-}
-// Which of the guide's four steps are done already, in whatever way: followed once more they would not end in what they say.
-export function stepsDone(s) {
-  const chat = (id) => s.conversations.find((c) => c.id === id), results = (id) => chat(id)?.outcomes ?? [], from = s.messages.find((m) => m.id === 'a5')?.seq;
-  const listed = (id, owner) => results(id).some((o) => ownerOf(s, o.proposedBy) === owner && isList(o.text) && (!o.heldFor || !chat(id).memberIds.some((uid) => unsaid(s, uid, o.text)))); // everybody is in it, or it has gone out
-  return [results('chat-stall').some((o) => o.sourceId === 's8' && !['proposed', 'declined'].includes(o.status)), listed('chat-stall', 'mia'),
-    results('chat-ava').length > 0 || s.messages.some((m) => m.conversationId === 'chat-ava' && m.senderId === 'mia' && m.seq > from), listed('chat-ski', 'ava')];
 }
 const isList = (text) => text.includes('\n'), unsaid = (s, uid, text) => ['en', 'zh'].some((v) => text.includes(WORDS[v].row(first(s, uid), WORDS[v].unsaid)));
 
