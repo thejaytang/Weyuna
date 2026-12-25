@@ -59,7 +59,8 @@ export function wishOn(s, c, o, uid) {
   if (n) return by && LIVE.includes(n.status) ? { uid: by, told: true, agent: n.parties.find((v) => ownerOf(s, v) === by) ?? n.parties[0] } : null;
   const forIt = (id) => { for (let v = c.outcomes.find((w) => w.id === id), steps = 0; v && steps < 100; v = c.outcomes.find((w) => w.id === v.replaces), steps += 1) if (v === o) return true; return false; };
   const going = (m) => m.assist?.replaces && m.conversationId === c.id && !m.deleted && (m.assist.ended ? c.outcomes.some((v) => v.id === m.assist.outcomeId && v.heldFor && v.status === 'proposed') : !(Date.parse(m.assist.deadline) <= Date.now())) && forIt(m.assist.replaces);
-  const goal = by && s.messages.findLast(going), mine = !goal && o.required.includes(uid) && !o.confirmedBy.includes(uid) && s.messages.findLast((m) => m.privateTo === uid && going(m));
+  // A told wish is with the agent that has the card; anybody else's goal for it is a wish of their own, which nobody else knows of.
+  const goal = by && s.messages.findLast((m) => m.assist?.agentUid === o.proposedBy && going(m)), mine = !goal && o.required.includes(uid) && !o.confirmedBy.includes(uid) && s.messages.findLast((m) => m.privateTo === uid && going(m));
   return goal ? { uid: by, told: true, agent: goal.assist.agentUid, goal: goal.id, own: goal.privateTo === by } : mine ? { uid, agent: mine.assist.agentUid, goal: mine.id, own: true } : null;
 }
 // Whether a card that is out is about the matter of one that somebody wanted otherwise (`was`), and newer: it came in its place, or it is about the same message and like it,
@@ -139,7 +140,8 @@ export function typedYeses(s, c, o) {
     const words = said.map((m) => m.text).join('\n');
     return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };
-  return Object.fromEntries(missing.map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
+  // While another is to come for it (wishOn), 可以 may be for that one, or for the wish.
+  return Object.fromEntries(missing.filter((uid) => !wishOn(s, c, o, uid)).map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
 }
 // A result that came in place of one somebody wanted otherwise, at the very moment they had named for it at 换到什么时候？, has their yes: { uid: message }. What
 // they typed in the chat has none, a time or a question: it brings the card back, and that asks them. Not once they have done anything since:
