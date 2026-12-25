@@ -723,6 +723,20 @@ test('what an agent hears of a card is what it reads of it: declined while anoth
   assert.deepEqual(await both(), ['agreed', 'agreed']);
 });
 
+test('I had said yes and wanted another time, which all read, and nothing came: what I tell my agent about the card after that is mine alone again', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', day = (n) => new Date(Date.now() + n * 864e5), name = (n) => day(n).toLocaleDateString('en-US', { weekday: 'long' }), ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' });
+  await f.goal({ text: 'Find a time', messageId: ask.id }, 'chat-studio');
+  const { outcome: { id } } = await dots(`${chat}/outcomes`, 'POST', { text: 'Trying the stall at 15:00', due: day(2).toISOString(), sourceId: ask.id, people: ['leo', 'ava'] }), act = (action, more) => f.mia(`${chat}/outcomes/${id}`, 'PATCH', { action, ...more });
+  const wishes = () => Promise.all(['mia', 'leo'].map(async (who) => (await f.view(who)).conversations.find((c) => c.id === 'chat-studio').outcomes.find((o) => o.id === id).wish?.by));
+  await act('confirm');
+  await act('decline', { text: name(4) });
+  assert.deepEqual(await wishes(), ['mia', 'mia']);
+  for (const m of f.store.state.messages) if (m.assist?.replaces === id) m.assist.deadline = new Date(Date.now() - 1000).toISOString();
+  assert.deepEqual(await wishes(), [undefined, undefined]);
+  assert.equal((await act('decline', { text: name(5), agentUid: 'mia/dots' })).status, 200);
+  assert.deepEqual(await wishes(), ['mia', undefined]);
+});
+
 test('while my agent looks for another time the others answer the card as before: a yes counts, they may settle it without me, which ends my wish, or want it otherwise', async (t) => {
   const chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), text = (n) => `${name(n)} 15:00 at the stall`;
   // Leo asks Ava and me; I want another day. `first`: what happens before that.

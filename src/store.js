@@ -1646,8 +1646,10 @@ export class Store {
       // While an agent is to bring another, this one stays as it is.
       const brings = words && !o.heldFor && (by ?? takesOn(this.state, c, o, me));
       if (brings && this.brings(c, o, brings)) {
-        // Where my own agent goes, and nobody had relied on a yes of mine, nobody but me knows of it.
-        result = brings.ownerUid === me && !o.negotiationId && !o.confirmedBy.includes(me) ? { ...o, conversationId: c.id } : this.wish(change, c, o, me);
+        // Where my own agent goes, and nobody had relied on a yes of mine, nobody but me knows of it: nor by a wish of before that came to nothing.
+        const quiet = brings.ownerUid === me && !o.negotiationId && !o.confirmedBy.includes(me);
+        if (quiet) delete o.wish;
+        result = quiet ? { ...o, conversationId: c.id } : this.wish(change, c, o, me);
         return void this.goOn(change, c, o, words, by);
       }
       result = this.answer(change, c, o, action, me, action === 'without' ? people : [me]);
