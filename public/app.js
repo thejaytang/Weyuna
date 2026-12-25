@@ -2116,7 +2116,8 @@ function syncSendSlot() {
   syncDraft(); // every change to the box passes here
   const { goal } = app, words = (goal?.leaving ? goal.text : elements.messageInput.value).trim(); // on its way all stands as I sent it
   const typed = Boolean(words), sends = Boolean(goal || app.editingMessageId || typed || app.attachment), asks = goal && boxAsks(), two = twoWays();
-  elements.sendButton.hidden = !sends || two || Boolean(asks && !typed && !goal.leaving);
+  // To my agent nothing can go before it has my words or a message to answer: until then no grey button takes room from the field.
+  elements.sendButton.hidden = !sends || two || Boolean(goal && !typed && !goal.leaving && (asks || !wordless(goal)));
   elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
   elements.sendButton.textContent = t(!goal ? 'Send' : messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
   element('plus-button').hidden = sends;
