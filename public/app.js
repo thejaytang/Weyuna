@@ -3383,7 +3383,8 @@ function switchPerson(uid, step) {
   location.href = `/api/demo-login?as=${encodeURIComponent(uid)}&lang=${language}`;
 }
 
-function openDemoGuide() {
+// `here`: from that very page, which then need not say where it is.
+function openDemoGuide(here) {
   const me = app.data.currentUserId, people = Object.fromEntries(app.data.users.map((u) => [u.id, u.name]));
   openDialog(`<h2>${t('Demo guide')}</h2>
     <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. Your AI assistant, called an agent here, is dots from ChatGPT. {leo} uses muse from Meta, {sora} uses duet from Claude, {ava} has none yet. Everybody here is a stand-in and follows a script.', people)
@@ -3392,7 +3393,7 @@ function openDemoGuide() {
       <span class="setting-copy"><strong>${t(step.title)}</strong><small>${wholeWords(there ? t(step.body, { ...people, chat: there.title, yes: t('Works for me') }) : t('You have left the chat for this. Reset the demo to get it back.'))}</small></span>
       <button class="${there && step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" ${there ? `data-demo-step="${i}"` : 'data-demo-reset'}>${escapeHtml(!there ? t('Reset demo data') : step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
     </li>`; }).join('')}</ol>
-    <p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`);
+    ${here ? '' : `<p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`}`);
 }
 
 function runDemoStep(step) {
@@ -5054,7 +5055,7 @@ function bindStaticEvents() {
     if (out) return void safely(() => api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}/members/${encodeURIComponent(out)}`, { method: 'DELETE' }), 'Could not take them out of the group').then((done) => done && closeDialog());
     const left = event.target.closest('[data-leave-group]')?.dataset.leaveGroup;
     if (left) return void leaveGroup(left);
-    if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
+    if (event.target.closest('[data-demo-guide]')) return openDemoGuide(true);
     if (event.target.closest('[data-install]')) return void install();
     if (event.target.closest('[data-other-device]')) return void openOtherDevice();
     const device = event.target.closest('[data-end-device]')?.dataset.endDevice;
