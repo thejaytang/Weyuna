@@ -249,7 +249,7 @@ ${name(m.senderId)} wrote last to ${name(uid)}: "${words(m)}"
 Answer as ${name(uid)} would in a chat among friends: one short line in the language of the chat, without a full stop at the end, natural and to the point.
 Answer with one JSON object and nothing else: {"text":"..."}`);
       if (typeof text !== 'string' || !text.trim()) throw { code: 'invalid_json' };
-      await as(() => store.sendMessage(c.id, { text: text.trim().slice(0, 1000), clientMessageId: `demo:${m.id}`, ...(agent && m.replyToId && asking.get(c.id)?.id !== m.id && { replyToId: m.id }) }));
+      await as(() => store.sendMessage(c.id, { text: text.trim().slice(0, 1000), clientMessageId: `demo:${m.id}`, ...(agent && { replyToId: m.id, linked: true }) })); // as under the strip in their box
     } finally { clearInterval(timer); }
   }
 

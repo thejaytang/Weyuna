@@ -110,10 +110,10 @@ test('an agent that is not in the chat has of it what it was given, never what t
   assert.deepEqual([words(spare), reads(spare).includes(question.content.text)], [[], true]);
   await as('mia', () => store.respondOutcome(CHAT, talk().outcomeId, { action: 'decline', text: 'WISH: at six' }));
   assert.deepEqual([words(spare), reads(spare).includes('WISH')], [[], true]);
-  // muse reads the chat. If it did not, it would have the answers to what it asked: the first, and what replies to it.
+  // muse reads the chat. If it did not, it would have of what it asked only what replies to it.
   assert.deepEqual(words(muse), ['ELSE', 'FIRST', 'REPLY']);
   c.openAgents = c.openAgents.filter((uid) => uid !== muse.uid);
-  assert.deepEqual(words(muse), ['FIRST', 'REPLY']);
+  assert.deepEqual(words(muse), ['REPLY']);
 });
 
 test('what a group\'s maker wrote before anybody had come is for all who come, one after the other; nothing that was written once somebody had', async () => {
@@ -218,7 +218,7 @@ test('with a question of its owner to the group it is given all lines of it and 
   await say('mia', 90, 'Hello all');
   const first = await say('mia', 62, 'Can you come on Saturday?'), last = await say('mia', 60, '@leo @sora and who brings the tent?', { mentions: ['leo', 'sora'] });
   await say('leo', 58, 'haha');
-  const aside = await say('ava', 57, 'I was not asked'), answer = await say('leo', 50, 'I have a tent'), added = await say('leo', 45, 'and a lamp');
+  const aside = await say('ava', 57, 'I was not asked'), answer = await say('leo', 50, 'I have a tent'), added = await say('leo', 49, 'and a lamp');
   await say('leo', 30, 'My knee hurts again');
   const reply = await say('leo', 20, 'No, it is torn', { replyToId: last }), sora = await say('sora', 10, 'Not me');
   const pal = await letIn('mia', 'pal'), reads = () => history(store, pal, c, new URLSearchParams()).messages.filter((m) => !m.system && !m.private).map((m) => m.id);

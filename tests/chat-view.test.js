@@ -216,6 +216,8 @@ test('a line of one letter over and over is read as fast as any other', () => {
 });
 
 test('what a friend confides in me is not put before my agent by itself', () => {
+  const { told, missed, harmless, taken } = JSON.parse(readFileSync(new URL('./fixtures/confides.json', import.meta.url), 'utf8')), heard = (lines) => lines.filter(confides);
+  assert.deepEqual([heard(told), heard(missed), heard(harmless), heard(taken)], [told, [], [], taken]);
   for (const text of ['我跟他分手了', '他们在闹离婚', '昨天又吵架了，睡不着', '好难受 想哭', '我怀孕了，先别告诉别人', '我爸住院了', '外婆去世了', '这事我只跟你说', '能不能借我点钱', '借我五千行吗',
     'We broke up last night', "They're getting a divorce", "I can’t sleep", "She's in hospital", 'Grandpa died', "don't tell anyone, ok?", 'just between us', 'could you lend me 200?']) assert.equal(confides(text), true, text);
   for (const text of ['周六谁带什么？', '下班一起走吗', '买到了 好吃哭了😭', '贴纸画好了！想当面给你看', '桌子能借到吗', '卖得完吗哈哈哈', '告诉我几点到', 'which day can you come?', 'can you bring the lamp?', 'tell me when you are there', 'I will be up at nine']) assert.equal(confides(text), false, text);

@@ -400,7 +400,7 @@ test('a goal on what a friend wrote is its owner\'s alone, at its start and at e
   const first = await ask('chat-studio', 'Mia, who presents on Friday?', STUDIO), one = await give('chat-studio', first);
   const { result: question } = await step('the agent asks', () => say('mia/dots', 'chat-studio', { text: 'Would you like to present, Ava?', replyToId: first.id, mentions: ['ava'] }), { exactly: STUDIO });
   await step('whoever wrote it answers', () => as('ava', () => store.sendMessage('chat-studio', { text: 'I would rather not.', replyToId: question.message.id })), { exactly: STUDIO });
-  await step('its owner takes the goal back', () => as('mia', () => store.deleteMessage(one.id)), { exactly: ['mia'] });
+  await step('its owner takes the goal back', () => as('mia', () => store.deleteMessage(one.id)), { exactly: PAIR }); // its question goes from under Ava's field
 
   const second = await ask('chat-studio', 'Mia, and who takes notes?', STUDIO), two = await give('chat-studio', second);
   // A question with personal details is Mia's alone until she sends it; then the chat reads it as any other.

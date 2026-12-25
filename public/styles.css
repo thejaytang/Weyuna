@@ -593,6 +593,9 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .reply-banner .icon-button { position: relative; width: 34px; min-height: 30px; }
 .reply-banner .icon-button::after { position: absolute; inset: -7px -5px; content: ''; }
 .reply-banner svg { width: 14px; height: 14px; }
+.reply-banner.is-kept { visibility: hidden; }
+.reply-banner [data-jump-message] { cursor: pointer; }
+.goal-ready:empty { display: none; }
 .attachment-preview { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 var(--in) 4px; }
 .attachment-preview-copy { display: grid; flex: 1; min-width: 0; font-size: var(--type-note); }
 .attachment-preview-copy > * { overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
@@ -925,13 +928,12 @@ summary.face-row { cursor: pointer; }
   .composer > #message-input { grid-area: field; align-self: stretch; min-height: 0; margin: 4px 14px 0 7px; padding: 0; background: none; }
   .composer > #send-button { grid-area: send; align-self: end; justify-self: end; min-height: 34px; margin: 0 14px 0 0; }
   .composer.is-named > #send-button { max-width: none; white-space: nowrap; } /* wider than its place: it reaches over the free one on its left */
-  .composer-wrap:has(> .is-named) > .reply-banner { margin-right: 48px; }
   .goal-to { position: relative; top: 0; left: 0; grid-area: field; align-self: start; justify-self: start; margin: 11px 0 0 20px; }
   .composer.is-private > #message-input { field-sizing: fixed; margin: 2px 14px 8px 7px; padding: 8px 12px; }
   .outbox { grid-area: out; }
   .attachment-preview { grid-area: added; margin-top: 4px; }
   .recording-bar { grid-area: field; align-self: start; margin-right: 14px; }
-  .reply-banner { grid-area: about; justify-self: start; max-width: 100%; margin: 0 12px 0 var(--in); }
+  .reply-banner { grid-area: about; justify-self: start; max-width: calc(100% - var(--in) - 48px); margin: 0 48px 0 var(--in); } /* its × keeps away from Send, also where the question is long */
   :is(.goal-note, .draft-from) { grid-area: note; margin-block: 6px 0; }
   .goal-ready { grid-area: ready; margin-top: 8px; }
   .goal-ready.is-two .secondary-button { flex: none; flex-direction: row; gap: 9px; min-height: 36px; padding: 0 20px; font-size: calc(15 * var(--px)); }

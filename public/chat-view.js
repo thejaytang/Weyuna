@@ -145,15 +145,16 @@ export const asksOthers = (text) => (asksSomething(text) || ASKS_ALL.test(text))
 
 // Whether somebody confides in me here: heartache, illness, death, a secret, money. That is for me to answer, and no agent of mine is
 // offered for it. shortcut: words and no sense, so it makes that rarer and not impossible.
-const CONFIDES = new RegExp('分手|离婚|出轨|吵架|吵翻|睡不着|失眠|难受|想哭|抑郁|撑不住|怀孕|流产|住院|手术|确诊|癌|去世|过世|葬礼|别告诉|别说出去|别跟别人|不要告诉|只[跟和告]诉?你|保密|借.{0,4}[钱块千万]|被裁|失业' +
-  "|\\b(?:br(?:oke|eak(?:ing)?|oken) up|break-?up|divorc\\w*|can(?:['’]?t|not) sleep|crying|depressed|pregnant|miscarr\\w*|hospital|surgery|diagnosed|cancer|died|passed away|funeral|don['’]?t tell|between (?:us|you and me)|keep (?:it|this) to yourself|lend me|lost my job|laid off)\\b", 'i');
+const CONFIDES = new RegExp('分手|分开吧|离婚|提了离|出轨|吵架|吵翻|我们散了|掰了|不要我了|睡不着|失眠|难受|想哭|(?<![吃笑帅美])哭了|抑郁|撑不住|不舒服|怀孕|我有了|流产|没保住|住院|急诊|化疗|手术(?!刀)|确诊|癌|恶性|结节|复[查发]|查出来|不想活|心理医生|戒[酒烟]|去世|过世|葬礼|[爸妈爷奶公婆姥哥姐弟妹].{0,3}(?:走了|不行了|进去了)|出事了' +
+  '|别告诉(?!我)|别(?:往外|说出去)|别[跟和让].{1,5}(?:说|提|讲|知道)|不要告诉|只[跟和告]诉?你|就你知道|瞒着|保密|没告诉|喜欢上|在一起了|借.{0,4}[钱块千万]|手头紧|周转|欠了|房租|被裁|裁员|被开了|不要我|失业|离职|考砸|被拒|被骗|报警|打我' +
+  "|\\b(?:br(?:oke|eak(?:ing)?|oken) up|split up|break-?up|left me|cheat\\w*|divorc\\w*|can(?:['’]?t|not) sleep|crying|depress\\w*|antidepress\\w*|therap\\w*|pregnant|abortion|miscarr\\w*|lost the baby|hospital|icu|surgery|diagnosed|biopsy|a lump|cancer|dementia|relapsed|feel(?:ing)? sick|see a doctor|died(?! laughing)|passed (?:away|this|last|yesterday)|kill myself|funeral|don['’]?t (?:tell(?! me)|mention)|not a word to|nobody knows|no idea yet|between (?:us|you and me|ourselves)|keep (?:it|this|that) (?:to yourself|quiet)|lend me|can['’]?t pay|i owe|(?:lost my|got) (?:job|fired)|fired|quitting|laid off|hits me)\\b", 'i');
 export const confides = (text) => CONFIDES.test(text);
 
 // What these people have answered in the chat since this line, themselves or through an agent, and who of them has not. `said`: what
 // everyone there reads. A laugh or a face alone is no answer, nor is a line that only asks something back: whoever wrote it is asked again.
 // A 👍 or 👌 is one where the question was whether it suits.
 export const LAUGHS = /[哈嘿嘻呵]+|\b(?:a?(?:ha+)+h?|(?:he){2,}h?|h{2,}|lo+l|lmf?ao|233+)\b/giu;
-const SUITS = /吗|([行有要来能会是可])不\1|[好行]吧|(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:can|could|shall|should|will|would|are|is|do|does|did)\s|\bok(?:ay)?\s*[?？]/i;
+const SUITS = /吗|([行有要来能会是可])不\1|[好行]吧|(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:can|could|shall|should|will|would|are|is|do|does|did)\s|\b(?:ok(?:ay)?|all ?right)\s*[?？]/i;
 export const saysSomething = (m, question = '') => Boolean(m.attachments?.length) || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) || (/👍|👌/u.test(m.text) && SUITS.test(question));
 export const isAnswer = (m, question = '') => saysSomething(m, question) && (Boolean(m.attachments?.length) || !onlyAsks(m.text, question));
 // 还醒着吗, 几点开始？ But a question can be the answer: with something of one's own (我带灯行吗, 桌子可以吗, 要不周五？), with a yes in it, with a day
@@ -164,6 +165,8 @@ const OWN = /我(?!们)(?=来|带|拿|买|出|有|可以|能|去|行|到|想|要
 const YES = /^都?(?:行(?!不行)|可以(?!吗|么|不)|好(?!不好|吗|几|多|像|久)|没问题)|^(?:ok|okay|yes|yeah|sure|fine|works)\b/i, WHEN = /哪[天晚]|几[点号]|周几|什么时候|\bwhen\b|\bwh(?:at|ich) (?:time|day|evening|night|date|weekend)\b/i;
 const DAY = /[周期拜][一二三四五六日天末]|[今明后]天|[今明]晚|\d{1,2}\s*[点号日:：]|[一二两三四五六七八九十]点|\b(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|today|tonight|tomorrow|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|\d{1,2})\b/i;
 const HOUR = /[\d一二两三四五六七八九十]\s*点|\bat (?:\d|noon|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|\d\s?(?:am|pm|o'clock)\b/i;
+// Whether a question wants a day or an hour, or a yes to one.
+export const asksWhen = (question) => WHEN.test(question) || (SUITS.test(question) && (DAY.test(question) || HOUR.test(question)));
 function onlyAsks(text, question) {
   const bare = (v) => v.replace(/[^\p{L}\p{N}@/]/gu, ''), parts = text.replaceAll('’', "'").split(/(?<=[?？!！。.;；\n])|[,，、]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+/u).map((v) => v.trim()).filter((v) => bare(v.replace(LAUGHS, '')) && !CALLS.test(bare(v)));
   if (!parts.length) return /[?？]/.test(text);

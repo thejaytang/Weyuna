@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { aboutCard, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { aboutCard, answersUnder, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
+const under = JSON.parse(readFileSync(new URL('./fixtures/answers-under.json', import.meta.url), 'utf8'));
 const { lines, offers, noOffers, cards, otherwise: other, own, sheet } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
 const names = ['米粒', '小雅', '阿乐', '苏苏', '周一鸣', 'dots', 'Mia', 'Leo', 'Ava', 'Sora'];
 
@@ -667,4 +668,9 @@ test('what each typed for a list is their yes to it, if they typed it themselves
     assert.equal(Boolean(said), Boolean(saidYes), `${typedYes} ${saidYes}`);
     if (!said) assert.match((await tool(store, 'tools/call', { name: 'propose_outcome', arguments: { said: {} } })).content[0].text, /has no argument said/);
   }
+});
+
+test('what a friend sends under an agent\'s question answers it in its own kind: no greeting, no putting it off, no question back', () => {
+  // `other`: what nobody can place, neither an answer nor plainly none.
+  for (const { question, answers = [], none = [], other = [], missed = [], wrong = [] } of under.lines) for (const [lines, is] of [[answers, true], [none, false], [other, null], [missed, null], [wrong, true]]) assert.deepEqual(lines.filter((text) => answersUnder(question, text) !== is), [], `${question} ${is}`);
 });

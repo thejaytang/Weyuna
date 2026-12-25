@@ -2,7 +2,7 @@
 // and again right after it, because a few changes take something away (a talk from whoever leaves it) and only the state
 // before says from whom. Every answer comes from the functions that decide who may see what; a type not listed here, or an
 // answer that cannot be worked out, concerns everyone.
-import { goesOutTo, mayRead, negotiationOf, ownerOf, ownersOf, takesPart } from './agents.js';
+import { goesOutTo, hears, linesFor, mayRead, negotiationOf, ownerOf, ownersOf, takesPart } from './agents.js';
 import { connectionsOf } from './mcp.js';
 
 const only = (uids) => ({ people: new Set(uids), rows: [] });
@@ -27,6 +27,8 @@ const message = (store) => (result) => {
   // that ends when its owner sends or drops it: so its leaving concerns them as its arrival did. A note on the talk for its
   // agent's owner is neither, and nobody else is told that there is one.
   if (m.negotiationId && m.held) for (const uid of talkPeople(s, c, negotiationOf(c, m.negotiationId))) people.add(uid);
+  // A goal that is over asks nobody any more: what its agent had asked goes from under their fields (asksMe).
+  if (m.assist && !hears(s, m)) for (const v of linesFor(s, m)) for (const uid of v.mentions?.length ? v.mentions : c.memberIds) people.add(ownerOf(s, uid));
   return { people, rows: [] };
 };
 

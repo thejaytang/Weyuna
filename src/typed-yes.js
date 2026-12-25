@@ -32,7 +32,7 @@
 // the card, and what she writes a minute later, 不过我四点得走, stands in the chat for them to read; in one message with it, it is no yes.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
-import { UNSAID, asksSomething, firstName } from '../public/chat-view.js';
+import { UNSAID, asksSomething, asksWhen, firstName, isAnswer } from '../public/chat-view.js';
 
 const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
 const number = (w) => { if (/^\d+$/.test(w)) return Number(w); if (HOURS.includes(w.toLowerCase())) return HOURS.indexOf(w.toLowerCase()) + 1; if (w === '两') return 2; const [tens, ones] = w.split('十'); return w.includes('十') ? (tens ? NUM.indexOf(tens) : 1) * 10 + (ones ? NUM.indexOf(ones) : 0) : NUM.indexOf(w); };
@@ -63,7 +63,7 @@ const PRIVATE = /(?<![大这那哪一几两每])家|钱|元(?!旦|宵)|[百千�
 const VAGUE = /还是|或|以[后前]|之[后前]|前后|左右|大概|每|天天|整天|全天|点半?[前后]|[\d点]\s*[-–~～到至]\s*[\d一二两三四五六七八九十]|\b(?:or|before|after|around|(?<!(?:how|what) )about|by|until|till|from|every|each|weekly|daily|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|\d\s?ish\b/i;
 const AGAINST = /[不没别改换挪撤退停免]|取消|推迟|提前|延后|\b(?:not|out|off|cancel\w*|skip|without|too|no|bad|busy|late|move|push|delay|postpone|reschedule|change|instead)\b|n't\b/i, WHETHER = /(.)[不没]\1/g;
 // What asks for a yes: 行吗, does that suit you. To "are you busy" a yes says no, and nobody can list all of those either.
-const INVITES = new RegExp('(?:行|成|(?<!还)好|(?<![回出离])[来去]|可以|方便|合适|有空|有时间|ok|能[^，,。！!？?]{1,12})(?:吗|么|嘛|呀|啊|呢)?\\s*[？?]?\\s*$|怎么样|咋样|\\b(?:(?:does|would|could|will) (?:that|it|this) (?:suit|work|be (?:ok|okay|fine|good|alright))|(?:is|are) (?:that|it|this|you) (?:ok|okay|fine|good|alright|free|available|around|up for)|(?:ok|okay|fine|good|works?) (?:for|with|by) you|sounds? good|shall we|(?:how|what) about|(?:can|could|would|will) you (?:please )?(?:make it|come|join|meet|help|bring))\\b|\\b(?:ok|okay|alright)\\s*\\?\\s*$', 'i');
+const INVITES = new RegExp('(?:行|成|(?<!还)好|(?<![回出离])[来去]|可以|方便|合适|有空|有时间|ok|能[^，,。！!？?]{1,12})(?:吗|么|嘛|呀|啊|呢)?\\s*[？?]?\\s*$|怎么样|咋样|\\b(?:(?:does|would|could|will) (?:that|it|this) (?:suit|work|be (?:ok|okay|fine|good|alright))|(?:is|are) (?:that|it|this|you) (?:ok|okay|fine|good|alright|free|available|around|up for)|(?:ok|okay|fine|good|works?) (?:for|with|by) you|sounds? good|shall we|(?:how|what) about|(?:can|could|would|will) you (?:please )?(?:make it|come|join|meet|help|bring))\\b|\\b(?:ok|okay|al(?:l |)right)\\s*\\?\\s*$', 'i');
 // The one offer in a question: minutes on a twelve-hour clock, and its day if it names one. Null if there is none, or more.
 const timesIn = (q, asked, zone) => {
   const times = [...q.matchAll(TIME)], parts = [...q.matchAll(PARTS)].map(([w]) => partOf(w));
@@ -371,7 +371,7 @@ export const unsaidIn = (list, names, silent = []) => [...new Set([...list.split
 // Whether an answer says something for such a row: not that they do not know yet, and to who brings what no bare yes. Read bit by bit: 桌子我带，灯还没想好 does.
 // shortcut: words and no sense, so it knows the ways of putting it off that somebody has written down, and of new ones not half; it is to refuse no real answer.
 // What it takes wrongly stands under their own name, and goes with the message.
-const NOT_KNOWN = /没(?:有)?(?:想好|想到|想|定(?!金)|决定|说|看|问)|不(?:知道|清楚|确定|一定|好说)|说不[好准]|得问|想一?想|看一?看|考虑|问一?问|问一?下|等我|等[等下会]|稍等|晚(?:一?点|会儿?)(?:再|说|回|告诉|看)|待会|回头|到时候?(?:再|看|说)|再(?:说|看|想|定|议)|\b(?:not sure|no (?:idea|clue)|don'?t know|dunno|haven'?t (?:decided|thought|checked)|not (?:decided|said|yet)|let me (?:check|think|see|ask|get back)|(?:i'?ll|i will|will) (?:check|see|think|ask|let you know|tell you|get back)|later|tbd)\b/iu;
+const NOT_KNOWN = /没(?:有)?(?:想好|想到|想|定(?!金)|决定|说|看|问)|不(?:知道|清楚|确定|一定|好说)|说不[好准]|得问|想一?想|看一?看|考虑|问一?问|问一?下|等我|等[等下会]|稍等|一会儿?(?:再|说|回)|晚(?:一?点|会儿?)(?:再|说|回|告诉|看)|待会|回头|到时候?(?:再|看|说)|再(?:说|看|想|定|议)|\b(?:not sure|no (?:idea|clue)|don'?t know|dunno|haven'?t (?:decided|thought|checked)|not (?:decided|said|yet)|let me (?:check|think|see|ask|get back)|(?:i'?ll|i will|will) (?:check|see|think|ask|let you know|tell you|get back)|later|tbd)\b/iu;
 const ONLY_YES = /^(?:(?:我?都|那|就)?(?:行|可以|好|成|没问题|ok(?:ay)?|[嗯恩]|收到|知道了|随便|无所谓|听你们?的|yes|yep|yeah|sure|fine|great|sounds good|works(?: for me)?|anything|whatever|got it|noted)[的呀啊哦噢哈啦嘞呢吧滴哒\s]*){1,6}$/iu, BRINGS = /谁.{0,6}[带拿买出做]|谁.{0,4}负责|[带拿买](?:点|些)?(?:什么|啥)|\bwho\b.{0,12}\b(?:bring|get|buy|do|make|cook|drive)|\bbring/i;
 // To who brings what more says nothing: a question back (ASKS_BACK), and what puts it off in other words, is busy, or has somebody else bring something (PUTS_OFF).
 const ASKS_BACK = /(?:(?<![不也])[带拿买出做补][点些]?|[缺差少])(?:啥|什么)|[吗么]\s*\??\s*$|(?:行|好|可以|有|去)[不没]\s*\??\s*$|来着|\b(?:what|who|whose|which|how many|does any(?:one|body))\b|\?\s*$/iu;
@@ -383,6 +383,25 @@ export function isLine(text, question) {
   // Beside 晚点回你 the rest, 在忙, is no line either: after such a thing only what they bring themselves is; before it, 桌子，要几张？, all that says something.
   const empty = (v) => NOT_KNOWN.test(v) || ASKS_BACK.test(v) || (PUTS_OFF.test(v) && !I_BRING.test(v)), first = bits.findIndex(empty);
   return bits.some((v, i) => !empty(v) && !ONLY_YES.test(v) && (first < 0 || i < first || I_BRING.test(v)));
+}
+// Whether what somebody sent under a question answers it, in its own kind: where that wants a day or an hour, or a yes to one, with a day, an hour, a yes, a no or 随便; else with something they
+// say themselves (isLine). It is false for a greeting, a laugh, 我看看 and what only asks back; null for what no word here places, such as 今天好热.
+// shortcut: words and no sense, held to tests/fixtures/answers-under.json. What it takes wrongly takes the question from under their field too soon; what it misses leaves it there for three such lines (asksMe).
+const HELLO = /^(?:大家|各位|你们|哈喽|哈罗|嗨|嘿|hi+|hey+|hello|早(?:上好|安)?|(?:中午|下午|晚上)好|晚安|在(?:吗)?|回?来了|收到|[谢多]谢你?|生日快乐|新年快乐|我?刚刚?(?:下班|下课|到家?|醒|起床?|睡醒|忙完|看到|开完会|洗完澡|吃完饭?)|good (?:morning|evening|night|afternoon)|morning|happy (?:birthday|new year)|thanks?(?: you)?|just (?:got|woke|saw|finished)\b.*|back|all|everyone|guys|[了的呀啊哇哦哈~\s])+$/iu;
+const WHICH = /[几哪谁啥]|什么|多[久少]|怎么|为何|\b(?:what|when|where|who|which|why|how)\b/i, OTHER_THAN_WHEN = /谁|什么(?!时候)|啥|哪(?![天晚])|多少|几(?![点号])|还是|\b(?:who|where|what(?! (?:time|day))|which(?! (?:time|day|evening|night))|how many|or)\b/i;
+const YES_FIRST = /^(?:那|就|我|都|也|哦|噢|啊|应该|当然)*(?:行|可以|好(?=$|[的呀啊哇哒滴啦嘞勒咧哦噢喔哟哈吧呢就那我\s])|成|妥|没问题|没毛病|[嗯恩]+|要得|算我一个|[看听随]你们?(?:方便|的)?|你们?定|都?有空|(?:[能会]?[来去到]|能|会|要|中|可|冲)(?=$|[的呀啊哇哒滴啦嘞咧哦噢喔哟吧呢\s])|(?:ok+a?y?|yes|yep|yeah|yup|sure|fine|great|works|perfect|sounds|deal|i can|i'?m (?:in|free)|count me)(?![a-z]))/iu;
+const AROUND = [LAUGH, TIME, DAY, PARTS, OFFERS, SOFT, SUITS, SORRY, VAGUE, /下下?个?周|周末|[一二三四五六七八九十]{1,3}(?:号|月)|\b(?:next week|weekend|half past \w+|(?:do|make it) \d{1,2})\b/giu, /有[课会事]|约了|休息|空着|不忙|左右|会儿|一点|估计|应该|可能|大概|[你我]家|[就都也只但不过得要会才还多半有点在呗]/gu];
+const CHATTER = /[了好不没这那是又太真很死我你他她]|\b(?:so|too|very|is|was|are|it|this|that|i'?m|just|you|we)\b/i; // to who brings what: 蜡烛 is one, 地铁又停了 is none
+export function answersUnder(question, text) {
+  const words = spoken(text.replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' '), parts = (words.replace(PICTURE, ' ').match(CLAUSES) ?? []).map((v) => v.trim()).filter((v) => SAID.test(v) && !HELLO.test(v.replace(/[!！?？.。…]+$/, ''))), when = asksWhen(question);
+  if (when && (HANDS.test(text) || yesTo(question, text) || parts.some((v) => {
+    if (NOT_KNOWN.test(v) || (WHICH.test(v) && !FREE.test(v))) return false;
+    if (YES_FIRST.test(v) || FREE.test(v) || NO.test(v.replace(NOT_NO, ' ')) || /^悬|满了|\bout of town\b/i.test(v)) return true;
+    const times = [TIME, DAY, PARTS, AROUND.at(-2)].flatMap((re) => v.match(re) ?? []), rest = AROUND.reduce((w, list) => w.replace(list, ' '), v).match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{N}])+/gu) ?? [];
+    return times.some((w) => !/^(?:今|today|tonight)/i.test(w)) && rest.length < 3; // 今天好热, 周六那家店好吃
+  }))) return true;
+  if ((!when || OTHER_THAN_WHEN.test(question)) && isAnswer({ text: parts.join('，') }, question) && isLine(parts.join('，'), question) && (!BRINGS.test(question) || parts.some((v) => I_BRING.test(v) || /[带拿买]/.test(v) || !CHATTER.test(v)))) return true;
+  return parts.every((v) => NOT_KNOWN.test(v) || PUTS_OFF.test(v) || WHICH.test(v) || asksSomething(v)) ? false : null;
 }
 // The list with what this person says in their row, the last one where they had none. Without `words` they have said nothing.
 // Whoever is called Leo and no more finds the row that has just that before its colon, though it is no yes of theirs while a Leo Kim is there.
