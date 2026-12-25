@@ -671,7 +671,6 @@ test('what each typed for a list is their yes to it, if they typed it themselves
 });
 
 test('what a friend sends under an agent\'s question answers it in its own kind: no greeting, no putting it off, no question back', () => {
-  for (const { question, answers, none, wrong = [] } of under.lines) {
-    assert.deepEqual([answers.filter((text) => !answersUnder(question, text)), none.filter((text) => answersUnder(question, text)), wrong.filter((text) => !answersUnder(question, text))], [[], [], []], question);
-  }
+  // `other`: what nobody can place, neither an answer nor plainly none.
+  for (const { question, answers = [], none = [], other = [], missed = [], wrong = [] } of under.lines) for (const [lines, is] of [[answers, true], [none, false], [other, null], [missed, null], [wrong, true]]) assert.deepEqual(lines.filter((text) => answersUnder(question, text) !== is), [], `${question} ${is}`);
 });

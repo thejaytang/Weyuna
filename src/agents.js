@@ -345,7 +345,7 @@ function stillAsks(s, c, m, uid, heard = (a) => hearing(s, c, a), wrote = (who) 
 }
 // The questions of others' agents that wait for this person here, the newest first; the first of them stands under their field. Of each goal it is the last one:
 // what asks something, or begins as an agent does that asks for its owner. Once they have sent it a line that answers it stays for two minutes more (`until`), unless somebody asks them something else: people write in pieces, 可以呀 and then 不过四点以后.
-// `passed`: those they tapped away. Nobody but them is told, and nothing of the goal. No goal is open for longer than eight days.
+// After three lines that nobody can place it goes as well: what they write then is most likely for the people there. `passed`: those they tapped away. Nobody but them is told, and nothing of the goal. No goal is open for longer than eight days.
 export function asksMe(s, c, uid, passed = []) {
   if (!s.agents.some((a) => a.ownerUid !== uid && accessible(c, a))) return [];
   const goals = new Map(), heard = (a) => goals.get(a) ?? goals.set(a, hearing(s, c, a)).get(a), since = new Set();
@@ -356,16 +356,19 @@ export function asksMe(s, c, uid, passed = []) {
     if (asks && !last.has(key)) last.set(key, m);
   }
   return [...last.values()].filter((m) => !passed.includes(m.id)).sort((x, y) => y.seq - x.seq).flatMap((m) => {
-    const answer = said.find((v) => v.replyToId === m.id && v.senderId === uid && answersUnder(m.text, v.text)), until = answer && Date.parse(answer.createdAt) + 120_000;
-    const over = answer && (until <= Date.now() || said.some((v) => v.seq > answer.seq && v.senderId !== uid && (c.type === 'direct' || v.mentions?.includes(uid)) && asksSomething(v.text)));
+    const mine = said.filter((v) => v.replyToId === m.id && v.senderId === uid), answer = mine.find((v) => answersUnder(m.text, v.text)), until = answer && Date.parse(answer.createdAt) + 120_000;
+    const over = answer ? until <= Date.now() || said.some((v) => v.seq > answer.seq && v.senderId !== uid && (c.type === 'direct' || v.mentions?.includes(uid)) && asksSomething(v.text))
+      : mine.filter((v) => v.linked && answersUnder(m.text, v.text) === null).length > 2;
     return over ? [] : [{ id: m.id, ...(until && { until: new Date(until).toISOString() }) }];
   });
 }
-// Whether a line that this person sends with such a question under their field is for its agent. Not what they say to somebody else there, @苏苏 or 小雅你还好吗？
+// Whether a line that this person sends with such a question under their field is for its agent. Not what they say to somebody else there, @苏苏 or 小雅你还好吗？,
+// nor what they ask everybody and that answers nothing: 出摊谁带什么？
+const TO_ALL = /谁|大家|有(?:没有)?人|你们|各位|\b(?:who|anyone|anybody|everyone|everybody|you guys)\b/i;
 export function linksTo(s, c, asks, uid, { text, mentions }) {
   const owner = ownerOf(s, asks.senderId), others = Object.entries(namesIn(s, c)).filter(([who]) => ![uid, owner].includes(who)).flatMap(([, names]) => names.map((v) => `${v.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}${/^(?:will|may)$/i.test(v) ? '(?=\\s*[,，])' : ''}`)); // "Will four do?" is asked of nobody called that
   const called = others.length > 0 && new RegExp(`^(?:hey|hi|hello|哎|诶|欸|喂|嗨|哈喽)?[\\s,，]*(?:${others.join('|')})(?![a-z])|(?:[,，、?？!！吗呢吧啊呀]\\s*|(?<=\\p{sc=Han})\\s+)(?:${others.join('|')})[^\\p{L}\\p{N}]*$`, 'iu');
-  return text !== '' && stillAsks(s, c, asks, uid) && !mentions.some((who) => ![owner, asks.senderId].includes(who)) && !(called && text.split(/(?<=[?？!！。\n])/).some((v) => asksSomething(v) && called.test(v.trim())));
+  return text !== '' && stillAsks(s, c, asks, uid) && !mentions.some((who) => ![owner, asks.senderId].includes(who)) && !(c.type !== 'direct' && asksSomething(text) && TO_ALL.test(text) && !answersUnder(asks.text, text)) && !(called && text.split(/(?<=[?？!！。\n])/).some((v) => asksSomething(v) && called.test(v.trim())));
 }
 // The question an owner put to a group themselves, by its last line: who was asked, and who has yet to write. `people`: a goal keeps its own.
 export const questionOf = (s, c, id, owner, people = c.memberIds) => openQuestion(s.messages.filter(saidIn(c)), owner, people.filter((uid) => uid !== owner && c.memberIds.includes(uid)), { id, since: c.since, alone: c.alone });

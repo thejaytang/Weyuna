@@ -89,7 +89,7 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   assert.deepEqual([nina.conversations.find((v) => v.id === chat).asksMe, JSON.stringify(await f.view('ava')).includes(goal.id)], [undefined, false]);
   // Said to somebody else, or a reply to something else, it goes without the link; so does what she sends under what never asked her.
   const under = { replyToId: q.id, linked: true }, link = async (who, body) => { const m = await send(who, { ...under, ...body }); return [m.replyToId, m.linked]; }, none = [null, undefined], other = await send('leo', { text: 'Has anybody seen my scarf?' });
-  assert.deepEqual([await link('ava', { text: '@leo it is at mine', mentions: ['leo'] }), await link('ava', { text: 'Leo, are you all right?' }), await link('ava', { text: 'are you coming too, Leo?' }), await link('mia', { text: 'Thursday' }), await link('ava', { text: 'Red?', replyToId: other.id })], [none, none, none, none, none]);
+  assert.deepEqual([await link('ava', { text: '@leo it is at mine', mentions: ['leo'] }), await link('ava', { text: 'Leo, are you all right?' }), await link('ava', { text: 'are you coming too, Leo?' }), await link('mia', { text: 'Thursday' }), await link('ava', { text: 'Red?', replyToId: other.id }), await link('ava', { text: 'who has a ladder?' })], [none, none, none, none, none, none]);
   assert.deepEqual(await heard(), []);
   // Saying hello, or putting it off, goes to it and ends nothing.
   assert.deepEqual([await link('ava', { text: 'good morning' }), await link('ava', { text: 'let me check, @mia', mentions: ['mia'] }), await asks('ava')], [[q.id, true], [q.id, true], [{ id: q.id }]]);
@@ -117,6 +117,12 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   assert.deepEqual([await asks('ava'), JSON.stringify(await f.view('leo')).includes('passed'), JSON.stringify(await f.view('mia')).includes('passed')], [[], false, false]);
   // What it only tells them is no question; the one before stands there still.
   await ask('Mia brings the cable, @leo.', ['leo']);
+  assert.deepEqual(await asks('leo'), [{ id: q.id }]);
+  // Three lines that nobody can place, and it goes until it asks him again; a question back or putting it off does not count.
+  for (const text of ['so tired today', 'my cat was sick', 'what for?', 'let me think']) await link('leo', { text });
+  assert.deepEqual(await asks('leo'), [{ id: q.id }]);
+  assert.deepEqual([await link('leo', { text: 'the bus broke down' }), await asks('leo')], [[q.id, true], []]);
+  Object.assign(q, await ask('And you, @leo, does Thursday work?', ['leo']));
   assert.deepEqual(await asks('leo'), [{ id: q.id }]);
   // Leo keeps the agent away; and Mia takes her goal back.
   await f.leo('/blocks', 'POST', { uid: 'mia/dots' });
