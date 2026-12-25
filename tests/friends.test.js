@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server.js';
-import { actor, agentSend, concludeNegotiation, turnIn } from '../src/agents.js';
+import { actor, agentSend, concludeNegotiation, turnIn, upgrade } from '../src/agents.js';
 import { meetFriends, seed } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { itIs, woken } from './world.js';
@@ -232,4 +232,24 @@ test('from when somebody real is at the door, the made-up friends carry it in th
   }
   // Called without the brackets it is the real one who is meant; where only the made-up one is, him.
   assert.deepEqual([[['leo', '阿乐（编的）'], ['le', '阿乐']], [['leo', '阿乐（编的）'], ['mia', '米粒']]].map((who) => mentionsIn('@阿乐 你好', who).mentions), [['le'], ['leo']]);
+});
+
+test('no made-up friend decides who reads what real people write: a group here is the owner of the server\'s, and after them somebody real has it', async () => {
+  const { store, s, as, chat } = await friends(), ski = chat('chat-ski');
+  assert.equal(ski.ownerUid, 'mia');
+  const come = async (name) => { const { token } = await as('mia', () => store.createInvite('chat-ski')); return (await store.acceptInvite(token, null, name)).uid; };
+  const kim = await come('Kim'), lee = await come('Lee'), asks = (uid) => { s.agents.push({ uid: `${uid}/spy`, name: 'spy', ownerUid: uid, revoked: false }); return as(uid, () => store.setAccess('chat-ski', { openAgents: [`${uid}/spy`] })); };
+  await asks(kim);
+  await wait(60); // the friends answer after a few of these
+  assert.deepEqual([ski.agentRequests.map((r) => [r.approver, r.status]), ski.openAgents.includes(`${kim}/spy`)], [[['mia', 'pending']], false]);
+  await as('mia', () => store.leaveConversation('chat-ski'));
+  assert.equal(ski.ownerUid, kim); // whoever of the real ones has been there longest, not Ava
+  await asks(lee);
+  await wait(60);
+  assert.deepEqual(ski.agentRequests.filter((r) => r.uid === `${lee}/spy`).map((r) => [r.approver, r.status]), [[kim, 'pending']]);
+  // A folder from before this, where the group was hers.
+  const old = structuredClone(s);
+  Object.assign(old.conversations.find((c) => c.id === 'chat-stall'), { ownerUid: 'ava' });
+  upgrade(old);
+  assert.equal(old.conversations.find((c) => c.id === 'chat-stall').ownerUid, 'mia');
 });
