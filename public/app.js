@@ -936,8 +936,8 @@ function peopleIn(uids, { most = 3, pair = false } = {}) {
 // shortcut: without a time of its own the hour is looked for in its words; ask the server once a result says what it settles.
 const isTime = (o) => Boolean(o.due) || (!o.text.includes('\n') && /\d\s*[:：]\s*\d\d|[\d一二三四五六七八九十两]\s*点|\b\d{1,2}\s?[ap]\.?m\b/i.test(o.text));
 const wishFor = (o) => (isTime(o)
-  ? { word: 'Another time', asks: 'When instead?', mine: 'You asked for another time', theirs: '{name} asks for another time', waits: 'You want another time, waiting for {agent}', keep: 'Keep this time' }
-  : { word: 'Change it', asks: 'What should change?', mine: 'You asked for a change', theirs: '{name} asks for a change', waits: 'You want a change, waiting for {agent}', keep: 'Keep it as it is' });
+  ? { word: 'Another time', asks: 'When instead?', mine: 'You asked for another time', theirs: '{name} asks for another time', waits: 'You want another time, waiting for {agent}' }
+  : { word: 'Change it', asks: 'What should change?', mine: 'You asked for a change', theirs: '{name} asks for a change', waits: 'You want a change, waiting for {agent}' });
 
 // How it stands, in one line: who has said yes, then for whom it waits. The other way round it read as if it waited for those who had.
 const lateOf = (o) => o.required.filter((uid) => !o.confirmedBy.includes(uid));
@@ -1078,8 +1078,8 @@ const answerWords = (o) => `<button type="button" data-change="${escapeHtml(o.id
 const sendWord = (o) => `<button type="button" data-outcome-action="confirm" data-outcome-id="${escapeHtml(o.id)}">${escapeHtml(!o.heldFor || (isTime(o) && !o.reason) ? t('Works for me')
     : chatOf(o).type === 'direct' ? t('Send to {name}', { name: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId)) }) : t('Send to everyone'))}</button>`;
 
-// Wanted otherwise, and nothing has come yet: I may have it as it is after all, which is my yes.
-const keepWord = (o) => `<button type="button" data-outcome-action="keep" data-outcome-id="${escapeHtml(o.id)}">${t(wishFor(o).keep)}</button>`;
+// Wanted otherwise, and nothing has come yet: I may take that back. It is no yes, so it does not sound like one.
+const keepWord = (o) => `<button type="button" data-outcome-action="keep" data-outcome-id="${escapeHtml(o.id)}">${language === 'zh-CN' && !isTime(o) ? '不改了' : t('Never mind')}</button>`;
 
 // A card as it stands in the chat: `by` is whose words it takes the place of, whose face, name and mark stand by it.
 function drawCard(v, first) {
@@ -1100,7 +1100,7 @@ function resultCard(c, o) {
   // Its sheet says so (`seen`), and the card itself does not: that kept people from asking the others.
   const parties = c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf) ?? [], seers = c.memberIds.filter((uid) => parties.includes(uid));
   // What I send takes the place of a card of which I said nothing to my agent: I see that before the others lose their yes.
-  const lines = [whenOf(o), o.instead && t('Instead of: {text}', { text: o.instead }), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
+  const lines = [whenOf(o), o.instead && t('Replaces: {text}', { text: o.instead }), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
   const open = o.required.filter((uid) => uid !== me && !o.typed?.[uid] && !o.unsaid?.includes(uid)), then = first && open.length > 0 && peopleIn(open, { pair: true });
   // Whoever typed their yes taps nothing more: I read what they typed before my own, and later in the sheet. My own words that counted stay on
   // the card. A list has them in my row, and says so where not all of it is what each of us typed.

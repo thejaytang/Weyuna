@@ -18,8 +18,8 @@ export default {
       const [card] = (await leo.all()).conversations.find((c) => c.id === 'stall').outcomes; must(card.status === 'proposed' && ['leo', 'sora'].every((uid) => card.confirmedBy.includes(uid)), `The card is ${card.status}, with the yes of ${card.confirmedBy}`); await me.tap('agent');
     });
     await step('I write another day and why: the others see nothing of it, and still read that it waits for me', async () => { await box().fill(mine); await me.tap('tellIt'); sora = await also('sora'); await sora.open('stall'); await sora.sees(first); await sora.sees(zh ? '就等米粒点头' : 'waiting for Mia'); await sora.seesNot(zh ? '米粒想换个时间' : 'Mia asks for another time'); await sora.seesNot(mine); });
-    await step('until my agent brings another, the card stands with every yes it has: I read whom it waits for, and one tap keeps the time', async () => {
-      await me.sees(zh ? '你想换个时间，等 dots 来' : 'You want another time, waiting for dots'); await me.sees(first); must(await me.page.getByRole('button', { name: zh ? '还是这个时间' : 'Keep this time', exact: true }).isVisible(), 'I cannot keep the time');
+    await step('until my agent brings another, the card stands with every yes it has: I read whom it waits for, and one tap takes my wish back', async () => {
+      await me.sees(zh ? '你想换个时间，等 dots 来' : 'You want another time, waiting for dots'); await me.sees(first); must(await me.page.getByRole('button', { name: zh ? '不换了' : 'Never mind', exact: true }).isVisible(), 'I cannot take it back');
       const [card] = (await leo.all()).conversations.find((c) => c.id === 'stall').outcomes; must(card.status === 'proposed' && ['leo', 'sora'].every((uid) => card.confirmedBy.includes(uid)), `The card is ${card.status}, with the yes of ${card.confirmedBy}`);
     });
     await step('what my agent brings is mine first; once I send it there is one card for all of us, and it asks Sora again', async () => {

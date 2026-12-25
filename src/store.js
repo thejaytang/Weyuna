@@ -1638,7 +1638,12 @@ export class Store {
       // My answer to a list ends what still runs for it.
       for (const m of this.state.messages.filter((v) => v.assist?.outcomeId === o.id && !v.assist.ended)) change('message.updated', () => this.endGoal(m, 'proposed'));
       if (action === 'confirm' && o.heldFor) this.takeOver(change, c, o, me);
-      if (action === 'keep') this.endWish(change, c, o, me);
+      // My wish is off, and that is all: a yes I give in so many words.
+      if (action === 'keep') {
+        this.endWish(change, c, o, me);
+        result = { ...o, conversationId: c.id };
+        return;
+      }
       // While an agent is to bring another, this one stays as it is.
       const brings = words && !o.heldFor && (by ?? takesOn(this.state, c, o, me));
       if (brings && this.brings(c, o, brings)) {
@@ -1646,7 +1651,7 @@ export class Store {
         result = brings.ownerUid === me && !o.negotiationId && !o.confirmedBy.includes(me) ? { ...o, conversationId: c.id } : this.wish(change, c, o, me);
         return void this.goOn(change, c, o, words, by);
       }
-      result = this.answer(change, c, o, action === 'keep' ? 'confirm' : action, me, action === 'without' ? people : [me]);
+      result = this.answer(change, c, o, action, me, action === 'without' ? people : [me]);
       if (words) this.goOn(change, c, o, words, by);
       else if (action === 'decline') this.resumeGoal(change, c, o);
     });
@@ -1692,7 +1697,7 @@ export class Store {
       return { ...o, conversationId: c.id };
     });
   }
-  // I keep it after all: what was to come for it is called off.
+  // I have it as it is after all: what was to come for it is called off, and it waits for me as before.
   endWish(change, c, o, me) {
     const w = wishOn(this.state, c, o, me);
     if (w?.uid !== me) return;
@@ -1700,7 +1705,7 @@ export class Store {
     if (held) change('outcome.changed', () => ({ ...Object.assign(held, { status: 'cancelled', cancelledBy: me, endedAt: now }), conversationId: c.id }));
     if (goal) change('message.updated', () => (goal.privateTo === me ? this.endGoal(goal, 'stopped') : this.endGoal(goal, 'proposed', { outcomeId: o.id })));
     if (n) change('negotiation.changed', () => { Object.assign(n, { status: 'concluded', outcomeId: o.id, endedAt: now }); return { ...n, conversationId: c.id }; });
-    delete o.wish;
+    if (o.wish) change('outcome.changed', () => { delete o.wish; return { ...o, conversationId: c.id }; });
   }
   // A card that somebody wanted otherwise goes once the new one is out, and not before.
   giveWay(o, uid = o?.wish, now = new Date().toISOString()) {
