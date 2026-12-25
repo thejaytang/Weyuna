@@ -42,7 +42,7 @@ async function evening(t, seed) {
     const secret = l.secret || l.held.has(a.uid); return [l.given.get(a.uid), !sure && l.maybe.get(a.uid)].find((number) => number && !(secret && WEAK.includes(number))) ?? null;
   }
   const calledIn = (l) => (l.is === 'calls' ? [l.text.startsWith('Leo') ? 'leo' : 'sora'] : []).filter((v) => people(l.chat).includes(v)); // whom it asks by name, if they are there
-  const toOthers = (l, owner) => [...l.mentions, ...calledIn(l)].some((v) => v !== owner); // said to somebody else, by @ or by name
+  const toOthers = (l, owner) => [...l.mentions, ...calledIn(l)].some((v) => v !== owner && v !== l.by); // said to somebody else, by @ or by name
   // My own question, handed over in a group, until its goal is over: every reply to one of its lines; or, where I asked for a day, an hour or a yes, each one's first line that
   // gives one, and what they add in the two minutes after it.
   function toQuestion(l, q) {
