@@ -17,6 +17,14 @@ export default {
     // Of the friends only Ava can be looked at from their own side, and Ava is in both chats. Every text they can read, and how often my agent wrote.
     const avaReads = async () => { const cookie = (await fetch(`${server.base}/api/demo-login?as=ava`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0], all = await (await fetch(`${server.base}/api/bootstrap`, { headers: { cookie } })).json(); return { texts: [...JSON.stringify(all).matchAll(/"(?:text|subject|summary|title)":"((?:[^"\\]|\\.)*)"/g)].map((v) => v[1]), fromMine: all.messages.filter((m) => m.senderId === 'mia/dots').length }; };
     await step('the demo opens as Mia', async () => { await me.page.goto(server.base); await me.sees(word('guide')); await me.tap('close'); });
+    // The card of an earlier line still waits for my yes there and comes along to the box, where a day would be another time on it. For something new I leave it out.
+    const afresh = async (words, ends) => {
+      await me.tap('agent');
+      const leave = me.page.getByRole('button', { name: zh ? '不带这张卡片' : 'Leave this card out', exact: true });
+      if (await leave.isVisible()) await leave.click();
+      await me.field(word('forAgent', { name: 'dots' })).fill(words);
+      await (ends === 'ava' ? me.tap('goAsk', { name: word('ava') }) : me.tap(ends));
+    };
     const clean = async () => { const found = (await avaReads()).texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); };
     await step('I give a reason, and no word on keeping it: Ava asks, my agent asks me whether it may say it, and without my leave it does not', async () => {
       await me.open('ava'); await me.wake(zh ? '周三要去医院，周四下午可以' : "I'm at the hospital on Wednesday, Thursday afternoon works", 'ava');
@@ -24,7 +32,7 @@ export default {
       await me.sees(zh ? '先只问周四，别的得问米粒。' : 'Just asking about Thursday. For anything else, ask Mia.', 20000); await me.sees(zh ? /^周四下午三点，看贴纸/ : /^Thursday at 3 pm, seeing the stickers/, 20000); await clean();
     });
     for (const chat of ['ava', 'stall']) for (const { day, words } of LINES) { const mine = words[zh ? 0 : 1]; await step(`${word(chat)}: ${mine}`, async () => {
-      const before = (await avaReads()).fromMine; await me.open(chat); await me.wake(mine, chat === 'ava' ? 'ava' : 'start'); let now;
+      const before = (await avaReads()).fromMine; await me.open(chat); await afresh(mine, chat === 'ava' ? 'ava' : 'start'); let now;
       for (const until = Date.now() + (day ? 5000 : 3500); Date.now() < until;) { await me.page.waitForTimeout(500); now = await avaReads(); const found = now.texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); if (day && now.fromMine > before) break; }
       must(day || now.fromMine === before, 'My agent wrote to the others although I had named no day');
     }); }

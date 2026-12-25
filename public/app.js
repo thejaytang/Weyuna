@@ -1947,8 +1947,10 @@ function wake(uid, about, asked) {
   const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal, called = asked ? undefined : calledAgent(draft.text, [uid])?.words;
   if (was?.leaving) delete was.aside;
   else {
-    const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? (asksOthers(asked ?? called ?? draft.text) ? null : comesAlong(c)));
-    const brought = about ?? draft.from?.id ?? draft.replyToId, card = was ? cardOf({ ...was, agentUid: uid }) : !asksOthers(asked ?? called ?? draft.text) && c.outcomes.findLast((o) => takesCard(o, uid) && [null, undefined, o.sourceId].includes(brought));
+    const along = asksOthers(asked ?? called ?? draft.text) ? null : comesAlong(c), brought = about ?? draft.from?.id ?? draft.replyToId, messageId = about ?? (was ? was.messageId : brought ?? along);
+    // A card that waits for me comes along, but for a question of my own that I have asked since: that is what I have in mind.
+    const waits = !asksOthers(asked ?? called ?? draft.text) && c.outcomes.findLast((o) => takesCard(o, uid) && [null, undefined, o.sourceId].includes(brought)), mine = brought == null && messageById(along);
+    const card = was ? cardOf({ ...was, agentUid: uid }) : !(mine?.senderId === app.data.currentUserId && mine.createdAt > waits?.at) && waits;
     draft.goal = { agentUid: uid, ...(card ? { messageId: null, outcomeId: card.id, ...(was?.off && { off: true }) } : { messageId }), text: [was?.text, asked ?? called ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') };
     if (called !== undefined) draft.text = '';
   }
