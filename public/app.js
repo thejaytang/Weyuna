@@ -3895,7 +3895,7 @@ function openMark(id) {
       : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}
     ${stands ? `<button class="cell is-act" type="button" data-stand-down="${escapeHtml(uid)}">${t('Do not answer for me again')}</button>` : ''}`, () => openMark(id));
   const name = firstName(personName(ownerOf(uid))), kept = keptAway(uid), gone = app.data.agents.find((a) => a.uid === uid)?.revoked;
-  const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
+  const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : o?.confirmedBy.includes(ownerOf(uid)) ? 'It wrote this, and {name} has said yes to it since.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
   openDialog(`${title}<p>${escapeHtml([t("{agent} is {name}'s agent, an AI assistant.", { agent, name }), t(seen, { name })].join(language === 'zh-CN' ? '' : ' '))}</p>
     ${kept ? `<p class="dialog-subtitle">${escapeHtml(keptOut(uid))}</p>` : ''}
     ${kept || !gone ? `<button class="cell is-act" type="button" data-${kept ? 'unblock' : 'keep-away'}="${escapeHtml(uid)}">${t(kept ? 'Undo' : 'Keep it away from me')}</button>` : ''}`, () => openMark(id));

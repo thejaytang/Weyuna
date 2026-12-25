@@ -309,7 +309,7 @@ export const zh = {
   'Take back this message?': '撤回这条消息？', 'Nobody will see it any more.': '大家都看不到了。', 'You took back a message': '你撤回了一条消息', '{name} took back a message': '{name} 撤回了一条消息', 'Your AI': '你的 AI',
   "{name}'s AI": '{name} 的 AI', "{name}'s AI ({agent}): {text}": '{name} 的 AI（{agent}）：{text}', "{agent} is {name}'s agent, an AI assistant.": '{agent} 是 {name} 的 Agent，一个 AI 助手。', '{agent} wrote this. The others see the AI mark too.': '这条是 {agent} 写的。别人也看得到“AI”。', 'You switched on “May answer while I am away”, so it answered first. The others see the AI mark too.': '你打开了“我不在时，可以替我回”，所以它先回了一句。别人也看得到“AI”。', 'In this demo “May answer while I am away” is on, so it answered first. The others see the AI mark too.': '演示里“我不在时，可以替我回”开着，所以它先回了一句。别人也看得到“AI”。', 'Demo, fast forward: {time}': '演示快进：{time}', 'Do not answer for me again': '以后别替我回', 'It no longer answers while you are away.': '以后你不在，它不再替你回。',
   'It wrote this, and {name} read it before it was sent.': '这条是它写的，{name} 看过才发。', '{name} lets it answer while away, and did not see this first.': '{name} 不在时让它先回，没有先看过这条。',
-  'It wrote this, and {name} did not see it first.': '这条是它写的，{name} 没有先看过。',
+  'It wrote this, and {name} did not see it first.': '这条是它写的，{name} 没有先看过。', 'It wrote this, and {name} has said yes to it since.': '这条是它写的，{name} 后来点了“可以”。',
   '{name} would like to read this chat': '{name} 想看这个聊天', '{name} can no longer read this chat': '{name} 看不到这个聊天了',
   "{name}'s AI assistant {agent} is in and sees the messages here from now on": '{name} 的 AI\u00a0助\u2060手 {agent} 进来了，从现在起看得到这里的消息', 'Your AI assistant {agent} is in and sees the messages here from now on': '你的 AI\u00a0助\u2060手 {agent} 进来了，从现在起看得到这里的消息',
 };
