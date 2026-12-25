@@ -1,6 +1,6 @@
 # Connecting my agent, word for word
 
-24 December 2026. The owner: 越少摩擦越好, the less friction the better. The interface connects three agents and no others: Dots (OpenAI), Duet (Claude), Muse (Meta). What each allows, with sources, is in `PROJECT-SUPPORT/CONNECT.md`; *(search)* marks what is known only from a search engine's summary. Names and signs as in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md).
+25 December 2026. The owner: 越少摩擦越好, the less friction the better. The interface connects three agents and no others: Dots (OpenAI), Duet (Claude), Muse (Meta). What each allows, with sources, is in `PROJECT-SUPPORT/CONNECT.md`; *(search)* marks what is known only from a search engine's summary. Names and signs as in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md).
 
 **None of the three can open a server on somebody's own computer.** Until this Weyuna has an address their clouds can open, which is for the owner to decide, everybody meets the last case of section 3, and the way in is tried with stand-ins.
 
@@ -10,16 +10,16 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 
 | | 中文 | English |
 |---|---|---|
-| Before the tap | **接上我的 Agent** Agent 是你自己的 AI 助手，能替你约时间、问大家。它和它背后的公司只看得到你让它看的聊天。它写的都标着“AI”，你点头才算数，随时能断开。点哪个，就是让哪个进来。 | **Connect my agent** An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only the chats you let it see. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in. |
+| Before the tap | **接上我的 Agent** Agent 是你自己的 AI 助手，能替你约时间、问大家。它和它背后的公司只看得到你交给它的，和别人回它的。它写的都标着“AI”，你点头才算数，随时能断开。朋友会看到你有一个 AI 助手。点哪个，就是接上哪个。 | **Connect my agent** An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only what you give it and what people answer it. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. Your friends see that you have an AI assistant. The one you tap is the one you connect. |
 | Three rows, the shortest way first | **Duet** Claude 里的，要付费套餐；那边再点两下 **Muse** Meta 的，免费；那边粘贴一句话 **Dots** ChatGPT 里的，要付费套餐；那边要填一张小表，个人套餐可能只让它看，还不让它写 | **Duet** in Claude, on a paid plan; two more taps over there **Muse** by Meta, free; paste one sentence over there **Dots** in ChatGPT, on a paid plan; a small form over there, and a personal plan may let it read, but not write yet |
 | After it, for Duet | 在 Claude 里点 Add，再点 Connect。接上了，这里会自己变。[再打开一次] | In Claude tap Add, then Connect. This changes by itself once it is in. [Open it again] |
 | After it, where something was copied (Muse; Dots, beside its button) | 已复制，贴给 muse 就行 *grey* 和验证码一样：只能用一次，别发给别人 | Copied, just paste it to muse *grey* Like a login code: it works once, and is for nobody else |
-| It is in | *The sheet closes by itself. From a chat* 让 duet 看这个聊天吗？ *follows at once ([its words](./COMING_IN.md#3-an-agent)), and* 让它看 *opens the goal box with what waited; from 我 the row 我的 Agent has it* | *The sheet closes by itself. From a chat* Let duet read this chat? *follows, and* Let it *opens the goal box; from Me the row My agents has it* |
+| It is in | *The sheet closes by itself. From a chat the goal box opens at once, with what waited; from 我 the row 我的 Agent has it* | *The same* |
 | In, but it has not looked in since: on 我, on its page, and on the sheet opened again | duet 接上了，还差一句话 *grey* 打开 duet，粘贴，发出去。它马上就来，这句话也请它以后每小时自己来看。 [打开 duet] [断开] | duet is in, one sentence to go *grey* Open duet, paste, send. It comes at once, and the sentence asks it to look in every hour from then on. [Open duet] [Disconnect] |
 | The same where no sentence is left (Muse, Dots), for a minute | muse 接上了，等它来看一眼 [断开] | muse is in, it still has to look in once [Disconnect] |
 | It has looked in, or is a stand-in | duet 可以用了 [断开] | duet is ready [Disconnect] |
-| On its page, under the chats it reads, grey. For Dots: | 它看到的，会留在你的 ChatGPT 账户里。不想让这些被拿去训练 AI，就到 ChatGPT 的“设置 > 数据控制”里看看，关掉“为所有人改进模型”。 | What it sees stays in your ChatGPT account. If it should not be used to train AI, look in ChatGPT under Settings > Data controls and turn off “Improve the model for everyone”. |
-| It is in: one line wherever else I am | duet 接上了，还看不到你的聊天 *or* 看得到你的 3 个聊天 *grey* 不是你接的？ [断开] | duet is connected and sees none of your chats yet *or* sees 3 of your chats *grey* Not you? [Disconnect] |
+| On its page, grey. For Dots: | 它看到的，会留在你的 ChatGPT 账户里。不想让这些被拿去训练 AI，就到 ChatGPT 的“设置 > 数据控制”里看看，关掉“为所有人改进模型”。 | What it sees stays in your ChatGPT account. If it should not be used to train AI, look in ChatGPT under Settings > Data controls and turn off “Improve the model for everyone”. |
+| It is in: one line wherever else I am | duet 接上了，只看得到你交给它的 *grey* 不是你接的？ [断开] | duet is connected and sees only what you give it *grey* Not you? [Disconnect] |
 | A tap on 不是你接的？ | 这是一个 AI 助手，用你这边给的地址接进来的。不是你接的，就是有人拿到了那个地址，或者用过你的手机、电脑。断开就行，那个地址已经作废了。 [断开] | This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works. [Disconnect] |
 | After 断开 | 断开了，它什么都看不到，也写不了了。聊天都还在，想用再接上 | Disconnected. It sees nothing now and cannot write. Your chats are all still here; connect it again whenever you like |
 
@@ -35,7 +35,7 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 - **Muse, 4 taps,** on a phone 5: Muse, paste, send, Connect *(search)*. The sentence is copied; Meta has no link that carries it. Who: from 18, free; [in the EU since 7 December](https://about.fb.com/news/2026/12/07/meet-muse-your-personal-ai-agent-now-in-the-eu/), and no list of countries *(search)*.
 - **Dots, 7 or 8 taps and a name to type:** Dots, +, Add custom MCP server, the name, paste, the warning, Create, perhaps Install *(search)*. Who: from 18, on Plus, Pro, Business or Enterprise, [in Europe too since 2 December](https://9to5google.com/2026/12/02/openai-expands-chatgpt-dots-to-europe-as-new-capabilities-arrive/) *(search)*. Nobody could guess these taps, so the row first shows the steps, with [复制地址，打开 ChatGPT]. On a phone its row says: ChatGPT 只能在电脑上接。在电脑上打开 Weyuna，再点 Dots。
 
-From a chat AI comes before that and 让它看 after it, and the goal box opens by itself with what I had typed: with a stand-in 6 taps from the chat to a goal that is sent. From 我 two come before.
+From a chat AI comes before that, and the goal box opens by itself with what I had typed: with a stand-in 5 taps from the chat to a goal that is sent. From 我 two come before.
 
 **The sentence for Muse:** 帮我接上 Weyuna，我和朋友聊天用的应用。请用这个地址建一个自定义连接器（Custom Connector，MCP，用 OAuth 登录）：*address* 接好以后，马上去看看有什么在等你，再在那边告诉我一声。以后每小时自己去看一次。 / Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): *address* Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.
 
@@ -43,7 +43,7 @@ From a chat AI comes before that and 让它看 after it, and the goal box opens 
 
 ## 2. How it starts, and what it reads first
 
-**As a careful person would have it;** I change it under 我 > 我的 Agent. It reads no chat until I let it in where I first use it, and that one from then on. 我不在时，可以替我回 is off. 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
+**As a careful person would have it;** I change it under 我 > 我的 Agent. It sees no chat, only [what I give it](./CARD_AND_CHAT.md#4-what-an-agent-reads) and what people answer it *(being built)*. 我不在时，可以替我回 is off. 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
 
 **What it reads first** are the rules in `src/mcp.js` and the sentence its person pastes. No greeting is asked of it: the first thing it says is the answer to a goal.
 

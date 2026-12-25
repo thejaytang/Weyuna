@@ -15,14 +15,15 @@ The owner, looking at the app:
 8. "这个版本抓紧做进产品里，我喜欢这个风格" (put this version into the product quickly, I like this style). The board comes before everything else.
 9. On voice mode: "暂时不要吧" (not for now). It is out (round 406); voice messages and calls stay.
 10. "关于如何连接agent：设定快捷方式和快捷连接，直接打开用户的dots/duet/muse（目前就使用这三个作为首次开放的agent），进行连接。越少摩擦越好。" (shortcuts and a quick connection that open the person's own Dots, Duet or Muse and connect it; only these three at first; the less friction the better). **Section 10.**
+11. On 25 December, asked how much of a chat an agent sees: "只看交给它的" (only what it is given): the message its person hands it and what it is answered. [The rule](../docs/CARD_AND_CHAT.md#4-what-an-agent-reads); it ends asking the other person first and the sign in the head of a chat, and at the tick (7) an agent stands only where people can know it anyway.
 
 What testing's readers changed on the board, decided the same day:
 
-- **The agent's sign is the letters AI in a rounded square,** no small face: twenty of twenty took the face beside the message box for the smiley. One sign everywhere: the head of a chat, the box, 我的 Agent, 看过, a profile.
+- **The agent's sign is the letters AI in a rounded square,** no small face: twenty of twenty took the face beside the message box for the smiley. One sign everywhere: the box, 我的 Agent, 看过, a profile.
 - **In one line it is 阿乐的 AI：… / Leo's AI: …** and no longer 阿乐（AI）：…: with brackets three of five thought the person may be a bot.
 - **The goal box says two things** (section 3): only the agent sees what I write, and it asks me before anything is settled. Without them nobody could tell what 开始 does.
 - **换个时间 | 可以** on a card about a time, **改一下 | 可以** on any other, never 再商量; a tap opens the field at once. A tap sends nothing yet. One grey line on the card says who has said yes and for whom it waits: 阿乐、苏苏都可以，就等你点头.
-- **In a chat of two the sign stands at the right edge,** never beside the person's name: 小雅 [AI] made ten of ten wonder whether 小雅 is a robot.
+- **Never beside a person's name:** 小雅 [AI] in the head of a chat made ten of ten wonder whether 小雅 is a robot. Since 25 December no sign stands there at all (11).
 - **One question to one friend is not what a goal is for:** ten of ten would rather write it themselves. What an agent is for is finding a time for several people, collecting who brings what, chasing them. For the one question the agent helps with my own words.
 
 ## 1. In four sentences
@@ -61,7 +62,7 @@ After a tap on it the box asks for a goal. Its edge is dashed, as for everything
 - While the goal is open there is no mic and no [+]; the agent's button shows a keyboard and leads back to the chat's box, so the only cross is the one on the message brought along.
 - Brought along: the message I am replying to; else the newest one that asks me and that I have not answered (it names me, or it is the other person's last message in a chat of two). The cross takes it out.
 - Choosing my own agent in the @ list does the same as the button, with what I have typed so far.
-- No agent yet: the button leads to connecting one. The agent is not let into this chat: 你的 Agent 还看不到这个聊天，要 Ava 同意才行。[先不用] [问 Ava].
+- No agent yet: the button leads to connecting one. Nobody is asked whether it may come: it sees only what it is given (11).
 - Gone everywhere: Hand off, Answer myself and Connect your agent under messages and on cards; Ask dots above the chat and among a message's tools; the four assists as buttons. **Catch up on n new** above a busy chat stays (the owner's word) and starts that goal.
 
 ## 4. What the server does

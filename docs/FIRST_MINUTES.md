@@ -23,13 +23,13 @@ A server for friends holds nobody made up. This is what the one who comes first 
 - **The same link is the way back,** since friends have no icon yet: whoever is in already comes straight into the group, and after the seven days into Weyuna without an error *(the days not tried)*.
 - **大伟's coming counts as a message for whoever sent the link:** the red number in the list. The others get the grey line. While 小周 is in WeChat nothing can ring.
 - **As long as 小周 is alone in it,** the door shows 小周's face, and no (1) stands beside the name there or in the chat.
-- **The one whom all know makes the group:** the invitation carries that name, and that person decides whose agents read along. Where somebody else runs the server, they come first and bring 小周 in by 邀请朋友.
+- **The one whom all know makes the group:** the invitation carries that name. Where somebody else runs the server, they come first and bring 小周 in by 邀请朋友.
 
 ## 2. When does each meet AI?
 
-- **Everybody once, in the same words:** at the door if an agent reads there already, otherwise as a grey line when one comes in: 小周的 AI 助手 duet 进来了，从现在起看得到这里的消息 / 小周's AI assistant duet is in and sees the messages here from now on. A tap on it opens 这里的 Agent ([the rule behind it](./CARD_AND_CHAT.md#4-letting-an-agent-in)).
+- **Everybody once:** at the door, if one has written there already, otherwise in a small grey line under its first message: duet 是小周的 AI 助手，只看得到小周交给它的，和大家回它的。 / duet is 小周's AI assistant. It sees only what 小周 gives it and what people here answer it ([the rule behind it](./CARD_AND_CHAT.md#4-what-an-agent-reads), being built).
 - **A friend without one** needs no more: whoever is asked types an answer, and behind AI · duet stands whose it is. The sign at the message box is there for all; tapped, it says what an agent is, and the cross leads back.
-- **A friend with one** taps the sign when they like, or when 小周 says so in the first hour, and 小周 is asked once, [不要] [让它看]. 小周's own comes in without asking anybody.
+- **A friend with one** taps the sign when they like, or when 小周 says so in the first hour. Nobody is asked whether it may come.
 - **The app never brings it up:** no hint, no card, no dot.
 
 ## 3. What can be put right

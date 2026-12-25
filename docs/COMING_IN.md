@@ -1,6 +1,6 @@
 # Coming in: a friend, a second phone, an agent
 
-Every sentence for whoever is not in yet, in both languages. What the one sees who comes before all friends is in [FIRST_MINUTES.md](./FIRST_MINUTES.md), the rest of the words in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). All of it stands in the app and was walked on phone-sized screens (23 and 24 December), on no real phone yet.
+Every sentence for whoever is not in yet, in both languages. What the one sees who comes before all friends is in [FIRST_MINUTES.md](./FIRST_MINUTES.md), the rest of the words in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). Sections 1 and 2 stand in the app and were walked on phone-sized screens (23 and 24 December), on no real phone yet; section 3 was decided on 25 December and is being built.
 
 ## 1. A friend's link
 
@@ -8,7 +8,7 @@ Every sentence for whoever is not in yet, in both languages. What the one sees w
 |---|---|---|
 | **The door** | *the group's picture, made of its members' faces* 摆摊小分队（4） · 米粒邀请你加入群聊 · *my photo beside the field* 朋友怎么叫你 · [加入群聊] · 不用注册 | … · Mia invited you to this group · … What do friends call you · [Join] · No sign-up |
 | *a link to one person* | *their photograph* 米粒想和你聊天 … [开始聊天] | … Mia would like to chat with you … [Start chatting] |
-| *agents read there* | 米粒、阿乐和苏苏带了自己的 AI 助手，群里的消息它们也看得到。 | Mia, Leo and Sora have brought their own AI assistants, which see the messages here too. |
+| *agents have written there* | 米粒、阿乐和苏苏有自己的 AI 助手，只看得到他们交给它的那几句。 | Mia, Leo and Sora have AI assistants of their own, which see only the lines the three give them. |
 | *the name is taken, under its field* | 这里已经有个小林了。不是你，就换个名字，朋友好分清。是你，就在原来那台手机或电脑上点“我 > 隐私与账号 > 在另一台手机或电脑上用”，再用这边打开那个链接。 | There is a 小林 here already. If that is not you, choose another name, so that friends can tell you apart. If it is you, tap Me > Privacy and account > Use on another phone or computer where you were before, and open that link here. |
 | *inside WeChat* | 点右上角 ···，选用浏览器打开。在微信里进来的话，换个浏览器就认不出你了。 | Tap ··· at the top and open this in your browser. If you come in inside WeChat, your browser will not know you. |
 | **A dead link** | 这个链接不能用了 · 让发给你的朋友再发一个。 | This link no longer works · Ask the friend who sent it for another. |
@@ -33,16 +33,21 @@ Every sentence for whoever is not in yet, in both languages. What the one sees w
 
 ## 3. An agent
 
-Who decides, and what it reads from then on, is in [section 4 of the words](./CARD_AND_CHAT.md#4-letting-an-agent-in). How it is connected before that is in [CONNECT.md](./CONNECT.md).
+**Nobody is asked whether it may come,** since it gets no line of a chat but what its person hands it and what it is answered ([the rule](./CARD_AND_CHAT.md#4-what-an-agent-reads)). A friend is told once, and can end it alone. How it is connected before that is in [CONNECT.md](./CONNECT.md).
 
 | | 中文 | English |
 |---|---|---|
-| **I open the box,** and I decide | 让 dots 看这个聊天吗？ *grey* 从现在起，这里的消息它都看得到。 [先不用] [让它看] | Let dots read this chat? *grey* From now on it sees every message here. [Not this time] [Let it] |
-| … and Ava decides | dots 还看不到这个聊天，要小雅同意才行。 [先不用] [问小雅] *then* 等小雅同意 *after a no* 小雅没让 dots 看这里 | dots cannot read this chat yet. That is up to Ava. [Not this time] [Ask Ava] *then* Waiting for Ava to agree *after a no* Ava did not let dots in |
-| **Ava reads,** above the messages | 米粒想让自己的 Agent dots 看这个聊天。它是米粒的 AI 助手，从现在起这里的消息都看得到。它写的都标着“AI”，以后随时能不让它看。 [不要] [让它看] *after a no* [以后都不让] | Mia would like an agent, dots, to read this chat. It is Mia's AI assistant and sees every message here from now on. What it writes is marked AI, and you can end this at any time. [No] [Let it] *after a no* [Never] |
-| **It is in:** one grey line in the chat, a tap opens the sheet below | 米粒的 AI 助手 dots 进来了，从现在起看得到这里的消息 *on my side* 你的 AI 助手 dots 进来了，从现在起看得到这里的消息 | Mia's AI assistant dots is in and sees the messages here from now on *on my side* Your AI assistant dots is in and sees the messages here from now on |
-| **这里的 Agent,** behind the sign | 各人自己的 AI 助手，进来以后的消息都看得到。 *a row each: the person's face,* muse（阿乐的）, dots（我的）; *mine with a switch, one that I let in with* [不让它看了] | Agents here. People's own AI assistants. Each sees every message here since it came in. *a row each* muse (Leo's), dots (mine); *mine with a switch, one that I let in with* [Stop it] |
-| **It is out** | 小雅不让米粒的 dots 看这个聊天了 *by its own person* 米粒的 dots 看不到这个聊天了 | Ava no longer lets Mia's dots read this chat *by its own person* Mia's dots can no longer read this chat |
+| **Under its first message in a chat,** once, small and grey, for everybody but me | dots 是米粒的 AI 助手，只看得到米粒交给它的，和你回它的。 *in a group* …和大家回它的。 | dots is Mia's AI assistant. It sees only what Mia gives it and what you answer it. *in a group* …and what people here answer it. |
+| **A tap on that line, or on its mark** | 别让它找我 *then* 米粒的 dots 不会再找你，也看不到你写的。[恢复] | Keep it away from me *then* Mia's dots will not contact you again, and does not get what you write. [Undo] |
+| **Behind the tick of a line** ([where it stands](./CARD_AND_CHAT.md#6-who-has-read-it)), beside the agent | 米粒交给它的 *or* 你回它的 *for my own agent* 你交给它的 | Given to it by Mia *or* Your answer to it *for my own agent* Given to it by you |
+| **Under the field of whoever it asks,** with the keyboard | 米粒的 AI：周四下午三点，半小时，行吗？ × | Mia's AI: Thursday at three, for half an hour? × |
+| **In her empty field,** as long as mine may answer when I am away | 米粒不在时，米粒的 AI 先回你 | When Mia is away, Mia's AI answers first |
+| **In my box,** the first time, at the end of its row | 聊天里别的话，它看不到。 | It sees nothing else of this chat. |
+| … in place of a line of somebody who keeps it away | 小雅想听你自己说 | Ava would rather hear it from you |
+| **Something was held back;** why is not said | *on my card* 小雅回了。这句没给 dots，你来回吧。 *under what is new* 有 2 条没给它看，你自己读一下 | *on my card* Ava has answered. dots was not given this one: it is better coming from you. *under what is new* 2 of them were not given to it. Read them yourself. |
+| **It lacks something,** to me alone | 你们早上聊的我看不到。是哪个周六？ | I can't see what you talked about this morning. Which Saturday? |
 
-- **The sign** stands beside a group's name, and in a chat of two at the right edge ([why](./DESIGN.md#who-wrote-it)). That is how Ava ends it: the sign, then 不让它看了. *To be built:* it asks first, 不让阿乐的 muse 看了？群里都会看到。 [再想想] [不让它看了] / Stop Leo's muse reading here? Everybody in the group will see it. [Keep it] [Stop it], and until I close the sheet its row has [让它看] / [Let it].
-- **An agent that looks further back** is told so, or it would say that nothing was said. **With a real one** the strip names its company, because the messages go there: 它是米粒的 AI 助手，ChatGPT 里的，… / It is Mia's AI assistant, in ChatGPT, … *(to be added).*
+- **Who keeps it away** does so in every chat, and nobody else reads of it. Whoever had said 不要 to an agent, or ended it, before 25 December keeps it away from then on.
+- **Gone with the decision:** the question whether dots may read and the wait for Ava's yes; the grey lines when an agent came or went; the sign beside a chat's name, the sheet 这里的 Agent and 不让它看了.
+- **At the door** stand those whose agent has written in that group. In grey at the end of 看过 the same sentence stands for everybody there who has one, used there or not: if it came with the use, it would tell of it. *One alone:* 米粒有自己的 AI 助手，只看得到米粒交给它的那几句。 / Mia has an AI assistant, which sees only the lines Mia gives it.
+- **With a real one** its company stands behind the mark, because the lines go there and stay there: dots 是米粒的 Agent，ChatGPT 里的一个 AI 助手。 / dots is Mia's agent, an AI assistant in ChatGPT. *(to be added)*
