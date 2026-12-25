@@ -40,14 +40,14 @@ Every sentence for whoever is not in yet, in both languages. What the one sees w
 | **Under its first message in a chat,** once, small and grey, for everybody but me | dots 是米粒的 AI 助手，只看得到米粒交给它的，和你回它的。 *in a group* …和大家回它的。 | dots is Mia's AI assistant. It sees only what Mia gives it and what you answer it. *in a group* …and what people here answer it. |
 | **A tap on that line, or on its mark** | 别让它找我 *then* 米粒的 dots 不会再找你，也看不到你写的。[恢复] | Keep it away from me *then* Mia's dots will not contact you again, and does not get what you write. [Undo] |
 | **Behind the tick of a line** ([where it stands](./CARD_AND_CHAT.md#6-who-has-read-it)), beside the agent | 米粒交给它的 *or* 你回它的 *for my own agent* 你交给它的 | Given to it by Mia *or* Your answer to it *for my own agent* Given to it by you |
-| **Under the field of whoever it asks,** with the keyboard | 米粒的 AI：周四下午三点，半小时，行吗？ × | Mia's AI: Thursday at three, for half an hour? × |
-| **In her empty field,** as long as mine may answer when I am away | 米粒不在时，米粒的 AI 先回你 | When Mia is away, Mia's AI answers first |
+| **Under the field of whoever it asks,** with the keyboard | 米粒的 AI：周四下午三点，半小时，行吗？ × *read aloud as* 不是回它的 | Mia's AI: Thursday at three, for half an hour? × *read aloud as* Not an answer to it |
+| **In the same place,** where mine may answer when I am away; in a group from @米粒 on | 米粒不在时，米粒的 AI 先回你 | When Mia is away, Mia's AI answers first |
 | **In my box,** the first time, at the end of its row | 聊天里别的话，它看不到。 | It sees nothing else of this chat. |
-| … in place of a line of somebody who keeps it away | 小雅想听你自己说 | Ava would rather hear it from you |
-| **Something was held back;** why is not said | *on my card* 小雅回了。这句没给 dots，你来回吧。 *under what is new* 有 2 条没给它看，你自己读一下 | *on my card* Ava has answered. dots was not given this one: it is better coming from you. *under what is new* 2 of them were not given to it. Read them yourself. |
+| … in place of a line of somebody who keeps it away | 小雅想听你自己说 *field, in a chat of two* 想跟小雅说什么？ | Ava would rather hear it from you *field* What do you want to tell Ava? |
+| **Something was held back;** why is not said | *on my card* 小雅回了。这句没给 dots，你来回吧。 *under what is new* 有 2 条没给它看。 [自己读一下] | *on my card* Ava has answered. dots was not given this one: it is better coming from you. *under what is new* 2 of them were not given to it. [Read them yourself] |
 | **It lacks something,** to me alone | 你们早上聊的我看不到。是哪个周六？ | I can't see what you talked about this morning. Which Saturday? |
 
 - **Who keeps it away** does so in every chat, and nobody else reads of it. Whoever had said 不要 to an agent, or ended it, before 25 December keeps it away from then on.
 - **Gone with the decision:** the question whether dots may read and the wait for Ava's yes; the grey lines when an agent came or went; the sign beside a chat's name, the sheet 这里的 Agent and 不让它看了.
-- **At the door** stand those whose agent has written in that group. In grey at the end of 看过 the same sentence stands for everybody there who has one, used there or not: if it came with the use, it would tell of it. *One alone:* 米粒有自己的 AI 助手，只看得到米粒交给它的那几句。 / Mia has an AI assistant, which sees only the lines Mia gives it.
+- **At the door** stand those whose agent has written in that group. In grey at the end of 看过 it stands for everybody else there who has one, used there or not, or it would tell of the use. *One alone:* 米粒有自己的 AI 助手，只看得到米粒交给它的那几句。 / Mia has an AI assistant, which sees only the lines Mia gives it.
 - **With a real one** its company stands behind the mark, because the lines go there and stay there: dots 是米粒的 Agent，ChatGPT 里的一个 AI 助手。 / dots is Mia's agent, an AI assistant in ChatGPT. *(to be added)*
