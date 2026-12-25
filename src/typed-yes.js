@@ -297,12 +297,19 @@ export function notAsSaid(words, card, { names, typed, zone, due }) {
 // says so is enough, but nothing may stand in it except how one says that and what the card is about: 提醒我周五买灯 names a day for something else. In doubt it is not
 // about the card, which stays as it is with every yes it has. shortcut: words and no sense; what it misses is a goal of its own, and a second card at worst.
 const SO_MUCH = /(?:晚|早|推[迟后]|提前|延后)(?:[一二两三四半\d]+)?个?半?(?:小时|钟头|分钟|刻钟|点儿?|些)|\b(?:an|one|two|half an|\d+) (?:hours?|minutes?) (?:later|earlier)\b|\b(?:later|earlier)\b/giu, ELSEWHEN = /^\s*(?:那|还是|要不|能不能|可以|帮我)?(?:换个?(?:时间|日子)|改天|改个?(?:时间|日子|期)|换一?天)\s*[吧呗呀啊吗?？]*$|^\s*(?:maybe |rather |can we (?:find |do )?)?another (?:time|day)\b[\s?]*$/iu, CHANGES = /[改换挪调推移]|延后|提前|再|\b(?:push|shift|change|reschedule|switch|back|forward)\b/giu;
+// Said by itself it takes back what I was about to ask of my agent. And a reason, 明天开会 or 今晚加班, says no to the card only where nothing else is asked for it:
+// 明天开会，帮我准备资料 tells of my day.
+const NEVER_MIND = /^\s*(?:那|还是|就)?(?:算了|不用了|later|never ?mind|not now)\s*[吧啊呀哈嘛]*\s*$/iu, PLAIN_NO = /不(?:行|可以|能|去|来|方便|合适|约|在)|不了|没(?:空|时间|法)|取消|\b(?:can(?:'|no)?t|cannot|won'?t|doesn'?t|don'?t|isn'?t|not|no)\b/iu;
+const ERRAND = /^\s*(?:那|再|顺便|然后|你|麻烦|请)*(?:帮我|替我|给我|提醒|告诉|通知|[跟给].{1,6}[说发打回讲]|翻译|订|点个|准备|整理|总结)|^\s*(?:please |can you |could you |and )?(?:remind|tell|book|find|look up|translate|order|play|write|send)\b/iu;
 export function aboutCard(words, card, about) {
-  const off = offCard(card, about), known = new Set(wordsOf(plain(card, about.names)));
-  return (spoken(plain(words, about.names)).match(CLAUSES) ?? []).some((v) => {
-    if (notThen(v.replace(ASKS, ' ')) || ELSEWHEN.test(v)) return !off(v); // 能不能周日 is no no
-    const said = timesIn(v, about.typed, about.zone), rest = [SO_MUCH, TIME, DATE, DAY, PARTS, CHANGES, ASKS, SOFT, SUITS, GIVES, LAUGH, PICTURE].reduce((text, list) => text.replace(list, ' '), v);
-    return (said.times.length + said.days.length + said.parts.length > 0 ? off(v) : v.match(SO_MUCH) !== null) && !wordsOf(rest).some((w) => !known.has(w));
+  if (NEVER_MIND.test(words)) return false;
+  const off = offCard(card, about), known = new Set(wordsOf(plain(card, about.names))), clauses = spoken(plain(words, about.names)).match(CLAUSES) ?? [];
+  const more = (v) => wordsOf([SO_MUCH, TIME, DATE, DAY, PARTS, CHANGES, ASKS, SOFT, SUITS, GIVES, LAUGH, PICTURE].reduce((text, list) => text.replace(list, ' '), v)).some((w) => !known.has(w));
+  return clauses.some((v) => {
+    if (ELSEWHEN.test(v)) return !off(v);
+    if (notThen(v.replace(ASKS, ' '))) return !off(v) && (PLAIN_NO.test(v) || !clauses.some((w) => ERRAND.test(w) && more(w.replace(/(?:转告|告诉|通知|说|讲)(?:一?[声下])?|[帮替给]|\btell\b/giu, ' ')))); // 能不能周日 is no no
+    const said = timesIn(v, about.typed, about.zone);
+    return (said.times.length + said.days.length + said.parts.length > 0 ? off(v) : v.match(SO_MUCH) !== null) && !more(v);
   });
 }
 
