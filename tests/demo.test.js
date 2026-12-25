@@ -831,6 +831,20 @@ test('a day around the new year is the day it is, however it is named: by its we
   } finally { itIs('2027-01-04T10:00'); }
 });
 
+test('tonight, said in the evening, is two hours from now, and later than eight a friend asks about tomorrow', async () => {
+  const mine = async (text) => { const { store, as, chat, said, until } = await demo({ chinese: true }), say = (line) => as('mia', () => store.sendMessage('chat-stall', { text: line })), card = () => until('a card', () => chat('chat-stall').outcomes?.[0]); await say(text); return { say, card, last: () => said('chat-stall').at(-1).join(), until }; };
+  try {
+    itIs('2027-01-05T18:30');
+    const early = await (await mine('今晚就行')).card();
+    assert.deepEqual([early.text, early.due], ['周二晚上 20:00 在阿乐家试摆一次', '2027-01-05T20:00:00+00:00']);
+    itIs('2027-01-05T21:00');
+    const { say, card, last, until } = await mine('今晚就行');
+    await until('Leo', () => last() === 'leo,今天来不及了😂 明天你行吗？');
+    await say('行');
+    assert.equal((await card()).text, '周三 18:00 在阿乐家试摆一次');
+  } finally { itIs('2027-01-04T10:00'); }
+});
+
 test('once the plan is agreed no friend cheers a change that nobody makes: they say where to tap for it, and that is there', async () => {
   const TAP = '那你点开卡片“换个时间”呀😂';
   await Promise.all([['改到周五吧', TAP], ['周四我去不了了', TAP], ['周四不行了', TAP], ['那天不行', TAP], ['周五不行', '没事'], ['改天一起吃饭', '好呀'], ['改天吧', TAP], ['周五可以', TAP], ['周四四点吧', TAP], ['周五更好', TAP], ['早点行吗', TAP], ['太晚了吧', TAP], ['不行了，我生病了', TAP], ['周四临时有事', '啊 没事吧'], ['周五有空吗', '可以'], ['晚点说', '不急'], ['三点见', '好呀'],
