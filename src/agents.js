@@ -117,7 +117,8 @@ export function ownTimes(s, c, o) {
   const theirs = s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && !m.deleted && !m.system && !m.call), at = theirs.findLastIndex((m) => m.declines === was.id || m.assist?.replaces === was.id), m = theirs[at], nameOf = (v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)];
   if (!m || m.text.length > 200 || m.forwardedFrom || m.attachments?.length || !mayRead(s, c, m, uid) || theirs.slice(at + 1).some((v) => v.attachments?.length || /[\p{L}\p{N}]/u.test(v.text.replace(LAUGHS, ''))) ||
     s.messages.some((v) => v.conversationId === c.id && v.call?.participants?.includes(uid) && v.createdAt > m.createdAt) || s.calls.some((v) => v.conversationId === c.id && !v.endedAt && v.participants?.includes(uid))) return {};
-  if (theirs.some((v) => !v.privateTo && !v.declines && v.seq > was.seq && v.text === m.text)) return {}; // the demo takes up what somebody typed in the chat as their wish
+  // The demo takes up what somebody typed in the chat as their wish; and what they changed or took back there since may have been that.
+  if (s.messages.some((v) => v.conversationId === c.id && v.senderId === uid && !v.privateTo && !v.declines && !v.system && !v.call && v.seq > was.seq && (v.deleted || v.editedAt || v.text === m.text))) return {};
   return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), mine: alone(s, c, nameOf(uid)), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due, sheet: Boolean(was.due) }) ? { [uid]: m } : {};
 }
 // Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not

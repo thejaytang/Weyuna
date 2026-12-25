@@ -554,14 +554,16 @@ test('a time I typed in the chat under a card is no yes of mine, however the car
   f.store.typedYes = true;
   await f.mia('/settings', 'PATCH', { timeZone: 'Asia/Shanghai' });
   const day = (n) => { const at = new Date(Date.now() + n * 864e5 + 8 * 36e5); return { name: at.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), at: (h) => `${at.toISOString().slice(0, 10)}T${h}:00:00+08:00` }; }, one = day(2), two = day(3), line = `${two.name} at 7 pm`;
-  const has = async (typed, text) => {
+  const has = async (typed, text, then) => {
     const { id } = (await f.leo('/conversations', 'POST', { type: 'group', title: 'The stall', memberIds: ['mia', 'ava'] })).conversation, q = await f.say('leo', id, { text: 'When do we try it?' });
     const put = async (d, h) => (await f.leo(`/conversations/${id}/outcomes`, 'POST', { text: `${d.name} ${h}:00 at the stall`, due: d.at(h), sourceId: q.id, people: ['mia', 'ava'] })).outcome, card = await put(one, 18);
-    if (typed) await f.say('mia', id, { text: typed });
+    const mine = typed && await f.say('mia', id, { text: typed });
     await f.mia(`/conversations/${id}/outcomes/${card.id}`, 'PATCH', { action: 'decline', ...(text && { text }) });
+    if (then) await f.mia(`/messages/${mine.id}`, then === 'back' ? 'DELETE' : 'PATCH', then === 'back' ? undefined : { text: then });
     return (await put(two, 19)).confirmedBy.includes('mia');
   };
   assert.deepEqual([await has(line), await has(`${line}?`), await has(line, line)], [false, false, false]); // the last as the demo does it, which takes up what I typed
+  assert.deepEqual([await has(line, line, 'back'), await has(line, line, `${two.name} at 7 pm does not work`)], [false, false]); // nor once I have taken that back
   assert.deepEqual([await has(null, line), await has(null, `${line}?`)], [true, true]);
 });
 
