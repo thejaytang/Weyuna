@@ -489,11 +489,16 @@ test('a result that comes back at the very time I had asked for has my yes, and 
   f.store.typedYes = true;
   assert.deepEqual((await again(chatty, { tap: false })).yes, ['leo']);
   f.store.typedYes = false;
-  // Not when, or something else since, or somebody else is asked; and what she only typed under the card is no yes here.
+  // Not when, or something else since, or somebody else is asked; and what she only typed under the card is no yes, wherever a typed one counts.
   for (const [words, more] of [[`${two.name} evening`], [wish, { then: 'Or no, I have to see' }], [wish, { people: ['mia', 'noah'] }], [wish, { tap: false }]]) assert.deepEqual((await again(words, more)).yes, ['leo'], JSON.stringify([words, more]));
   f.store.typedYes = true;
-  assert.deepEqual((await again(wish, { tap: false })).yes, ['leo', 'mia']);
+  assert.deepEqual((await again(wish, { tap: false })).yes, ['leo']);
   f.store.typedYes = false;
+  // Her own name before it is her time still, but not a first name that somebody else there has too.
+  assert.deepEqual((await again(`Mia ${wish}`)).yes, ['leo', 'mia']);
+  await f.ava('/profile', 'PATCH', { name: 'Mia Chen' });
+  assert.deepEqual([(await again(`Mia ${wish}`)).yes, (await again(wish)).yes], [['leo'], ['leo', 'mia']]);
+  await f.ava('/profile', 'PATCH', { name: 'Ava Chen' });
   // Put up by Leo's agent, he reads whose yes it has before he sends it, and with his own it is agreed: she taps nothing, and finds it as news.
   const hers = await f.say('mia', 'chat-studio', { text: 'When is the stall?' }), bring = async (d, h) => (await muse(`${chat}/outcomes`, 'POST', { text: `${d.name} ${h}:00 at the stall`, due: d.at(h), sourceId: hers.id })).outcome.id, sends = (id) => f.leo(`${chat}/outcomes/${id}`, 'PATCH', { action: 'confirm' });
   await f.goal({ agentUid: 'leo/muse', text: 'Find a time with her', messageId: hers.id }, 'chat-studio', 'leo');
@@ -544,22 +549,22 @@ test('my yes to a time I named ends with whatever I have done since: a voice mes
   assert.deepEqual(Object.fromEntries(await Array.fromAsync(Object.entries(all), async ([what, then]) => [what, await has(then)])), { nothing: true, 'they called without me': true, voice: false, photo: false, 'I called': false, 'I was called': false, 'we are talking': false, 'I went': false });
 });
 
-test('a time I typed under a card is my yes to that one alone: not in reply to another message, nor while somebody had asked me something else', async (t) => {
+test('a time I typed in the chat under a card is no yes of mine, however the card comes back; one I write where I am asked for it is, also as a question', async (t) => {
   const f = await fixture(t);
   f.store.typedYes = true;
   await f.mia('/settings', 'PATCH', { timeZone: 'Asia/Shanghai' });
-  const day = (n) => { const at = new Date(Date.now() + n * 864e5 + 8 * 36e5); return { name: at.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), at: (h) => `${at.toISOString().slice(0, 10)}T${h}:00:00+08:00` }; }, one = day(2), two = day(3), line = { text: `${two.name} at 7 pm` };
-  const has = async ({ before, after, replies }) => {
+  const day = (n) => { const at = new Date(Date.now() + n * 864e5 + 8 * 36e5); return { name: at.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), at: (h) => `${at.toISOString().slice(0, 10)}T${h}:00:00+08:00` }; }, one = day(2), two = day(3), line = `${two.name} at 7 pm`;
+  const has = async (typed, text, then) => {
     const { id } = (await f.leo('/conversations', 'POST', { type: 'group', title: 'The stall', memberIds: ['mia', 'ava'] })).conversation, q = await f.say('leo', id, { text: 'When do we try it?' });
-    const put = async (d, h, text = 'at the stall', sourceId = q.id) => (await f.leo(`/conversations/${id}/outcomes`, 'POST', { text: `${d.name} ${h}:00 ${text}`, due: d.at(h), sourceId, people: ['mia', 'ava'] })).outcome;
-    const film = before && await f.say('ava', id, { text: before }), card = await put(one, 18), more = after && (after.card ? await put(one, 20, 'at the film', (await f.say('leo', id, { text: 'The film' })).id) : await f.say('ava', id, { text: after }));
-    await f.say('mia', id, { ...line, ...(replies && { replyToId: { film, more, q }[replies].id }) });
-    await f.mia(`/conversations/${id}/outcomes/${card.id}`, 'PATCH', { action: 'decline' });
+    const put = async (d, h) => (await f.leo(`/conversations/${id}/outcomes`, 'POST', { text: `${d.name} ${h}:00 at the stall`, due: d.at(h), sourceId: q.id, people: ['mia', 'ava'] })).outcome, card = await put(one, 18);
+    const mine = typed && await f.say('mia', id, { text: typed });
+    await f.mia(`/conversations/${id}/outcomes/${card.id}`, 'PATCH', { action: 'decline', ...(text && { text }) });
+    if (then) await f.mia(`/messages/${mine.id}`, then === 'back' ? 'DELETE' : 'PATCH', then === 'back' ? undefined : { text: then });
     return (await put(two, 19)).confirmedBy.includes('mia');
   };
-  const film = 'When is the film on?';
-  assert.deepEqual([await has({}), await has({ after: 'I bring the lamps' }), await has({ after: film, replies: 'q' })], [true, true, true]);
-  assert.deepEqual([await has({ before: film }), await has({ after: film }), await has({ after: 'The film is long', replies: 'more' }), await has({ after: { card: true } })], [false, false, false, false]);
+  assert.deepEqual([await has(line), await has(`${line}?`), await has(line, line)], [false, false, false]); // the last as the demo does it, which takes up what I typed
+  assert.deepEqual([await has(line, line, 'back'), await has(line, line, `${two.name} at 7 pm does not work`)], [false, false]); // nor once I have taken that back
+  assert.deepEqual([await has(null, line), await has(null, `${line}?`)], [true, true]);
 });
 
 test('what an agent asked a person comes back to it when one of the two wants it otherwise, with the words of whoever does', async (t) => {

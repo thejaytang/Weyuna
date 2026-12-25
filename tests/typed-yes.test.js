@@ -362,8 +362,9 @@ test('whoever changes or takes back what stands for their yes is asked, before t
 });
 
 // Sending a list only sends it. Leo has typed what he brings, Ava nothing yet, and Mia's dots makes a list of it.
-async function missing({ list = (Q) => `${Q}\nLeo: the table\nAva: not said yet`, question = 'Who brings what on Saturday?', people = ['ava', 'leo'], quote = true, reminds, before, ...switches } = {}) {
+async function missing({ list = (Q) => `${Q}\nLeo: the table\nAva: not said yet`, question = 'Who brings what on Saturday?', people = ['ava', 'leo'], quote = true, reminds, before, named, ...switches } = {}) {
   const f = await asked({ chat: 'chat-trip', typedYes: true, saidYes: true, ...switches });
+  if (named) await f.as('ava', () => f.store.updateProfile({ name: named }));
   f.c.openAgents.push('mia/dots');
   const ask = await f.say('mia', question);
   await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id }));
@@ -498,6 +499,41 @@ test('a line that came between the list and its sending is in it; a row that the
   await next.as('leo', () => next.store.respondOutcome('chat-trip', next.o.id, { action: 'decline', text: 'the table and a lamp' }));
   const { outcome } = await next.propose({ text: 'Who brings what on Saturday?\nLeo: the table and a lamp\nAva: not said yet', sourceId: next.ask.id });
   assert.deepEqual([outcome.required.toSorted(), outcome.unsaid], [['ava', 'leo', 'mia'], ['ava']]);
+});
+
+test('two of one first name stand in a list by their whole names; the first alone is nobody\'s row, and no yes of either', async () => {
+  // Leo Martin has a row, Leo Kim has said nothing or was left out: he is asked for his line, and it goes beside the other's.
+  for (const row of ['\nLeo Kim: not said yet', '']) {
+    const f = await missing({ named: 'Leo Kim', list: (Q) => `${Q}\nLeo Martin: the table${row}` }), done = (words) => ['agreed', ['ava', 'leo', 'mia'], [], ['Leo Martin: the table', `Leo Kim: ${words}`]];
+    assert.deepEqual([f.o.confirmedBy.toSorted(), f.o.unsaid, f.may('ava')], [['leo', 'mia'], ['ava'], ['say']], row);
+    await f.line('Leo Kim: stickers');
+    await f.line('and tape');
+    assert.deepEqual(f.stands(), done('stickers and tape'), row);
+    // Whom he means by Leo he alone knows: the words stay as they are, and the others are asked again.
+    await f.line('Leo: a chair');
+    assert.deepEqual(f.stands(), ['proposed', ['ava'], [], ['Leo Martin: the table', 'Leo Kim: stickers and tape Leo: a chair']], row);
+  }
+  // With the first name alone in it, everybody taps: whose words they are, or whose are missing, it does not say.
+  for (const rows of ['Leo: the table\nLeo: not said yet', 'Leo: the table', 'Leo: not said yet\nLeo Kim: stickers']) {
+    const f = await missing({ named: 'Leo Kim', list: (Q) => `${Q}\n${rows}`, before: (v) => rows.includes('Kim') && v.say('ava', 'stickers') });
+    assert.deepEqual([f.o.confirmedBy, f.o.unsaid ?? [], f.may('ava').includes('confirm'), f.may('leo').includes('confirm')], [['mia'], [], true, true], rows);
+  }
+  // Who is called Leo and no more has no other name: his line stands in one row, however often he writes, and waits for his tap.
+  const f = await missing({ named: 'Leo', list: (Q) => `${Q}\nLeo Martin: the table` });
+  assert.deepEqual(f.may('ava'), ['say']);
+  for (const text of ['stickers', 'and tape']) await f.line(text);
+  assert.deepEqual([f.stands(), f.may('ava').includes('confirm')], [['proposed', ['leo', 'mia'], [], ['Leo Martin: the table', 'Leo: stickers and tape']], true]);
+});
+
+test('"sure, Leo" is a yes to the one Leo there is; with a second one there it waits for the tap', async () => {
+  for (const [named, said, want] of [['Ava Chen', 'sure, Leo', 'agreed'], ['Leo Kim', 'sure, Leo', 'proposed'], ['Leo Kim', 'sure, Leo Martin', 'agreed'], ['Leo Kim', 'sure, Leo Kim', 'proposed'], ['Leo Kim', 'sure', 'agreed'], ['leo', 'sure, Leo', 'proposed']]) {
+    const f = await asked({ chat: 'chat-trip' }), { id: sourceId } = await f.say('leo', 'When do we pack?');
+    await f.as('ava', () => f.store.updateProfile({ name: named }));
+    await f.say('sora', 'soon I hope'); // nothing of before waits for her any more
+    await f.as('leo', () => f.store.proposeOutcome('chat-trip', { text: 'Pack on Friday', due: new Date(Date.now() + 3e8).toISOString(), sourceId, people: ['sora'] }));
+    await f.say('sora', said);
+    assert.equal(f.c.outcomes.at(-1).status, want, `${named}: ${said}`);
+  }
 });
 
 test('what each typed for a list is their yes to it, if they typed it themselves after they were asked', async () => {

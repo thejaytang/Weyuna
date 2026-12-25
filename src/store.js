@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { answersTo, asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
+import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
 import { bindsOthers, isZone, onlyRows, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -357,8 +357,8 @@ export class Store {
   wordsOf(m) {
     const talk = m.negotiationId && negotiationOf(this.state.conversations.find((c) => c.id === m.conversationId), m.negotiationId);
     return withNames(m.text, talk ? talk.parties.flatMap((uid) => [uid, ownerOf(this.state, uid)]) : m.mentions, (uid) => {
-      const [owner, agent] = uid.split('/'), name = actor(this.state, owner).displayName;
-      return !agent ? name : owner === this.viewer ? agent : `${firstName(name)}${this.setting(this.viewer, 'language') === 'zh-CN' ? ' 的 ' : "'s "}${agent}`;
+      const [owner, agent] = uid.split('/');
+      return !agent ? actor(this.state, owner).displayName : owner === this.viewer ? agent : `${calledIn(this.state, this.state.conversations.find((c) => c.id === m.conversationId), owner)}${this.setting(this.viewer, 'language') === 'zh-CN' ? ' 的 ' : "'s "}${agent}`;
     });
   }
 
@@ -1042,7 +1042,7 @@ export class Store {
   // privately, in their language. Called inside commitAll.
   sendBack(change, request) {
     const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId } = request.assist, owner = request.privateTo;
-    const asker = firstName(actor(this.state, askedOf(request.assist)[0]).displayName);
+    const asker = calledIn(this.state, c, askedOf(request.assist)[0]);
     change('message.updated', () => this.endGoal(request, 'returned'));
     change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId,
       text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想听你自己说。`.replace(/(?<=\p{sc=Han}) /u, '') : `${asker} would rather hear it from you.` }));
@@ -1579,7 +1579,7 @@ export class Store {
   }
 
   // Whose words stand for a yes to this result: { uid: message }.
-  yeses(c, o) { return { ...(this.typedYes && typedYeses(this.state, c, o)), ...ownTimes(this.state, c, o, this.typedYes) }; }
+  yeses(c, o) { return { ...(this.typedYes && typedYeses(this.state, c, o)), ...ownTimes(this.state, c, o) }; }
 
   // Those words, given or about to count once its owner sends it, as this person may read them: { uid: text }. What somebody told their agent alone,
   // about what a talk came to, nobody else has (`assist.counted`, the result it stands for).

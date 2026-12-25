@@ -30,5 +30,8 @@ export default {
       await muse.call('propose_outcome', { chatId: 'stall', text: [next, row('sora', zh ? '收棚子' : 'the tent'), row('mia', unsaid)].join('\n'), sourceId: about.id }); await leo.answer();
       await sora.sees(zh ? `${word('leo')}可以，还等你点头` : `${word('leo')} said yes, waiting for you`);
     });
+    await step('Sora takes the first name that Leo has: from then on the card calls them by the whole one', async () => {
+      const same = zh ? '阿乐 二号' : 'Leo Kim'; await friend('sora').ask('PATCH', '/api/profile', { name: same }); await me.sees(zh ? `等${same}点头，你和${word('ava')}还没说` : `Waiting for ${same}. Still missing: you and ${word('ava')}`);
+    });
   },
 };
