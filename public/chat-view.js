@@ -159,7 +159,7 @@ export const isAnswer = (m, question = '') => saysSomething(m, question) && (Boo
 // 还醒着吗, 几点开始？ But a question can be the answer: with something of one's own (我带灯行吗, 桌子可以吗, 要不周五？), with a yes in it, with a day
 // where the question is which, or with one of the things it lets choose from.
 // shortcut: words and no sense. What it takes for an answer wrongly is not reminded; who only asked back is, once.
-const CALLS = /^(?:@\S+|各位|大家|你们|[亲诶哎欸喂嗨嗯啊哦噢咦]+|对了|话说|哈喽|请问|hey|hi|hello|guys|all|everyone|btw|so|oh|um+|sorry|wait)+$/i;
+const CALLS = /^(?:@[^@\s]+|各位|大家|你们|[亲诶哎欸喂嗨嗯啊哦噢咦]|对了|话说|哈喽|请问|hey|hi|hello|guys|all|everyone|btw|so|oh|um+|sorry|wait)+$/i; // no + within the +: 啊啊啊啊啊啊啊啊啊啊啊啊啊啊啊好看 would be tried in every way there is
 const OWN = /我(?!们)(?=来|带|拿|买|出|有|可以|能|去|行|到|想|要|就|也|家|只|应该|大概|可能|不|没|定|订|做|开|负责)|要不(?!要)|不如|.(?:行|可以|好)[吗么嘛不]|\bi\b|\bi'(?:ll|d|m|ve)\b|\b(?:how|what) about\b|\b(?:would|is|are) .+ (?:ok|okay|fine|work|help|do)\b/i;
 const YES = /^都?(?:行(?!不行)|可以(?!吗|么|不)|好(?!不好|吗|几|多|像|久)|没问题)|^(?:ok|okay|yes|yeah|sure|fine|works)\b/i, WHEN = /哪[天晚]|几[点号]|周几|什么时候|\bwhen\b|\bwh(?:at|ich) (?:time|day|evening|night|date|weekend)\b/i;
 const DAY = /[周期拜][一二三四五六日天末]|[今明后]天|[今明]晚|\d{1,2}\s*[点号日:：]|[一二两三四五六七八九十]点|\b(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|today|tonight|tomorrow|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|\d{1,2})\b/i;
