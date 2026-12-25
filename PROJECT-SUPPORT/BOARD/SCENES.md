@@ -165,7 +165,7 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 
 **A friend, when you just write,** in turn: 哈哈哈 / haha · 好呀 / ok! · 嗯嗯 / cool · 行 / sure · 在外面 晚点说 / out right now, talk later. These replace 收到，我仔细看一下 and the other three of today.
 
-**Which days it means.** Everything lies ahead, whichever day the demo is opened. The stall is on the Saturday of the first week whose Tuesday is still to come, and 阿乐 says its date once, in the first line of the group. Everywhere else it is 出摊 / the stall, never 周六: read on a Thursday, 周六 is the next one, and the practice run on the Wednesday after would come too late. The ski trip is a week after the stall, and has its date in 阿乐's line about the cabin. Any other day of the week is the next there is, never today, which nobody calls 周四 on a Thursday. On a card stands the day of the week with the moment beside it (`due`), never 明天 or 下周; a friend says 下周五 for a Friday after this Sunday, 娜娜下周五生日.
+**Which days it means.** Everything lies ahead, whichever day the demo is opened. The stall is on the Saturday of the first week whose Tuesday is still to come, and 阿乐 says its date once, in the first line of the group. Everywhere else it is 出摊 / the stall, never 周六: read on a Thursday, 周六 is the next one, and the practice run on the Wednesday after would come too late. The ski trip is a week after the stall, and has its date in 阿乐's line about the cabin. Any other day of the week is the next there is, never today, which nobody calls 周四 on a Thursday. On a card stands the day of the week with the moment beside it (`due`), never 明天 or 下周; a friend says 下周五 for a Friday after this Sunday, 娜娜下周五生日. In English "next Friday" is said on a Friday only; on Saturday and Sunday it is "Friday".
 
 **What you type under a card with a time that waits for you** gets a yes from a friend only where it is one, or it would sound agreed. Nobody has to say 不行 for that; in these lines the script looks for a yes, for another time and for a question, and not for a no:
 
@@ -175,8 +175,7 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 | another time: 周三不行，周五晚上七点吧 · 改周五晚上呗 | nothing: it is taken up as if you had tapped 换个时间, and the card comes back. That is the script's alone. On a server nothing but a tap changes a card, and a friend says 那你点下“换个时间”呀😂 / then tap “Another time” 😂 |
 | not settled yet: 明天给你准信 · 周四再说 | 不急 / no rush |
 | a question | its answer, as anywhere else |
-| a plain 不行, 去不了 | 啊 那下次 / oh, next time then |
-| anything else: 周三我加班 · 得带娃，没人接手 | 那你哪天行 / so which day works for you? |
+| a no, or anything else: 不去了 · 去不了 · 周三我加班 · 得带娃，没人接手 | 那你哪天行 / so which day works for you? 啊 那下次 is for a plan that is off, and this one still waits |
 
 A day or an hour counts, here and as the answer to 哪天有空, only where it stands alone or with nothing but that it will do: 周日, 周日可以, 我周四下班后有空, 改到周日吧. With anything else in the line, 周日我要去爬山, 我周日要加班, 今天好冷啊, or in a question, 周六几点集合呀, it is none.
 

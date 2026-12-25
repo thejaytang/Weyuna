@@ -688,7 +688,7 @@ test('a no under the card gets no cheer, and another time typed there is taken u
       await as('mia', () => store.respondOutcome('chat-stall', other.id, { action: 'confirm' }));
       assert.deepEqual(chat('chat-stall').outcomes.map((v) => v.status), ['declined', 'agreed']);
     }
-    for (const [text, reply] of [['不行，我去不了', '啊 那下次'], ['不可以', '啊 那下次'], ['周三不行', '那你哪天行'], ['周三可以吗？我再看看', null], ['我晚点回你', null], ['在哪儿试摆？要带什么吗', typed ? '阿乐家 我带几个蜡烛去' : '我家 人来就行'], ['周三晚上可以', '那你点下“可以”呀😂'], ['行吧，不过我可能晚到十分钟', '那你点下“可以”呀😂']]) {
+    for (const [text, reply] of [['不行，我去不了', '那你哪天行'], ['不可以', '那你哪天行'], ['不去了', '那你哪天行'], ['周三不行', '那你哪天行'], ['周三可以吗？我再看看', null], ['我晚点回你', null], ['在哪儿试摆？要带什么吗', typed ? '阿乐家 我带几个蜡烛去' : '我家 人来就行'], ['周三晚上可以', '那你点下“可以”呀😂'], ['行吧，不过我可能晚到十分钟', '那你点下“可以”呀😂']]) {
       const { chat, until, say, last, o } = await card(typed);
       await say(text);
       await until(`an answer to ${text}`, () => last() !== `mia,${text}`);
@@ -699,7 +699,7 @@ test('a no under the card gets no cheer, and another time typed there is taken u
     // After a no a yes is none to this card: its one "可以" confirms what she has just refused.
     const { until, say, last } = await card(typed);
     await say('不行，我去不了');
-    await until('Leo', () => last() === 'leo,啊 那下次');
+    await until('Leo', () => last() === 'leo,那你哪天行');
     await say('好的');
     await until('an answer', () => last() !== 'mia,好的');
     assert.doesNotMatch(last(), /可以/);
@@ -712,7 +712,7 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
     // She cannot, and says so in words that no list has.
     ...['周三我加班', '哎周三晚上我有课', '那天我值班，溜不掉', '可能够呛…周三事儿有点多', '周三？我人在外地呢', '抱歉抱歉，周三实在抽不开身', '不太行欸', '周三晚上得带娃，没人接手', '我那天怕是去不成了🥲', '六点我还堵在路上呢，没戏', '家里周三来亲戚，走不开',
       '刚看到，周三我去不鸟', '别等我了，周三我没空🙏', '我周四才回来', '我八点下班', '下周吧', "I'm working on Wednesday", "sorry, stuck at work until nine", "Thursday I'm out of town"].map((v) => [v, WHICH]),
-    ...['去不了啊😭', '呜呜我也想去，但是真不行', "can't make it"].map((v) => [v, '啊 那下次']), ['那天不方便哎', WHICH], ['那天不行', WHICH],
+    ...['去不了啊😭', '呜呜我也想去，但是真不行', "can't make it", '那天不方便哎', '那天不行', '不去了', '改天吧', '下次吧'].map((v) => [v, WHICH]),
     // Another day or hour instead.
     ...[['周三我不行诶，周四晚上六点行不行', '周四 18:00'], ['哎呀周三要加班😭 周六下午可以不', '周六 15:00'], ['那天有事，改周五晚上呗', '周五 18:00'], ['周三不得行，礼拜天中午咋样', '周日 12:00'], ['能不能挪到周二？周三真去不了', '周二 18:00'], ['周三我人在外地嘞，周六回来，周六晚上搞？', '周六 18:00'],
       ['完蛋 那天约了牙医🦷 周四行吧', '周四 18:00'], ['可以晚一天嘛 周四同一时间', '周四 18:00'], ['周日上午十点行吗🤣', '周日 10:00'], ['周三六点我可能刚下班，晚半小时行不', '周三 18:30'], ['周四不行嘛？周三有点悬', '周四 18:00'], ['周四晚上晚一点', '周四 18:00'],
@@ -736,7 +736,7 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
     if (time) return assert.deepEqual([(await until(`another time after ${text}`, () => chat('chat-stall').outcomes[1])).text, card.status], [`${time} 在阿乐家试摆一次`, 'declined'], text);
     const answer = await until(`an answer to ${text}`, () => said('chat-stall').at(-1)[0] === 'leo' && said('chat-stall').at(-1)[1]);
     await wait(40);
-    const en = { [WHICH]: 'so which day works for you?', [LATER]: 'no rush', '啊 那下次': 'oh, next time then' }[reply];
+    const en = { [WHICH]: 'so which day works for you?', [LATER]: 'no rush' }[reply];
     assert.deepEqual([[reply, en].includes(answer) ? reply : answer, card.status, chat('chat-stall').outcomes.length], [reply, 'proposed', 1], text);
   })); } finally { itIs('2027-01-04T10:00'); }
 });
@@ -814,7 +814,7 @@ test('where a line names one day and says that she can, but not plainly, Leo ask
 
 test('once the plan is agreed no friend cheers a change that nobody makes: they say where to tap for it, and that is there', async () => {
   const TAP = '那你点开卡片“换个时间”呀😂';
-  await Promise.all([['改到周五吧', TAP], ['周四我去不了了', TAP], ['周四不行了', TAP], ['那天不行', TAP], ['周五不行', '啊 那下次'], ['改天一起吃饭', '啊 那下次'], ['周五可以', TAP], ['周四四点吧', TAP], ['周五更好', TAP], ['早点行吗', TAP], ['太晚了吧', TAP], ['不行了，我生病了', TAP], ['周四临时有事', '啊 没事吧'], ['周五有空吗', '可以'], ['晚点说', '不急'], ['三点见', '好呀'],
+  await Promise.all([['改到周五吧', TAP], ['周四我去不了了', TAP], ['周四不行了', TAP], ['那天不行', TAP], ['周五不行', '没事'], ['改天一起吃饭', '好呀'], ['改天吧', TAP], ['周五可以', TAP], ['周四四点吧', TAP], ['周五更好', TAP], ['早点行吗', TAP], ['太晚了吧', TAP], ['不行了，我生病了', TAP], ['周四临时有事', '啊 没事吧'], ['周五有空吗', '可以'], ['晚点说', '不急'], ['三点见', '好呀'],
     ['我去不了了', TAP], ['不去了', TAP], ['要不晚一小时？', TAP], ['周四见', '好呀'], ['好的', '👌'], ['我晚一点到', '不急'], ['桌布换成蓝的吧', '好呀'], ['周五去爬山吗', '行 几点'],
     ['几点集合呀', '三点'], ['周四几点到？', '三点'], ['要带什么吗', '我家 人来就行'], ['出摊几点到', '九点到']].map(async ([text, reply]) => {
     const { store, as, chat, said, until, goal, waiting } = await demo({ chinese: true });

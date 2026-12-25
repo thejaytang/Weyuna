@@ -245,11 +245,10 @@ const NOD = both('then tap “Works for me” 😂', '那你点下“可以”�
 const YES_BUT = /^我?(可以|行|没问题|ok)(啊|呀|的)?(是可以)?[，,\s]*(但|不过|就是|只是)|^算上?我|^(走起|安排|没毛病|妥)/i;
 // What the app itself takes for a yes to a card (typed-yes.js), counted or not.
 const meansYes = (s, c, o, m) => yesUnder(o.text, m.text, { names: c.memberIds.flatMap((uid) => [actor(s, uid).displayName, first(s, uid)]), asked: o.at, typed: m.createdAt, due: o.due });
-const THAT_DAY = /[那这][天次]|\bthat day\b/i, GOES_NOT = /[来去]不(了|成)|不[来去]了|\b(can't|cannot) (come|make it)\b|\bnot coming\b/i, SOME_DAY = /改天|下次|\b(another|next) time\b/i;
+const THAT_DAY = /[那这][天次]|\bthat day\b/i, GOES_NOT = /[来去]不(了|成)|不[来去]了|\b(can't|cannot) (come|make it)\b|\bnot coming\b/i, SOME_DAY = /改天|下次|\b(another|next) time\b/i, NOT_NOW = /^(那|要不)?(改天|下次|another time|next time)(再说|再约|吧|呀)*\P{L}*$/iu;
 const ARE_FREE = /有(没有)?(空|时间)(吗|么|嘛|没|不|\?|？)|有没有(空|时间)|\b(are|is) \w+ free\b/i; // "周日有空吗" is about something else once this is settled
 const SHIFTS = /太[早晚]了|[早晚]一?点儿?(行|可以|好|吧|呗|吗|嘛)|能(不能)?.{0,2}[早晚]一?点|\b(too (early|late)|instead|(earlier|later)\?)/i; // wants another hour, and names none
 // A line that is a no, and names no other time.
-const NEXT_TIME = both('oh, next time then', '啊 那下次');
 const refuses = (text) => /不(行|可以|方便|去了|来了)|[去来]不了|没(空|时间)|来不及|算了|下次吧|改天|\b(another|next) time\b|\b(can't|cannot|won't work|doesn't work|nope|no way)\b|^no\b/i.test(aNotA(text)) && !/[吗么?？]\s*$/.test(text) && !whenTold(text).when;
 const SURE = both('sure!', '行呀'), FRIDAY = both('Friday morning works', '周五上午可以'), DECIDE = both('up to you, fine with me', '你定 我都行');
 // The goal the message box suggests, a time that suits everybody: the agent asks them all, each says when they can, and what suits all goes up.
@@ -496,15 +495,16 @@ export function simulate(store) {
     // A plan that is agreed no word moves: whoever wants it otherwise, or will not come after all, is told where to tap, and not cheered. The card
     // has no button any more, it is opened for that.
     const done = !under && c.outcomes?.findLast((o) => o.status === 'agreed' && o.required.includes(m.senderId) && Date.parse(o.due) > Date.now() && !isList(o.text)), { no: not } = whenTold(text);
-    const day0 = done && daysIn(done.text, weekday(s.friends?.offset))[0], out = (no || GOES_NOT.test(text)) && !SOME_DAY.test(text) && !asks(text) && (!not.length || not.includes(day0));
+    const day0 = done && daysIn(done.text, weekday(s.friends?.offset))[0], out = NOT_NOW.test(text) || ((no || GOES_NOT.test(text)) && !SOME_DAY.test(text)) && !asks(text) && (!not.length || not.includes(day0));
     const otherwise = done && !asks(read.findLast((v) => v.createdAt > done.agreedAt && v.senderId !== m.senderId)?.text ?? '') && (out || SHIFTS.test(text) || (namesOther(done, text) && !ARE_FREE.test(text)));
     // With the practice run on a card, that is what "几点集合" and "要带什么吗" are about, unless the stall is named, or another day.
     const run = [under, done].find((o) => o?.sourceId === 's8'), named = daysIn(about, weekday(s.friends?.offset)).join(), itsOwn = run && !/出摊|\bstall\b/i.test(about) && ['', daysIn(run.text, weekday(s.friends?.offset)).join()].includes(named);
     const ofRun = itsOwn && (BRINGS.test(about) ? TRYOUT[who] : WHAT_TIME.test(about) && both(...[1, 0].map((lang) => spoken(run.text.match(HOUR_IN)[0], lang))));
     if (otherwise) answer(c, friends.find((uid) => uid === ownerOf(s, done.proposedBy)) ?? one ?? friends[0], m, REOPEN);
+    else if (done && no) answer(c, one ?? friends[0], m, SOME_DAY.test(text) ? both('ok!', '好呀') : both('no worries', '没事')); // of another day, and the plan stays
     else if (card) answer(c, friends.find((uid) => uid === ownerOf(s, card.proposedBy)) ?? one ?? friends[0], m, () => {
       if (card.status !== 'proposed') return undefined;
-      if (no) return card.sourceId === 's8' && (not.length || THAT_DAY.test(text)) ? STALL.typed.none : NEXT_TIME;
+      if (no) return timed ? STALL.typed.none : both('what happened', '怎么啦');
       if (timed && namesOther(card, text)) return ANOTHER;
       if (yes) return !store.typedYes || card.confirmedBy.length === card.required.length - 1 ? NOD : undefined;
       return saysBack(m, turns++, true);
@@ -809,10 +809,11 @@ function timeCard(s, text) {
   const named = (word) => { const at = daysIn(word, weekday(offset))[0]; return isZh(word) ? `周${'日一二三四五六'[at]}${['', '晚上', '早上'][part(word)]}` : `${WEEKDAYS[at]}${part(word) ? ' evening' : ''}`; };
   return { text: text.replace(RELATIVE, named).replace(WHOSE_WEEK, '').replace(/(?:星期|礼拜)(?=[一二三四五六日天])/, '周').replace('周天', '周日').replace(/^[a-z]/, (v) => v.toUpperCase()), due: momentIn(text.match(/^.+? \d+:\d\d/)?.[0] ?? text, offset) };
 }
-// What somebody says to a friend of the days ahead: one that comes only after Sunday is next week's.
+// What somebody says to a friend of the days ahead. In Chinese one that comes only after Sunday is next week's, 下周五; in English "next Friday" is said on a
+// Friday, and the day after it is "Friday" again.
 function ahead(text, offset) {
   const today = dayAt(offset);
-  return text.replace(/(?<![下这])周[一二三四五六日]|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi, (word) => (isNext(dayMeant(word, today), today) ? `${isZh(word) ? '下' : 'next '}${word}` : word));
+  return text.replace(/(?<![下这])周[一二三四五六日]|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi, (word) => (isZh(word) ? (isNext(dayMeant(word, today), today) ? `下${word}` : word) : dayMeant(word, today) === today + 7 ? `next ${word}` : word));
 }
 // Mia's own answer to what Leo's agent asks about the stall, or to the time it put up: which day, or that she named none. Not once that is
 // agreed, or while it waits for her, or in a talk of the agents.
