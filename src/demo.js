@@ -780,7 +780,9 @@ export function whenTold(said) {
   const times = [];
   for (const v of found.filter((one) => !one.no)) {
     const last = times.at(-1), both = last?.day && `${last.when}${isZh(v.when) ? '' : ' '}${v.when}`;
-    if (v.day || !last?.day || LATER.test(v.when)) times.push(v);
+    const turned = v.day && last?.can && !last.day && HOUR_IN.test(last.when) && !HOUR_IN.test(v.when) && `${v.when}${isZh(v.when) ? '' : ' '}${last.when}`; // "早上九点周一可以"
+    if (turned && MOMENT_ALONE.test(turned)) times.splice(-1, 1, { ...v, when: turned });
+    else if (v.day || !last?.day || LATER.test(v.when)) times.push(v);
     else if (v.can && MOMENT_ALONE.test(both)) last.when = both;
   }
   const good = times.filter((v) => v.day || HOUR_IN.test(v.when) || LATER.test(v.when)), one = good.findLast((v) => v.can && !LATER.test(v.when)) ?? good.findLast((v) => v.can) ?? good.at(-1);
@@ -950,7 +952,7 @@ function matter(s, c, goal) {
   if (meets && open && !before && forTime(about)) return { question: { text: L.say(WHICH_DAY) } };
   if (given && !meets && !when && before?.declinedBy !== person) return { question: { text: L.script(actor(s, agentUid).displayName) } };
   // One time that she says yes to: the card has its day and hour, so that her typed yes can count, and what it is about. Where I named none, she does: "行 三点吧".
-  const named = when && Boolean(momentIn(when, s.friends?.offset)), hour = !named && dayWord(when) ? hourIn(when) : '', full = hour ? L.atHour(when, hour) : when;
+  const named = when && Boolean(momentIn(when, s.friends?.offset)), hour = !named && dayWord(when) ? hourIn(when) : '', full = hour ? L.atHour(HOUR_IN.test(when) ? dayWord(when) : when, hour) : when;
   const sure = hour ? both(`sure, at ${spoken(hour, 1)} then`, `行 ${spoken(hour, 0)}吧`) : SURE, agreed = () => timeCard(s, L.about(full, L.say(targetId === 'a5' ? STICKERS : MEETING)));
   const why = !s.friends && no.length > 0 && clauses(told).find((v) => whenTold(v).no.length && besides(v.replace(PLAIN_NO, ''))), says = leave ? Number(isText(given, MAY_I[1])) : -1, day = dayWord(when); // anything else than 可以说 is no leave to
   const only = L.onlyAsks(me, day), then = L.thenOn(hour ? L.atHour(day, hour) : day, says === 1 && ILL.test(why)), again = s.messages.filter((m) => m.goalId === goal.id && m.senderId === agentUid && !m.privateTo).length > 1;
