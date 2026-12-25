@@ -577,8 +577,11 @@ test('what somebody types under a list without a reply is offered to them alone,
   await f.say('ava', 'haha');
   assert.deepEqual([offer('ava'), offer('leo'), offer('mia'), f.stands()], [second.id, undefined, undefined, was]);
   for (const id of [undefined, first.id, leo.id, 'nothing']) await assert.rejects(tap(id), { status: 409 });
+  f.s.messages.find((m) => m.id === second.id).createdAt = new Date(Date.now() - 7 * 36e5).toISOString(); // she typed it hours ago
+  const now = new Date().toISOString();
   await tap(second.id);
   assert.deepEqual([f.stands(), offer('ava')], [['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', "Ava: I'll bring the lamps"]], undefined]);
+  assert.ok(f.s.conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === f.o.id).agreedAt >= now, 'it is agreed with her tap, or it stands in the list of chats under what came since');
   // Taken back, it leaves the row again.
   await f.as('ava', () => f.store.deleteMessage(second.id));
   assert.deepEqual([f.stands()[2], offer('ava')], [['ava'], first.id]);

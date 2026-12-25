@@ -1757,7 +1757,7 @@ export class Store {
       if (action === 'say') { // what I had typed was meant for this list
         const line = offeredLine(this.state, c, o, me);
         this.takeLines(c, o, me, [line]);
-        this.confirm(c, o, [], line.createdAt, [me]);
+        this.confirm(c, o, [], now, [me]); // agreed now, not when I typed it
       }
       if (['leave', 'without'].includes(action)) {
         // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
