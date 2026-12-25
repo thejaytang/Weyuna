@@ -1976,8 +1976,10 @@ function wake(uid, about, asked) {
 // shortcut: until the page is loaded anew; keep it on the device once somebody minds.
 function turnBox() {
   const c = activeConversation(), q = c && questionFor(c), last = q && conversationMessages(c.id).findLast((m) => !m.deleted && !m.negotiationId && !m.system) === q && !c.outcomes.some((o) => movedAt(o) > q.createdAt);
-  const inField = document.activeElement === elements.messageInput;
-  if (!c || elements.messageInput.value.trim() || (inField && performance.now() - app.typedAt < 3000)) return; // I may go on writing
+  const inField = document.activeElement === elements.messageInput, still = 3000 - (performance.now() - app.typedAt);
+  clearTimeout(app.turnTimer);
+  if (!c || elements.messageInput.value.trim()) return;
+  if (inField && still > 0) return void (app.turnTimer = setTimeout(turnBox, still)); // I may go on writing: it looks again once I have not
   const back = app.goal?.turned && !(last && app.goal.messageId === q.id);
   if (back) closeGoal();
   const turn = last && !app.goal && !app.editingMessageId && !app.recording && !app.attachment && !app.replyToId && elements.plusPanel.hidden && !draftsFor().get(c.id)?.goal && !app.given.has(q.id);
