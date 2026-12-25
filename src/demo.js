@@ -31,8 +31,7 @@ const PEOPLE = [
 const UNMARKED = { pinned: false, muted: false, archived: false, unread: 0 };
 const CHATS = [
   { id: 'chat-stall', type: 'group', title: both('Stall crew', '摆摊小分队'), memberIds: ['mia', 'leo', 'sora', 'ava'], color: '#439b8b',
-    openAgents: ['mia/dots', 'leo/muse', 'sora/duet'], unread: 1, mentions: 1, preferences: { ava: { ...UNMARKED, unread: 1 } },
-    demoHint: { mia: both("What should it do? Such as: I'm off to bed, ask who brings what to the stall and when we meet", '想让它办什么？比如：我先睡了，出摊谁带什么、几点到，帮我问齐') } },
+    openAgents: ['mia/dots', 'leo/muse', 'sora/duet'], unread: 1, mentions: 1, preferences: { ava: { ...UNMARKED, unread: 1 } } },
   { id: 'chat-ava', type: 'direct', title: 'Ava', memberIds: ['mia', 'ava'], openAgents: ['mia/dots'], unread: 2 },
   { id: 'chat-nina', type: 'direct', title: 'Nina', memberIds: ['mia', 'nina'], preferences: { nina: { ...UNMARKED, unread: 1 } } },
   { id: 'chat-leo', type: 'direct', title: 'Leo', memberIds: ['mia', 'leo'], openAgents: ['mia/dots', 'leo/muse'], unread: 2, reads: { mia: 3, leo: 6 } },
