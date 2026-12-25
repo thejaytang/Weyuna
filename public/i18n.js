@@ -254,7 +254,7 @@ export const zh = {
   'Join the group': '加入群聊', 'Start chatting': '开始聊天', 'What do friends call you': '朋友怎么叫你', 'Nobody is here yet. You are the first': '这里还没有人，你是第一个', 'No sign-up': '不用注册',
   'There is a {name} here already. If that is not you, choose another name, so that friends can tell you apart. If it is you, tap Me > Privacy and account > Use on another phone or computer where you were before, and open that link here.': '这里已经有个{name}了。不是你，就换个名字，朋友好分清。是你，就在原来那台手机或电脑上点“我 > 隐私与账号 > 在另一台手机或电脑上用”，再用这边打开那个链接。',
   'Your photo did not arrive. Choose it once more under Me': '头像没存上，到“我”里再选一次',
-  'Connect your agent': '接入你的 Agent', 'Copied': '已复制', 'A message holds 4,000 characters. The rest was left out.': '一条消息最多 4,000 字，多出的部分没有放进来。',
+  'Connect your agent': '接入你的 Agent', 'Copied': '已复制', 'Fill in what is in brackets first': '先把括号里的填上', 'A message holds 4,000 characters. The rest was left out.': '一条消息最多 4,000 字，多出的部分没有放进来。',
   'An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only the chats you let it see. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.': 'Agent 是你自己的 AI 助手，能替你约时间、问大家。它和它背后的公司只看得到你让它看的聊天。它写的都标着“AI”，你点头才算数，随时能断开。点哪个，就是让哪个进来。',
   'In Claude tap Add, then Connect. This changes by itself once it is in.': '在 Claude 里点 Add，再点 Connect。接上了，这里会自己变。',
   'Not connected yet. It takes the tap on Connect in Claude.': '还没接上，在 Claude 那边点完 Connect 才算。', 'Open it again': '再打开一次',
