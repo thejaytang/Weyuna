@@ -5,7 +5,7 @@ export default {
   n: 44, title: 'I say no in my own words under the card: no friend cheers, and no button is left that agrees to the time I refused without a word about it', home: ['zh', 'phone'], speaks: 'zh',
   async run({ visitor, step, word }) {
     const wrong = [];
-    for (const no of ['周三不行，周五晚上七点吧', '不行，我去不了', '周三我加班', '周三晚上得带娃，没人接手']) await step(`I type “${no}”`, async () => {
+    for (const no of ['周三不行，周四晚上七点吧', '不行，我去不了', '周三我加班', '周三晚上得带娃，没人接手']) await step(`I type “${no}”`, async () => {
       const { mia, quick, soon, leave } = await visitor({ time: monday() }), { page } = mia, yes = page.getByRole('button', { name: word('works'), exact: true }).filter({ visible: true });
       await mia.open('stall'); await mia.wake('周三五点以后'); await soon('No time comes for me', async () => await yes.count() > 0); await soon('The others do not say yes', async () => /都可以，就等你点头/.test(await mia.screen()));
       await mia.say(no); await quick(14);
