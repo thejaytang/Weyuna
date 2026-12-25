@@ -2134,7 +2134,7 @@ function syncSendSlot() {
   element('goal-note').hidden = !goal && !unsent;
   const turn = asks && !unsent && remindsAt(asks) ? ` <button class="text-button" type="button" data-silent>${t(goal.silent ? 'Remind once' : 'No reminder')}</button>` : '';
   const at = goal && gone(goal.agentUid) && lastHere(goal.agentUid).at, late = at && serverNow() - Date.parse(at) >= 10 * 60_000; // that it was here just now helps nobody
-  draw(element('goal-note'), wholeWords(unsent ? notSent() : goal ? [late && capital(t('looked in {ago}', { ago: agoText(at) })), goalNote(words)].filter(Boolean).join(' · ') : '') + turn);
+  draw(element('goal-note'), wholeWords(unsent ? notSent() : goal ? [late && capital(t('looked in {ago}', { ago: agoText(at) })), goalNote(words)].filter(Boolean).join(' · ').replace(/、/g, '、\u2060') : '') + turn); // names stay together, and it breaks where the sentence pauses
   if (sends) togglePlus(false);
 }
 
