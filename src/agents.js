@@ -201,6 +201,14 @@ export function lineIn(s, o, m, question) {
   return text !== '' && isAnswer(m, question) && isLine(m.text, question) && !others.some((name) => text.startsWith(`@${name.toLowerCase()}`));
 }
 
+// Whether what somebody just typed straight under a list that waits for their line is that line, though they tapped nothing: nobody else has written since the card came, and it can be
+// meant for nothing else (lineIn). In doubt it is not, which costs one tap.
+const GREETS = /^\s*(?:大家|各位|你们)?(?:(?:早上|中午|下午|晚上)?好|早|晚安|嗨|哈喽|谢谢?|辛苦了?|再见|拜拜|.{0,6}见|不见不散)[呀啊哈啦了～~!！。\s]*$|^\s*see (?:you|ya|u)\b.{0,20}$|^\s*(?:hi|hello|hey|good (?:morning|afternoon|evening|night)|thanks?|thank you|bye)\b[\s\p{L}]{0,12}[!.\s]*$/iu;
+export function underList(s, c, o, m) {
+  return o.status === 'proposed' && !o.heldFor && Boolean(o.unsaid?.includes(m.senderId)) && !m.replyToId && !m.mentions?.length && !GREETS.test(m.text) && lineIn(s, o, m, s.messages.find((v) => v.id === o.sourceId)?.text ?? '') &&
+    !s.messages.some((v) => saidIn(c)(v) && v.seq > o.seq && v.seq < m.seq && v.senderId !== m.senderId);
+}
+
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
 // A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or gone with its owner, or kept away from this person or by them.
 // Where there is none, their words are for the people.
