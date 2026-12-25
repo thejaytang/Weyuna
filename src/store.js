@@ -1056,7 +1056,7 @@ export class Store {
     const s = this.state, c = s.conversations.find((v) => v.id === conversationId), o = c.outcomes.find((v) => v.id === id);
     for (const goal of s.messages.filter((m) => m.conversationId === c.id && m.assist?.replaces && !m.assist.negotiationId && !m.deleted)) {
       const { replaces, ended, outcomeId, agentUid, targetId } = goal.assist, owner = goal.privateTo, was = c.outcomes.find((v) => v.id === replaces), held = c.outcomes.find((v) => v.id === outcomeId && v.heldFor && v.status === 'proposed');
-      if (!was || (ended && !held) || !onMatter(c, was, o) || !outcomesFor(s, c, owner).includes(o)) continue;
+      if (!was || (ended && !held) || !onMatter(s, c, was, o) || !outcomesFor(s, c, owner).includes(o)) continue;
       change('message.updated', () => this.endGoal(goal, 'settled'));
       if (held) change('outcome.changed', () => ({ ...Object.assign(held, { status: 'cancelled', cancelledBy: owner, endedAt: new Date().toISOString() }), conversationId: c.id }));
       change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId ?? null, text: `${this.setting(owner, 'language') === 'zh-CN' ? '已经说好了：' : 'Already agreed: '}${o.text.split('\n')[0]}` }));
@@ -1064,9 +1064,10 @@ export class Store {
   }
 
   // What my agent brought in place of a card goes out, and somebody has put up another on that matter meanwhile, which still waits: this one is the newer and takes its
-  // place, whoever put it up, and asks everybody whom that one asked. Not where one of those keeps my agent away. Called inside commitAll.
+  // place, whoever put it up, and asks everybody whom that one asked. Not where one of those keeps my agent away, nor where that one does not ask me: the others go on without
+  // me, and what is theirs I cannot end. Called inside commitAll.
   takeOver(change, c, o, me) {
-    const was = c.outcomes.find((v) => v.id === o.replaces), waits = (v) => v.status === 'proposed' && onMatter(c, was, v) && !v.required.some((uid) => keptAway(this.state, uid, o.proposedBy));
+    const was = c.outcomes.find((v) => v.id === o.replaces), waits = (v) => v.status === 'proposed' && v.required.includes(me) && onMatter(this.state, c, was, v) && !v.required.some((uid) => keptAway(this.state, uid, o.proposedBy));
     for (const other of was ? c.outcomes.filter(waits) : []) change('outcome.changed', () => {
       Object.assign(other, { status: 'declined', declinedBy: me, endedAt: new Date().toISOString(), replaces: other.replaces && other.replaces !== was.id ? other.replaces : o.replaces });
       Object.assign(o, { replaces: other.id, required: [...new Set([...o.required, ...other.required.filter((uid) => c.memberIds.includes(uid))])] });

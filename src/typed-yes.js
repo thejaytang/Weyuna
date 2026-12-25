@@ -297,6 +297,13 @@ export function notAsSaid(words, card, { names, typed, zone, due }) {
 // says so is enough, but nothing may stand in it except how one says that and what the card is about: 提醒我周五买灯 names a day for something else. In doubt it is not
 // about the card, which stays as it is with every yes it has. shortcut: words and no sense; what it misses is a goal of its own, and a second card at worst.
 const SO_MUCH = /(?:晚|早|推[迟后]|提前|延后)(?:[一二两三四半\d]+)?个?半?(?:小时|钟头|分钟|刻钟|点儿?|些)|\b(?:an|one|two|half an|\d+) (?:hours?|minutes?) (?:later|earlier)\b|\b(?:later|earlier)\b/giu, ELSEWHEN = /^\s*(?:那|还是|要不|能不能|可以|帮我)?(?:换个?(?:时间|日子)|改天|改个?(?:时间|日子|期)|换一?天)\s*[吧呗呀啊吗?？]*$|^\s*(?:maybe |rather |can we (?:find |do )?)?another (?:time|day)\b[\s?]*$/iu, CHANGES = /[改换挪调推移]|延后|提前|再|\b(?:push|shift|change|reschedule|switch|back|forward)\b/giu;
+// Whether two cards speak of the same thing: beside their days and hours, the people and their places, they have a word in common, or one of them says nothing besides.
+// shortcut: 搬桌子 and 搬家具 are two things to it, and then two cards stand; nobody's yes to hot pot is lost over the stall.
+export function sameThing(a, b, names) {
+  const [x, y] = [a, b].map((text) => new Set(wordsOf(swap([TIME, DATE, DAY, PARTS, placesOf(names)].reduce((left, list) => left.replace(list, ' '), text), names)).filter((w) => w.length > 1)));
+  return !x.size || !y.size || [...x].some((w) => y.has(w));
+}
+
 // Said by itself it takes back what I was about to ask of my agent. And a reason, 明天开会 or 今晚加班, says no to the card only where nothing else is asked for it:
 // 明天开会，帮我准备资料 tells of my day.
 const NEVER_MIND = /^\s*(?:那|还是|就)?(?:算了|不用了|later|never ?mind|not now)\s*[吧啊呀哈嘛]*\s*$/iu, PLAIN_NO = /不(?:行|可以|能|去|来|方便|合适|约|在)|不了|没(?:空|时间|法)|取消|\b(?:can(?:'|no)?t|cannot|won'?t|doesn'?t|don'?t|isn'?t|not|no)\b/iu;

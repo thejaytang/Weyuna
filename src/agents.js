@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
-import { aboutCard, isLine, isZone, momentIn, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { aboutCard, isLine, isZone, momentIn, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -51,11 +51,14 @@ function firstAnswers(said, { lines, asked }) {
   return all.filter((m) => lines.some((v) => v.id === m.replyToId) || Date.parse(m.createdAt) - Date.parse(first(m).createdAt) <= 600_000);
 }
 // Whether a card that is out is about the matter of one that somebody wanted otherwise (`was`), and newer: it came in its place, or it is about the same message and like it,
-// with a time where that had one and a list where that was one. shortcut: two such cards on one message are taken for one matter.
-export function onMatter(c, was, o) {
+// with a time where that had one and a list where that was one. And it speaks of the same thing: whoever puts up a second card on a message has it stand in the place of
+// their first, also where the one is the stall and the other hot pot.
+export function onMatter(s, c, was, o) {
   if (o === was || o.heldFor || o.at < (was.endedAt ?? was.at)) return false;
+  const list = o.text.includes('\n'), names = c.memberIds.flatMap((uid) => [actor(s, uid).displayName, firstName(actor(s, uid).displayName)]);
+  if (!list && !sameThing(o.text, was.text, names)) return false;
   for (let v = o, steps = 0; v?.replaces && steps < 100; v = c.outcomes.find((w) => w.id === v.replaces), steps += 1) if (v.replaces === was.id) return true;
-  return o.sourceId === was.sourceId && !o.negotiationId && Boolean(o.due) === Boolean(was.due) && o.text.includes('\n') === was.text.includes('\n');
+  return o.sourceId === was.sourceId && !o.negotiationId && Boolean(o.due) === Boolean(was.due) && list === was.text.includes('\n');
 }
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
