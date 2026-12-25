@@ -831,6 +831,21 @@ test('a day around the new year is the day it is, however it is named: by its we
   } finally { itIs('2027-01-04T10:00'); }
 });
 
+test('told a time once the practice run is settled, called off or its agent shut out, dots says that this is why, and not that it follows a script', async () => {
+  for (const chinese of [true, false]) {
+    const say = (en, zh) => (chinese ? zh : en), { store, as, goal, answer, waiting } = await demo({ chinese }), told = async (text) => (await answer(await goal('chat-stall', undefined, text))).text;
+    await goal('chat-stall', 's8', say('Thursday at three', '周四下午三点'));
+    const card = await waiting('chat-stall');
+    await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'confirm' }));
+    assert.equal(await told(say('Wednesday after five', '周三五点以后')), say(`This is agreed already: ${card.text}. To change it, open the card and tap “Another time”.`, `这件已经说好了：${card.text}。想改就点开卡片，点“换个时间”。`));
+    await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'cancel' }));
+    assert.equal(await told(say('Wednesday after five', '周三五点以后')), say(`You called this off: ${card.text}. So I asked nobody.`, `这件说过不约了：${card.text}。所以我没去问。`));
+    const other = await demo({ chinese });
+    await other.as('mia', () => other.store.keepAway('leo/muse'));
+    assert.equal((await other.answer(await other.goal('chat-stall', 's8', say('Wednesday after five', '周三五点以后')))).text, say("You told Leo's muse to leave you alone, so I cannot talk to it. Tap “Undo” under its message to let it.", '你不让阿乐的 muse 找你了，我没法跟它商量。在它那句话下面点“恢复”就行。'));
+  }
+});
+
 test('tonight, said in the evening, is two hours from now, and later than eight a friend asks about tomorrow', async () => {
   const mine = async (text) => { const { store, as, chat, said, until } = await demo({ chinese: true }), say = (line) => as('mia', () => store.sendMessage('chat-stall', { text: line })), card = () => until('a card', () => chat('chat-stall').outcomes?.[0]); await say(text); return { say, card, last: () => said('chat-stall').at(-1).join(), until }; };
   try {
