@@ -339,10 +339,21 @@ export const bindsOthers = (words, uid, names) => PRIVATE.test(words) || /大家
 export const unsaidIn = (list, names, silent = []) => [...new Set([...list.split('\n').slice(1).map((row) => rowOf(row, names)).filter(({ uid, text }) => uid && UNSAID.test(text)).map(({ uid }) => uid),
   ...silent.filter((uid) => !speaksOf(list, uid, names))])];
 // Whether an answer says something for such a row: not that they do not know yet, and to who brings what no bare yes. Read bit by bit: 桌子我带，灯还没想好 does.
-// shortcut: words and no sense; what it takes wrongly stands under their own name, and goes with the message.
-const NOT_KNOWN = /没(?:有)?(?:想好|想到|想|定(?!金)|决定|说|看|问)|不(?:知道|清楚|确定|一定|好说)|想一?想|看一?看|考虑|问一?问|问一?下|等我|等[等下会]|稍等|晚(?:一?点|会儿?)(?:再|说|回|告诉|看)|待会|回头|到时候?(?:再|看|说)|再(?:说|看|想|定|议)|\b(?:not sure|no idea|don'?t know|dunno|haven'?t (?:decided|thought|checked)|not (?:decided|said|yet)|let me (?:check|think|see|ask|get back)|(?:i'?ll|i will|will) (?:check|see|think|ask|let you know|tell you|get back)|later|tbd)\b/iu;
+// shortcut: words and no sense, so it knows the ways of putting it off that somebody has written down, and of new ones not half; it is to refuse no real answer.
+// What it takes wrongly stands under their own name, and goes with the message.
+const NOT_KNOWN = /没(?:有)?(?:想好|想到|想|定(?!金)|决定|说|看|问)|不(?:知道|清楚|确定|一定|好说)|说不[好准]|得问|想一?想|看一?看|考虑|问一?问|问一?下|等我|等[等下会]|稍等|晚(?:一?点|会儿?)(?:再|说|回|告诉|看)|待会|回头|到时候?(?:再|看|说)|再(?:说|看|想|定|议)|\b(?:not sure|no (?:idea|clue)|don'?t know|dunno|haven'?t (?:decided|thought|checked)|not (?:decided|said|yet)|let me (?:check|think|see|ask|get back)|(?:i'?ll|i will|will) (?:check|see|think|ask|let you know|tell you|get back)|later|tbd)\b/iu;
 const ONLY_YES = /^(?:(?:我?都|那|就)?(?:行|可以|好|成|没问题|ok(?:ay)?|[嗯恩]|收到|知道了|随便|无所谓|听你们?的|yes|yep|yeah|sure|fine|great|sounds good|works(?: for me)?|anything|whatever|got it|noted)[的呀啊哦噢哈啦嘞呢吧滴哒\s]*){1,6}$/iu, BRINGS = /谁.{0,6}[带拿买出做]|谁.{0,4}负责|[带拿买](?:点|些)?(?:什么|啥)|\bwho\b.{0,12}\b(?:bring|get|buy|do|make|cook|drive)|\bbring/i;
-export const isLine = (text, question) => text.replace(PICTURE, ' ').replace(LAUGH, ' ').split(/[，,。.!！~～?？;；\n]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+|\s(?:but|and)\s/iu).map((v) => v.trim()).some((v) => /[\p{L}\p{N}]/u.test(v) && !NOT_KNOWN.test(v) && !(ONLY_YES.test(v) && BRINGS.test(question)));
+// To who brings what more says nothing: a question back (ASKS_BACK), and what puts it off in other words, is busy, or has somebody else bring something (PUTS_OFF).
+const ASKS_BACK = /(?:(?<![不也])[带拿买出做补][点些]?|[缺差少])(?:啥|什么)|[吗么]\s*\??\s*$|(?:行|好|可以|有|去)[不没]\s*\??\s*$|来着|\b(?:what|who|whose|which|how many|does any(?:one|body))\b|\?\s*$/iu;
+const PUTS_OFF = /在(?:忙|开会|上课|上班|路上|地铁)|忙着|太忙|准话|看(?:情况|天气|心情|着办)|容我|三思|别催|(?:急|慌|催)(?:啥|什么)|[不别]急|还早|猜猜|抓阄|(?:这个?|好)问题|你们?先|(?:下班|回家|到家|回去|今晚|晚上|明[天早]|周[一二三四五六日])(?:以?后)?再?(?:给你|回你|告诉|跟你|答复|说)|^(?:能不能|可以|要不|不如)?(?:让|叫|喊|找)(?!我)|\b(?:depends|busy|guess|(?:hang|hold) on|(?:one|a|in a) (?:sec|minute|moment|bit)|get back to|text you|tell you|ask me|(?:need|have|got) to check|good question)\b/iu;
+const I_BRING = /我(?:这边|自己|[会能可也就都再去还]|可以|还是)?(?:来|带|拿|买|出|有|搬|扛|拎|背|做|写|包|管|负责|准备|打印|换|塞|揣|开|空手|不)|归我|交给我|\bi(?:'ll|'m|'ve| will| can| have| got)?\b.{0,16}\b(?:bring|take|get|got|have|do|make|buy|carry|cover|handle|own)/iu;
+export function isLine(text, question) {
+  const bits = text.replace(PICTURE, ' ').replace(LAUGH, ' ').split(/(?<=[?？])|[，,。.!！~～;；\n]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+|\s(?:but|and)\s/iu).map((v) => v.replace(/？/g, '?').trim()).filter((v) => /[\p{L}\p{N}]/u.test(v));
+  if (!BRINGS.test(question)) return bits.some((v) => !NOT_KNOWN.test(v));
+  // Beside 晚点回你 the rest, 在忙, is no line either: after such a thing only what they bring themselves is; before it, 桌子，要几张？, all that says something.
+  const empty = (v) => NOT_KNOWN.test(v) || ASKS_BACK.test(v) || (PUTS_OFF.test(v) && !I_BRING.test(v)), first = bits.findIndex(empty);
+  return bits.some((v, i) => !empty(v) && !ONLY_YES.test(v) && (first < 0 || i < first || I_BRING.test(v)));
+}
 // The list with what this person says in their row, the last one where they had none. Without `words` they have said nothing.
 // Whoever is called Leo and no more finds the row that has just that before its colon, though it is no yes of theirs while a Leo Kim is there.
 // shortcut: two people of the very same whole name get a row for each time they write; tell them apart once that happens.
