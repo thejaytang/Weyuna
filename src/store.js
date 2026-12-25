@@ -1486,6 +1486,9 @@ export class Store {
     }
     // Or it is to change a card for its owner, which another's agent may have put up: that one, until it has brought its own.
     const card = handed?.assist.replaces && c.outcomes.find((o) => o.id === handed.assist.replaces), was = card && !(last?.at > card.at) ? card : (last?.endedAt || last?.heldFor) && last;
+    // One the others never saw leaves no trace: what they had before it is what this one replaces. In place of a card that somebody else put up it
+    // asks everybody whom that one asked, also where the agent names fewer: nobody is left out of what was theirs to say yes to.
+    const before = was?.heldFor ? was.replaces : was?.id, old = handed?.assist.replaces && c.outcomes.find((o) => o.id === before && o.proposedBy !== by);
     const due = dueOf(input);
     const people = input.people ?? (was ? was.required.filter((uid) => humans.includes(uid)) : handed?.assist.asked ? handed.assist.asked.filter((uid) => humans.includes(uid) && !keptAway(s, uid, agent.uid))
       : c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
@@ -1499,7 +1502,7 @@ export class Store {
     const asked = handed?.assist?.asked?.filter((uid) => humans.includes(uid) && !keptAway(s, uid, agent.uid)) ?? [], silent = asked.length ? questionBehind(s, handed).missing.filter((uid) => people.includes(uid)) : [];
     const unsaid = text.includes('\n') ? unsaidIn(text, namesIn(s, c), silent).filter((uid) => uid !== proposer && [...people, ...asked].includes(uid) && !own[uid]) : [];
     // Whoever wrote the message a goal is about confirms what the agent proposes on it, whoever else it names.
-    const required = [...new Set([proposer, ...people, ...Object.keys(said), ...unsaid, handed?.assist.with].filter(Boolean))];
+    const required = [...new Set([proposer, ...people, ...(old?.required ?? []).filter((uid) => humans.includes(uid)), ...Object.keys(said), ...unsaid, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, uid, agent);
@@ -1509,8 +1512,7 @@ export class Store {
     if ((c.outcomes || []).filter((o) => o !== was && o.status === 'proposed' && o.proposedBy === by && !o.negotiationId).length >= (agent ? 3 : 20)) {
       throw new HttpError(429, `${agent ? 'Three' : 'Twenty'} proposals from you still wait for answers in this chat; propose more once people answer`);
     }
-    // One the others never saw leaves no trace: what they had before it is what this one replaces.
-    const before = was?.heldFor ? was.replaces : was?.id, reason = agent && sensitive(text);
+    const reason = agent && sensitive(text);
     let made;
     await this.commitAll((change) => {
       made = change('outcome.changed', () => {
