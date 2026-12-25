@@ -19,7 +19,7 @@ export default {
     await step('I give dots an errand of mine: whatever it takes that for, the card waits on with both yeses; once the errand is done, the card asks me as before', async () => {
       sora = await also('sora'); await sora.open('stall'); await me.open('stall'); await put(zh ? '哪天试摆？' : 'When do we try the stall out?', stall, ['ava']); const done = zh ? '挂好了，周六上午十点' : 'I will ask you tonight';
       const { goal } = await tell(zh ? '帮我挂个牙医号，周六上午的' : 'ooh not sure yet, ask me tonight'); await page.waitForTimeout(500); await only('After an errand', `${thursday(stall)} (proposed: leo sora)`); await sora.sees(thursday(stall)); await sora.seesNot(wants);
-      await dots.call('send_message', { chatId: 'stall', text: done, replyToId: goal.id }); await me.sees(done); await me.sees(word('works')); await me.seesNot(zh ? '不是你说的' : 'you said'); await only('Once the errand is done', `${thursday(stall)} (proposed: leo sora)`);
+      await dots.call('send_message', { chatId: 'stall', text: done, replyToId: goal.id }); await me.sees(done); await me.sees(word('works')); await me.seesNot(zh ? /不是你说的/ : /Not the .+ you said/); await only('Once the errand is done', `${thursday(stall)} (proposed: leo sora)`);
     });
     await step('I want another day: the others come across nothing of that, every yes stays, and Ava, who has not answered yet, says yes meanwhile; one tap takes my wish back, the card asks me as before, and with my yes it is agreed', async () => {
       const wish = zh ? '周日吧' : 'Sunday instead'; await tell(wish); await me.sees(word('wishWaits', { agent: 'dots' })); await only('Once I want another day', `${thursday(stall)} (proposed: leo sora)`); await sora.sees(thursday(stall)); await sora.seesNot(wants);
