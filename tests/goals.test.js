@@ -676,6 +676,30 @@ test('two of us want a card of Leo\'s agent otherwise: what Ava says in the chat
   assert.deepEqual([await wishes(), f.store.state.messages.findLast((m) => m.privateTo === 'mia' && m.assist?.replaces === card.id).assist.ended], [mine, undefined]);
 });
 
+test('a typed yes is none to a card that is to change: mine while my agent looks for another time or has brought it, Ava\'s once all read that I want it otherwise', async (t) => {
+  const day = (n) => new Date(Date.now() + n * 864e5), name = (n) => day(n).toLocaleDateString('en-US', { weekday: 'long' });
+  // `told`: the card is of my own agent and has my yes. Without: Ava put it up, and only I know of my wish.
+  for (const told of [false, true]) {
+    const f = await fixture(t), dots = await f.agent('mia/dots'), id = told ? 'chat-studio' : 'chat-mia', chat = `/conversations/${id}`, by = told ? 'mia' : 'ava', other = told ? 'ava' : 'mia', c = f.store.state.conversations.find((v) => v.id === id);
+    f.store.typedYes = true;
+    const ask = await f.say(by, id, { text: 'When do we try the stall?' }), up = { text: 'Trying the stall at 15:00', due: day(2).toISOString(), sourceId: ask.id, people: told ? ['leo', 'ava'] : ['mia'] };
+    if (told) await f.mia(`${chat}/goals`, 'POST', { agentUid: 'mia/dots', text: 'Find a time', messageId: ask.id });
+    const { outcome: { id: card } } = await (told ? dots : f.ava)(`${chat}/outcomes`, 'POST', up), act = (who, action, more) => f[who](`${chat}/outcomes/${card}`, 'PATCH', { action, ...more });
+    if (told) for (const who of ['mia', 'leo']) await act(who, 'confirm');
+    const types = async () => { // a minute later, for nobody reads a card and answers it so soon
+      for (const v of [...c.outcomes, ...f.store.state.messages]) for (const at of ['at', 'createdAt']) if (v[at]) v[at] = new Date(Date.parse(v[at]) - 6e4).toISOString();
+      await f.say(other, id, { text: 'Works for me' });
+      return c.outcomes.find((o) => o.id === card).confirmedBy.includes(other);
+    };
+    assert.equal((await act('mia', 'decline', { text: name(4), ...(!told && { agentUid: 'mia/dots' }) })).status, 200);
+    assert.equal(await types(), false);
+    assert.equal((await dots(`${chat}/outcomes`, 'POST', { ...up, due: day(4).toISOString() })).outcome.heldFor, 'mia');
+    assert.equal(await types(), false);
+    assert.equal((await act('mia', 'keep')).status, 200);
+    assert.equal(await types(), true); // with my wish off it is what it was
+  }
+});
+
 test('while my agent looks for another time the others answer the card as before: a yes counts, they may settle it without me, which ends my wish, or want it otherwise', async (t) => {
   const chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), text = (n) => `${name(n)} 15:00 at the stall`;
   // Leo asks Ava and me; I want another day. `first`: what happens before that.

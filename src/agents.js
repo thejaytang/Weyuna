@@ -140,7 +140,8 @@ export function typedYeses(s, c, o) {
     const words = said.map((m) => m.text).join('\n');
     return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };
-  return Object.fromEntries(missing.map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
+  // While another is to come for it (wishOn), 可以 may be for that one, or for the wish.
+  return Object.fromEntries(missing.filter((uid) => !wishOn(s, c, o, uid)).map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
 }
 // A result that came in place of one somebody wanted otherwise, at the very moment they had named for it at 换到什么时候？, has their yes: { uid: message }. What
 // they typed in the chat has none, a time or a question: it brings the card back, and that asks them. Not once they have done anything since:

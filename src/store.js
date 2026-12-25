@@ -975,7 +975,6 @@ export class Store {
     const card = this.typedYes && c.outcomes?.findLast((o) => !o.heldFor && typedYeses(this.state, c, o)[me]);
     if (card) {
       card.typed = { ...card.typed, [me]: message.id };
-      this.endWish(change, c, card, me);
       this.answer(change, c, card, 'confirm');
     }
     return message;
