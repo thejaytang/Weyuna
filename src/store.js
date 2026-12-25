@@ -1585,7 +1585,7 @@ export class Store {
   takeBackTyped(change, m) {
     const c = this.state.conversations.find((v) => v.id === m.conversationId), uid = m.senderId, seqOf = (id) => this.state.messages.find((v) => v.id === id)?.seq;
     const line = (o) => o.lines?.[uid]?.includes(m.id); // what they gave a list themselves changes with the message, and goes with it: then they have said nothing
-    const mine = (o) => (m.privateTo ? m.assist?.counted === o.id && o.confirmedBy.includes(uid) : line(o) || (o.typed?.[uid] && (o.typed[uid] === m.id || (m.seq > seqOf(o.sourceId) && m.seq <= o.seq))));
+    const mine = (o) => (m.privateTo ? m.assist?.counted === o.id && o.confirmedBy.includes(uid) : line(o) || (o.typed?.[uid] && !o.lines?.[uid]?.length && (o.typed[uid] === m.id || (m.seq > seqOf(o.sourceId) && m.seq <= o.seq))));
     const stood = (o) => !o.heldFor && ['proposed', 'agreed'].includes(o.status) && Date.parse(o.at) + 7 * DAY > Date.now() && mine(o);
     for (const o of m.negotiationId ? [] : (c.outcomes ?? []).filter(stood)) change('outcome.changed', () => {
       if (o.status === 'agreed') for (const other of o.confirmedBy) if (other !== uid) this.bumpResult(c, other, o);

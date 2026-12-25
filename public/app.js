@@ -1119,7 +1119,7 @@ function resultCard(c, o) {
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state, inside: o.status === 'agreed' && outcomeState(o),
     words: o.may.includes('keep') ? keepWord(o) : o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
-    cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('unsay') && cellTo('data-my-row', o.id, t('Change my line')), o.may.includes('unsay') && cellTo('data-outcome-action="unsay" data-outcome-id', o.id, t('Not for the list')), o.may.includes('without') && goAhead(o),
+    cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('unsay') && !source?.deleted && cellTo('data-my-row', o.id, t('Change my line')), o.may.includes('unsay') && cellTo('data-outcome-action="unsay" data-outcome-id', o.id, t('Not for the list')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
 // Wanted otherwise, it goes on in the card of my own agent, which says so: the talk it came of, or what I told my agent then. A list for
@@ -3537,6 +3537,11 @@ function followMessages() {
   const deleted = messageById(app.replyToId ?? app.editingMessageId)?.deleted, words = app.editingMessageId ? elements.messageInput.value : '';
   if (app.goal) keepBrought(app.goal);
   if (deleted) {
+    // What I was writing for my row has nothing to answer any more, and in the chat it would be a line of its own.
+    if (app.rowOf) {
+      elements.messageInput.value = '';
+      showToast('This message was taken back');
+    }
     cancelComposerContext();
     addToBox(words);
   } else renderComposerBanner();

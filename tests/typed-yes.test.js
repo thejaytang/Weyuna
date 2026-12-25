@@ -549,7 +549,12 @@ test('somebody puts another line in the place of theirs, or says that it was non
   assert.deepEqual(f.stands(), done('stickers'));
   // Leo's row is a quotation by the agent: his to change as well, and nobody else's.
   await f.as('leo', () => f.store.sendMessage('chat-trip', { text: 'two tables', replyToId: f.ask.id, line: f.o.id }));
-  assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: two tables', 'Ava: stickers']]);
+  const both = ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: two tables', 'Ava: stickers']];
+  assert.deepEqual(f.stands(), both);
+  // What stood there before counts for nothing any more: changed or taken back, it leaves the row and his yes alone.
+  await f.as('leo', () => f.store.editMessage(f.table.id, 'the big table'));
+  await f.as('leo', () => f.store.deleteMessage(f.table.id));
+  assert.deepEqual(f.stands(), both);
 });
 
 test('whoever sends a list in which their own row says that they have said nothing yet is asked for their line as anybody is, and can go on without it', async () => {
