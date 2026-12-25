@@ -1,5 +1,5 @@
 diff --git a/docs/DESIGN.md b/docs/DESIGN.md
-index aede31a..d4aeaa1 100644
+index 999a4eb..64d6514 100644
 --- a/docs/DESIGN.md
 +++ b/docs/DESIGN.md
 @@ -53,7 +53,7 @@ Colours, sizes and corners are variables at the top of `public/styles.css`, for
@@ -12,37 +12,39 @@ index aede31a..d4aeaa1 100644
  | **Sheet** | one task or one list: from the bottom edge on a phone, in the middle on a computer |
  | **Photo** | on the whole screen, on black, and all of it closes it |
 diff --git a/public/app.js b/public/app.js
-index 3ec688f..ae371a9 100644
+index 3bf0354..ab9e408 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -1932,18 +1932,14 @@ function goalNote(text) {
+@@ -1961,18 +1961,16 @@ function goalNote(text) {
    const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
    const asks = boxAsks();
    if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
 -  const c = activeConversation();
 -  // What a friend asks me there I answer myself: without a word my agent only thinks of a sentence for me.
--  if (twoWays()) return !text && by === decides(c) ? t('Only {agent} sees what you write here. It puts its answer into your message box, and you send it.', { agent })
--    : t('Only {agent} sees what you write here, and it asks you before anything is settled. When it asks {name}, it says it is your AI.', { agent, name: calledBy(decides(c)) });
+-  if (twoWays()) return !text && by === decides(c) ? t('Only {agent} sees this. It writes, you send.', { agent })
+-    : t('Only {agent} sees this. It tells {name} it is your AI, and asks you before anything is settled.', { agent, name: calledBy(decides(c)) });
 -  if (!app.goal.messageId && !readyMade(text) && c.memberIds.length > 1) {
 -    const others = c.memberIds.filter((uid) => uid !== app.data.currentUserId), some = goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
 -    if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
--    return t('Only {agent} sees what you write here. It asks the others for you, and asks you before anything is settled.', { agent });
+-    return t('Only {agent} sees this. It asks the others, and asks you before anything is settled.', { agent });
 -  }
 -  return by && by !== app.data.currentUserId && !readyMade(text)
--    ? t('Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
+-    ? t('Only {agent} sees this. It asks {name}, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
 -    : t('Only {agent} sees what you write here.', { agent });
 +  const c = activeConversation(), two = twoWays(), others = c.memberIds.filter((uid) => uid !== app.data.currentUserId);
 +  const some = two || app.goal.messageId || readyMade(text) ? [] : goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
 +  if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
-+  // The box calls my agent by name alone, so the first time this row says who that is. What a friend asks me I answer myself: without a word
-+  // of mine it only thinks of a sentence for me.
-+  const known = app.data.messages.some((m) => m.assist);
-+  return two && !text && by === decides(c) ? t(known ? 'Only {agent} sees this. It writes, you send.' : 'Only {agent}, your AI assistant, sees this. It writes, you send.', { agent })
-+    : t(known ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
++  // The box calls my agent by name alone, so the first time this row says who that is.
++  const known = app.data.messages.some((m) => m.assist), sees = t(known ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent }), and = (then) => `${sees}${language === 'zh-CN' ? '' : ' '}${then}`;
++  // What a friend asks me in a chat of two I answer myself: without a word of mine it only thinks of a sentence for me. With one the two buttons say
++  // whom it asks. In a group this row does.
++  if (two) return !text && by === decides(c) ? and(t('It writes, you send.')) : t(known ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
++  const whom = readyMade(text) || !others.length || by === app.data.currentUserId ? null : by ? [by] : others;
++  return !whom ? sees : and(whom.length > 1 ? t('It asks the others, and asks you before anything is settled.') : t('It asks {name}, and asks you before anything is settled.', { name: firstName(personName(whom[0])) }));
  }
  
  // `alone`: the answer is for me and nobody else is asked, whoever wrote the message.
-@@ -2030,10 +2026,8 @@ function renderComposerBanner() {
+@@ -2059,10 +2057,8 @@ function renderComposerBanner() {
    button.setAttribute('aria-label', button.title);
    to.hidden = !goal;
    if (goal) {
@@ -55,14 +57,14 @@ index 3ec688f..ae371a9 100644
    }
    const from = !goal && !app.editingMessageId && fromAgent(), line = element('draft-from');
    line.hidden = !from;
-@@ -2075,13 +2069,15 @@ function syncSendSlot() {
+@@ -2104,13 +2100,15 @@ function syncSendSlot() {
    const row = element('goal-ready'), choice = (data, label) => `<button class="secondary-button" type="button" ${data}>${escapeHtml(label)}</button>`;
    row.hidden = !goal || (typed && !asks && !two);
    row.classList.toggle('is-two', two && typed);
 -  draw(row, (!goal ? [] : two && typed ? [choice('data-goes="me"', t('Write it for me')), choice('data-goes="ask"', t('Ask {person}', { person: calledBy(decides(activeConversation())) }))]
 +  const way = (goes, label, then) => `<button class="secondary-button" type="button" data-goes="${goes}" aria-label="${escapeHtml(label)}" aria-describedby="goes-${goes}">${escapeHtml(label)}<small id="goes-${goes}">${then}</small></button>`;
 +  draw(row, (!goal ? [] : two && typed ? [way('me', t('Write it for me'), t('Into your box, you send it')), way('ask', t('Ask {person}', { person: calledBy(decides(activeConversation())) }), t('Says it is your AI'))]
-     : asks ? [`<p>${t('Tap a time to hand it over')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, t('The answers {when}', { when: formatSoon(iso) })))]
+     : asks ? [`<p>${t('Tap a time, and you get the answers then')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, capital(formatSoon(iso).replace(/^at /, ''))))]
      : readyGoals().map((key) => choice(`data-ready="${key}"`, t(key)))).join(''));
    const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
    element('goal-note').hidden = !goal && !unsent;
@@ -73,7 +75,7 @@ index 3ec688f..ae371a9 100644
    if (sends) togglePlus(false);
  }
  
-@@ -4682,6 +4678,10 @@ function bindStaticEvents() {
+@@ -4715,6 +4713,10 @@ function bindStaticEvents() {
      else app.fromEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
    }).observe(elements.messageScroller);
    new ResizeObserver(([{ target }]) => document.documentElement.style.setProperty('--arrival', `${target.offsetHeight}px`)).observe(element('arrival'), { box: 'border-box' });
@@ -85,27 +87,28 @@ index 3ec688f..ae371a9 100644
    elements.messageInput.addEventListener('keydown', (event) => {
      if (event.isComposing || event.keyCode === 229) return;
 diff --git a/public/i18n.js b/public/i18n.js
-index ad89a98..d45d27b 100644
+index fe58fcd..811d452 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
-@@ -136,12 +136,12 @@ export const zh = {
+@@ -135,12 +135,13 @@ export const zh = {
    'Answer {agent}': '回答 {agent}', 'Answer {agent}, nobody else sees your words': '回答 {agent}，原话别人看不到', 'What else should {agent} know?': '还有什么要告诉 {agent} 的？',
    '{agent} can no longer read this chat, so it did not get this. Your words are kept.': '{agent} 看不到这个聊天了，所以没交给它。你写的还留着。',
-   "What should it do? Such as: I'm off to bed, ask who brings what and when we meet": '想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐', 'What should it do? Such as: find an evening for dinner with {name}': '想让它办什么？比如：帮我约{name}吃个饭',
+   "What should it do? Such as: I'm off to bed, ask who brings what": '想让它办什么？比如：我先睡了，帮我问齐谁带什么', 'What should it do? Such as: find an evening for dinner with {name}': '想让它办什么？比如：约{name}吃个饭',
 -  'For my agent {name}': '交给我的 Agent {name}', 'For my AI assistant {name}': '交给我的 AI 助手 {name}', 'Back to typing': '回到打字', 'Leave this message out': '不带这条消息',
--  'Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问{name}，定下来之前先问你。', 'Only {agent} sees what you write here, and it asks you before anything is settled. When it asks {name}, it says it is your AI.': '这里写的只有它看得到，定下来之前先问你。它去问时会说是 AI 帮你问的。', 'Only {agent} sees what you write here.': '这里写的只有它看得到。',
+-  'Only {agent} sees this. It asks {name}, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问{name}，定下来之前先问你。', 'Only {agent} sees this. It tells {name} it is your AI, and asks you before anything is settled.': '这里写的只有它看得到，定下来之前先问你。它去问时会说是 AI 帮你问的。', 'Only {agent} sees what you write here.': '这里写的只有它看得到。',
 +  'For my agent {name}': '交给我的 Agent {name}', 'Back to typing': '回到打字', 'Leave this message out': '不带这条消息',
-+  'Only {agent} sees what you write here.': '这里写的只有它看得到。', 'Only {agent} sees this, and it asks you before anything is settled.': '只有 {agent} 看得到，定下来之前先问你。', 'Only {agent} sees this. It writes, you send.': '只有 {agent} 看得到。它写好，你来发。',
++  'Only {agent} sees what you write here.': '这里写的只有它看得到。', 'Only {agent} sees this, and it asks you before anything is settled.': '只有 {agent} 看得到，定下来之前先问你。', 'Only {agent} sees this.': '只有 {agent} 看得到。',
 +  'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.': '只有你的 AI 助手 {agent} 看得到，定下来之前先问你。',
-+  'Only {agent}, your AI assistant, sees this. It writes, you send.': '只有你的 AI 助手 {agent} 看得到。它写好，你来发。',
++  'Only {agent}, your AI assistant, sees this.': '只有你的 AI 助手 {agent} 看得到。', 'It writes, you send.': '它写好，你来发。',
++  'It asks the others, and asks you before anything is settled.': '它去问大家，定下来之前先问你。', 'It asks {name}, and asks you before anything is settled.': '它去问{name}，定下来之前先问你。',
    'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.': '它在群里问{names}，{others}也看得到。定下来之前先问你。',
    'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.': '它在群里问{names}，{others}也看得到。定下来之前先问你。',
--  'Only {agent} sees what you write here. It asks the others for you, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问大家，定下来之前先问你。',
--  'Only {agent} sees what you write here. It puts its answer into your message box, and you send it.': '这里写的只有它看得到。它写好放进输入框，你来发。',
+-  'Only {agent} sees this. It asks the others, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问大家，定下来之前先问你。',
+-  'Only {agent} sees this. It writes, you send.': '这里写的只有它看得到。它写好放进输入框，你来发。',
    '{agent} thought of this for you, change it as you like. Once sent, these are your own words.': '{agent} 帮你想的，改改再发也行。发出去就是你自己的话。',
    'Change it as you like; once sent, these are your own words.': '改改再发也行，发出去就是你自己的话。',
    'Connect my agent': '接上我的 Agent',
-@@ -228,7 +228,7 @@ export const zh = {
+@@ -229,7 +230,7 @@ export const zh = {
    '{name} joined with your link': '{name} 点开你的链接进来了', "{name} joined with {inviter}'s link": '{name} 点开 {inviter} 的链接进来了',
    'You no longer let {name} read this chat': '你不让 {name} 看这个聊天了', '{person} no longer lets {name} read this chat': '{person} 不让 {name} 看这个聊天了',
    '{who} will not contact you again.': '{who} 不会再找你。',
@@ -115,10 +118,10 @@ index ad89a98..d45d27b 100644
    'This agent no longer reads the chat.': '这个 Agent 看不到这个聊天了',
    "Don't send": '不发', 'Send it': '发出去',
 diff --git a/public/styles.css b/public/styles.css
-index 59f3214..ada7c10 100644
+index 5affaa1..783edea 100644
 --- a/public/styles.css
 +++ b/public/styles.css
-@@ -537,24 +537,26 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
+@@ -538,24 +538,26 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
  .composer-wrap:has(> .is-private) { --below: 12px; }
  /* With large text over a phone's keyboard all of it can be taller than the room there is: then it scrolls. */
  .composer-wrap:has(> .is-private) { flex-shrink: 1; min-height: 0; overflow-y: auto; }
@@ -157,7 +160,7 @@ index 59f3214..ada7c10 100644
  .plus-panel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 0; max-width: 400px; margin-top: 6px; padding: 20px 4px 12px; }
  .plus-panel::before { position: absolute; right: 0; left: 0; height: 1px; margin-top: -21px; content: ''; background: var(--line); }
  .plus-panel button { display: grid; align-content: start; justify-items: center; gap: 7px; padding: 0; color: var(--text-soft); font-size: var(--type-small); border: 0; background: none; }
-@@ -902,8 +904,7 @@ summary.face-row { cursor: pointer; }
+@@ -905,8 +907,7 @@ summary.face-row { cursor: pointer; }
    #agent-button { grid-area: agent; }
    .composer > #message-input { grid-area: field; align-self: stretch; min-height: 0; margin: 4px 14px 0 7px; padding: 0; background: none; }
    .composer > #send-button { grid-area: send; align-self: end; justify-self: end; min-height: 34px; margin: 0 14px 0 0; }
@@ -167,7 +170,7 @@ index 59f3214..ada7c10 100644
    .composer.is-private > #message-input { field-sizing: fixed; margin: 2px 14px 8px 7px; padding: 8px 12px; }
    .outbox { grid-area: out; }
    .attachment-preview { grid-area: added; margin-top: 4px; }
-@@ -911,7 +912,7 @@ summary.face-row { cursor: pointer; }
+@@ -914,7 +915,7 @@ summary.face-row { cursor: pointer; }
    .reply-banner { grid-area: about; justify-self: start; max-width: 100%; margin: 0 12px 0 var(--in); }
    :is(.goal-note, .draft-from) { grid-area: note; margin-block: 6px 0; }
    .goal-ready { grid-area: ready; margin-top: 8px; }
@@ -177,7 +180,7 @@ index 59f3214..ada7c10 100644
    #plus-button, .plus-panel::before, .plus-panel [data-plus="photo"], .composer-wrap:has(#voice-button[hidden], > .composer[hidden]) .plus-panel { display: none !important; }
    .plus-panel { display: contents !important; }
 diff --git a/tests/i18n.test.js b/tests/i18n.test.js
-index 5767cb6..3297e50 100644
+index 5767cb6..89f6cf0 100644
 --- a/tests/i18n.test.js
 +++ b/tests/i18n.test.js
 @@ -57,7 +57,7 @@ test('a name or a number in a Chinese text gets a space beside it only where Han
@@ -185,7 +188,7 @@ index 5767cb6..3297e50 100644
    "{owner} would like an agent, {name}, to read this chat. It is {owner}'s AI assistant and sees every message here from now on. What it writes is marked AI, and you can end this at any time.",
    "{agent} is {name}'s agent, an AI assistant that {other} let into this chat.",
 -  'For my AI assistant {name}', 'An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only the chats you let it see. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.',
-+  'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', 'Only {agent}, your AI assistant, sees this. It writes, you send.', 'An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only the chats you let it see. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.',
++  'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', 'Only {agent}, your AI assistant, sees this.', 'An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only the chats you let it see. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.',
    'This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works.',
    '{names} have brought their own AI assistants, which see the messages here too.', '{names} has brought their own AI assistant, which sees the messages here too.',
    'You are {mia}. Your AI assistant, called an agent here, is dots from ChatGPT. {leo} uses muse from Meta, {sora} uses duet from Claude, {ava} has none yet. Everybody here is a stand-in and follows a script.',
