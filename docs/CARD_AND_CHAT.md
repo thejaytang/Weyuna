@@ -66,7 +66,7 @@ Above the field, with a cross, stands the message I bring along: the one I am re
 
 One goal has one card, and one matter never two *(to be built):* what I tell my agent while a card waits for my yes is [换个时间] on that card, which stands above the field; with its × gone, my words are a new goal. It is a bubble in the chat with a title, its day in grey, and **one grey sentence, with the names, that tells how things stand;** at the end, to the right, at most two words to tap, only where the next step is mine. No hairline and no bar: the owner's word of 24 December, 卡片改成 A. A tap opens the rest: who can see it, what the agents said, what I told mine (only I see that), and what else I can do. **It opens only where there is more.**
 
-- **Title:** the message brought along or my words, later the result: when, where, what (40 characters, in English 90).
+- **Title:** the message brought along, or right under that message my words, 你说：我周四下午有空; later the result: when, where, what (40 characters, in English 90).
 - **In grey above the sentence:** at work what I told my agent (你说：周三五点以后) and the last thing that was said (苏苏的 AI：苏苏周三六点以后可以); with a result its day, 1月6日, or 今天 18:00, and typed words that counted, 你说：行呀 / You said: sure, 小雅：行呀. The agents' words are then behind the tap.
 - **Place:** where it began, and at the chat's end when it waits for a yes or is over. Dashed while only I see it.
 - **The others** see no card before state 4; until then they answer in the chat what dots writes there.
