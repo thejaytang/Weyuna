@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { answersTo, asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
+import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
 import { bindsOthers, isZone, onlyRows, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -1577,6 +1577,8 @@ export class Store {
     if (agentUid != null) {
       if (!words || !by || !accessible(c, by)) throw new HttpError(400, 'agentUid goes with action decline and text, and is one of your agents that is open in this chat');
       if (!mayDo(this.state, c, o, me).includes('confirm') || ((o.heldFor || o.negotiationId) && takesOn(this.state, c, o, me) !== by)) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
+      // What I meant for something new would take everybody's yes from this one: in doubt it stays as it is.
+      if (!tellsCard(this.state, c, o, me, words.text)) throw new HttpError(409, 'These words name no other time and say no to nothing, so they are not about that result: give them as a goal. Nothing was changed');
       for (const uid of o.required) if (uid !== me) turnedAway(this.state, uid, by);
     }
     let result;

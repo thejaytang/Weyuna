@@ -575,24 +575,28 @@ test('a time I typed in the chat under a card is no yes of mine, however the car
 });
 
 test('what I tell my own agent while a card waits for my yes changes that card, whoever put it up: my words are for it alone, and the same people are asked again', async (t) => {
-  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', day = (n) => new Date(Date.now() + n * 864e5).toISOString();
-  const ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' }), { outcome: card } = await f.leo(`${chat}/outcomes`, 'POST', { text: 'Saturday 15:00 at the stall', due: day(2), sourceId: ask.id, people: ['mia', 'ava'] });
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, [one, two] = [2, 3].map((n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })), why = `${two}, I see the doctor on ${one}`;
+  await f.mia('/settings', 'PATCH', { timeZone: 'UTC' });
+  const ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' }), { outcome: card } = await f.leo(`${chat}/outcomes`, 'POST', { text: `${one} 15:00 at the stall`, due: day(2), sourceId: ask.id, people: ['mia', 'ava'] });
   await f.ava(`${chat}/outcomes/${card.id}`, 'PATCH', { action: 'confirm' });
-  const tell = (id, more) => f.mia(`${chat}/outcomes/${id}`, 'PATCH', { action: 'decline', text: 'Sunday, I see the doctor on Saturday', agentUid: 'mia/dots', ...more });
+  const tell = (id, more) => f.mia(`${chat}/outcomes/${id}`, 'PATCH', { action: 'decline', text: why, agentUid: 'mia/dots', ...more });
   const cards = async (who) => (await f.view(who)).conversations.find((c) => c.id === 'chat-studio').outcomes.filter((o) => o.sourceId === ask.id).map((o) => [o.id, o.status, o.confirmedBy, o.declinedBy]);
   for (const wrong of [{ agentUid: 'leo/muse' }, { agentUid: 'mia/nobody' }, { text: undefined }, { action: 'leave' }]) assert.equal((await tell(card.id, wrong)).status, 400, JSON.stringify(wrong));
+  assert.deepEqual(await cards('ava'), [[card.id, 'proposed', ['leo', 'ava'], undefined]]);
+  // Words for something new take nobody's yes from it.
+  assert.equal((await tell(card.id, { text: 'Ask everybody who brings drinks' })).status, 409);
   assert.deepEqual(await cards('ava'), [[card.id, 'proposed', ['leo', 'ava'], undefined]]);
   assert.equal((await tell(card.id)).status, 200);
   // The others read that I want another time, and not what I told it. It has the card with its goal, and Leo's own agent no goal.
   for (const who of ['leo', 'ava']) assert.deepEqual([await cards(who), /doctor/.test(JSON.stringify(await f.view(who)))], [[[card.id, 'declined', ['leo', 'ava'], 'mia']], false], who);
   const { message: goal } = (await dots.news()).find((e) => e.delivery === 'assist');
-  assert.deepEqual([goal.content.text, goal.refused.text, goal.refused.by], ['Sunday, I see the doctor on Saturday', 'Saturday 15:00 at the stall', 'mia']);
+  assert.deepEqual([goal.content.text, goal.refused.text, goal.refused.by], [why, `${one} 15:00 at the stall`, 'mia']);
   // What it brings is mine first; then it stands in that card's place, for the same people, who say yes anew. There is never a second one.
-  const { outcome: next } = await dots(`${chat}/outcomes`, 'POST', { text: 'Sunday 15:00 at the stall', due: day(3), sourceId: ask.id, people: ['leo'] }); // it may not leave Ava out
+  const { outcome: next } = await dots(`${chat}/outcomes`, 'POST', { text: `${two} 15:00 at the stall`, due: day(3), sourceId: ask.id, people: ['leo'] }); // it may not leave Ava out
   assert.deepEqual([next.heldFor, next.replaces, next.required.toSorted(), (await cards('ava')).map(([id]) => id), (await cards('mia')).map(([id]) => id)], ['mia', card.id, ['ava', 'leo', 'mia'], [card.id], [next.id]]);
   // Told once more before I have sent it, it takes the place of the same card still.
-  assert.equal((await tell(next.id, { text: 'At four' })).status, 200);
-  const { outcome: last } = await dots(`${chat}/outcomes`, 'POST', { text: 'Sunday 16:00 at the stall', due: day(3), sourceId: ask.id, people: ['leo'] });
+  assert.equal((await tell(next.id, { text: 'at 4 pm' })).status, 200);
+  const { outcome: last } = await dots(`${chat}/outcomes`, 'POST', { text: `${two} 16:00 at the stall`, due: day(3), sourceId: ask.id, people: ['leo'] });
   assert.deepEqual(last.required.toSorted(), ['ava', 'leo', 'mia']);
   await f.mia(`${chat}/outcomes/${last.id}`, 'PATCH', { action: 'confirm' });
   for (const who of ['mia', 'leo', 'ava']) assert.deepEqual([last.replaces, await cards(who)], [card.id, [[last.id, 'proposed', ['mia'], undefined]]], who);
@@ -604,7 +608,7 @@ test('a card that my agent showed me first, or that came of a talk, stays with t
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), duvet = await f.agent('mia/duvet'), chat = '/conversations/chat-studio';
   const tell = async (id, agentUid) => (await f.mia(`${chat}/outcomes/${id}`, 'PATCH', { action: 'decline', text: 'Sunday', agentUid })).status, mine = await f.say('mia', 'chat-studio', { text: 'Who brings what?' });
   await f.goal({ messageId: mine.id }, 'chat-studio');
-  const { outcome: held } = await dots(`${chat}/outcomes`, 'POST', { text: 'Leo brings the lamps', sourceId: mine.id, people: ['leo'] });
+  const { outcome: held } = await dots(`${chat}/outcomes`, 'POST', { text: 'Leo brings the lamps on Friday', sourceId: mine.id, people: ['leo'] });
   assert.deepEqual([await tell(held.id, 'mia/duvet'), await tell(held.id, 'mia/dots')], [409, 200]);
   await woken(f.store, 'leo/muse', 'chat-studio');
   const { message: asked } = await muse.write('chat-studio', { text: 'When does Mia try the stall with Leo?', mentions: ['mia'] }), { message: goal } = await f.goal({ text: 'Some evening', messageId: asked.id }, 'chat-studio');

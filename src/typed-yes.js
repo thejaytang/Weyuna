@@ -144,12 +144,14 @@ function saysYes(question, offer, answer, { names, asker, asked, typed, zone }) 
 const NO = /不(?:行|可以|能|去|来|想|方便|合适|太|在|到|成|约|参加)|不了|没(?:空|时间|法|戏)|(?<!没)有(?:事(?!没)|课|约了|安排)|加班|上班|出差|冲突|改(?:天|期|个|到|成|一?下)|换(?:个|到|成|一?[天下])|取消|算了|推(?:迟|到)|延[后期]|下次|👎|\b(?:can(?:'|no)?t|cannot|won'?t|doesn'?t|don'?t|not|no|nope|busy|another|instead|reschedul\w*|postpone|cancel|unable)\b/iu;
 const NOT_NO = /不(?:好意思|见不散|客气|错|用谢|知道|过|能再|太好|得了|上班|加班)|没(?:问题|关系|毛病|错)|\b(?:no (?:problem|worries)|not (?:bad|at all)|can'?t wait|why not|don'?t worry)\b/gi;
 const CLAUSES = /(?:(?!\p{sc=Han}\s+\p{sc=Han}|\p{Extended_Pictographic})[^，,。！!？?；;\n])+(?:\p{sc=Han}(?=\s))?[？?]*|\p{sc=Han}(?=\s)|👎/gu; // one letter by itself too: 他 周五七点有空
-export function otherwise(card, answer, { names, asked, typed, zone, due, settled } = {}) {
+const offCard = (card, { names, asked, typed, zone, due }) => {
   const on = due && clock(due, zone), offer = timesIn(plain(card, names), asked, zone), at = offer.at ?? on?.at, half = offer.half ?? on?.half, now = typed ?? asked;
   const day = (d) => (on ? isThat(d, on, clock(now, zone)) : !offer.days.length || offer.days.some((v) => v.day === d.day && (!d.far || d.far === v.far))), part = (p) => (p === 'morning') === (half === 'a') && (!offer.parts.length || offer.parts.includes(p));
-  return (plain(answer, names).match(CLAUSES) ?? []).some((v) => { const said = timesIn(v, now, zone);
-    const off = (at != null && said.times.some((m) => minutes(m) !== at || apart(halfOf(m), half))) || !said.days.every(day) || (half && !said.parts.every(part)), no = NO.test(v.replace(NOT_NO, ' '));
-    return !asksSomething(v) && (settled ? no && !off : off || no); });
+  return (v) => { const said = timesIn(v, now, zone); return (at != null && said.times.some((m) => minutes(m) !== at || apart(halfOf(m), half))) || !said.days.every(day) || Boolean(half && !said.parts.every(part)); };
+};
+export function otherwise(card, answer, { settled, ...about } = {}) {
+  const off = offCard(card, about);
+  return (plain(answer, about.names).match(CLAUSES) ?? []).some((v) => { const no = NO.test(v.replace(NOT_NO, ' ')); return !asksSomething(v) && (settled ? no && !off(v) : off(v) || no); });
 }
 
 // Whether the card that came in place of another (`was`) stands at the very moment whoever wanted that otherwise had named, day and hour, and is the
@@ -266,11 +268,11 @@ export function momentIn(words, { typed, zone, before, card = '', ...about }) {
 // times, how one gives them and what the card is about: 周六出摊 is no time for trying it out. shortcut: words and no sense; what it does not know says nothing.
 const GIVES = /帮我|帮忙|问[问下]?|一下|[约找定选挑]个?|安排|时间|时候|大家|[他她]们?|都|左右|以[后前]|之[后前]|[前后]|(?<!一)起|到|或者?|[和跟]|最好|尽量|\b(?:find|set|plan|ask|see|them|everyone|every|all|any|anytime|time|day|after|before|from|or|later|onwards?|about|around|with|when|which|whether|if|only|have|can)\b/giu;
 const FREE = /哪天都|什么时候都|随便|都[行可好]|\b(?:any ?(?:day|time)|whenever|whatever)\b/i, SPAN = /[到至~～–-]|\b(?:to|until|till|through)\b/i, LATER = /以后|之后|后|(?<!一)起|\b(?:after|from|onwards?|or later)\b/i, SOONER = /以前|之前|前|\b(?:before|by|until|till)\b/i, ROUGHLY = /左右|大概|差不多|约|\b(?:around|about)\b/i;
+const SPOKEN = new RegExp(`\\b(?!at \\d)(after|from|before|by|until|till|around|about|at|to) (${EN_HOUR}|\\d{1,2})\\b(?!\\s*(?:[:.]\\d|[ap]\\.?m|o'?clock))`, 'gi'), spoken = (text) => text.replace(SPOKEN, "$1 $2 o'clock"); // from five
 export function notAsSaid(words, card, { names, typed, zone, due }) {
   const on = clock(due, zone), from = clock(typed, zone), now = on.at + (on.half === 'p' ? 720 : 0), about = new Set(wordsOf(plain(card, names))), given = [];
   let free = false;
-  const hour = new RegExp(`\\b(after|from|before|by|until|till|around|about|at|to) (${EN_HOUR}|\\d{1,2})\\b(?!\\s*(?:[:.]\\d|[ap]\\.?m|o'?clock))`, 'gi'); // from five
-  for (const clause of plain(words, names).replace(hour, "$1 $2 o'clock").match(CLAUSES) ?? []) {
+  for (const clause of spoken(plain(words, names)).match(CLAUSES) ?? []) {
     const { times, days, parts } = timesIn(clause, typed, zone), dates = clause.match(DATE) ?? [], bare = clause.replace(TIME, ' ').replace(DATE, ' ').replace(DAY, ' ').replace(PARTS, ' ');
     if (!times.length && !days.length && !parts.length && !dates.length) { free ||= FREE.test(clause); continue; }
     if (NO.test(clause.replace(NOT_NO, ' ')) || wordsOf([SOFT, ASKS, SUITS, GIVES, LAUGH, PICTURE].reduce((v, list) => v.replace(list, ' '), bare)).some((w) => !about.has(w))) continue;
@@ -289,6 +291,19 @@ export function notAsSaid(words, card, { names, typed, zone, due }) {
   if (hours && (!dated.length || dated.some((v) => thatDay(v) && thatHour(v)))) return null;
   const named = dated.some(thatDay) ? [] : [...new Set(dated.flatMap((v) => (v.dates.length ? ['time'] : v.days.map((d) => (d.ahead == null && d.day !== on.day ? d.day : 'time')))))];
   return named.length === 1 ? named[0] : 'time';
+}
+
+// Whether what somebody tells their own agent while a card waits for their yes is about that card: a no to it, or another day or hour, or so much later. One clause that
+// says so is enough, but nothing may stand in it except how one says that and what the card is about: 提醒我周五买灯 names a day for something else. In doubt it is not
+// about the card, which stays as it is with every yes it has. shortcut: words and no sense; what it misses is a goal of its own, and a second card at worst.
+const SO_MUCH = /(?:晚|早|推[迟后]|提前|延后)(?:[一二两三四半\d]+)?个?半?(?:小时|钟头|分钟|刻钟|点儿?|些)|\b(?:an|one|two|half an|\d+) (?:hours?|minutes?) (?:later|earlier)\b|\b(?:later|earlier)\b/giu, ELSEWHEN = /^\s*(?:那|还是|要不|能不能|可以|帮我)?(?:换个?(?:时间|日子)|改天|改个?(?:时间|日子|期)|换一?天)\s*[吧呗呀啊吗?？]*$|^\s*(?:maybe |rather |can we (?:find |do )?)?another (?:time|day)\b[\s?]*$/iu, CHANGES = /[改换挪调推移]|延后|提前|再|\b(?:push|shift|change|reschedule|switch|back|forward)\b/giu;
+export function aboutCard(words, card, about) {
+  const off = offCard(card, about), known = new Set(wordsOf(plain(card, about.names)));
+  return (spoken(plain(words, about.names)).match(CLAUSES) ?? []).some((v) => {
+    if (notThen(v.replace(ASKS, ' ')) || ELSEWHEN.test(v)) return !off(v); // 能不能周日 is no no
+    const said = timesIn(v, about.typed, about.zone), rest = [SO_MUCH, TIME, DATE, DAY, PARTS, CHANGES, ASKS, SOFT, SUITS, GIVES, LAUGH, PICTURE].reduce((text, list) => text.replace(list, ' '), v);
+    return (said.times.length + said.days.length + said.parts.length > 0 ? off(v) : v.match(SO_MUCH) !== null) && !wordsOf(rest).some((w) => !known.has(w));
+  });
 }
 
 // A list in everyone's own words (`said` in proposeOutcome): what somebody typed is their yes to it as it stands, so the list is nothing but

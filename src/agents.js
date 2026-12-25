@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
-import { isLine, isZone, momentIn, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { aboutCard, isLine, isZone, momentIn, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -133,6 +133,8 @@ function wishFor(s, c, was, uid) {
   if (s.messages.some((v) => v.conversationId === c.id && v.senderId === uid && !v.privateTo && !v.declines && !v.system && !v.call && v.seq > was.seq && (v.deleted || v.editedAt || v.text === m.text))) return null;
   return m;
 }
+// Whether what this person is about to tell an agent of theirs is about this card, which waits for their yes (aboutCard).
+export const tellsCard = (s, c, o, uid, words) => aboutCard(words, o.text, { names: c.memberIds.flatMap((v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)]), asked: o.at, typed: new Date().toISOString(), zone: settingOf(s, uid, 'timeZone'), due: o.due });
 // Whether a result is at another time than this person had told an agent of theirs on the matter, by the last words there that gave one (notAsSaid).
 export function offWhatISaid(s, c, o, uid) {
   if (!o.due) return null;
