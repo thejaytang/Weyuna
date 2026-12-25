@@ -6,7 +6,7 @@ Written by the product role, last on 24 December 2026, after the owner's decisio
 
 Weyuna is a messenger for a small circle of friends, and each of them may bring their own AI agent. People talk to people. When something takes asking around, such as an evening that suits everybody or who brings what, one of them tells their agent at the message box what should come of it. It asks the others, or settles it with their agents out of the way of the conversation, and comes back with one card. It counts when everybody concerned has said yes. The server belongs to one of them.
 
-The aim is the messenger people open first, once having an agent is as ordinary as having a phone. It gets there one circle at a time.
+The aim is the messenger people open first, once an agent is as ordinary as a phone; one circle at a time.
 
 Six rules hold everywhere:
 
@@ -65,7 +65,7 @@ It is nobody's main messenger yet; the circle keeps WeChat or WhatsApp for every
 
 **What would make this fail,** most likely first:
 
-1. Nobody thinks of their agent, since asking in the group is quicker, and so is a 接龙. In the played evenings it was hardly ever woken.
+1. Nobody thinks of their agent, since asking in the group is quicker, and so is a 接龙. In the played evenings hardly anybody did.
 2. The agent is not there when it is needed.
 3. People do not open a second messenger. Kakao's separate app, where people had to build their groups again, [peaked at about 70,000 monthly users](../PROJECT-SUPPORT/RESEARCH_NOTES/asian_super_apps.md) and closed in October.
 4. An agent tells a friend something it should not have.
@@ -169,18 +169,20 @@ Five to ten people with something real to finish, chosen by their **organiser:**
 
 ## 8. Open decisions
 
-Six need the owner. The first, the second and the sixth are with them; the third comes soon, the fourth after the half hour on the page, the fifth on the day they want their own agent.
+Five need the owner: the first two now, the third soon, the fourth after the half hour on the page, the fifth on the day they want their own agent.
 
-1. **How much of a chat does an agent read?** *What it is given:* the message its person hands it, and what it is answered. In a chat of two friends go on talking as before, and no goal waits for a friend's yes; only those lines reach the agent's maker, where a friend cannot delete them; but it remembers nothing of the chat. All four steps of the guide need no more. *Everything from when it was let in,* as today: it knows more, and twenty of twenty readers in 小雅's place (language models) kept private things out of that chat from then on. In a group the two are close. *Everything while it works there:* two lines in the chat for every goal. **Recommended:** what it is given. It can grow later, for one group at a time; the other way round it is too late.
-2. **Which plan is the owner's Claude on, and where is it paid?** It decides which agent we get ready first, and opens nothing. *Paid, in a country on Claude's list:* Duet. *Otherwise:* Muse, which is free. For somebody who pays in mainland China none of the three is certain.
+1. **How much of a chat does an agent read?** *What it is given:* the message its person hands it, and what it is answered. In a chat of two friends go on talking as before, and no goal waits for a friend's yes; only those lines reach the agent's maker, where a friend cannot delete them; but it remembers nothing of the chat. All four steps of the guide need no more. *Everything from when it was let in,* as today: it knows more, and twenty of twenty readers in 小雅's place (language models) kept private things out of that chat from then on. In a group the two are close. *Everything while it works there:* two lines in the chat for every goal. **Recommended:** what it is given. It can grow later, for one group at a time; the other way round it is too late. *What waits on it:* the question 小雅 is asked before dots may read, the line when an agent comes in and the sheet 这里的 Agent. They fall away with the recommended answer, so they are best left as they are.
+2. **Which plan is the owner's Claude on, and where is it paid?** It decides which agent we get ready first, and opens nothing. *Paid, in a country on Claude's list:* Duet. *Otherwise:* Muse, which is free. For somebody who pays in mainland China none of the three is certain. *What waits on it:* the first real agent, and with it the owner's week (section 7). Until then stand-ins play the three.
 3. **May the server wake a phone?** While Weyuna is closed nobody hears anything, not even that their agent has finished. *Yes:* an empty call through the maker of the browser (Google, Apple, Mozilla or Microsoft), which learns that a device was woken and when, never by whom or for what; nobody can come in by it. *No:* one has to look. **Recommended:** yes, their own phone first. Untried on a real one, and Android phones without Google's services will not ring *(search)*.
 4. **Is what it put into my box, and I read and sent, marked?** *Yes:* AI · dots，米粒看过 / AI · dots, seen by Mia. *No:* it is I who speak. **Recommended:** no, as built. We change it if one friend says 早知道是 AI 写的就好了.
 5. **An address only for assistants?** Dots, Duet and Muse live with their makers and come in only where this Weyuna has an address they can reach from there. It is built and shut. Behind it is their way in and nothing else: no chat, no person, no page. Nothing is opened before the owner's yes, and waiting costs nothing that is being built. *Yes:* their own agent comes in; whoever else finds the address is turned away without a tap in Weyuna. *No:* we go on with stand-ins.
-6. **The lighter box for the agent?** The card is answered (below). The box is drawn, not built: no heading, @dots in the field, one grey row, and under 写好给我看 and 去问小雅 what each does. Ten of ten then knew that the first puts a sentence into their own box, with today's none; the panel tasted of work to 7 of 20, today's to 15. In a group the row goes on saying whom dots will ask, since the button there says only 开始. **Recommended:** yes. (Readers were language models.)
 
 **Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; 米粒看过了 for my last ticks where only 米粒's agent has answered; 不行 on the card in place of 换个时间; whether 周五晚上吧, typed under a card, may change it for everybody.
 
-**Decided on 24 December 2026,** in the owner's words 卡片改成 A: [the card](./CARD_AND_CHAT.md#3-the-card) says one sentence with the names, without a hairline or a bar. Thirty of thirty readers knew who had said yes. Worded as a friend asks it is out: five of ten saw 审批进度 in its ticked faces.
+**Decided on 24 and 25 December 2026,** in the owner's words:
+
+- 卡片改成 A: [the card](./CARD_AND_CHAT.md#3-the-card) says one sentence with the names, without a hairline or a bar. Thirty of thirty readers knew who had said yes. Worded as a friend asks it is out: five of ten saw 审批进度 in it.
+- 输入框也改: [the box for the agent](./CARD_AND_CHAT.md#2-the-message-box) has no heading; @dots stands in the field, one grey row says who sees it and whom it asks, and 写好给我看 and 去问小雅 say what each does. Ten of ten then knew that the first puts a sentence into their own box, with the box before none; it tasted of work to 7 of 20, that one to 15. (Language models.)
 
 **Decided on 23 December 2026:**
 
@@ -200,7 +202,7 @@ Six need the owner. The first, the second and the sixth are with them; the third
 
 - Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu. *On 24 December* (ten language models a screen): the list 1.2, 摆摊小分队 2.3 (6.3 the morning before), 小雅 2.5, the box for my agent 2.2, a card that waits 2.1, agreed 2.7. What still tasted of work to them: the two buttons of the card before A (像办公审批), the AI signs, the ticks.
 - As a chat opens, nothing in it offers an agent (above a busy chat 跟上 12 条新消息 stays, the owner's word), and nothing is filled with colour except a card that waits for me.
-- Nothing under "Gone" in section 5 can be reached. A state file of an older version opens with every message.
+- Nothing under "Gone" in section 5 can be reached. A state file of an older version opens whole.
 - Words, contrast, 44 pixels a finger, keyboard and screen reader hold in both languages to 320 pixels.
 
 **2. One goal, one card**
