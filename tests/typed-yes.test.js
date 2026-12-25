@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { aboutCard, answersUnder, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { aboutCard, answersUnder, brings, isThing, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
 const under = JSON.parse(readFileSync(new URL('./fixtures/answers-under.json', import.meta.url), 'utf8'));
@@ -582,6 +582,9 @@ test('what somebody types under a list without a reply is offered to them alone,
   // Taken back, it leaves the row again.
   await f.as('ava', () => f.store.deleteMessage(second.id));
   assert.deepEqual([f.stands()[2], offer('ava')], [['ava'], first.id]);
+  // What says somebody's own part, also as people type it, and what is a thing or two.
+  for (const [is, lines] of [[brings, ['灯我带', '冰块我搞定', '空手去哈哈', 'me: candles', 'ill bring the frisbee', 'nothing from me', 'put me down for napkins']], [isThing, ['桌布', '灯和桌布，周五去拿', '两把椅子，挺重的', 'two chairs', "cash box + change, I'll go to the bank Friday"]]]) assert.deepEqual(lines.filter((text) => !is(text)), []);
+  for (const text of ['隔壁大哥还帮我拿进去了', '我弟把我的草稿纸拿去折飞机了', '困', 'back', '奶茶，谁要', 'i have so many questions', "i've got 3% battery so if i vanish that's why"]) assert.deepEqual([brings(text), isThing(text)], [false, false], text);
   const right = await missing(), { id } = await right.say('ava', 'stickers');
   assert.equal(right.as('ava', () => right.store.snapshot('ava')).conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === right.o.id).offer, id);
 });
