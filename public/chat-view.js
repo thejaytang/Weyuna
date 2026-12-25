@@ -175,6 +175,12 @@ export const answersTo = (said, id, uids, counts = isAnswer) => {
   const at = said.findIndex((m) => m.id === id);
   return said.slice(at + 1).filter((m) => uids.includes(personOf(m)) && counts(m, said[at]?.text));
 };
+// A list has a row for each person, their name before a colon. Whether this row says that somebody of these names has said nothing yet.
+export const UNSAID = /^(?:还?没(?:有)?(?:说|回|回复|答|回答)|(?:has )?not (?:said|answered|replied)(?: anything)? yet|no (?:answer|reply) yet)$/i;
+export function saysNothing(row, names) {
+  const [, name, words] = /^([^:：]+)[:：](.*)$/.exec(row) ?? [], key = (v) => v.normalize('NFKC').trim().toLowerCase();
+  return Boolean(name) && UNSAID.test(words.trim()) && names.some((v) => key(v) === key(name));
+}
 // Where an agent asked for its owner it may go on asking: then each has yet to answer what it asked them last, everybody, by name, or in
 // answer to them.
 export const silentSince = (said, id, uids) => {
