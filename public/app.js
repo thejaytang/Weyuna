@@ -1552,7 +1552,7 @@ function syncComposerHint() {
     return void (box.placeholder = goal.leaving ? t('Sending…') : example ? example
       : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
       : boxAsks() ? t('Anything else to ask? (optional)') : goal.messageId ? t('What should it say? (optional)')
-      : c.type === 'direct' ? t('What should it do? Such as: find an evening for dinner with {name}', { name: calledBy(decides(c)) }) : t("What should it do? Such as: I'm off to bed, ask who brings what and when we meet"));
+      : c.type === 'direct' ? t('What should it do? Such as: find an evening for dinner with {name}', { name: calledBy(decides(c)) }) : t("What should it do? Such as: I'm off to bed, ask who brings what"));
   }
   const ask = !app.replyToId && !app.editingMessageId && composerAnswers();
   // What it says as I begin to write is what I answer: a question that comes meanwhile is not what my words are about.
@@ -1691,7 +1691,7 @@ function pressedInPassing(button, x, y) {
   const seen = app.moved?.find((m) => performance.now() - m.at < IN_PASSING)?.before;
   if (!seen) return false;
   const there = [...seen].find(([, r]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)?.[0];
-  return there ? there !== decisionOf(button) : button.matches(DECIDES) && !seen.has(decisionOf(button));
+  return there ? there !== decisionOf(button) : button.matches(DECIDES); // new, or pushed there by what somebody wrote
 }
 
 function renderMessages({ scroll = false } = {}) {
@@ -1960,15 +1960,15 @@ function goalNote(text) {
   if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
   const c = activeConversation();
   // What a friend asks me there I answer myself: without a word my agent only thinks of a sentence for me.
-  if (twoWays()) return !text && by === decides(c) ? t('Only {agent} sees what you write here. It puts its answer into your message box, and you send it.', { agent })
-    : t('Only {agent} sees what you write here, and it asks you before anything is settled. When it asks {name}, it says it is your AI.', { agent, name: calledBy(decides(c)) });
+  if (twoWays()) return !text && by === decides(c) ? t('Only {agent} sees this. It writes, you send.', { agent })
+    : t('Only {agent} sees this. It tells {name} it is your AI, and asks you before anything is settled.', { agent, name: calledBy(decides(c)) });
   if (!app.goal.messageId && !readyMade(text) && c.memberIds.length > 1) {
     const others = c.memberIds.filter((uid) => uid !== app.data.currentUserId), some = goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
     if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
-    return t('Only {agent} sees what you write here. It asks the others for you, and asks you before anything is settled.', { agent });
+    return t('Only {agent} sees this. It asks the others, and asks you before anything is settled.', { agent });
   }
   return by && by !== app.data.currentUserId && !readyMade(text)
-    ? t('Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
+    ? t('Only {agent} sees this. It asks {name}, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
     : t('Only {agent} sees what you write here.', { agent });
 }
 
@@ -3383,14 +3383,14 @@ function switchPerson(uid, step) {
   location.href = `/api/demo-login?as=${encodeURIComponent(uid)}&lang=${language}`;
 }
 
-function openDemoGuide() {
-  const me = app.data.currentUserId, people = Object.fromEntries(app.data.users.map((u) => [u.id, u.name]));
+async function openDemoGuide() {
+  const { done = [] } = await api('/api/demo').catch(() => ({})), me = app.data.currentUserId, people = Object.fromEntries(app.data.users.map((u) => [u.id, u.name]));
   openDialog(`<h2>${t('Demo guide')}</h2>
     <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. Your AI assistant, called an agent here, is dots from ChatGPT. {leo} uses muse from Meta, {sora} uses duet from Claude, {ava} has none yet. Everybody here is a stand-in and follows a script.', people)
       : t('You are {name}. People stay in charge; agents act for them.', { name: people[me] }))}</p>
-    <ol class="demo-steps">${DEMO_STEPS.map((step, i) => { const there = conversationById(step.chat); return `<li class="demo-step">
-      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${wholeWords(there ? t(step.body, { ...people, chat: there.title, yes: t('Works for me') }) : t('You have left the chat for this. Reset the demo to get it back.'))}</small></span>
-      <button class="${there && step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" ${there ? `data-demo-step="${i}"` : 'data-demo-reset'}>${escapeHtml(!there ? t('Reset demo data') : step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
+    <ol class="demo-steps">${DEMO_STEPS.map((step, i) => { const left = !conversationById(step.chat), over = left || done[i]; return `<li class="demo-step${done[i] ? ' is-done' : ''}">
+      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${wholeWords(left ? t('You have left the chat for this. Reset the demo to get it back.') : done[i] ? t('This is done already. To do it once more, reset the demo.') : t(step.body, { ...people, chat: conversationById(step.chat).title, yes: t('Works for me') }))}</small></span>
+      <button class="${!over && step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" ${over ? 'data-demo-reset' : `data-demo-step="${i}"`}>${escapeHtml(over ? t('Reset demo data') : step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
     </li>`; }).join('')}</ol>
     <p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`);
 }

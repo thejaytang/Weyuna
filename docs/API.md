@@ -64,7 +64,7 @@ Answers `204` with no body to a signed-in browser and `401` to any other. The ap
 
 These endpoints are available when the server runs with `--demo` (`npm run demo`) or `WEYUNA_DEMO_AUTO_LOGIN`. They are served only to a browser on the same computer: both the Host and the client address must be loopback.
 
-- `GET /api/demo` returns `{ "people": [{ "uid": "ava", "name": "Ava" }, ...] }`, or `{ "people": null }` outside demo mode. No sign-in is needed.
+- `GET /api/demo` returns `{ "people": [{ "uid": "ava", "name": "Ava" }, ...], "done": [true, false, false, false] }`, where `done` says which of the guide's four steps are done already, or `{ "people": null }` outside demo mode. No sign-in is needed.
 - `GET /api/demo-login?as=mia` signs this browser in as that person, ends its previous session, and redirects to `/`. Without `as`, it uses `WEYUNA_DEMO_AUTO_LOGIN`. Other values answer 404. `&lang=en` or `&lang=zh-CN` also sets that person's language, so the demo stays in the language of the window it is tried in. The first `&lang=zh-CN` also puts the demo's own chats and scripted agents in Chinese, until a reset from an English window.
 - `GET /api/phone/<code>` exists only under `npm run demo:phone`, which prints it: a phone on the same network signs in as Mia, in Chinese if that is its language. Nothing else of the demo is open to it.
 - `POST /api/demo/agent` (signed in) with `{ "name": "duet" }`, or `dots` or `muse`, lets a stand-in in as that agent of the person: it follows the demo's script (`agents[].demo`) until `disconnect` ends that. The sheet **Connect my agent** asks for it, since `POST /api/connect` makes no addresses here and answers `"standIn": true` instead. The phone of `npm run demo:phone` may ask too.

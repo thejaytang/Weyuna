@@ -428,7 +428,9 @@ test('the demo plays both sides: Nina, made up and without an agent, answers wha
   const before = said('nina').length;
   await f.give('mia', 'm-studio-nina', 'mia/dots', 'chat-studio');
   const plan = await ready(() => chat().outcomes?.find((o) => o.sourceId === 'm-studio-nina'));
-  assert.equal(plan?.text, `Nina: "Friday morning works" (about "${store.state.messages.find((m) => m.id === 'm-studio-nina').text.slice(0, 79)}…")`);
+  // From Friday to Sunday the Friday she means is next week's, and the demo says so.
+  assert.match(plan?.text ?? '', /^Nina: "(next )?Friday morning works" \(about "/);
+  assert.ok(plan.text.endsWith(` (about "${store.state.messages.find((m) => m.id === 'm-studio-nina').text.slice(0, 79)}…")`), plan.text);
   assert.deepEqual([[...plan.required].sort(), plan.confirmedBy, plan.heldFor, said('nina').length - before], [['mia', 'nina'], [], 'mia', 1]);
   await f.mia(`/conversations/chat-studio/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' });
   assert.ok(await ready(() => plan.status === 'agreed'));
