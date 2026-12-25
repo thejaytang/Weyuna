@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
-import { isLine, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
+import { aboutCard, isLine, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -49,6 +49,16 @@ export function givenTo(s, c, uid) {
 function firstAnswers(said, { lines, asked }) {
   const all = answersTo(said, lines.at(-1).id, asked), first = (m) => all.find((v) => v.senderId.split('/')[0] === m.senderId.split('/')[0]);
   return all.filter((m) => lines.some((v) => v.id === m.replyToId) || Date.parse(m.createdAt) - Date.parse(first(m).createdAt) <= 600_000);
+}
+// Whether a card that is out is about the matter of one that somebody wanted otherwise (`was`), and newer: it came in its place, or it is about the same message and like it,
+// with a time where that had one and a list where that was one. And it speaks of the same thing: whoever puts up a second card on a message has it stand in the place of
+// their first, also where the one is the stall and the other hot pot.
+export function onMatter(s, c, was, o) {
+  if (o === was || o.heldFor || o.at < (was.endedAt ?? was.at)) return false;
+  const list = o.text.includes('\n'), names = c.memberIds.flatMap((uid) => [actor(s, uid).displayName, firstName(actor(s, uid).displayName)]);
+  if (!list && !sameThing(o.text, was.text, names)) return false;
+  for (let v = o, steps = 0; v?.replaces && steps < 100; v = c.outcomes.find((w) => w.id === v.replaces), steps += 1) if (v.replaces === was.id) return true;
+  return o.sourceId === was.sourceId && !o.negotiationId && Boolean(o.due) === Boolean(was.due) && list === was.text.includes('\n');
 }
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
@@ -135,6 +145,9 @@ function wishFor(s, c, was, uid) {
   if (s.messages.some((v) => v.conversationId === c.id && v.senderId === uid && !v.privateTo && !v.declines && !v.system && !v.call && v.seq > was.seq && (v.deleted || v.editedAt || v.text === m.text))) return null;
   return m;
 }
+// Whether what this person is about to tell an agent of theirs is about this card, which waits for their yes (aboutCard). One that it showed them first has nobody else's yes to
+// lose: there all is, 写短一点 or 加上椅子, but what is to be asked of the others.
+export const tellsCard = (s, c, o, uid, words) => (o.heldFor ? !asksOthers(words) : aboutCard(words, o.text, { names: c.memberIds.flatMap((v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)]), asked: o.at, typed: new Date().toISOString(), zone: settingOf(s, uid, 'timeZone'), due: o.due }));
 // Whether a result is at another time than this person had told an agent of theirs on the matter, by the last words there that gave one (notAsSaid).
 export function offWhatISaid(s, c, o, uid) {
   if (!o.due) return null;
