@@ -924,7 +924,7 @@ test('tonight, said in the evening, is two hours from now, and later than eight 
   try {
     itIs('2027-01-05T18:30');
     const early = await (await mine('今晚就行')).card();
-    assert.deepEqual([early.text, early.due], ['周二 20:00 在阿乐家试摆一次', '2027-01-05T20:00:00+00:00']);
+    assert.deepEqual([early.text, Date.parse(early.due)], ['周二 20:00 在阿乐家试摆一次', Date.parse('2027-01-05T20:00')]); // by the clock here
     itIs('2027-01-05T21:00');
     const { say, card, last, until } = await mine('今晚就行');
     await until('Leo', () => last() === 'leo,今天来不及了😂 明天你行吗？');

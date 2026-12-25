@@ -15,6 +15,8 @@ export const WORDS = {
   onlyIt: ['只有 {agent} 看得到。', 'Only {agent} sees this.'], onlyItAsks: ['只有 {agent} 看得到，定下来之前先问你。', 'Only {agent} sees this, and it asks you before anything is settled.'], itWrites: ['它写好，你来发。', 'It writes, you send.'],
   answersFor: ['它会替你回{name}，定下来之前先问你。', 'It answers {name} for you, and asks you before anything is settled.'], asksOthers: ['它去问大家，定下来之前先问你。', 'It asks the others, and asks you before anything is settled.'],
   asksSome: ['它在群里问{names}，{others}也看得到。定下来之前先问你。', 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.'], intoBox: ['放进输入框，你来发', 'Into your box, you send it'], saysAI: ['会说是 AI 帮你问的', 'Says it is your AI'], whatMeans: ['这是什么意思', 'What does this mean?'],
+  // while my agent's question to me waits: the field is its own by itself, and one for my friends says on its button who gets it
+  yourAnswer: ['你的回答', 'Your answer'], toGroup: ['发到群里', 'To group'], toFriend: ['发给{name}', 'To {name}'], toChat: ['发到聊天', 'To chat'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], keepIt: ['别说，接着约', "Don't say why, go on"], tellIt: ['告诉它', 'Tell it'],
   tonight: ['今晚 10 点', '10 tonight'], noon: ['明天中午', 'Tomorrow at noon'], noonToday: ['今天中午', 'Noon'], tomorrowNight: ['明晚 10 点', '10 tomorrow night'],
   // a message
@@ -35,7 +37,7 @@ export const WORDS = {
   stillWaits: ['还在等你。不行就点“换个时间”', 'still waiting for you. If it does not suit you, tap Another time'], youSaidYes: ['你说：行呀', 'You said: Sure'],
   callOff: ['不约了', 'Call it off'], calledOff: ['{name}说不约了', '{name} called it off'], youCalledOff: ['你说不约了', 'You called it off'],
   heldNumber: ['这句话里有你的电话号码，还没发给大家', 'It has a phone number in it'], onlyYou: ['只有你看得到', 'Only you see this'], onlyTwo: ['上面这几个人看得到这张卡片', 'The people named above can see this card'], sendIt: ['发出去', 'Send it'], dontSend: ['不发', "Don't send"],
-  letIt: ['让 {agent} 去商量', 'Let {agent} do it'], theySaid: ['它们说了什么', 'What they said'],
+  letIt: ['让 {agent} 去商量', 'Let {agent} do it'], takeWishBack: ['不换了', 'Never mind'], wantsOther: ['{name}想换个时间', '{name} asks for another time'], wishWaits: ['你想换个时间，等 {agent} 来', 'You want another time, waiting for {agent}'], replaces: ['换掉：{text}', 'Replaces: {text}'], theySaid: ['它们说了什么', 'What they said'],
   notSent: ['未发送', 'Not sent'],
   // the door of a server that nobody is on yet, and the one a friend's link opens
   firstHere: ['这里还没有人，你是第一个', 'Nobody is here yet. You are the first'], myName: ['朋友怎么叫你', 'What do friends call you'], comeIn: ['进来', 'Come in'], join: ['加入群聊', 'Join the group'],
