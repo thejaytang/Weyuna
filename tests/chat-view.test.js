@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, sharedFirst, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, sharedFirst, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -207,6 +207,12 @@ test('a goal that names some of a group: whom it wants asked, and whom it keeps 
     ['我先睡了，周六谁带什么、几点到，帮我问齐', []], ['问阿乐、苏苏、小雅几点到', []], ['问问大家小雅生日送什么', []], ['问问苏苏的蜡烛多少钱', []], ['谁能去接小雅', []]]) assert.deepEqual(goalAsks(text, zh), asked, text);
   for (const [text, asked] of [['ask Leo and Sora when they can load', ['leo', 'sora']], ['ask leo, sora', ['leo', 'sora']], ["Don't tell Ava, ask what she would like", ['leo', 'sora', 'will']], ['ask everyone but Ava what to give her', ['leo', 'sora', 'will']],
     ['find an evening for dinner with Ava this week', ['ava']], ['Ask who brings what and when we meet', []], ['ask when they will come', []], ["ask everybody about Leo's car", []], ['Avalon is closed, tell everybody', []]]) assert.deepEqual(goalAsks(text, en), asked, text);
+});
+
+test('a line of one letter over and over is read as fast as any other', () => {
+  const at = performance.now();
+  for (const letter of ['啊', '嗯', '@a', 'hi', 'um', '哈', 'ha', '好', '？']) for (const end of ['', '好看', 'x', '？']) isAnswer({ text: letter.repeat(2000) + end }, '周六谁带什么？');
+  assert.ok(performance.now() - at < 2000);
 });
 
 test('what a friend confides in me is not put before my agent by itself', () => {
