@@ -268,9 +268,15 @@ export function ownLines(list, question, wrote, names) {
 // Who has said nothing yet, by a list: their row says so, or they were asked and have not answered (`silent`), and it does not speak of them.
 export const unsaidIn = (list, names, silent = []) => [...new Set([...list.split('\n').slice(1).map((row) => rowOf(row, names)).filter(({ uid, text }) => uid && UNSAID.test(text)).map(({ uid }) => uid),
   ...silent.filter((uid) => !names[uid].some((name) => list.toLowerCase().includes(name.toLowerCase())))])];
+// Whether an answer says something for such a row: not that they do not know yet, and to who brings what no bare yes. Read bit by bit: 桌子我带，灯还没想好 does.
+// shortcut: words and no sense; what it takes wrongly stands under their own name, and goes with the message.
+const NOT_KNOWN = /没(?:有)?(?:想好|想到|想|定(?!金)|决定|说|看|问)|不(?:知道|清楚|确定|一定|好说)|想一?想|看一?看|考虑|问一?问|问一?下|等我|等[等下会]|稍等|晚(?:一?点|会儿?)(?:再|说|回|告诉|看)|待会|回头|到时候?(?:再|看|说)|再(?:说|看|想|定|议)|\b(?:not sure|no idea|don'?t know|dunno|haven'?t (?:decided|thought|checked)|not (?:decided|said|yet)|let me (?:check|think|see|ask|get back)|(?:i'?ll|i will|will) (?:check|see|think|ask|let you know|tell you|get back)|later|tbd)\b/iu;
+const ONLY_YES = /^(?:(?:我?都|那|就)?(?:行|可以|好|成|没问题|ok(?:ay)?|[嗯恩]|收到|知道了|随便|无所谓|听你们?的|yes|yep|yeah|sure|fine|great|sounds good|works(?: for me)?|anything|whatever|got it|noted)[的呀啊哦噢哈啦嘞呢吧滴哒\s]*){1,6}$/iu, BRINGS = /谁.{0,6}[带拿买出做]|谁.{0,4}负责|[带拿买](?:点|些)?(?:什么|啥)|\bwho\b.{0,12}\b(?:bring|get|buy|do|make|cook|drive)|\bbring/i;
+export const isLine = (text, question) => text.replace(PICTURE, ' ').replace(LAUGH, ' ').split(/[，,。.!！~～?？;；\n]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+|\s(?:but|and)\s/iu).map((v) => v.trim()).some((v) => /[\p{L}\p{N}]/u.test(v) && !NOT_KNOWN.test(v) && !(ONLY_YES.test(v) && BRINGS.test(question)));
 // The list with what this person says in their row, the last one where they had none. Without `words` they have said nothing.
 export function withLine(list, names, uid, words) {
   const rows = list.split('\n'), chinese = /：/.test(rows.slice(1).join('')) || !/:/.test(rows.slice(1).join('')), at = rows.findIndex((row, i) => i > 0 && rowOf(row, names).uid === uid);
-  const line = `${at < 0 ? names[uid][1] : rows[at].split(/[:：]/)[0].trim()}${chinese ? '：' : ': '}${words ?? (chinese ? '还没说' : 'not said yet')}`;
+  const said = words?.replace(/^([^:：]+)[:：]\s*(?=\S)/, (all, name) => (names[uid].some((v) => wordsIn(v) === wordsIn(name)) ? '' : all)); // who writes their name before it
+  const line = `${at < 0 ? names[uid][1] : rows[at].split(/[:：]/)[0].trim()}${chinese ? '：' : ': '}${said ?? (chinese ? '还没说' : 'not said yet')}`;
   return (at < 0 ? [...rows, line] : rows.with(at, line)).join('\n');
 }

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
-import { isZone, otherwise, ownLines, ownTime, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
+import { isLine, isZone, otherwise, ownLines, ownTime, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -55,7 +55,7 @@ export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRe
 // it off for everyone, which takes a yes of theirs, or having put it up. Who put it up may also go ahead without those who have not
 // answered, once somebody else has said yes. A day after its time it stays as it is. What only the agent's
 // owner has goes out with their yes, or never once the agent may not say it here any more: it was taken out, or someone wants to hear it from them.
-// Whoever has said nothing for a list (`unsaid`) gives it their line, a message of theirs (takeLine), and no yes.
+// Whoever has said nothing for a list (`unsaid`) gives it their line, a message of theirs (takeLines), and no yes.
 export function mayDo(s, c, o, uid) {
   if (!o.required.includes(uid)) return [];
   const yes = o.confirmedBy.includes(uid), mine = ownerOf(s, o.proposedBy) === uid, live = ['proposed', 'agreed'].includes(o.status) && !(Date.parse(o.due) + DAY <= Date.now());
@@ -155,10 +155,16 @@ export function inOwnWords(s, c, goal, { text, due }) {
 }
 // What a list may call each of them.
 export const namesIn = (s, c) => Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, firstName(actor(s, uid).displayName), uid]]));
-// Whether this message answers the question a list is about, or what its agent asked for it: as a reply, and not with a laugh or a question back.
+// Whether this message has their line for a list: something of their own, and nothing that is said to somebody else here than whoever asks.
+export function lineIn(s, o, m, question) {
+  const asks = [o.proposedBy, s.messages.find((v) => v.id === o.sourceId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid)), text = m.text.trimStart().toLowerCase();
+  const others = Object.entries(namesIn(s, s.conversations.find((v) => v.id === m.conversationId))).filter(([uid]) => !asks.includes(uid)).flatMap(([, names]) => names);
+  return text !== '' && isAnswer(m, question) && isLine(m.text, question) && !others.some((name) => text.startsWith(`@${name.toLowerCase()}`));
+}
+// And whether it is given to it: as a reply to the question the list is about, or to what its agent asked for it.
 export function answersList(s, o, m) {
   const to = s.messages.find((v) => v.id === m.replyToId && !v.deleted), goal = s.messages.find((v) => v.assist?.outcomeId === o.id)?.id;
-  return Boolean(to && m.text && isAnswer(m, to.text)) && (to.id === o.sourceId || (to.senderId === o.proposedBy && (to.replyToId === o.sourceId || (goal && to.goalId === goal))));
+  return Boolean(to) && (to.id === o.sourceId || (to.senderId === o.proposedBy && (to.replyToId === o.sourceId || (goal && to.goalId === goal)))) && lineIn(s, o, m, to.text);
 }
 
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
