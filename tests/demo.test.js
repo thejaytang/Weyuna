@@ -1034,6 +1034,23 @@ test('the guide knows which of its steps are done, in whatever way, and a demo t
   }
 });
 
+test('what Mia tells Ava alone, in their own chat, Ava\'s agent puts into Mia\'s row once Ava says it', async () => {
+  for (const [chinese, asks, says, words, row] of [[true, '谁带什么？', '我带雪镜和暖宝宝', '我带雪镜和暖宝宝', '米粒：雪镜和暖宝宝'], [true, '谁带什么？', '我带雪镜和暖宝宝', '她说带雪镜，七点到', '米粒：雪镜，七点到'], [true, null, null, '米粒带零食', '米粒：零食'], [false, 'who brings what?', 'goggles', 'she brings goggles', 'Mia: goggles']]) {
+    const world = await demo({ chinese }), { store, as, chat, until } = world, list = () => chat('chat-ski').outcomes?.at(-1), open = chinese ? '米粒：还没说' : 'Mia: not said yet';
+    store.connections.set('ava', 1);
+    await (await avasOwn(world))(chinese ? '谁带什么' : 'Who brings what?');
+    await until('a list without Mia', () => list()?.text.endsWith(open));
+    const before = list().text;
+    if (asks) {
+      await wait(20); // she has read the list
+      await as('ava', () => store.sendMessage('chat-ava', { text: asks }));
+      await as('mia', () => store.sendMessage('chat-ava', { text: says }));
+    }
+    await as('ava', () => store.respondOutcome('chat-ski', list().id, { action: 'decline', text: words }));
+    assert.equal(await until('the new list', () => list().status === 'proposed' && list().text), before.replace(open, row), words);
+  }
+});
+
 test('what Ava\'s own agent brings waits for her as long as somebody has her app open, and goes on by the script otherwise', async () => {
   for (const open of [true, false]) {
     const world = await demo({ chinese: true }), { store, as, chat, until } = world, give = await avasOwn(world);

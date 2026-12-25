@@ -978,8 +978,17 @@ function gathering(s, c, goal, q) {
   const inOrder = () => [brings ? L.broughtBy(day, when) : clip(own), ...[...people, goal.privateTo].map((uid) => [uid, row(uid)]).filter(([, v]) => v).map(([uid, v]) => L.row(first(s, uid), v))].join('\n');
   const quotesThem = (list) => list.split('\n')[0] === quoted?.head;
   const filled = (list) => list.split('\n').map((v) => { const uid = people.find((u) => v === L.row(first(s, u), L.unsaid)); return !uid ? v : quotesThem(list) ? quoted.line(uid) : L.row(first(s, uid), row(uid)); }).join('\n');
+  // The one friend whom the list still waits for has told its owner alone, in their own chat, and what they said comes with 改一下, where the app asks 米粒说了什么？.
+  // Named, it is theirs in any case.
+  const theirs = (() => {
+    const open = more && was && isList(was.text) ? people.filter((uid) => was.text.split('\n').includes(L.row(first(s, uid), L.unsaid))) : [], alone = (uid) => s.conversations.find((v) => v.type === 'direct' && [uid, goal.privateTo].every((one) => v.memberIds.includes(one)))?.id;
+    const uid = open.find((one) => more.startsWith(first(s, one))) ?? (open.length === 1 && s.messages.some((m) => m.conversationId === alone(open[0]) && m.senderId === goal.privateTo && !m.privateTo && m.createdAt > was.at) ? open[0] : null);
+    const rest = uid && (more.startsWith(first(s, uid)) ? more.slice(first(s, uid).length) : more).trim().replace(/^([他她]|s?he\b)?\s*(说|says?\b|said\b)?\s*[：:，,]?\s*/i, '');
+    const words = uid && L.thing(rest.replace(/^(?=[带拿买])/, '我').replace(/^brings? /i, '')).trim();
+    return words ? was.text.replace(L.row(first(s, uid), L.unsaid), () => L.row(first(s, uid), clip(words, 80))) : null;
+  })();
   return {
-    lost: Boolean(more) && !time && !(things && was && isList(was.text)), // nothing in it that the script may pass on
+    lost: Boolean(more) && !theirs && !time && !(things && was && isList(was.text)), // nothing in it that the script may pass on
     said: (list) => (quotesThem(list) ? quoted.said : {}),
     asks: (all) => L.asksAll(me, all, [brings ? L.brings(day, when) : L.toThem(own), time && L.would(time)].filter(Boolean)),
     list() {
@@ -987,6 +996,7 @@ function gathering(s, c, goal, q) {
       if (asked && allSaid((uid) => [asked.says(uid)])) return L.say(asked.plan);
       if (offer && allSaid((uid) => [SURE, AGREE[uid]])) return L.about(offer, L.say(MEETING));
       if (told) return !was && quotesThem(told.text) ? quoted.text : isList(told.text) ? filled(told.text) : told.text; // or a second line of theirs were missing in it
+      if (theirs) return filled(theirs);
       if (was && isList(was.text)) return changed(L, quotesThem(was.text) && (things || time) ? inOrder() : filled(was.text), me, things, time);
       if (was) return time ? L.tryOut(...otherTime(was.text, time), EATS.test(was.text) ? DINING : what) : was.text;
       const [one, ...others] = people, by = saidBy(one).at(-1)?.text; // typed by whoever has that friend's app open
