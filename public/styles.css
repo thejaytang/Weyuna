@@ -549,6 +549,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .goal-to span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-to > span { display: block; }
 .goal-to .text-button { max-width: 100%; gap: 1px; color: inherit; pointer-events: auto; }
+.goal-to .text-button:focus-visible { outline-offset: 0; } /* my words stand close to it */
 .goal-to svg { flex: none; width: 14px; height: 14px; }
 :is(.goal-note, .draft-from) { margin: 8px var(--in) 0; color: var(--text-soft); font-size: var(--type-note); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; } /* it breaks where it pauses */
 .draft-from { margin-block: 2px 6px; }
