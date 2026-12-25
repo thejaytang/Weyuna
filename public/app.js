@@ -3545,7 +3545,10 @@ async function submitMessage() {
   if (app.editingMessageId) return submitEdit(conversation);
   const typed = elements.messageInput.value.trim(), { attachment, replyToId } = app;
   if (!typed && !attachment) return;
-  if (chooseGap()) return elements.messageInput.focus();
+  if (chooseGap()) {
+    showToast('Fill in what is in brackets first', 'note');
+    return elements.messageInput.focus();
+  }
   const mine = ownedAgents(), called = calledAgent(typed, mine.map((a) => a.uid)), asked = asksByName(typed, mine.map((a) => a.uid));
   if (called) return wake(called.uid);
   // What I ask it by name without calling it is most likely for it as well. Back in the chat's box, by the keyboard or as I did not want to
