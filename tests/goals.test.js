@@ -113,7 +113,8 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   // Asked once more, it stands there once more. The × is for that question, on each of her devices, and for good.
   const more = await ask('Or at four, @ava?', ['ava']);
   assert.deepEqual([(await asks('ava')).map((v) => v.id), await asks('leo')], [[more.id], [{ id: q.id }]]);
-  assert.equal((await f.ava(`/conversations/${chat}`, 'PATCH', { passed: more.id })).status, 200);
+  for (const passed of ['x'.repeat(50_000), other.id, more.id, more.id]) assert.equal((await f.ava(`/conversations/${chat}`, 'PATCH', { passed })).status, 200);
+  assert.deepEqual(f.store.chatPrefs(c, 'ava').passed, [more.id], 'nothing is kept but what asks her');
   assert.deepEqual([await asks('ava'), JSON.stringify(await f.view('leo')).includes('passed'), JSON.stringify(await f.view('mia')).includes('passed')], [[], false, false]);
   // What it only tells them is no question; the one before stands there still.
   await ask('Mia brings the cable, @leo.', ['leo']);
