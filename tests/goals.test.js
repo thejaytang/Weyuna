@@ -38,7 +38,11 @@ async function fixture(t) {
     call.tool = async (name, args = {}) => { const { result } = await send('/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { authorization: `Bearer ${token}` }); return result.structuredContent ?? result.content[0].text; };
     return call;
   };
-  f.say = async (who, chat, body) => (await f[who](`/conversations/${chat}/messages`, 'POST', body)).message;
+  // As their app sends it: where the question of somebody's agent stands under their field, that is what they answer.
+  f.say = async (who, chat, body) => {
+    const asks = body.replyToId === undefined && (await f.view(who)).conversations.find((c) => c.id === chat).asksMe?.[0];
+    return (await f[who](`/conversations/${chat}/messages`, 'POST', { ...body, ...(asks && { replyToId: asks.id, linked: true }) })).message;
+  };
   f.goal = (body, chat = 'chat-mia', who = 'mia') => f[who](`/conversations/${chat}/goals`, 'POST', { agentUid: 'mia/dots', ...body });
   f.view = (who) => f[who]('/bootstrap');
   f.live = (id) => store.state.messages.find((m) => m.id === id);
@@ -71,6 +75,57 @@ test('a goal reaches my agent alone; what it can do alone it answers in private,
     assert.equal((await f.goal(body)).status, status, JSON.stringify(body));
   }
   assert.equal((await f.goal({ text: 'x' }, 'chat-trip')).status, 400, 'dots was not let into this chat');
+});
+
+test('the question of a friend\'s agent stands under my field, told to me alone: what I send there goes to it, until I have answered and two minutes more, until I tap it away, or until its goal is over', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-studio', c = f.store.state.conversations.find((v) => v.id === chat);
+  const asks = async (who) => (await f.view(who)).conversations.find((v) => v.id === chat).asksMe ?? [], send = async (who, body) => (await f[who](`/conversations/${chat}/messages`, 'POST', body)).message;
+  const heard = async () => (await dots.news()).filter((e) => e.delivery === 'mentioned').map((e) => [e.message.content.text, e.goal?.id]), old = (m, minutes) => { f.live(m.id).createdAt = new Date(Date.now() - minutes * 6e4).toISOString(); };
+  const { message: goal } = await f.goal({ text: 'Find a time for the demo' }, chat), ask = async (text, mentions) => (await dots.write(chat, { text, goalId: goal.id, mentions })).message;
+  const q = await ask('Asking for Mia: @ava @leo Thursday at three, does that work?', ['ava', 'leo']);
+  assert.deepEqual([await asks('ava'), await asks('leo'), await asks('mia')], [[{ id: q.id }], [{ id: q.id }], []]);
+  // Nina is asked nothing, and nothing in the page of whoever is says for which goal it is, or who else is.
+  const nina = f.store.requestUser.run('nina', () => f.store.snapshot('nina'));
+  assert.deepEqual([nina.conversations.find((v) => v.id === chat).asksMe, JSON.stringify(await f.view('ava')).includes(goal.id)], [undefined, false]);
+  // Said to somebody else, or a reply to something else, it goes without the link; so does what she sends under what never asked her.
+  const under = { replyToId: q.id, linked: true }, link = async (who, body) => { const m = await send(who, { ...under, ...body }); return [m.replyToId, m.linked]; }, none = [null, undefined], other = await send('leo', { text: 'Has anybody seen my scarf?' });
+  assert.deepEqual([await link('ava', { text: '@leo it is at mine', mentions: ['leo'] }), await link('ava', { text: 'Leo, are you all right?' }), await link('ava', { text: 'are you coming too, Leo?' }), await link('mia', { text: 'Thursday' }), await link('ava', { text: 'Red?', replyToId: other.id })], [none, none, none, none, none]);
+  assert.deepEqual(await heard(), []);
+  // Saying hello, or putting it off, goes to it and ends nothing.
+  assert.deepEqual([await link('ava', { text: 'good morning' }), await link('ava', { text: 'let me check, @mia', mentions: ['mia'] }), await asks('ava')], [[q.id, true], [q.id, true], [{ id: q.id }]]);
+  const yes = await send('ava', { ...under, text: 'Works for me' }), [{ until }] = await asks('ava');
+  assert.equal(Date.parse(until) - Date.parse(yes.createdAt), 120_000);
+  await send('ava', { ...under, text: 'but not before three' });
+  assert.deepEqual(await heard(), ['good morning', 'let me check, @mia', 'Works for me', 'but not before three'].map((text) => [text, goal.id]));
+  assert.deepEqual(await asks('leo'), [{ id: q.id }], 'Leo has yet to answer');
+  // Asked something else by somebody meanwhile, or two minutes later, she writes to the chat again.
+  await send('leo', { text: '@ava are you hungry?', mentions: ['ava'] });
+  assert.deepEqual(await asks('ava'), []);
+  f.live(f.store.state.messages.at(-1).id).deleted = true;
+  assert.equal((await asks('ava')).length, 1);
+  old(yes, 3);
+  assert.deepEqual(await asks('ava'), []);
+  // Asked once more, it stands there once more. The × is for that question, on each of her devices, and for good.
+  const more = await ask('Or at four, @ava?', ['ava']);
+  assert.deepEqual([(await asks('ava')).map((v) => v.id), await asks('leo')], [[more.id], [{ id: q.id }]]);
+  assert.equal((await f.ava(`/conversations/${chat}`, 'PATCH', { passed: more.id })).status, 200);
+  assert.deepEqual([await asks('ava'), JSON.stringify(await f.view('leo')).includes('passed'), JSON.stringify(await f.view('mia')).includes('passed')], [[], false, false]);
+  // Leo keeps the agent away; and Mia takes her goal back.
+  await f.leo('/blocks', 'POST', { uid: 'mia/dots' });
+  assert.deepEqual(await asks('leo'), []);
+  await f.leo('/blocks/mia%2Fdots', 'DELETE');
+  assert.deepEqual(await asks('leo'), [{ id: q.id }]);
+  await f.mia(`/messages/${goal.id}`, 'DELETE');
+  assert.deepEqual([await asks('leo'), await link('leo', { text: 'Three is fine' })], [[], none]);
+  // One that stands in for its owner asks as long as that one has not written here.
+  Object.assign(c, { openAgents: [...new Set([...c.openAgents, 'mia/dots'])] });
+  await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/dots' });
+  f.store.connections.delete('mia');
+  const hers = await send('ava', { text: '@mia when do you land?', mentions: ['mia'] }), back = (await dots.write(chat, { text: 'Mia is away. Is it urgent?', replyToId: hers.id })).message;
+  assert.deepEqual([await asks('ava'), await asks('leo')], [[{ id: back.id }], []]);
+  f.store.connections.set('mia', 1);
+  await send('mia', { text: 'At five' });
+  assert.deepEqual(await asks('ava'), []);
 });
 
 test('what I say on what stands between the two of us goes to my agent alone, and the goal goes on from there', async (t) => {
@@ -1511,9 +1566,9 @@ test('a goal without a message: my agent asks everybody here once, reminds once 
   assert.deepEqual([again.message.id, again.message.missing.sort(), again.message.remind, (await duty()).includes(goal.id)], [goal.id, ['ava', 'sora'], undefined, true]);
   const remind = (text, mentions) => dots.write(chat, { text, mentions, goalId: goal.id });
   assert.deepEqual([(await remind('@leo @ava what do you bring?', ['leo', 'ava'])).status, (await remind('@ava @sora what do you bring?', ['ava', 'sora'])).status, (await remind('@ava?', ['ava'])).status], [409, 201, 409]);
-  // A voice message answers as well as a line does.
+  // A voice message answers as well as a line does, as a reply: no agent hears one, so it does not go by itself.
   await f.say('ava', chat, { text: 'Stickers' });
-  await f.store.requestUser.run('sora', () => f.store.sendMessage(chat, { text: '', attachments: [{ name: 'Voice note 0:03.webm', url: `data:audio/webm;base64,${Buffer.from('1a45dfa3', 'hex').toString('base64')}` }] }));
+  await f.store.requestUser.run('sora', () => f.store.sendMessage(chat, { text: '', replyToId: asked.id, attachments: [{ name: 'Voice note 0:03.webm', url: `data:audio/webm;base64,${Buffer.from('1a45dfa3', 'hex').toString('base64')}` }] }));
   assert.deepEqual((await asks()).map((e) => [e.message.sender.uid, e.goal.missing]), [['ava', []], ['sora', []]]);
   const { outcome } = await dots(`/conversations/${chat}/outcomes`, 'POST', { text: 'Saturday\nLeo: table\nAva: stickers\nSora: lamp', sourceId: asked.id });
   assert.deepEqual([outcome.heldFor, outcome.required.sort(), live(goal).ended], ['mia', ['ava', 'leo', 'mia', 'sora'], 'proposed']);

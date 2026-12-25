@@ -1,0 +1,9 @@
+{
+  "about": "What a friend sends while the question of somebody's agent stands under their field: whether it answers that question. Made up by development and the reviewer; `wrong` is what the words are known to take for an answer.",
+  "lines": [
+    {"question": "帮米粒问一下：周四下午三点，半小时，行吗？", "answers": ["可以呀", "行", "周四不行", "不过四点以后", "那天要上班", "四点吧", "周五可以吗", "随便", "都行", "哪天都行", "👌", "周四下午可以，三点半吧", "周四有课", "改周五吧", "三点有点赶", "周四我休息", "嗯嗯 可以", "没空诶", "能来", "来的", "好呀", "好", "嗯", "好的，到时见", "三点我刚下课，三点半行不行", "周四要接娃", "晚上七点以后", "下周吧", "不去了", "那就周四", "OK的", "周四三点在你家呗", "要不改到五点", "周三周四都有会", "可能赶不到，四点吧", "就这么定了", "老地方见"], "none": ["阿乐你到哪了", "小雅你还好吗？", "早啊大家", "刚下班", "今天好热", "地铁又停了", "我看看", "等下说", "晚点告诉你", "再说吧", "不好说", "？？", "哈哈哈", "收到", "@阿乐 钥匙在你那儿吗", "我妈住院了", "昨天那家面真好吃", "谁有充电宝", "生日快乐！", "好困", "好吃吗", "好热啊", "今晚吃啥", "今天累死了", "周六那家店好吃", "我到楼下了", "几点？", "哪里见", "为什么呀", "在吗", "来了来了", "笑死", "别急", "在开会", "我想想", "晚点回你", "周四几点来着", "这个好好看", "来晚了"], "wrong": ["明天要下雨"]},
+    {"question": "Asking for Mia: Thursday at 3 pm, half an hour, all right?", "answers": ["sure", "works for me", "can't do Thursday", "Friday instead?", "after four", "3:30 is better", "yes!", "I'm free then", "not that day", "any time", "ok", "sounds good", "Thursday is bad", "half past three", "I have class until four", "see you then"], "none": ["wow it is raining", "where are you Leo", "let me check", "good morning", "lol", "happy birthday Sora!", "anyone got a charger", "just got home", "so tired today", "I will let you know", "not sure yet", "what time?", "where?", "haha", "good question"]},
+    {"question": "帮米粒问一下：周六出摊谁带什么？", "answers": ["我带灯", "桌布我来", "灯和桌布", "我出两把椅子", "我空手来哈哈", "蜡烛", "饮料归我", "I'll bring the lamps", "snacks", "我带点零食吧"], "none": ["早啊大家", "我想想", "等下说", "刚下班", "哈哈哈", "好", "谁知道啊", "几点开始？", "不知道带啥", "let me check", "昨天那家好吃", "地铁又停了", "好困", "小雅你还好吗？"]},
+    {"question": "你家还是我家？", "answers": ["你家吧", "我家", "都行", "随便 哪都可以"], "none": ["哈哈", "早", "我想想", "刚到家"]}
+  ]
+}

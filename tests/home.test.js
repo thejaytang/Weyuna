@@ -133,18 +133,18 @@ test('what waits is what needs an answer from the agent now and is new to its in
   assert.deepEqual(await dots.waiting(), []);
 });
 
-test('a goal on what a friend asked waits for the agent again when the friend answers, also without Reply, and when they decline what it proposes', async (t) => {
+test('a goal on what a friend asked waits for the agent again when the friend answers under its question, and when they decline what it proposes', async (t) => {
   const f = await fixture(t), dots = await f.client('mia/dots'), read = () => dots.inbox();
   const ask = await f.say('ava', 'chat-studio', 'Mia, when do we ship?', { mentions: ['mia'] });
   const { message: request } = await f.mia('/conversations/chat-studio/goals', 'POST', { messageId: ask.id, agentUid: 'mia/dots' });
   assert.deepEqual(await dots.waiting(), [[request.id, 'assist', true]]);
   await read();
-  await dots.say('chat-studio', { text: 'Ava, Thursday or Friday?', replyToId: ask.id, mentions: ['ava'] });
+  const asks = await dots.say('chat-studio', { text: 'Ava, Thursday or Friday?', replyToId: ask.id, mentions: ['ava'] });
   await dots.api('/inbox', 'POST', { again: 'u0' });
   assert.deepEqual(await dots.waiting(), [], 'it waits for Ava');
-  // Others write in between; Ava answers as people do. What she adds later is no second answer. It is part of what Mia asked for.
+  // Others write in between; Ava answers with the question under her field. What she writes without it is not for the agent. It is part of what Mia asked for.
   await f.say('noah', 'chat-studio', 'Coffee, anyone?');
-  const answer = await f.say('ava', 'chat-studio', 'Friday is fine');
+  const answer = await f.say('ava', 'chat-studio', 'Friday is fine', { replyToId: asks.id, linked: true });
   await f.say('ava', 'chat-studio', 'And coffee, yes');
   await read();
   await dots.api('/inbox', 'POST', { again: 'u0' });

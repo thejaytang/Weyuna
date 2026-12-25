@@ -153,7 +153,7 @@ export const confides = (text) => CONFIDES.test(text);
 // everyone there reads. A laugh or a face alone is no answer, nor is a line that only asks something back: whoever wrote it is asked again.
 // A 👍 or 👌 is one where the question was whether it suits.
 export const LAUGHS = /[哈嘿嘻呵]+|\b(?:a?(?:ha+)+h?|(?:he){2,}h?|h{2,}|lo+l|lmf?ao|233+)\b/giu;
-const SUITS = /吗|([行有要来能会是可])不\1|[好行]吧|(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:can|could|shall|should|will|would|are|is|do|does|did)\s|\bok(?:ay)?\s*[?？]/i;
+const SUITS = /吗|([行有要来能会是可])不\1|[好行]吧|(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:can|could|shall|should|will|would|are|is|do|does|did)\s|\b(?:ok(?:ay)?|all ?right)\s*[?？]/i;
 export const saysSomething = (m, question = '') => Boolean(m.attachments?.length) || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) || (/👍|👌/u.test(m.text) && SUITS.test(question));
 export const isAnswer = (m, question = '') => saysSomething(m, question) && (Boolean(m.attachments?.length) || !onlyAsks(m.text, question));
 // 还醒着吗, 几点开始？ But a question can be the answer: with something of one's own (我带灯行吗, 桌子可以吗, 要不周五？), with a yes in it, with a day
@@ -164,6 +164,8 @@ const OWN = /我(?!们)(?=来|带|拿|买|出|有|可以|能|去|行|到|想|要
 const YES = /^都?(?:行(?!不行)|可以(?!吗|么|不)|好(?!不好|吗|几|多|像|久)|没问题)|^(?:ok|okay|yes|yeah|sure|fine|works)\b/i, WHEN = /哪[天晚]|几[点号]|周几|什么时候|\bwhen\b|\bwh(?:at|ich) (?:time|day|evening|night|date|weekend)\b/i;
 const DAY = /[周期拜][一二三四五六日天末]|[今明后]天|[今明]晚|\d{1,2}\s*[点号日:：]|[一二两三四五六七八九十]点|\b(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|today|tonight|tomorrow|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|\d{1,2})\b/i;
 const HOUR = /[\d一二两三四五六七八九十]\s*点|\bat (?:\d|noon|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|\d\s?(?:am|pm|o'clock)\b/i;
+// Whether a question wants a day or an hour, or a yes to one.
+export const asksWhen = (question) => WHEN.test(question) || (SUITS.test(question) && (DAY.test(question) || HOUR.test(question)));
 function onlyAsks(text, question) {
   const bare = (v) => v.replace(/[^\p{L}\p{N}@/]/gu, ''), parts = text.replaceAll('’', "'").split(/(?<=[?？!！。.;；\n])|[,，、]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+/u).map((v) => v.trim()).filter((v) => bare(v.replace(LAUGHS, '')) && !CALLS.test(bare(v)));
   if (!parts.length) return /[?？]/.test(text);

@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
+import { DAY, accessible, actor, answersList, askedOf, asksMe, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -470,8 +470,8 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
-    const { preferences, negotiations: all, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, agentReads: _agentReads, demoHint, ...shared } = c;
-    const { pinned, muted, archived, unread, mentions = 0, news } = this.chatPrefs(c, uid);
+    const { preferences, negotiations: all, outcomes, passed: _passed, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, agentReads: _agentReads, demoHint, ...shared } = c;
+    const { pinned, muted, archived, unread, mentions = 0, news, passed } = this.chatPrefs(c, uid), asks = asksMe(this.state, c, uid, passed);
     // Who shares no receipts, or everyone when this person shares none, has no entry: 0 is someone who has read nothing.
     // An agent goes by its owner's choice.
     const shares = (id) => id === uid || (this.sharesReads(id) && this.sharesReads(uid));
@@ -495,7 +495,7 @@ export class Store {
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
-      ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
+      ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
@@ -682,7 +682,9 @@ export class Store {
       delete a.bytes;
     }
 
-    return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null, clientMessageId }, list?.id);
+    // `linked`: the question of somebody's agent stood under my field as I wrote this (asksMe). What is not for that agent goes out without the link.
+    const linked = Boolean(input.linked && target), goes = !linked || linksTo(this.state, conversation, target, this.viewer, { text, mentions });
+    return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: (goes && input.replyToId) || null, ...(linked && goes && { linked }), clientMessageId }, list?.id);
   }
 
   async editMessage(messageId, textInput, mentions) {
@@ -855,6 +857,8 @@ export class Store {
       for (const key of ['pinned', 'muted', 'archived']) {
         if (typeof input[key] === 'boolean') prefs[key] = input[key];
       }
+      // The question of somebody's agent is not what I write about here, now or later. shortcut: the last twenty of a chat.
+      if (typeof input.passed === 'string') prefs.passed = [...(prefs.passed ?? []).filter((id) => id !== input.passed), input.passed].slice(-20);
       return this.humanConversation(conversation);
     });
   }
