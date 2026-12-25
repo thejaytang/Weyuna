@@ -223,11 +223,16 @@ export function onClock(at, offset = new Date(at).getTimezoneOffset()) {
 export const onMyClock = (due, offset) => due === onClock(Date.parse(due), offset);
 
 // Whether a title gives the hour that my own clock shows at `due`, 18:00 or 6 pm: then a card does not say it twice. 晚上 9:00 over a `due` at nine in
-// the morning is a slip of the agent, which has to show. shortcut: an hour in words, 下午六点, is not read, and the card says it in figures.
+// the morning is a slip of the agent, which has to show. In words, 下午三点 or "at three", it counts where it can only be that hour.
 export function saysHour(title, due) {
   const at = new Date(due), h = at.getHours(), min = String(at.getMinutes()).padStart(2, '0');
-  return !(h < 12 && /下午|傍晚|晚上|\b(?:afternoon|evening|night)\b/i.test(title)) &&
-    new RegExp(`(?<!\\d)0?(?:${h}[:：]${min}(?!\\d|\\s?[ap]m)|${h % 12 || 12}(?:[:：]${min})${min === '00' ? '?' : ''}\\s?${h < 12 ? 'am' : 'pm'})`, 'i').test(title);
+  return !(h < 12 && /下午|傍晚|晚上|\b(?:afternoon|evening|night)\b/i.test(title)) && (hourInWords(title, h, min) ||
+    new RegExp(`(?<!\\d)0?(?:${h}[:：]${min}(?!\\d|\\s?[ap]m)|${h % 12 || 12}(?:[:：]${min})${min === '00' ? '?' : ''}\\s?${h < 12 ? 'am' : 'pm'})`, 'i').test(title));
+}
+const IN_WORDS = [['一', 'one'], ['[二两]', 'two'], ['三', 'three'], ['四', 'four'], ['五', 'five'], ['六', 'six'], ['七', 'seven'], ['八', 'eight'], ['九', 'nine'], ['十', 'ten'], ['十一', 'eleven'], ['十二', 'twelve']];
+function hourInWords(title, h, min) {
+  const [han, english] = IN_WORDS[(h + 11) % 12], half = { '00': '(?!半)', 30: '半' }[min], day = h >= 11 && h <= 18, part = h < 12 ? '早上|上午' : h < 13 ? '中午' : h < 17 ? '下午' : `${h < 19 ? '下午|' : ''}傍晚|晚上|[今明当]晚`;
+  return Boolean(half) && new RegExp(`(?:${part}|(?<!午|晚|上|十|(?<![周期拜])[一二两三四五六七八九])${day ? '' : '(?!)'})\\s?${han}点${half}(?![一二三四五十\\d])${min === '00' && day ? `|\\bat ${english}\\b(?! (?:thirty|fifteen|forty|am\\b))` : ''}`, 'i').test(title);
 }
 
 // A card without a time that somebody has left unanswered for a week: it still takes a yes, and nobody is named or reminded any more.
