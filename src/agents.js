@@ -78,7 +78,9 @@ export function onMatter(s, c, was, o, whole) {
 export function givesWay(s, c, o, me) {
   const was = c.outcomes.find((v) => v.id === o.replaces), asks = c.outcomes.filter((v) => v.status === 'proposed' && !v.heldFor && v.required.includes(me) && !v.required.some((uid) => keptAway(s, uid, o.proposedBy)));
   if (was) return asks.filter((v) => onMatter(s, c, was, v));
-  return o.due && !o.text.includes('\n') ? asks.filter((v) => onMatter(s, c, v, { ...o, heldFor: undefined }, true)) : [];
+  // 能不能改到周二？ typed in the chat since that card came is about its matter: what is brought under those words of mine is as if brought under its own message.
+  const q = s.messages.find((m) => m.id === o.sourceId), source = (v) => (q?.senderId === me && q.createdAt > v.at && tellsCard(s, c, v, me, q.text) ? v.sourceId : o.sourceId);
+  return o.due && !o.text.includes('\n') ? asks.filter((v) => onMatter(s, c, v, { ...o, sourceId: source(v), heldFor: undefined }, true)) : [];
 }
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
