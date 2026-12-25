@@ -320,6 +320,25 @@ test('a row of whoever keeps the agent away has their name alone in whatever for
   }
 });
 
+test('what comes along with a goal of mine holds nothing of a card of theirs either: not its hour where I wanted another, nor its words in the note that it is agreed', async (t) => {
+  const f = await fixture(t), secret = await f.token('mia', 'mia/dots'), chat = '/conversations/chat-trip', hour = (n) => new Date(Date.now() + n * 36e5).toISOString(), name = (n) => new Date(Date.now() + n * 36e5).toLocaleDateString('en-US', { weekday: 'long' }), json = async (r) => (await r).json();
+  f.chat('chat-trip').openAgents = [...new Set([...f.chat('chat-trip').openAgents, 'mia/dots'])];
+  const q = await f.say('ava', 'chat-trip', 'When do we meet?'), put = async (who, text, at) => (await json(f[who](`${chat}/outcomes`, 'POST', { text, due: hour(at), sourceId: q.id, people: ['mia', who === 'ava' ? 'leo' : 'ava'] }))).outcome, answer = (who, id, body) => f[who](`${chat}/outcomes/${id}`, 'PATCH', body);
+  // I want Ava's day otherwise, all agree on Leo's meanwhile, and I say something to dots on the note that tells me so.
+  assert.equal((await answer('mia', (await put('ava', 'Meeting at the station', 48)).id, { action: 'decline', text: name(120), agentUid: 'mia/dots' })).status, 200);
+  const his = await put('leo', 'HERS Meeting at the station', 96);
+  for (const who of ['mia', 'ava']) assert.equal((await answer(who, his.id, { action: 'confirm' })).status, 200);
+  const note = f.store.state.messages.findLast((m) => m.senderId === 'mia/dots' && m.ownersOnly);
+  assert.match(note.text, /HERS/);
+  assert.equal((await f.mia(`${chat}/goals`, 'POST', { agentUid: 'mia/dots', messageId: note.id, text: 'Tell me when it is near' })).status, 201);
+  // And a day of Leo's I want otherwise as well.
+  const next = await put('leo', 'HERS buying the tickets', 72);
+  assert.equal((await answer('mia', next.id, { action: 'decline', text: name(144), agentUid: 'mia/dots' })).status, 200);
+  await keep(f, 'leo', 'mia/dots');
+  const all = await allOf(f, secret, 'chat-trip');
+  assert.deepEqual([/Tell me when it is near/.test(all), /HERS/.test(all), all.includes(next.due)], [true, false, false]);
+});
+
 test('of two agents of one person each reads the talks it is in itself, and none of the other\'s: no turn, no result, no event', async (t) => {
   const f = await fixture(t), other = f.agent(await f.token('mia', 'mia/duvet')), c = f.chat('chat-trip'), json = async (path) => JSON.stringify(await (await other(path)).json());
   c.openAgents = [...new Set([...c.openAgents, 'mia/duvet'])];
