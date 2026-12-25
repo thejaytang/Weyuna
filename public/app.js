@@ -120,6 +120,7 @@ const app = {
   typedAt: -Infinity,
   given: new Set(), // questions of my agent's from which I gave the box back to the chat
   linkedTo: null, // the question of a friend's agent that stands under my field: what I send goes to it (strip)
+  forThem: false, // I tapped it away: this line is for my friends, however often I begin it
   data: null,
   activeConversationId: null,
   search: '',
@@ -1588,8 +1589,8 @@ const liveTalkOn = (message) => !!conversationById(message?.conversationId)?.neg
 // The question of a friend's agent that waits for me here: the newest one, or this one, until I have answered it and two minutes more. The server says which (asksMe).
 const waitsUnder = (c, only) => c?.asksMe?.find(({ id, until }) => (!only || id === only) && !(Date.parse(until) <= serverNow()) && messageById(id) && !messageById(id).deleted)?.id ?? null;
 // What stands under my field by itself comes, goes and gives its place free only as my fingers go to the keys: with the keyboard on a phone, with the first letter of a line anywhere. In between
-// nothing at the box moves, so that no finger on its way to Send meets the ×, and none that has met it meets Send. A line I have begun keeps what stood there at its first letter, or nothing: also as a draft,
-// and after the ×, which is for that line alone.
+// nothing at the box moves, so that no finger on its way to Send meets the ×, and none that has met it meets Send. A line I have begun keeps what stood there at its first letter, or nothing: also as a draft.
+// The × is for that line alone: until I have sent it, or leave the field with nothing written.
 function strip(away) {
   const c = activeConversation(), was = app.linkedTo;
   app.linkedTo = away || !c || app.goal || app.replyToId || app.editingMessageId || app.attachment || app.recording ? null : waitsUnder(c);
@@ -2188,7 +2189,7 @@ function renderComposerBanner() {
   elements.replyBanner.classList.toggle('is-kept', Boolean(app.placeKept));
   elements.replyBanner.hidden = !about && !card && !app.placeKept;
   // What waits for my first letter whoever hears the field hears with it already.
-  const asks = boxAsks(), agents = !goal && !about && c && !app.begun && messageById(waitsUnder(c));
+  const asks = boxAsks(), agents = !goal && !about && c && !app.begun && !app.forThem && messageById(waitsUnder(c));
   // Whom an agent names before or after its question stands over there, in the chat.
   const said = (m) => (m.senderId.includes('/') && withoutNames(previewForMessage(m))) || previewForMessage(m);
   elements.replyText.textContent = card ? headOf(card) : !about ? (agents ? t('{name}: {text}', { name: shortByline(agents), text: said(agents) }) : '') : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
@@ -4162,7 +4163,7 @@ function saveDrafts() {
   // A message that waits with a file cannot outlive the page as it is: its words go to the draft.
   const chats = draftsFor(), words = [...new Set([...chats.keys(), ...app.outbox.keys()])].map((id) => {
     const draft = chats.get(id);
-    return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, linkedTo: draft?.linkedTo,
+    return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, linkedTo: draft?.linkedTo, forThem: draft?.forThem,
       from: draft?.from, goal: draft?.goal && { ...draft.goal, leaving: undefined } }];
   }).filter(([, d]) => d.text || d.goal);
   const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, linked, at, key, line }) => ({ typed, text, mentions, replyToId, answers, linked, at, key, line }))])
@@ -4185,7 +4186,7 @@ function saveDrafts() {
 function syncDraft() {
   const id = app.activeConversationId, { goal } = app;
   if (!app.data || !id || app.editingMessageId) return;
-  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, linkedTo: app.linkedTo, attachment: app.attachment, goal: draftsFor().get(id)?.goal, from: draftsFor().get(id)?.from };
+  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, linkedTo: app.linkedTo, forThem: app.forThem, attachment: app.attachment, goal: draftsFor().get(id)?.goal, from: draftsFor().get(id)?.from };
   if (!goal && draft.from && !text.trim()) {
     dropDraft(draft.from);
     delete draft.from;
@@ -4211,6 +4212,7 @@ function restoreBox(draft) {
   app.replyToId = stillThere(held.replyToId);
   app.attachment = held.attachment || null;
   app.begun = Boolean(!goal && held.text?.trim());
+  app.forThem = app.begun && Boolean(held.forThem);
   if (app.begun || to !== app.writesTo) Object.assign(app, { placeKept: false, linkedTo: app.begun && held.linkedTo ? waitsUnder(activeConversation(), held.linkedTo) : null });
   elements.fileInput.value = '';
   if (to !== app.writesTo && elements.composer.contains(document.activeElement) && document.activeElement !== element('agent-button')) {
@@ -4917,20 +4919,19 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('input', checkCard);
   elements.messageInput.addEventListener('input', () => {
     const typed = Boolean(elements.messageInput.value.trim());
-    if (typed && !app.begun) strip();
+    if (typed && !app.begun && !app.forThem) strip();
     else if (app.placeKept) { app.placeKept = false; renderComposerBanner(); }
     app.begun = typed;
   });
-  if (matchMedia('(hover: none)').matches) {
-    elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden && !app.begun) strip(); });
-    // The cursor leaves for a moment as a finger comes down on Send: gone then, it would take the button from under it. Under a line I have begun it stays: it says where that goes.
-    elements.messageInput.addEventListener('blur', () => setTimeout(() => {
-      if (document.activeElement === elements.messageInput) return;
-      const empty = !elements.messageInput.value.trim();
-      if (empty) app.begun = false;
-      if (app.placeKept || (app.linkedTo && empty)) strip(true);
-    }, 400));
-  }
+  const keyboard = matchMedia('(hover: none)').matches; // one that comes and goes with the cursor
+  if (keyboard) elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden && !app.begun && !app.forThem) strip(); });
+  // The cursor leaves for a moment as a finger comes down on Send: gone then, the strip would take the button from under it. Under a line I have begun it stays: it says where that goes.
+  elements.messageInput.addEventListener('blur', () => setTimeout(() => {
+    const empty = !elements.messageInput.value.trim();
+    if (document.activeElement === elements.messageInput) return;
+    if (empty) app.forThem = false;
+    if (keyboard && (app.placeKept || (app.linkedTo && empty))) strip(true);
+  }, 400));
   elements.composer.addEventListener('mousedown', (event) => { if (event.target === elements.composer || elements.replyBanner.contains(event.target)) event.preventDefault(); }); // the keyboard stays, also for a tap on the empty place
   elements.replyText.addEventListener('click', ({ currentTarget: { dataset } }) => { if (dataset.jumpMessage) void goToMessage(dataset.jumpMessage); });
   elements.messageInput.addEventListener('keydown', (event) => {
@@ -4960,7 +4961,7 @@ function bindStaticEvents() {
     // Whatever stood there, its place stays until the next letter or until the keyboard goes: closed at once, it would put Send under the finger, and a second tap would send half a sentence.
     const keep = () => { app.placeKept = true; renderComposerBanner(); };
     if (linkedTo && !app.goal && !app.replyToId && !app.editingMessageId) {
-      Object.assign(app, { linkedTo: null, begun: true }); // for the line that I write, or am about to
+      Object.assign(app, { linkedTo: null, forThem: true });
       void api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { passed: linkedTo } }).catch(() => {}); // offline it has one try more
       return keep();
     }
