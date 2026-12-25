@@ -172,7 +172,7 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 | What you type | What a friend says |
 |---|---|
 | a yes, also one with something to it: 可以但我九点前得走 | nothing but 👌 if it has counted by itself. Where the card still waits when they answer: 那你点下“可以”呀😂 / then tap “Works for me” 😂 |
-| another time: 周三不行，周五晚上七点吧 · 改周五晚上呗 | nothing: it is taken up as if you had tapped 换个时间, and the card comes back. That is the script's alone. On a server nothing but a tap changes a card, and a friend says 那你点下“换个时间”呀😂 / then tap “Another time” 😂 |
+| another time: 周三不行，周四晚上七点吧 · 改周日晚上呗 | 那你点下“换个时间”呀😂 / then tap “Another time” 😂. The card stays as it is, as on a server: nothing but a tap changes one |
 | not settled yet: 明天给你准信 · 周四再说 | 不急 / no rush |
 | a question | its answer, as anywhere else |
 | a no, or anything else: 不去了 · 去不了 · 周三我加班 · 得带娃，没人接手 | 那你哪天行 / so which day works for you? 啊 那下次 is for a plan that is off, and this one still waits |
@@ -186,6 +186,10 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 **After the plan is agreed** no typed word moves it. To 改到周日吧, 我去不了了 or 周六不行了 a friend says 那你点开卡片“换个时间”呀😂 / then open the card and tap “Another time” 😂.
 
 **With the practice run on a card**, waiting or agreed, 几点集合呀 is answered with its hour (三点) and 要带什么吗 with 我家 人来就行. Where the stall is named, 出摊要带什么, it is the stall's answer.
+
+**Your answer to dots**, when it asks whether it may tell Ava why: a tap, or a plain yes or no. To more than that, 可以说，但别说太细, it says 我没听懂，点“可以说”或“别说”就行。 / I did not get that. Just tap one of the two., and nothing goes out before. To 这周末 it asks 周六还是周日？ / Saturday or Sunday?, and 下午 stays. What Ava answers in her own words, 周日吧 周六我想补觉, comes back as a card with that day and an hour, hers or else yours, and quotes nothing.
+
+**A friend's yes** to what you have agreed to comes by itself: at once on a server, on the shared page after 15 seconds while nobody has that friend's phone.
 
 **Whether an agent may read a chat** a friend answers after 4 seconds, 让它看; on the shared page after 15, so that there is time to change to their phone. Not while you have that phone before you: there the answer is yours, for as long as you look at it.
 
