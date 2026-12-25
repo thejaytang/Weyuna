@@ -542,6 +542,8 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 /* It stays the message box, in the same place: my agent is called by name in the first line, as a friend is. */
 .composer.is-private { position: relative; }
 .composer.is-private > textarea { field-sizing: content; text-indent: calc(var(--named) + 5px); border: 1px dashed var(--field-edge); box-shadow: none; }
+/* While the field is empty its example breaks where it pauses (比如： / 周三五点以后), not inside a word. */
+.composer.is-private > textarea:placeholder-shown { word-break: keep-all; overflow-wrap: anywhere; }
 .composer.is-private > textarea:focus { border-color: var(--text-soft); }
 .goal-to { position: absolute; z-index: 1; top: 10px; left: calc(var(--in) + 13px); max-width: 40%; margin: 0; color: var(--accent); line-height: 1.5; pointer-events: none; }
 .goal-to span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
