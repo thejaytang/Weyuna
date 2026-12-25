@@ -1057,10 +1057,10 @@ function announceCard(id, state, fresh = state) {
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `after`: what my yes sets going, which
 // under a list its own word says, "Send to everyone". `face`: the rows that stand on it, without those whose person the sentence names as missing.
 // It opens only where its sheet says or offers more than it does itself.
-const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
-    <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
+const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, after, ready = '', words = '', own = false, working, told, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+    <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : told ? ' is-told' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${wholeWords(line)}</small>`).join('')}
-      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}${!rows.length && after ? `<br>${wholeWords(after)}` : ''}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
+      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}${!rows.length && after ? `<br>${wholeWords(after)}` : ''}</span>${own && !result ? `<span class="${working ? 'slip-mine' : 'sr-only'}">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
     ${answersTo(body || title, ready, words)}</div>`;
 // What I can answer there: a group with its matter for a name, since the Tab key alone comes to the words and to nothing before them.
 const answersTo = (matter, ready, words) => (ready || words) && `<div role="group" aria-label="${escapeHtml(matter)}">${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
@@ -1078,7 +1078,7 @@ function drawCard(v, first) {
   // At work it stands right under the message I brought along, which it does not say again: its title is what I told my agent. 你说 stays before that,
   // or it looks like something the others have read.
   const { goal } = v, told = v.working && goal?.text && !goal.assist.asked && !readyMade(goal.text) && lineBefore(goal) === v.source && youSaid(goal.text);
-  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(told ? { ...v, title: told, lines: v.lines.filter((line) => line !== told) } : v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
+  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(told ? { ...v, told, title: told, lines: v.lines.filter((line) => line !== told) } : v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
 
 function resultCard(c, o) {
@@ -1144,8 +1144,6 @@ function talkCard(n) {
   const people = [...new Set(n.parties.map(ownerOf))], others = people.filter((uid) => uid !== me), inIt = (uid) => !n.approvedBy || n.approvedBy.includes(ownerOf(uid)), missing = people.filter((uid) => !inIt(uid));
   const turns = turnsOf(c, n.id), was = c.outcomes.findLast((o) => o.negotiationId === n.id);
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
-  // The last thing said there. What my own agent passes on of what I told it I have just read in my own words.
-  const last = turns.findLast((m) => !said || ownerOf(m.senderId) !== me);
   const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, isGone = (uid) => !c.memberIds.includes(uid), out = leaverOf(n);
   // What an agent asks by itself its person has not said, and may not even know of.
   const wants = n.startedBy !== me ? t(n.askedBy?.includes('/') ? "{name}'s AI would like your agents to work it out" : '{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
@@ -1163,7 +1161,7 @@ function talkCard(n) {
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, working: isLive(n) && !held && !invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
-    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), last && lineOf(last)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : come?.words ?? '', come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }
@@ -1565,7 +1563,7 @@ function syncComposerHint() {
   const { goal } = app, box = elements.messageInput, c = activeConversation();
   box.maxLength = goal ? 500 : 4000;
   // Whom my words go to, for whoever hears the box and does not see the chat over it.
-  const to = goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : !c ? t('Message') : c.type === 'direct' ? t('Message to {name}', { name: calledBy(decides(c)) }) : t('Message to {group}', { group: c.title });
+  const to = goal ? t('For {name}', { name: agentLabel(goal.agentUid) }) : !c ? t('Message') : c.type === 'direct' ? t('Message to {name}', { name: calledBy(decides(c)) }) : t('Message to {group}', { group: c.title });
   for (const named of [box, elements.composer]) named.setAttribute('aria-label', to);
   if (goal) {
     const about = messageById(goal.messageId), agent = agentLabel(goal.agentUid), example = (goal.messageId ? about : c)?.demoHint; // what the demo has to do there
@@ -1992,7 +1990,7 @@ function goalNote(text) {
     return t('Only {agent} sees this. It asks the others, and asks you before anything is settled.', { agent });
   }
   return by && by !== app.data.currentUserId && !readyMade(text)
-    ? t('Only {agent} sees this. It asks {name}, and asks you before anything is settled.', { agent, name: calledBy(by) })
+    ? t('Only {agent} sees this. It answers {name} for you, and asks you before anything is settled.', { agent, name: calledBy(by) })
     : t('Only {agent} sees what you write here.', { agent });
 }
 
@@ -2083,7 +2081,7 @@ function renderComposerBanner() {
   if (goal) {
     const name = escapeHtml(agentLabel(goal.agentUid)), known = app.data.messages.some((m) => m.assist);
     const at = gone(goal.agentUid) && lastHere(goal.agentUid).at, away = at && t('looked in {ago}', { ago: agoText(at) });
-    draw(to, `${t(known ? 'For my agent {name}' : 'For my AI assistant {name}', { name: ownedAgents().length > 1
+    draw(to, `${t(known ? 'For {name}' : 'For my AI assistant {name}', { name: ownedAgents().length > 1
       ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : `<b>${name}</b>` })}${away ? ` <small>${away}</small>` : ''}`);
   }
   const from = !goal && !app.editingMessageId && fromAgent(), line = element('draft-from');
@@ -3907,7 +3905,7 @@ function openMark(id) {
       : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}
     ${stands ? `<button class="cell is-act" type="button" data-stand-down="${escapeHtml(uid)}">${t('Do not answer for me again')}</button>` : ''}`, () => openMark(id));
   const name = calledBy(uid), kept = keptAway(uid), gone = app.data.agents.find((a) => a.uid === uid)?.revoked;
-  const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
+  const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : o?.confirmedBy.includes(ownerOf(uid)) ? 'It wrote this, and {name} has said yes to it since.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
   openDialog(`${title}<p>${escapeHtml([t("{agent} is {name}'s agent, an AI assistant.", { agent, name }), t(seen, { name })].join(language === 'zh-CN' ? '' : ' '))}</p>
     ${kept ? `<p class="dialog-subtitle">${escapeHtml(keptOut(uid))}</p>` : ''}
     ${kept || !gone ? `<button class="cell is-act" type="button" data-${kept ? 'unblock' : 'keep-away'}="${escapeHtml(uid)}">${t(kept ? 'Undo' : 'Keep it away from me')}</button>` : ''}`, () => openMark(id));

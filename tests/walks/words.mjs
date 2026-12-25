@@ -5,7 +5,7 @@ export const WORDS = {
   mia: ['米粒', 'Mia'], leo: ['阿乐', 'Leo'], sora: ['苏苏', 'Sora'], ava: ['小雅', 'Ava'],
   stall: ['摆摊小分队', 'Stall crew'], ski: ['周末滑雪', 'Ski weekend'],
   // the message box: mine, and the same box while it is for my agent
-  box: [/^发[给到].+的消息$/, /^Message to /], forAgent: ['交给我的 Agent {name}', 'For my agent {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], writeIt: ['写好给我看', 'Write it for me'], goAsk: ['去问{name}', 'Ask {name}'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
+  box: [/^发[给到].+的消息$/, /^Message to /], forAgent: ['交给 {name}', 'For {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], writeIt: ['写好给我看', 'Write it for me'], goAsk: ['去问{name}', 'Ask {name}'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
   jumps: [/^演示快进：/, /^Demo, fast forward: /], answerIt: ['回答 {name}', 'Answer {name}'], leaveOut: ['不带这条消息', 'Leave this message out'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], keepIt: ['别说，接着约', "Don't say why, go on"], tellIt: ['告诉它', 'Tell it'],
   tonight: ['今晚 10 点', '10 tonight'], noon: ['明天中午', 'Tomorrow at noon'], noonToday: ['今天中午', 'Noon'], tomorrowNight: ['明晚 10 点', '10 tomorrow night'],
