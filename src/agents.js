@@ -172,10 +172,10 @@ function wishFor(s, c, was, uid) {
 // Whether what this person is about to tell an agent of theirs is about this card, which waits for their yes (aboutCard). One that it showed them first has nobody else's yes to
 // lose: there all is, 写短一点 or 加上椅子, but what is to be asked of the others.
 export const tellsCard = (s, c, o, uid, words) => (o.heldFor ? !asksOthers(words) : aboutCard(words, o.text, { names: c.memberIds.flatMap((v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)]), asked: o.at, typed: new Date().toISOString(), zone: settingOf(s, uid, 'timeZone'), due: o.due }));
-// Whether a result is at another time than this person had told an agent of theirs on the matter, by the last words there that gave one (notAsSaid).
+// Whether a result is at another time than this person had told an agent of theirs on the matter before it came, by the last words there that gave one (notAsSaid).
 export function offWhatISaid(s, c, o, uid) {
   if (!o.due) return null;
-  const told = s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && m.privateTo === uid && m.assist && m.text && !m.deleted && (m.assist.targetId === o.sourceId || [m.assist.negotiationId, m.assist.outcomeId].some((v) => v && [o.id, o.negotiationId].includes(v))));
+  const told = s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && m.privateTo === uid && m.assist && m.text && !m.deleted && m.createdAt <= o.at && (m.assist.targetId === o.sourceId || [m.assist.negotiationId, m.assist.outcomeId].some((v) => v && [o.id, o.negotiationId].includes(v))));
   const names = c.memberIds.flatMap((v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)]);
   for (const m of told.reverse()) { const off = notAsSaid(m.text, o.text, { names, typed: m.createdAt, zone: settingOf(s, uid, 'timeZone'), due: o.due }); if (off !== undefined) return off; }
   return null;

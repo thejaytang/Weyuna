@@ -623,6 +623,8 @@ test('the card I wanted otherwise is as before once nothing comes for it, with e
     assert.deepEqual([await stands(), (await stands('ava'))[0].slice(0, 4)], [before, before[0].slice(0, 4)], what);
     if (!goal().deleted && !goal().assist.ended) await f.mia(`/messages/${goal().id}`, 'DELETE');
   }
+  // What I said after the card came is no reason for it to tell me that it is at another time than I had said.
+  assert.equal((await f.view('mia')).conversations.find((c) => c.id === 'chat-studio').outcomes.find((o) => o.id === card.id).off ?? null, null);
   // I take it back while its card for another lies before me: that one goes, and this waits for me again.
   await wish();
   const other = await bring();
