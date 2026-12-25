@@ -789,6 +789,21 @@ test('a wish for another time that my agent got as a goal of its own: what it br
   for (const who of ['mia', 'leo', 'ava']) assert.deepEqual((await cards(who)).filter(([what]) => /stall/.test(what)), [[text(4), 'proposed', ['mia'], undefined]], who);
 });
 
+test('I asked the group for another day under the card, and my agent brings one under that question of mine: the card goes for it all the same, and stays where I had asked something else', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), text = (n) => `${name(n)} 15:00 at the stall`;
+  await f.mia('/settings', 'PATCH', { timeZone: 'UTC' });
+  const ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' }), { outcome: card } = await f.leo(`${chat}/outcomes`, 'POST', { text: text(2), due: day(2), sourceId: ask.id, people: ['mia', 'ava'] });
+  const waiting = async () => (await f.view('ava')).conversations.find((c) => c.id === 'chat-studio').outcomes.filter((o) => o.status === 'proposed' && o.at >= card.at).map((o) => o.text);
+  for (const [question, left] of [['Who brings the table?', [text(2), text(4)]], [`Could we do ${name(4)} instead?`, [text(4)]]]) {
+    const mine = await f.say('mia', 'chat-studio', { text: question });
+    await f.goal({ text: 'See what suits them', messageId: mine.id }, 'chat-studio');
+    const { outcome } = await dots(`${chat}/outcomes`, 'POST', { text: text(4), due: day(4), sourceId: mine.id, people: ['leo', 'ava'] });
+    assert.equal((await f.mia(`${chat}/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' })).status, 200);
+    assert.deepEqual(await waiting(), left, question);
+    await f.mia(`${chat}/outcomes/${outcome.id}`, 'PATCH', { action: 'cancel' });
+  }
+});
+
 test('somebody puts up a new card on the matter while my agent still looks for another time: once all have agreed to that one, mine is over and I alone am told; one that still waits gives way to mine', async (t) => {
   const day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), chat = '/conversations/chat-studio';
   // Leo asks for one day, Ava says yes, and I tell dots another. `brings`: dots has brought it already.
