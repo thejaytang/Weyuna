@@ -1161,7 +1161,7 @@ export function demoNote(s, c, goal) {
   if (kind === 'ask' && /agree|decid|plan|open|confirm|说好|约定|定了|决定|计划|确认/i.test(goal.text)) return { text: settled.join('\n') || L.none, cites: [...new Set(all.map((o) => o.sourceId))].filter((id) => shared.some((v) => v.id === id)) };
   if (['ask', 'time'].includes(kind) && tooLate(s, targetId, whenTold(goal.text).when)) return { text: L.say(beforeIt(s.stallDay)) };
   // The practice run has been settled already, or called off, or I have shut its agent out: that is why dots cannot do it, and not its script.
-  if (['ask', 'time'].includes(kind) && c.id === 'chat-stall' && (whenTold(goal.text).when || findsTime(goal.text))) {
+  if (['ask', 'time'].includes(kind) && c.id === 'chat-stall' && (findsTime(goal.text) || clauses(goal.text).some((v) => whenTold(v).when && !besides(v)))) {
     const run = all.findLast((o) => o.sourceId === 's8' && ['agreed', 'cancelled'].includes(o.status)), muse = s.agents.find((a) => a.uid === 'leo/muse');
     if (run) return { text: run.status === 'agreed' ? L.already(run.text) : L.calledOff(run.text) };
     if (keptAway(s, owner, muse?.uid)) return { text: L.shutOut(first(s, muse.ownerUid), actor(s, muse.uid).displayName) };
