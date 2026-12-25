@@ -15,11 +15,11 @@ export default {
     const gets = async (words) => { const goal = await dots.goal(); must(goal.content.text === words, `dots has "${goal.content.text}" and not "${words}"`); return goal; };
     let goal;
     await step('in the chat with Ava dots asks me alone whether it may say why: I answer in the field there is, dots gets it, and nobody else a word', async () => {
-      await me.open('ava'); await me.wake(wish, 'ava'); goal = await dots.goal(); await dots.asks('ava', goal, asks); await me.sees(asks); await asksMe('ava', goal, zh ? '小雅可能会问周六怎么了。能说你临时有事吗？' : 'Ava may ask about Saturday. Shall I say that something came up?');
+      await me.open('ava'); await me.wake(wish, 'ava'); goal = await dots.goal(); await dots.asks('ava', goal, asks); await me.sees(asks); const back = zh ? '周六不行吗' : 'Not on Saturday?'; await ava.say('ava', back); await me.sees(back); await dots.inbox(); await asksMe('ava', goal, zh ? '小雅问周六怎么了。能说你临时有事吗？' : 'Ava asks about Saturday. Shall I say that something came up?');
       await answer(no); await page.waitForTimeout(700); await nobodyHas(no, wish); goal = await gets(no);
     });
     await step('it asks once more: the field is its own by itself, @dots stands in it, it says that nobody else sees my words, and the button is for dots', async () => {
-      await asksMe('ava', goal, zh ? '那我说你要加班。周日下午还是晚上？' : 'I say that you have to work. Sunday afternoon or evening?'); const field = me.field(own); await field.waitFor({ state: 'visible' }); await me.sees('@dots');
+      await asksMe('ava', goal, zh ? '那我说你要加班。周日下午还是晚上？' : 'I say that you have to work. Sunday afternoon or evening?'); const field = me.field(own); await field.waitFor({ state: 'visible' }); await page.getByText('@dots', { exact: true }).last().waitFor({ state: 'visible' });
       must(await field.getAttribute('placeholder') === word('answerHidden', { agent: 'dots' }), `The field says "${await field.getAttribute('placeholder')}"`); await field.fill(later); must(await stands(word('tellIt')) && !await stands(word('send')), 'The button does not say that dots gets it'); await field.fill('');
     });
     await step('the keyboard sign gives it back to my friends, and there it stays; as I write, the button says that Ava gets it, and Ava does', async () => {
