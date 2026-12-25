@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
+import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -930,6 +930,9 @@ export class Store {
     const s = this.state, me = this.viewer;
     if (keptAway(s, me, uid)) await this.commit('block.changed', () => {
       s.agentBlocks[me] = s.agentBlocks[me].filter((h) => (h.uid ?? h) !== uid);
+      // What I have written until now stays lost to it, my agents' words too.
+      const mine = [...s.messages.map((m) => [m.senderId, m.createdAt]), ...s.conversations.flatMap((c) => c.outcomes ?? []).map((o) => [o.proposedBy, o.at])].filter(([by]) => ownerOf(s, by) === me).map(([, at]) => at).sort();
+      ((s.agentLetBack ||= {})[me] ||= {})[uid] = mine.at(-1) ?? '';
       return { by: me, uid };
     });
   }
@@ -1066,7 +1069,7 @@ export class Store {
       if (was.status === 'declined' && was !== o) o.replaces ??= was.id; // the one matter has one card
       change('message.updated', () => this.endGoal(goal, 'settled'));
       if (held) change('outcome.changed', () => ({ ...Object.assign(held, { status: 'cancelled', cancelledBy: owner, endedAt: new Date().toISOString() }), conversationId: c.id }));
-      change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId ?? null, text: `${this.setting(owner, 'language') === 'zh-CN' ? '已经说好了：' : 'Already agreed: '}${o.text.split('\n')[0]}` }));
+      change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId ?? null, ownersOnly: true, text: `${this.setting(owner, 'language') === 'zh-CN' ? '已经说好了：' : 'Already agreed: '}${o.text.split('\n')[0]}` }));
     }
   }
 
@@ -1111,6 +1114,7 @@ export class Store {
       return theirs.uid;
     });
     const topic = input.messageId == null ? null : this.sharedMessage(c, input.messageId, a.uid);
+    if (input.messageId != null && !topic) refuseLost(s, c, input.messageId, a, 'ask for no talk about it');
     if (input.messageId != null && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat');
     // Their agents would be given its words.
     if (topic && !people.every((uid) => mayRead(s, c, topic, uid))) throw new HttpError(400, 'Someone you name came to this chat after that message and does not see it. Leave messageId out and say in topic what it is about');
@@ -1419,10 +1423,12 @@ export class Store {
     const before = input.messageId == null ? null : s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && m.privateTo === me && [m.senderId, m.assist?.agentUid].includes(a.uid));
     const first = before && (before.assist ? before : s.messages.find((m) => m.id === before.replyToId && m.assist));
     const last = before && !before.assist ? s.messages.findLast((m) => m.assist && m.replyToId === before.id && !m.deleted) ?? first : first; // a question answered twice, on two devices
-    const topic = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), text = typeof input.text === 'string' ? input.text.trim() : '';
+    const about = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), lost = about && lostTo(s, a.uid, about), topic = lost ? null : about, text = typeof input.text === 'string' ? input.text.trim() : '';
+    // Whoever wrote it keeps this agent away: it gets the message by no hand. What I say on what stands between the two of us it still gets, for me alone.
+    if (lost && !before) throw new HttpError(403, HEAR_FROM_YOU);
     if (![undefined, null, false].includes(input.messageId) && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
-    const { since, alone = first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
+    const { since, alone = lost || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
     if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
@@ -1495,7 +1501,9 @@ export class Store {
   }
 
   request(c, a, assist, text, replyToId = null) {
-    return this.post({ conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist: { ...assist, agentUid: a.uid }, text, replyToId });
+    // Of what I want to catch up on, whatever this agent does not read since its writer keeps it away. Told to me alone, never to the agent.
+    const leftOut = assist.since == null ? [] : this.state.messages.filter((m) => saidIn(c)(m) && m.seq > assist.since && lostTo(this.state, a.uid, m)).map((m) => m.id);
+    return this.post({ conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist: { ...assist, agentUid: a.uid }, ...(leftOut.length && { leftOut }), text, replyToId });
   }
 
   // Outcomes: decisions and plans that become agreed when every required person confirms. What an agent proposes its owner has
@@ -1507,6 +1515,7 @@ export class Store {
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
     const source = this.sharedMessage(c, input.sourceId, agent?.uid);
+    if (!source && agent) refuseLost(s, c, input.sourceId, agent, 'propose nothing on it');
     if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
     // What they put up about this message before, if it came to nothing or its owner has yet to send it: this takes its place, and asks
     // the same people unless told otherwise.

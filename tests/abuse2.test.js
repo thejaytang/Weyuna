@@ -172,7 +172,7 @@ test('only the owner\'s own words reach their agent as the owner\'s: a name some
   assert.deepEqual([line.content.text.includes('door code'), line.sender.uid, line.fromOwner], [true, me, false]);
 });
 
-test('what went back to me as its writer kept my agent away stays with me once they no longer do: the agent takes it into no talk, with anyone, and a goal on it is for me alone', async (t) => {
+test('what went back to me as its writer kept my agent away stays with me once they no longer do: the agent takes it into no talk, with anyone, it is handed that message no more, and a goal on it for another agent of mine is for me alone', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'dots', 'writes');
   await f.token('leo', 'muse');
   await f.now('mia', 'leo', 'nina');
@@ -188,7 +188,7 @@ test('what went back to me as its writer kept my agent away stays with me once t
   assert.equal((await talk(['leo'], { topic: 'Who books the room?' })).isError, false);
   await f.token('nina', 'nib');
   assert.equal((await talk(['nina'], { messageId: 'm-studio-nina' })).isError, true);
-  for (const uid of ['mia/dots', 'mia/duvet']) assert.equal((await give(uid, `Once more, ${uid}`)).body.message.assist.with, undefined, uid);
+  assert.deepEqual([(await give('mia/dots', 'Once more')).status, (await give('mia/duvet', 'Once more')).body.message.assist.with], [403, undefined]);
   assert.deepEqual(f.chat('chat-studio').negotiations.map((n) => n.topicId), [undefined]);
 });
 

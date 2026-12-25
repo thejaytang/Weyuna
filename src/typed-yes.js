@@ -333,7 +333,7 @@ const wordsIn = (v = '') => (v.normalize('NFKC').replace(/@\S+/g, ' ').replace(P
 // Whose row it is, by the name before its colon: one person's, or nobody's.
 const rowOf = (row, names) => { const [, name, text = ''] = /^([^:：]+)[:：](.*)$/.exec(row.trim()) ?? [], who = Object.keys(names).filter((uid) => name && names[uid].some((v) => wordsIn(v) === wordsIn(name))); return { uid: who.length === 1 ? who[0] : null, text: text.trim() }; };
 // Whether a text speaks of somebody, by any name they have here. The whole name of another with the same first name does not.
-const speaksOf = (text, uid, names, called = names[uid]) => {
+export const speaksOf = (text, uid, names, called = names[uid]) => {
   const low = (v) => v.toLowerCase(), first = (v) => low(firstName(names[v][0])), whole = Object.keys(names).filter((v) => first(v) === first(uid) && ![first(uid), low(names[uid][0])].includes(low(names[v][0]))).map((v) => names[v][0]), rest = low(swap(text, whole));
   return called.some((name) => swap(rest, [name]) !== rest); // Leo and Leo's, not a leopard
 };

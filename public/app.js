@@ -1510,6 +1510,9 @@ const readyRows = (m) => (m.answers ? `<div class="slip-ready">${m.answers.map((
 const iDoIt = (m) => noteAct('data-message-action="self" data-message-id', m, t("I'll do it myself"));
 const tellIt = (m, label = t('Answer {agent}', { agent: agentLabel(m.senderId) })) => noteAct('data-message-action="tell" data-message-id', m, label);
 
+// Of what I wanted to catch up on it did not get all: never why or whose, only how many, and the way to the first.
+const leftOutMarkup = (ids) => `<button class="text-button" data-jump-message="${escapeHtml(ids[0])}" type="button">${t(ids.length > 1 ? '{count} of them were not given to it. Read them yourself' : '1 of them was not given to it. Read it yourself', { count: ids.length })}</button>`;
+
 // What only I see: what my agent answers me, or holds back until I have read it.
 function renderNote(m) {
   if (m.deleted || onCard(m) || m.id === fromAgent()?.id) return '';
@@ -1530,6 +1533,7 @@ function renderNote(m) {
         ${said.map((v) => `<small>${escapeHtml(t('You answered: {text}', { text: v.text }))}</small>`).join('')}
         ${cites.map(quoteMarkup).join('')}
         ${(held?.lines ?? []).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
+        ${request?.leftOut?.length ? leftOutMarkup(request.leftOut) : ''}
         <p class="slip-state"><span>${(held ? [held.state, held.after] : [[t('Only you see this'), goes?.brief].filter(Boolean).join(' · ')]).filter(Boolean).map(escapeHtml).join('<br>')}</span>${held || asks || goes ? '' : noteAct('data-message-action="dismiss" data-message-id', m, t('Close'))}</p></div>
       ${answersTo(m.text, asks ? readyRows(m) : '', words)}</div>`, true, matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
@@ -3912,7 +3916,7 @@ function resizeComposer() {
 const lastOfMine = (c) => conversationMessages(c.id).findLast((m) => m.senderId === app.data.currentUserId);
 const notLetIn = (uid) => t('You did not let {agent} in. {name} can see that', { agent: agentName(uid), name: calledBy(uid) });
 const askedFor = (r) => t(r.status === 'pending' ? 'Waiting for {name} to let {agent} read this chat' : '{name} did not let {agent} in', { name: calledBy(r.approver), agent: agentName(r.uid) });
-const keptOut = (uid) => t('{who} will not contact you again.', { who: agentLabel(uid) });
+const keptOut = (uid) => t('{who} will not contact you again, and does not get what you write.', { who: agentLabel(uid) });
 const letReachMe = (uid) => safely(async () => {
   await api(`/api/blocks/${encodeURIComponent(uid)}`, { method: 'DELETE' });
   await refresh();

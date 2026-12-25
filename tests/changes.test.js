@@ -268,7 +268,7 @@ test('whom I keep away reaches me alone, unless its owner has something for me f
   const forLeo = await say('mia/dots', 'chat-studio', { text: 'Leo, call 555 123 4567.', mentions: ['leo'], ...await wake() });
   await step('with something for somebody else only', () => away('ava', 'mia/dots'), { exactly: ['ava'] });
   await step('and back', () => undo('ava', 'mia/dots'), { exactly: ['ava'] });
-  for (const wait of [(goal) => say('mia/dots', 'chat-studio', { text: 'Ava, call 555 123 4567.', mentions: ['ava'], ...goal }), (goal) => store.proposeOutcome('chat-studio', { text: 'Meet at three', sourceId: 'm-studio-3', people: ['ava'], ...goal }, agent('mia/dots'))]) {
+  for (const wait of [(goal) => say('mia/dots', 'chat-studio', { text: 'Ava, call 555 123 4567.', mentions: ['ava'], ...goal }), async (goal) => store.proposeOutcome('chat-studio', { text: 'Meet at three', sourceId: (await as('ava', () => store.sendMessage('chat-studio', { text: 'When do we meet?' }))).id, people: ['ava'], ...goal }, agent('mia/dots'))]) {
     const { message, outcome } = await wait(await wake());
     await step('with something for me that waits', () => away('ava', 'mia/dots'), { exactly: PAIR });
     await step('and back, with that', () => undo('ava', 'mia/dots'), { exactly: PAIR });
