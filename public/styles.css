@@ -492,7 +492,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip-row { display: -webkit-box; padding-left: 1em; overflow: hidden; font-size: var(--type-note); line-height: 1.5; text-indent: -1em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens no sheet that says the rest */
 .slip-state { padding: 0 0 10px; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; word-break: keep-all; overflow-wrap: anywhere; } /* it breaks where it pauses */
-.slip:has(.slip-words) .slip-state, .slip-state:has(+ .slip-mine) { padding-bottom: 0; }
+.slip:has(.slip-words) :is(.slip-state, .slip-mine), .slip-state:has(+ .slip-mine) { padding-bottom: 0; }
 .slip-mine { padding-bottom: 10px; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; } /* at work its title is what I wrote, and a dashed edge alone did not say who reads that */
 .slip-words { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 22px; margin: 0 12px; } /* at the end of the card, one below the other where the two do not fit on one line */
 .slip-words :is(button, a) { position: relative; min-height: 44px; padding: 0; color: inherit; font-size: var(--type-body); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
@@ -511,7 +511,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .is-note .message-text { display: block; white-space: pre-line; }
 .reply-quote svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
 .is-note .reply-quote { justify-self: start; }
-.is-note .slip-state { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 0; }
+.is-note .slip-state { display: flex; justify-content: space-between; gap: 16px; margin: 0; }
 .is-note .slip-state button { position: relative; flex: none; padding: 0; color: inherit; font-size: inherit; border: 0; background: none; }
 .is-note .slip-state button::after { position: absolute; inset: -14px -12px; content: ''; }
 /* The answers my agent brought with its question: a row each, as a few words can be wider than half a slip. */
@@ -533,6 +533,17 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .composer .primary-button, .recording-bar .primary-button { flex: none; min-height: 36px; margin: 4px var(--in) 4px 4px; padding: 0 16px; font-weight: 500; border-radius: var(--radius-m); }
 .recording-bar .primary-button { margin: 2px; }
 .composer > [hidden] + textarea { margin-left: var(--in); }
+/* On a phone too the sign of my agent keeps its place as I write: Send takes that of the + and no more, and one that says to whom has its room there before the
+   first letter. A finger that went for the sign sent the words to a friend. */
+.composer.is-named:has(> #plus-button:not([hidden])) > #send-button { visibility: hidden; }
+@media not all and (min-width: 821px) and (min-height: 600px) and (hover: hover) {
+  .composer > #plus-button { width: 64px; }
+  .composer:not(.is-private) > #send-button { min-width: 52px; padding: 0 6px; }
+  .composer.is-named { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: end; }
+  .composer.is-named > :is(#plus-button, #send-button) { grid-area: 1 / 4; justify-self: end; }
+  .composer.is-named > #send-button { padding: 0 10px; white-space: nowrap; }
+}
+}
 .primary-button:disabled { color: var(--text-faint); background: var(--fill); }
 /* To my agent alone: dashed, as everything is that only I see. */
 .composer-wrap:focus { outline: 0; } /* where the cursor goes when it leaves the field: nothing to see there, and nothing it does */
@@ -912,6 +923,8 @@ summary.face-row { cursor: pointer; }
   #agent-button { grid-area: agent; }
   .composer > #message-input { grid-area: field; align-self: stretch; min-height: 0; margin: 4px 14px 0 7px; padding: 0; background: none; }
   .composer > #send-button { grid-area: send; align-self: end; justify-self: end; min-height: 34px; margin: 0 14px 0 0; }
+  .composer.is-named > #send-button { max-width: none; white-space: nowrap; } /* wider than its place: it reaches over the free one on its left */
+  .composer-wrap:has(> .is-named) > .reply-banner { margin-right: 48px; }
   .goal-to { position: relative; top: 0; left: 0; grid-area: field; align-self: start; justify-self: start; margin: 11px 0 0 20px; }
   .composer.is-private > #message-input { field-sizing: fixed; margin: 2px 14px 8px 7px; padding: 8px 12px; }
   .outbox { grid-area: out; }

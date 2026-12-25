@@ -789,6 +789,21 @@ test('a wish for another time that my agent got as a goal of its own: what it br
   for (const who of ['mia', 'leo', 'ava']) assert.deepEqual((await cards(who)).filter(([what]) => /stall/.test(what)), [[text(4), 'proposed', ['mia'], undefined]], who);
 });
 
+test('I asked the group for another day under the card, and my agent brings one under that question of mine: the card goes for it all the same, and stays where I had asked something else', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), text = (n) => `${name(n)} 15:00 at the stall`;
+  await f.mia('/settings', 'PATCH', { timeZone: 'UTC' });
+  const ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' }), { outcome: card } = await f.leo(`${chat}/outcomes`, 'POST', { text: text(2), due: day(2), sourceId: ask.id, people: ['mia', 'ava'] });
+  const waiting = async () => (await f.view('ava')).conversations.find((c) => c.id === 'chat-studio').outcomes.filter((o) => o.status === 'proposed' && o.at >= card.at).map((o) => o.text);
+  for (const [question, left] of [['Who brings the table?', [text(2), text(4)]], [`Could we do ${name(4)} instead?`, [text(4)]]]) {
+    const mine = await f.say('mia', 'chat-studio', { text: question });
+    await f.goal({ text: 'See what suits them', messageId: mine.id }, 'chat-studio');
+    const { outcome } = await dots(`${chat}/outcomes`, 'POST', { text: text(4), due: day(4), sourceId: mine.id, people: ['leo', 'ava'] });
+    assert.equal((await f.mia(`${chat}/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' })).status, 200);
+    assert.deepEqual(await waiting(), left, question);
+    await f.mia(`${chat}/outcomes/${outcome.id}`, 'PATCH', { action: 'cancel' });
+  }
+});
+
 test('somebody puts up a new card on the matter while my agent still looks for another time: once all have agreed to that one, mine is over and I alone am told; one that still waits gives way to mine', async (t) => {
   const day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), chat = '/conversations/chat-studio';
   // Leo asks for one day, Ava says yes, and I tell dots another. `brings`: dots has brought it already.
@@ -1321,6 +1336,19 @@ test('my own question to the group is a goal: my agent asks those I asked, hears
   // Named in it, it is for these alone; without a time it has a day.
   const named = await f.say('mia', 'chat-trip', { text: '@leo when do we leave?', mentions: ['leo'] }), { assist } = (await trip({ messageId: named.id })).message;
   assert.deepEqual([assist.asked, Math.round((Date.parse(assist.deadline) - Date.now()) / 36e5)], [['leo'], 24]);
+});
+
+test('what I answer to a question of my own agent reaches it, also while the friend it has asked has not answered', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), inbox = async () => (await dots.tool('check_inbox')).waiting.map((e) => e.message.content?.text);
+  const hers = await f.say('ava', 'chat-mia', { text: 'The stickers are done, shall I show you on Saturday?' }), { message: goal } = await f.goal({ text: 'Find a time, something came up on Saturday', messageId: hers.id });
+  assert.deepEqual(await inbox(), [goal.text]);
+  await dots.write('chat-mia', { text: 'Asking for Mia: the stickers on Sunday?', replyToId: hers.id, mentions: ['ava'] });
+  const { message: asks } = await dots.write('chat-mia', { text: 'Ava may ask about Saturday. Shall I say that something came up?', replyToId: goal.id, private: true });
+  assert.deepEqual(await inbox(), []);
+  await f.goal({ text: 'No, tell them I have to work', messageId: asks.id });
+  assert.deepEqual([await inbox(), await inbox()], [['No, tell them I have to work'], []]); // once: it has read it, and goes on waiting for her
+  await f.say('ava', 'chat-mia', { text: 'Sunday is fine' });
+  assert.deepEqual(await inbox(), ['Sunday is fine']);
 });
 
 test('at my time my agent is asked for what there is; an answer that comes later still goes into its list, which waits while it asks once more', async (t) => {

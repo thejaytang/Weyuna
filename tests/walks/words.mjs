@@ -15,6 +15,8 @@ export const WORDS = {
   onlyIt: ['只有 {agent} 看得到。', 'Only {agent} sees this.'], onlyItAsks: ['只有 {agent} 看得到，定下来之前先问你。', 'Only {agent} sees this, and it asks you before anything is settled.'], itWrites: ['它写好，你来发。', 'It writes, you send.'],
   answersFor: ['它会替你回{name}，定下来之前先问你。', 'It answers {name} for you, and asks you before anything is settled.'], asksOthers: ['它去问大家，定下来之前先问你。', 'It asks the others, and asks you before anything is settled.'],
   asksSome: ['它在群里问{names}，{others}也看得到。定下来之前先问你。', 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.'], intoBox: ['放进输入框，你来发', 'Into your box, you send it'], saysAI: ['会说是 AI 帮你问的', 'Says it is your AI'], whatMeans: ['这是什么意思', 'What does this mean?'],
+  // while my agent's question to me waits: the field is its own by itself, and one for my friends says on its button who gets it
+  yourAnswer: ['你的回答', 'Your answer'], toGroup: ['发到群里', 'To group'], toFriend: ['发给{name}', 'To {name}'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], keepIt: ['别说，接着约', "Don't say why, go on"], tellIt: ['告诉它', 'Tell it'],
   tonight: ['今晚 10 点', '10 tonight'], noon: ['明天中午', 'Tomorrow at noon'], noonToday: ['今天中午', 'Noon'], tomorrowNight: ['明晚 10 点', '10 tomorrow night'],
   // a message
