@@ -1332,8 +1332,8 @@ function openChange(id) {
   const [c, o] = outcomeById(id);
   if (!o?.may.includes('decline')) return;
   const friend = askedAlone(c, o), asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks));
-  // Before it goes: who reads it. My own agent alone, or the chat, also where somebody else's agent takes it up there.
-  const mine = o.goesTo && ownerOf(o.goesTo) === app.data.currentUserId, asked = o.required.filter((uid) => uid !== app.data.currentUserId && !o.unsaid?.includes(uid));
+  // Before it goes: who reads it. My own agent alone, or the chat, also where somebody else's agent takes it up there. And who is asked again: nobody where no agent brings another.
+  const mine = o.goesTo && ownerOf(o.goesTo) === app.data.currentUserId, asked = o.required.filter((uid) => o.goesTo && uid !== app.data.currentUserId && !o.unsaid?.includes(uid));
   const note = o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) })
     : sentences(mine ? seesIt(agentLabel(o.goesTo)) : t('What you write goes into the chat.'), asked.length && t(asked.length > 1 ? '{names} are asked again.' : '{name} is asked again.', { name: peopleIn(asked), names: peopleIn(asked) }));
   openDialog(`<h2>${asks}</h2>
