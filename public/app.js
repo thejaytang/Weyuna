@@ -117,6 +117,7 @@ const app = {
   skipPops: 0,
   goBack: 0,
   declinedCalls: new Set(),
+  given: new Set(), // questions of my agent's from which I gave the box back to the chat
   data: null,
   activeConversationId: null,
   search: '',
@@ -654,10 +655,11 @@ function agentAsks(c) {
   return (indexed().byChat.get(c.id) || []).findLast((m) => {
     if (!m.privateTo || m.deleted) return false;
     if (m.held) return !m.negotiationId || c.negotiations.find((n) => n.id === m.negotiationId)?.status === 'open';
-    const reply = messageById(m.replyToId), request = reply?.assist ? reply : null;
-    return asksHere(m, request);
+    return asksHere(m, requestOf(m));
   });
 }
+// The goal of mine that a note of my agent's answers, if it answers one.
+const requestOf = (m) => { const reply = messageById(m.replyToId); return reply?.assist ? reply : null; };
 
 // A search hit shows that message with its sender and time; the chat's own state (unread, pin, mute) stays on its list row.
 function renderConversationRow(conversation, hit) {
@@ -1927,9 +1929,25 @@ function wake(uid, about, asked) {
   void askHere(); // the box says when it was last here, and what the app knows of that may be a minute old
 }
 
+// My agent waits for my answer, and its question is the last thing in the chat: what I type next is most likely that answer, and must not reach my friends. So the box turns to it by
+// itself, where nothing of mine is in it and I am not in the field, and back once something else has come. Given back by me it stays the chat's.
+// shortcut: until the page is loaded anew; keep it on the device once somebody minds.
+function turnBox() {
+  const c = activeConversation(), q = c && questionFor(c), last = q && conversationMessages(c.id).findLast((m) => !m.deleted && !m.negotiationId && !m.system) === q && !c.outcomes.some((o) => movedAt(o) > q.createdAt);
+  if (!c || elements.messageInput.value.trim() || document.activeElement === elements.messageInput) return;
+  if (app.goal?.turned && !(last && app.goal.messageId === q.id)) closeGoal();
+  if (!last || app.goal || app.editingMessageId || app.recording || app.attachment || app.replyToId || draftsFor().get(c.id)?.goal || app.given.has(q.id)) return;
+  draftsFor().set(c.id, { text: '', ...draftsFor().get(c.id), goal: { agentUid: q.senderId, messageId: q.id, text: '', turned: true } });
+  restoreBox(draftsFor().get(c.id));
+  boxChanged();
+}
+// What an agent of mine asks me alone in this chat and waits for. `maybe`: also what may be the sentence I had asked it for.
+const questionFor = (c, maybe) => (indexed().byChat.get(c.id) || []).findLast((m) => m.privateTo && !m.deleted && c.openAgents?.includes(m.senderId) && ownedAgents().some((a) => a.uid === m.senderId && reachable(a)) && (maybe ? waitsForMe : asksHere)(m, requestOf(m)));
+
 // Another mind: the box is the chat's again, with what it held, and what I had written for my agent waits for the next time.
 function closeGoal() {
   const draft = draftsFor().get(app.activeConversationId), { goal } = app;
+  app.given.add(goal.messageId);
   if (goal.text.trim() && ![draft.text, forAgent(draft.text)].includes(goal.text)) goal.aside = true;
   else delete draft.goal; // nothing in it, or only the copy of what I had typed for the chat
   restoreBox(draft);
@@ -2128,7 +2146,8 @@ function syncSendSlot() {
   // To my agent nothing can go before it has my words or a message to answer: until then no grey button takes room from the field.
   elements.sendButton.hidden = !sends || two || Boolean(goal && !typed && !goal.leaving && (asks || !wordless(goal)));
   elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
-  elements.sendButton.textContent = t(!goal ? 'Send' : messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
+  const c = activeConversation(); // while my agent waits for an answer, it says that this goes to my friends
+  elements.sendButton.textContent = !goal && !app.editingMessageId && c && questionFor(c, true) ? (c.type === 'direct' ? t('Send to {name}', { name: calledBy(decides(c)) }) : t('Send to the group')) : t(!goal ? 'Send' : messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
   element('plus-button').hidden = sends;
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
   // Under the field: my words' two ways in a chat of two; a time for my own question, which what I add to it goes along with; or what is ready-made.
@@ -2335,6 +2354,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   const draft = draftsFor().get(conversationId);
   if (draft?.goal && !draft.goal.text.trim() && !draft.goal.leaving) delete draft.goal; // I had written nothing for my agent: the next words may be for the chat
   restoreBox(draft);
+  turnBox();
   takeDraft();
   app.messageSearch = '';
   elements.messageSearch.value = '';
@@ -2406,6 +2426,7 @@ async function loadState() {
   const chats = app.data.conversations.filter((c) => !c.archived), saved = localStorage.getItem('weyuna.activeConversation');
   app.activeConversationId = (chats.find((c) => c.id === saved) ?? chats.find((c) => c.pinned) ?? chats[0])?.id ?? null;
   if (app.activeConversationId !== before) restoreBox(draftsFor().get(app.activeConversationId));
+  turnBox();
   takeDraft();
   drawOpened({ scroll: true });
   dropArrived();
@@ -2495,6 +2516,7 @@ function connectEvents() {
       }
       renderHeader();
       if (!element('mention-picker').hidden) renderMentionPicker();
+      turnBox();
       takeDraft(draftBefore);
       followMessages();
       // Whoever is at the end stays there, also when a card grows or comes; a new message brings whoever is near it, or wrote it. Whoever reads further up stays there, and

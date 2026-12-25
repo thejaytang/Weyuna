@@ -181,7 +181,7 @@ export const zh = {
   'No luck': '没定下来', 'No luck: {text}': '没定下来：{text}', '{name} would rather hear it from you': '{name}想听你自己说', 'Reply to {name}': '回{name}',
   'Only you see this': '只有你看得到', '{names} can see this card': '{names}看得到这张卡片', 'The people named above can see this card': '上面这几个人看得到这张卡片', 'What was sent stays': '已经发出去的还在', 'Tell {agent} more': '再告诉 {agent} 一句', '{agent} is disconnected': '{agent} 断开了',
   'It has {reason} in it, so {names} did not get it yet': '这句话里有你的{reason}，还没发给{names}', 'It has {reason} in it, so nobody else got it yet': '这句话里有你的{reason}，还没发给大家', 'Once it is sent, waiting for {names}': '发出去以后，等{names}点头', 'You see it first. Once it is sent, waiting for {names}': '先给你看，发出去以后等{names}点头',
-  'Send to everyone': '发给大家', 'Send to {name}': '发给{name}',
+  'Send to everyone': '发给大家', 'Send to {name}': '发给{name}', 'Send to the group': '发到群里',
   'This was not sent': '这句没发出去', 'Its day is over': '说的那天已经过了', 'This message was taken back': '这条消息已撤回', 'A message from before you came': '你进来之前的一条消息',
   'This is from {agent}, your agent. Only you see it.': '这是你的 Agent {agent} 给你的，只有你看得到。', Close: '关掉',
   'What they said': '它们说了什么', 'Show in chat': '在聊天里看', 'Works for {name}': '{name}说可以', 'Agreed in Weyuna': '在 Weyuna 说好的', 'Agreed without {name}': '说好了，没等到{name}',
