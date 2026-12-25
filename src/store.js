@@ -4,11 +4,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { answersTo, asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
+import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
-import { bindsOthers, isZone, onlyRows, unsaidIn, withLine } from './typed-yes.js';
+import { DAY, accessible, actor, answersList, askedOf, asksToNod, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
+import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -524,7 +524,8 @@ export class Store {
     return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u, uid)), agentBlocks: kept.map((v) => ({ uid: v })),
       // Whoever came first runs this on their computer: what a page says of it when it does not answer. null: it is mine.
       host: uid === s.currentUserId ? null : s.users.find((u) => u.id === s.currentUserId)?.name,
-      agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
+      // `met`: this person has given that agent of theirs something to do before, also where it ended in a sentence of their own and is gone from their messages.
+      agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({ ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid) && { met: true }),
         ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
@@ -651,6 +652,9 @@ export class Store {
     if (target && (target.conversationId !== conversationId || target.privateTo || target.negotiationId)) {
       throw new HttpError(400, 'Reply target must be a shared message in this chat');
     }
+    // It takes the place of what stands in my row of this list (`line`).
+    const list = input.line != null && conversation.outcomes?.find((o) => o.id === input.line && mayDo(this.state, conversation, o, this.viewer).includes('unsay'));
+    if (input.line != null && !(list && input.replyToId === list.sourceId && /[\p{L}\p{N}]/u.test(text))) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
     const mentions = validateMentions(this, conversation, input.mentions);
     // An uploaded file is named by its ID, and only its uploader can send it, in the chat it was uploaded to, once.
     const ids = attachments.map((a) => a?.url === undefined && a?.id);
@@ -677,7 +681,7 @@ export class Store {
       delete a.bytes;
     }
 
-    return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null, clientMessageId });
+    return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null, clientMessageId }, list?.id);
   }
 
   async editMessage(messageId, textInput, mentions) {
@@ -942,13 +946,13 @@ export class Store {
   }
 
   // A message I write in a chat, or forward into it.
-  async commitWritten(type, c, fields) {
+  async commitWritten(type, c, fields, line) {
     let message;
-    await this.commitAll((change) => { message = this.write(change, type, c, fields); });
+    await this.commitAll((change) => { message = this.write(change, type, c, fields, line); });
     return clone(message);
   }
   // The same inside commitAll.
-  write(change, type, c, fields) {
+  write(change, type, c, fields, line) {
     const me = this.viewer, message = change(type, () => {
       for (const uid of c.memberIds) if (uid !== me) this.bump(c, uid, fields.mentions?.includes(uid));
       this.chatPrefs(c).archived = false;
@@ -960,7 +964,8 @@ export class Store {
       if (isAnswer(message, this.state.messages.find((m) => m.id === n.topicId)?.text)) this.leaveTalk(change, c, n, me, 'decline');
     }
     // What a list still wants to know of me: with this answer to its question my row is there, and with another it has that too.
-    for (const o of (c.outcomes ?? []).filter((v) => !v.heldFor && (v.status === 'proposed' ? v.unsaid?.includes(me) || v.lines?.[me] : v.status === 'agreed' && v.lines?.[me]) && answersList(this.state, v, message))) change('outcome.changed', () => {
+    for (const o of (c.outcomes ?? []).filter((v) => !v.heldFor && (v.id === line || (v.status === 'proposed' ? v.unsaid?.includes(me) || v.lines?.[me] : v.status === 'agreed' && v.lines?.[me])) && answersList(this.state, v, message))) change('outcome.changed', () => {
+      if (o.id === line) o.lines = { ...o.lines, [me]: [] };
       this.takeLines(c, o, me, [message]);
       if (o.status === 'proposed') this.confirm(c, o, [], message.createdAt, [me]);
       return { ...o, conversationId: c.id };
@@ -1492,13 +1497,15 @@ export class Store {
     // Whose own words a list holds have said yes to it by typing them here, after they were asked (`own`); anyone else it names is asked.
     const said = agent && this.saidYes ? input.said ?? {} : {}, theirs = (uid, id) => s.messages.some((m) => m.id === id && mayRead(s, c, m, agent.uid) && m.senderId === uid && m.conversationId === c.id && m.seq > source.seq && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted && !m.forwardedFrom);
     if (typeof said !== 'object' || Object.entries(said).some(([uid, id]) => !humans.includes(uid) || uid === proposer || !theirs(uid, id))) throw new HttpError(400, 'said names for each person a message they typed themselves in this chat, after they were asked. Nothing was proposed');
-    const own = this.ownWords(c, handed, { text, ...due }, said), tapped = Object.keys(said).filter((uid) => !own[uid]);
+    const own = this.ownWords(c, handed, { text, ...due }, said, agent ? people.filter((uid) => uid !== proposer) : []), tapped = Object.keys(said).filter((uid) => !own[uid]);
     // Whoever has said nothing for a list is asked for their line, and for no yes to a row that is not there: also where the agent names them in it
     // and not among those it asks.
     const asked = handed?.assist?.asked?.filter((uid) => humans.includes(uid) && !keptAway(s, uid, agent.uid)) ?? [], silent = asked.length ? questionBehind(s, handed).missing.filter((uid) => people.includes(uid)) : [];
-    const unsaid = text.includes('\n') ? unsaidIn(text, namesIn(s, c), silent).filter((uid) => uid !== proposer && [...people, ...asked].includes(uid) && !own[uid]) : [];
+    const unsaid = text.includes('\n') ? unsaidIn(text, namesIn(s, c), silent).filter((uid) => (agent ? [proposer, ...people, ...asked] : [...people, ...asked].filter((v) => v !== proposer)).includes(uid) && !own[uid]) : [];
+    // Whoever such a list names in other words than their own says yes to it, also where the agent did not say so.
+    const named = agent && text.includes('\n') ? [...(asksToNod(s, c, handed, { text, sourceId: source.id }) ?? [])] : [];
     // Whoever wrote the message a goal is about confirms what the agent proposes on it, whoever else it names.
-    const required = [...new Set([proposer, ...people, ...Object.keys(said), ...unsaid, handed?.assist.with].filter(Boolean))];
+    const required = [...new Set([proposer, ...people, ...Object.keys(said), ...unsaid, ...named, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, uid, agent);
@@ -1530,9 +1537,10 @@ export class Store {
   }
 
   // Whom a list quotes, of those it names (`said`, a message of theirs each): what they typed is their yes to it.
-  ownWords(c, goal, list, said) {
-    const own = inOwnWords(this.state, c, goal, list);
-    return Object.fromEntries(Object.entries(said).filter(([uid]) => own.includes(uid)));
+  ownWords(c, goal, list, said, people = []) {
+    // Also of those of `people` whom the agent did not name so: their last line is in the row with all others.
+    const own = inOwnWords(this.state, c, goal, list), last = (uid) => this.state.messages.findLast((m) => m.senderId === uid && saidIn(c)(m))?.id;
+    return Object.fromEntries([...(this.saidYes ? people.filter((uid) => !said[uid]).map((uid) => [uid, last(uid)]) : []), ...Object.entries(said)].filter(([uid, id]) => id && own.includes(uid)));
   }
 
   // Inside commitAll: somebody changed or took back what they typed, and it stood for their yes. They are asked like anyone else, and what was
@@ -1545,21 +1553,24 @@ export class Store {
     for (const o of m.negotiationId ? [] : (c.outcomes ?? []).filter(stood)) change('outcome.changed', () => {
       if (o.status === 'agreed') for (const other of o.confirmedBy) if (other !== uid) this.bumpResult(c, other, o);
       if (line(o) && this.takeLines(c, o, uid)) return { ...o, conversationId: c.id };
-      delete o.typed?.[uid];
-      if (o.typed && !Object.keys(o.typed).length) delete o.typed;
-      delete o.confirmedAt?.[uid];
-      delete o.agreedAt;
-      const talk = negotiationOf(c, o.negotiationId);
-      for (const v of [o, talk].filter(Boolean)) v.confirmedBy = v.confirmedBy.filter((who) => who !== uid);
-      o.status = 'proposed';
+      this.withoutYes(c, o, uid);
       return { ...o, conversationId: c.id };
     });
+  }
+  // Inside a commit: this person's yes is gone, and what was agreed waits for them again.
+  withoutYes(c, o, uid) {
+    delete o.typed?.[uid];
+    if (o.typed && !Object.keys(o.typed).length) delete o.typed;
+    delete o.confirmedAt?.[uid];
+    delete o.agreedAt;
+    for (const v of [o, negotiationOf(c, o.negotiationId)].filter(Boolean)) v.confirmedBy = v.confirmedBy.filter((who) => who !== uid);
+    o.status = 'proposed';
   }
 
   async respondOutcome(id, oid, { action, text, mentions: named, goesTo, people }) {
     const c = this.getConversation(id), me = this.viewer, o = outcomesFor(this.state, c, me).find((v) => v.id === oid);
     if (!o) throw new HttpError(404, 'Outcome not found');
-    if (!['confirm', 'decline', 'leave', 'without', 'cancel'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, without or cancel');
+    if (!['confirm', 'decline', 'leave', 'without', 'cancel', 'unsay'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, without, cancel or unsay');
     if (!o.required.includes(me)) throw new HttpError(403, 'This outcome is not yours to change');
     if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, o.unsaid?.includes(me) ? 'This list waits for your line, not for a yes: answer its question in the chat' : 'This result does not wait for that any more');
     // Whoever has said yes since I looked stays in.
@@ -1612,11 +1623,11 @@ export class Store {
       if (action === 'confirm' && o.heldFor) {
         // Whoever had said nothing and has answered since has their line in it now.
         const goal = this.state.messages.findLast((m) => m.assist?.outcomeId === o.id), q = o.unsaid && goal && questionBehind(this.state, goal);
-        const late = q ? o.unsaid.filter((uid) => !q.missing.includes(uid)).map((uid) => answersTo(this.state.messages.filter(saidIn(c)), q.lines.at(-1).id, [uid]).filter((m) => m.senderId === uid && lineIn(this.state, o, m, q.lines.map((v) => v.text).join('\n')))).filter((lines) => lines.length) : [];
+        const late = q ? o.unsaid.map((uid) => this.state.messages.filter(saidIn(c)).filter((m) => m.senderId === uid && m.seq > q.lines.at(-1).seq && lineIn(this.state, o, m, q.lines.map((v) => v.text).join('\n')))).filter((lines) => lines.length) : [];
         // Whoever has typed something else since, or changed it, is asked.
-        if (o.typed) {
-          const own = this.ownWords(c, goal, { ...o, text: late.reduce((text, lines) => withLine(text, namesIn(this.state, c), lines[0].senderId, this.lineOf(lines)), o.text) }, o.typed);
-          Object.assign(o, { confirmedBy: Object.keys(own), typed: own, confirmedAt: Object.fromEntries(Object.entries(own).map(([uid, id]) => [uid, this.state.messages.find((m) => m.id === id).createdAt])) });
+        if (o.typed || (this.saidYes && goal && o.text.includes('\n'))) {
+          const own = this.ownWords(c, goal, { ...o, text: late.reduce((text, lines) => withLine(text, namesIn(this.state, c), lines[0].senderId, this.lineOf(lines)), o.text) }, o.typed ?? {}, o.required.filter((uid) => uid !== me));
+          if (o.typed || Object.keys(own).length) Object.assign(o, { confirmedBy: Object.keys(own), typed: own, confirmedAt: Object.fromEntries(Object.entries(own).map(([uid, id]) => [uid, this.state.messages.find((m) => m.id === id).createdAt])) });
         }
         for (const lines of late) this.takeLines(c, o, lines[0].senderId, lines);
         this.takeTyped(c, o);
@@ -1625,9 +1636,14 @@ export class Store {
         Object.assign(o, { at: now, seq: c.lastSeq || 0, releasedBy: me });
         for (const uid of o.required) if (uid !== me && !o.confirmedBy.includes(uid)) this.bump(c, uid);
       }
-      if (action === 'confirm') this.confirm(c, o, [me], now);
+      if (action === 'confirm') this.confirm(c, o, o.unsaid?.includes(me) ? [] : [me], now, [me]); // my own row may still be open as I send it: then I am asked for my line as well
       if (action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
       if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
+      if (action === 'unsay') { // what I typed was not meant for this list: my row is open again, and my message stays where it is
+        o.lines = { ...o.lines, [me]: [] };
+        this.takeLines(c, o, me);
+        this.withoutYes(c, o, me);
+      }
       if (['leave', 'without'].includes(action)) {
         // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
         const rest = (uids) => uids.filter((uid) => !out.includes(uid));
@@ -1652,24 +1668,20 @@ export class Store {
   }
   // Inside a commit: who had said nothing for a list has answered its question, once or more (`lines`). Their words go into their row as they wrote them, and
   // are their yes to it. With none of them left they have said nothing. Whether there are any.
-  // Not where the list says more than what each of them typed, that everybody pays or a second thing of theirs: that waits for their tap. What an agent put
-  // down for one of the others is that one's to say yes to, if whoever writes their line has the list before them. And what they write there of somebody
-  // else, of everybody or of money, nobody else has said yes to: they are asked again.
+  // Not where the list asks them for a yes besides (asksToNod): somebody put a second thing down for them, or that everybody pays. That waits for their tap.
   takeLines(c, o, uid, more = []) {
     const s = this.state, lines = [...(o.lines?.[uid] ?? []).map((id) => s.messages.find((m) => m.id === id)), ...more].filter((m) => m && !m.deleted && lineIn(s, o, m, s.messages.find((v) => v.id === o.sourceId)?.text ?? '')), last = lines.at(-1);
     const rest = (uids = []) => uids.filter((v) => v !== uid);
     Object.assign(o, { text: withLine(o.text, namesIn(s, c), uid, last && this.lineOf(lines)), unsaid: last ? rest(o.unsaid) : [...rest(o.unsaid), uid], lines: { ...o.lines, [uid]: lines.map((m) => m.id) } });
     if (!last) return false;
-    const goal = s.messages.findLast((v) => v.assist?.outcomeId === o.id), asked = (goal && questionBehind(s, goal)?.lines.map((v) => v.text).join('\n')) ?? s.messages.find((v) => v.id === o.sourceId)?.text ?? '';
-    if (bindsOthers(this.lineOf(lines), uid, namesIn(s, c))) for (const who of rest(o.confirmedBy)) {
-      o.confirmedBy = o.confirmedBy.filter((v) => v !== who);
-      delete o.typed?.[who];
-      delete o.confirmedAt?.[who];
-      delete o.agreedAt;
-      o.status = 'proposed';
+    const nods = asksToNod(s, c, s.messages.findLast((v) => v.assist?.outcomeId === o.id), o);
+    // Own words ask nobody, for nothing is settled by them. But whoever has nodded to a row that an agent wrote has nodded to the list as it stood: what is in it about them only
+    // now, or about everybody or money, they are asked about again.
+    for (const who of rest(o.confirmedBy).filter((v) => !o.typed?.[v] && (!nods || nods.has(v)) && concerns(this.lineOf(lines), v, namesIn(s, c)))) {
+      this.withoutYes(c, o, who);
       this.bump(c, who);
     }
-    if (!inOwnWords(s, c, goal, o, true).includes(uid) && (o.heldFor || lines.some((v) => v.seq <= o.seq) || !onlyRows(o.text, asked, uid, namesIn(s, c)))) return true;
+    if (!nods || nods.has(uid)) return true;
     if (!o.confirmedBy.includes(uid)) o.confirmedBy.push(uid);
     Object.assign(o, { typed: { ...o.typed, [uid]: last.id }, confirmedAt: { ...o.confirmedAt, [uid]: last.createdAt } });
     return true;

@@ -624,7 +624,7 @@ const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conv
 const newsState = (o) => (!o.parties ? outcomeState(o) : talkCard(o).state);
 // A list is its text: the first line says what it is about, each further line is a row.
 const headOf = (o) => o.text.split('\n')[0];
-const newsLine = (o) => (o.status === 'agreed' ? t('Agreed: {text}', { text: headOf(o) })
+const newsLine = (o) => (o.status === 'agreed' ? t(ownWords(o) ? 'Everyone has replied: {text}' : 'Agreed: {text}', { text: headOf(o) })
   : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !(o.unsaid?.length && language === 'zh-CN') ? t('Waiting for {names}', { names: peopleIn(lateOf(o), { pair: true }) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
 // A talk I am asked into: who asks, and what about.
 const askLine = (n) => { const { state, lines, title } = talkCard(n); return t('{name}: {text}', { name: n.approveAt?.[app.data.currentUserId] || n.first ? lines[0] : state, text: title }); };
@@ -972,7 +972,7 @@ function outcomeState(o, most) {
   if (o.status === 'expired') return t('That day has passed, and it was not settled');
   // The others did not wait for me: that is no no of mine.
   if (o.notAwaited?.includes(me)) return t(isTime(o) ? 'They went ahead. Say so if you want to come' : 'They went ahead');
-  if (ownWords(o)) return t("In everyone's own words");
+  if (ownWords(o)) return t('Everyone has replied'); // whatever they said: nothing is settled by it
   // A list that names in its rows all who said yes does not name them again under them, nor whoever sent it.
   const rows = o.text.split('\n').slice(1), inRow = (uid) => uid === ownerOf(o.proposedBy) || rows.some((row) => row.startsWith(calledBy(uid)));
   return rows.length && o.confirmedBy.every(inRow) ? t('Agreed') : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
@@ -1113,7 +1113,7 @@ function resultCard(c, o) {
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state, inside: o.status === 'agreed' && outcomeState(o),
     words: o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
-    cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
+    cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('unsay') && cellTo('data-my-row', o.id, t('Change my line')), o.may.includes('unsay') && cellTo('data-outcome-action="unsay" data-outcome-id', o.id, t('Not for the list')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
 // Wanted otherwise, it goes on in the card of my own agent, which says so: the talk it came of, or what I told my agent then. A list for
@@ -1283,7 +1283,7 @@ async function once(target, action, sorry) {
 
 // A tap on what a card offers, in the chat or in its sheet, which then closes: the card says the rest. False where it was on none of it.
 function tapCard({ target }) {
-  const on = (name) => target.closest(`[data-${name}]`)?.dataset, open = on('open-card'), change = on('change'), result = on('outcome-action'), talk = on('negotiation-action'), again = on('again'), stop = on('stop'), look = on('look-in'), alone = on('ask-alone'), line = on('say');
+  const on = (name) => target.closest(`[data-${name}]`)?.dataset, open = on('open-card'), change = on('change'), result = on('outcome-action'), talk = on('negotiation-action'), again = on('again'), stop = on('stop'), look = on('look-in'), alone = on('ask-alone'), line = on('say'), row = on('my-row');
   if (open) openCard(open.openCard);
   if (look) sendHere(matterOf(look.lookIn).by);
   if (change) openChange(change.change);
@@ -1291,6 +1291,7 @@ function tapCard({ target }) {
     if (elements.dialog.open) closeDialog();
     startReply(messageById(outcomeById(line.say)[1].sourceId));
   }
+  if (row) changeRow(row.myRow);
   if (alone) void askAlone(alone.askAlone, matterOf(alone.about) ?? { c: activeConversation(), goal: messageById(alone.about) });
   const chat = (c, path) => `/api/conversations/${encodeURIComponent(c.id)}/${path}`, patch = (path, action, more) => api(path, { method: 'PATCH', body: { action, ...more } });
   // What I say to my agent about it.
@@ -1310,7 +1311,7 @@ function tapCard({ target }) {
     if (elements.dialog.open) closeDialog();
     await refresh();
   }, 'That did not work. Try again');
-  return Boolean(open || look || change || alone || line || note || act);
+  return Boolean(open || look || change || alone || line || row || note || act);
 }
 
 // Whoever wants it otherwise says how; until it is sent nobody sees a thing. An agent in the matter (`goesTo`) comes back with a new
@@ -1380,9 +1381,9 @@ const localInput = (at) => new Date(at - new Date(at).getTimezoneOffset() * 6e4)
 // An agreed result as plain text, for whoever its reader shows it to: everyone by full name, each time with its year and zone.
 const formatExact = (iso, more) => new Intl.DateTimeFormat(language, { ...more, year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
 function recordText(c, o) {
-  return [t('Agreed: {text}', o), o.due && formatExact(o.due, { weekday: 'short' }),
-    ...o.confirmedBy.map((uid, i, all) => { const at = o.confirmedAt?.[uid] ?? (i === all.length - 1 && o.agreedAt); return [t('Works for {name}', { name: personName(uid) }), at && formatExact(at)].filter(Boolean).join(' '); }),
-    t('Chat: {name}', { name: c.type === 'direct' ? andNames(c.memberIds.map(personName)) : c.title }), t('Agreed in Weyuna')].filter(Boolean).join('\n');
+  return [t(ownWords(o) ? 'Everyone has replied: {text}' : 'Agreed: {text}', o), o.due && formatExact(o.due, { weekday: 'short' }),
+    ...(ownWords(o) ? [] : o.confirmedBy).map((uid, i, all) => { const at = o.confirmedAt?.[uid] ?? (i === all.length - 1 && o.agreedAt); return [t('Works for {name}', { name: personName(uid) }), at && formatExact(at)].filter(Boolean).join(' '); }),
+    t('Chat: {name}', { name: c.type === 'direct' ? andNames(c.memberIds.map(personName)) : c.title }), !ownWords(o) && t('Agreed in Weyuna')].filter(Boolean).join('\n');
 }
 
 // What this chat has agreed, the latest first; each opens as its card does.
@@ -1985,7 +1986,7 @@ function remindNote({ lines, missing }, text, agent) {
 }
 
 // The box calls my agent by name alone, so the first time the row under it says who that is: until I have handed one of mine anything.
-const metMine = () => app.data.messages.some((m) => m.assist);
+const metMine = () => app.data.agents.some((a) => a.met);
 const seesIt = (agent) => t(metMine() ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent });
 const sentences = (...parts) => parts.join(language === 'zh-CN' ? '' : ' ');
 
@@ -3539,12 +3540,24 @@ function startReply(message) {
   if (app.editingMessageId) cancelComposerContext(); // my draft comes back, and is the reply
   if (app.goal) closeGoal(); // an answer is for the chat
   app.replyToId = message.id;
+  app.rowOf = null;
   renderComposerBanner();
   elements.messageInput.focus();
 }
 
+// My row of a list, to be written anew: my line comes into the box with the question under it, and what I send takes the row's place.
+function changeRow(id) {
+  const [, o] = outcomeById(id), row = o?.text.split('\n').slice(1).find((v) => v.startsWith(calledBy(app.data.currentUserId)));
+  if (elements.dialog.open) closeDialog();
+  if (!row || !messageById(o.sourceId)) return;
+  startReply(messageById(o.sourceId));
+  app.rowOf = { list: id, replyToId: o.sourceId };
+  elements.messageInput.value = row.replace(/^[^:：]*[:：]\s*/, '');
+  resizeComposer();
+}
+
 function cancelComposerContext() {
-  app.replyToId = null;
+  app.replyToId = app.rowOf = null;
   // What I was writing before the edit comes back.
   if (app.editingMessageId) restoreBox(draftsFor().get(app.activeConversationId));
   app.editingMessageId = null;
@@ -3577,7 +3590,7 @@ async function submitMessage() {
     return wake(asked.uid, undefined, asked.words);
   }
   app.turned = null;
-  const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || boxAnswers(conversation), at: Date.now(),
+  const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || boxAnswers(conversation), at: Date.now(), ...(replyToId && app.rowOf?.replyToId === replyToId && { line: app.rowOf.list }),
     // Sent again, it carries the same name: if only the answer was lost, the server has it and does not take it twice.
     key: `${PAGE}${app.sentCount++}` };
   // So does one I took back and send as it was.
@@ -3649,7 +3662,7 @@ async function sendOut(id) {
       error = await api(`/api/conversations/${encodeURIComponent(id)}/messages`, {
         method: 'POST',
         signal: app.line.signal,
-        body: { text: message.text, replyToId: message.answers, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key },
+        body: { text: message.text, replyToId: message.answers, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key, line: message.line },
       }).then(() => null, (e) => e);
       message.leaving = false;
     }
@@ -4024,7 +4037,7 @@ function saveDrafts() {
     return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, answering: draft?.answering,
       from: draft?.from, goal: draft?.goal && { ...draft.goal, leaving: undefined } }];
   }).filter(([, d]) => d.text || d.goal);
-  const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, at, key }) => ({ typed, text, mentions, replyToId, answers, at, key }))])
+  const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, at, key, line }) => ({ typed, text, mentions, replyToId, answers, at, key, line }))])
     .filter(([, messages]) => messages.length));
   const drafts = { uid: app.drafts.uid, chats: Object.fromEntries(words), waiting }, saved = JSON.stringify(drafts);
   // Drawing passes here too: writing only a change keeps a late event from putting back what sign-out just cleared.

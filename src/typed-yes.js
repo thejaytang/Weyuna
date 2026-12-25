@@ -304,36 +304,35 @@ const rowOf = (row, names) => { const [, name, text = ''] = /^([^:：]+)[:：](.
 // Whether a text speaks of somebody, by any name they have here. The whole name of another with the same first name does not.
 const speaksOf = (text, uid, names, called = names[uid]) => {
   const low = (v) => v.toLowerCase(), first = (v) => low(firstName(names[v][0])), whole = Object.keys(names).filter((v) => first(v) === first(uid) && ![first(uid), low(names[uid][0])].includes(low(names[v][0]))).map((v) => names[v][0]), rest = low(swap(text, whole));
-  return called.some((name) => rest.includes(low(name)));
+  return called.some((name) => swap(rest, [name]) !== rest); // Leo and Leo's, not a leopard
 };
-// `any`: each of them who has a row in such a list, also where the row is not all they wrote and the
-// title is only a part of the question.
-export function ownLines(list, question, wrote, names, any = false) {
-  const [head, ...rows] = list.split('\n').filter((v) => v.trim()), own = new Map();
-  if (!rows.length || PRIVATE.test(list) || !wordsIn(head) || !(any ? titled(head, question) : wordsIn(head) === wordsIn(question.replace(FOR, '')))) return [];
+// What of a list speaks of everybody.
+const EVERYBODY = /大家|每(?:个人|人|位)|人均|所有|全[体员部]|各[自人位]|你们|咱|我们|其[他它余]|剩下|没(?:来|说|带)的|都[要得由归]|\b(?:every(?:body|one)|each|all|we|us|our|you|others?|the rest|whoever)\b/i;
+// Word for word, but for signs and laughs: a question stays one, and a doubtful face too.
+const sameWords = (said, text) => wordsIn(said) === wordsIn(text) && /[?？]/.test(said) === /[?？]/.test(text) && unhappy(said) === unhappy(text);
+const quotes = (lines = [], text) => Boolean(wordsIn(text)) && [lines.join('\n'), ...lines].some((v) => sameWords(v, text));
+// Whom a list asks for a yes, by its rows: whoever's row is not a quotation of what they typed, and everybody whom such a row names; nobody else. Null is everybody: where such a row
+// speaks of all, of money or of a home, or where the line on top is not the question as it was asked. Somebody's own words ask nobody, whatever they say, and nor does a row that
+// says that they have said nothing yet. `written`: whose first row is what they wrote for it themselves (withLine).
+export function nodders(list, question, wrote, names, written = []) {
+  const [head, ...rows] = list.split('\n').filter((v) => v.trim()), nods = new Set(), had = new Set();
+  if (!wordsIn(head) || wordsIn(head) !== wordsIn(question.replace(FOR, ''))) return null;
   for (const row of rows) {
-    const { uid, text } = rowOf(row, names);
-    if (!uid) return [];
-    const { lines, sure } = wrote[uid], words = wordsIn(text), all = lines.join('\n');
-    if (words ? ![all, ...lines].some((v) => wordsIn(v) === words) && !(UNSAID.test(text) && !wordsIn(all)) : true) return [];
-    own.set(uid, any || (sure && wordsIn(all) === words && !/[?？]/.test(all) && !unhappy(all)));
+    const { uid, text } = rowOf(row, names), own = uid && ((written.includes(uid) && !had.has(uid)) || quotes(wrote[uid]?.lines, text) || UNSAID.test(text));
+    had.add(uid);
+    if (own) continue;
+    if (PRIVATE.test(row) || NIGHTS.test(row) || EVERYBODY.test(text)) return null;
+    for (const who of Object.keys(names)) if (who === uid || speaksOf(row, who, names)) nods.add(who);
   }
-  return [...own].filter(([, yes]) => yes).map(([uid]) => uid);
+  return nods;
 }
-
-const titled = (head, question) => Boolean(wordsIn(head)) && ` ${wordsIn(question.replace(FOR, ''))} `.includes(` ${wordsIn(head)} `);
-// Whether the line of somebody who has the list before them is their yes to all of it: it has one row for each and nothing else, under what was asked,
-// and no other row speaks of them or of everybody, or of what waits for a tap. shortcut: words and no sense; what it does not know costs a tap.
-const EVERYBODY = /大家|每(?:个人|人|位)|人均|所有|全[体员部]|各[自人位]|你们|咱|我们|其[他它余]|剩下|没(?:来|说|带)的|都[要得由归]|\b(?:every(?:body|one)|each|all|we|us|our|you|others?|the rest|whoever|nobody|anyone)\b/i;
-export function onlyRows(list, question, uid, names) {
-  const [head, ...rows] = list.split('\n').filter((v) => v.trim()), whose = rows.map((row) => rowOf(row, names).uid), others = rows.filter((_, i) => whose[i] !== uid).join('\n');
-  return titled(head, question) && whose.includes(uid) && whose.every(Boolean) && new Set(whose).size === whose.length && !EVERYBODY.test(others) &&
-    !speaksOf(others, uid, names) && !waitsForTap(others, { names: Object.values(names).flat(), hers: names[uid] });
+// Whether what somebody types into their own row is something for this other person to say yes to: it speaks of them, of everybody, of money or of a home.
+export const concerns = (words, uid, names) => PRIVATE.test(words) || EVERYBODY.test(words) || speaksOf(words, uid, names);
+// And whose words are their yes to it: those whom it asks for none, where their row is all that they typed since they were asked.
+export function ownLines(list, question, wrote, names) {
+  const nods = nodders(list, question, wrote, names), rows = list.split('\n').slice(1).map((row) => rowOf(row, names));
+  return !nods ? [] : Object.keys(wrote).filter((uid) => { const all = wrote[uid].lines.join('\n'); return !nods.has(uid) && wrote[uid].sure && wordsIn(all) && rows.some((row) => row.uid === uid && sameWords(all, row.text)); });
 }
-
-// Whether what somebody writes into their own row is of somebody else in the chat, of everybody or of money: "我带灯，阿乐出场地费".
-export const bindsOthers = (words, uid, names) => PRIVATE.test(words) || /大家|每(?:个人|人|位)|人均|所有人|各[自人位]|你们|\b(?:every(?:body|one)|each of|all of (?:us|you)|you|the rest)\b/i.test(words) ||
-  Object.keys(names).some((who) => who !== uid && speaksOf(words, who, names, names[who].filter((name) => name !== who)));
 
 // Who has said nothing yet, by a list: their row says so, or they were asked and have not answered (`silent`), and it does not speak of them.
 export const unsaidIn = (list, names, silent = []) => [...new Set([...list.split('\n').slice(1).map((row) => rowOf(row, names)).filter(({ uid, text }) => uid && UNSAID.test(text)).map(({ uid }) => uid),

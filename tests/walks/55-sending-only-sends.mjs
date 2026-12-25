@@ -25,6 +25,10 @@ export default {
       for (const one of [me, sora]) { await one.sees(row('mia', mine)); await one.sees(word('ownWords')); } await sora.hears(word('ownWords')); must(!await me.page.getByRole('button', { name: word('addYours'), exact: true }).count(), 'I am still asked');
     });
     await step('I take it back: my row is empty again, and it waits for me', async () => { await me.menu(mine, 'takeBack'); await me.tap('takeBack'); await me.sees(missing(you)); await sora.sees(missing(mia)); await sora.seesNot(mine); });
+    await step('from the opened card I write another line in its place, and then say that it was none: I am asked again, and my messages stay', async () => {
+      const other = zh ? '桌布和餐巾 十点到' : 'the tablecloth and napkins, there at ten'; await me.tap('addYours'); await me.say(mine); await me.sees(row('mia', mine)); await me.press(row('ava', stickers)); await me.tap('changeLine'); must(await me.field().inputValue() === mine, `The box does not have my line: ${await me.field().inputValue()}`); await me.say(other);
+      for (const one of [me, sora]) { await one.sees(row('mia', other)); await one.seesNot(row('mia', mine)); } await me.press(row('ava', stickers)); await me.tap('notForList'); await me.sees(missing(you)); await sora.sees(missing(mia)); await me.sees(other);
+    });
     await step('the next list has Sora in words that are not hers: she is asked for a yes, and does not read that only she is missing', async () => {
       const next = zh ? '周日谁收摊？' : 'Who packs up on Sunday?', about = await leo.say('stall', next); await leo.ask('POST', '/api/conversations/stall/goals', { agentUid: 'leo/muse', messageId: about.id }); await muse.goal();
       await muse.call('propose_outcome', { chatId: 'stall', text: [next, row('sora', zh ? '收棚子' : 'the tent'), row('mia', unsaid)].join('\n'), sourceId: about.id }); await leo.answer();
