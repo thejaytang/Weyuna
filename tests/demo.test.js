@@ -853,7 +853,7 @@ test('told a time once the practice run is settled, called off or its agent shut
 });
 
 test('the moment of a card is the hour that stands on it, in the morning too, whichever way I named it', async () => {
-  for (const [text, hour, due] of [['周四早上八点', '周四 8:00', '2027-01-07T08:00'], ['周五上午八点半', '周五 8:30', '2027-01-08T08:30'], ['周四晚上八点', '周四 20:00', '2027-01-07T20:00'], ['后天中午', '周三 12:00', null]]) for (const typed of [true, false]) {
+  for (const [text, hour, due] of [['周四早上八点', '周四 8:00', '2027-01-07T08:00'], ['周五上午八点半', '周五 8:30', '2027-01-08T08:30'], ['周四晚上八点', '周四 20:00', '2027-01-07T20:00'], ['早上九点周四', '周四 9:00', '2027-01-07T09:00'], ['后天中午', '周三 12:00', null]]) for (const typed of [true, false]) {
     const { store, as, chat, goal, until } = await demo({ chinese: true });
     await (typed ? as('mia', () => store.sendMessage('chat-stall', { text: `${text}可以` })) : goal('chat-stall', 's8', text));
     const card = await until(`a card for ${text}`, () => chat('chat-stall').outcomes?.[0]);
