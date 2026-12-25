@@ -983,9 +983,6 @@ const dayName = (day) => new Date(Date.UTC(2023, 0, 1 + 'sun mon tue wed thu fri
 // end it, for nobody has taken it up.
 function cardState(o, me) {
   const state = outcomeState(o, 6);
-  // I typed it under the list without a tap: until I leave the chat I alone read that it went in, for it may have been meant for something else.
-  const mine = messageById(o.lines?.[me]?.[0]);
-  if (mine && !mine.replyToId && mine.createdAt > app.openedAt) return t('Your line is in. If it is wrong, open the card');
   if (o.wish) return state;
   if (o.status === 'agreed') return o.otherwise ? t('{state}. If you cannot make it, open this card', { state }) : state;
   if (o.off && !o.otherwise) return t(o.off === 'time' ? 'Not the time you said. {state}' : 'Not the {day} you said. {state}', { day: dayName(o.off), state }); // the reason is behind the tap
@@ -1120,7 +1117,7 @@ function resultCard(c, o) {
   const state = sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
   const late = missing.length ? missing : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], silent = late.length > 3 ? late.filter((uid) => uid === me) : late;
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
-  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state, inside: outcomeState(o, 6) !== how && ['agreed', 'proposed'].includes(o.status) && !o.may.includes('confirm') && outcomeState(o, 6),
+  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state, inside: o.status === 'agreed' && outcomeState(o),
     words: o.may.includes('keep') ? keepWord(o) : o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('unsay') && cellTo('data-my-row', o.id, t('Change my line')), o.may.includes('unsay') && cellTo('data-outcome-action="unsay" data-outcome-id', o.id, t('Not for the list')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
@@ -2390,7 +2387,6 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
     app.refused = null;
   }
   syncDraft();
-  if (conversationId !== app.activeConversationId || !chatOnScreen(conversationId)) app.openedAt = new Date(serverNow()).toISOString();
   app.activeConversationId = conversationId;
   app.editingMessageId = null;
   hideMentionPicker();

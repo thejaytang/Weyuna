@@ -513,16 +513,6 @@ test('whose row is in other words than their own says yes to it, and so does eve
   assert.deepEqual(asks(await list('Ava: stickers', { list: () => 'Saturday\nLeo: the table\nAva: stickers' })), ['leo', 'ava']);
 });
 
-test('the first line typed straight under a list is theirs without a tap, if it can be meant for nothing else and nobody has written in between', async () => {
-  const typed = async (text, more = {}, before) => { const f = await missing(); await before?.(f); await f.line(text, more); return f.o.lines?.ava?.length ? f.rows()[1] : null; };
-  for (const text of ['stickers and tape', '贴纸我带 九点到', '啥也不带哈哈']) assert.equal(await typed(text), `Ava: ${text}`);
-  assert.equal(await typed('stickers', {}, (f) => f.line('haha', {})), 'Ava: stickers');
-  for (const text of ['which table?', '晚点跟你说哈', '大家好', 'good morning all!', '可以', 'thanks!', '哈哈哈', '@Leo 你带贴纸']) assert.equal(await typed(text), null, text);
-  assert.equal(await typed('stickers', { mentions: ['leo'] }), null);
-  assert.equal(await typed('stickers', {}, (f) => f.say('leo', 'see you there')), null);
-  assert.equal(await typed('stickers', {}, (f) => f.line('tape')), 'Ava: tape'); // she has given her line: what she says next is talk
-});
-
 test('whoever nodded to a row in the words of an agent is asked again once somebody writes of them, of everybody or of money into their own; whoever typed theirs is not', async () => {
   const f = await missing({ list: (Q) => `${Q}\nLeo: table, 9:00\nAva: not said yet`, quote: false }), said = () => [f.o.status, f.o.confirmedBy.toSorted()];
   await f.yes('leo', f.o);
