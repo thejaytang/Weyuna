@@ -1019,15 +1019,16 @@ async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } 
 // When it happens: today, tomorrow, or its date with the weekday, so that an agent which wrote the wrong date beside "Friday" is caught by
 // whoever says yes. Opened, it names the zone where my clock is not the one it was agreed by, and nobody takes their own hour for the one its
 // words give. The card says the day alone where its title has the weekday and the hour of my clock, and nothing where it has the date too.
-const dueInFull = (due) => formatFullDate(due, { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
+// In the sheet of a card: the date also where the card says Tomorrow, and nothing that its title has already.
+const dueInFull = (due, alone) => formatFullDate(due, alone && onMyClock(due) ? { hour: undefined, minute: undefined } : { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
 function formatDue(due, alone) {
   const days = daysTo(due), day = days !== undefined && t(days ? 'Tomorrow' : 'Today');
   return day ? [day, !alone && formatTime(due)].filter(Boolean).join(' ') : formatFullDate(due, alone ? { hour: undefined, minute: undefined } : { weekday: 'short' });
 }
-function whenOf(o) {
+function whenOf(o, inWords = formatDue) {
   if (!o.due) return '';
   const title = headOf(o), says = (more) => title.includes(new Intl.DateTimeFormat(language, more).format(new Date(o.due))), hour = saysHour(title, o.due);
-  return hour && says({ month: 'short', day: 'numeric' }) ? '' : formatDue(o.due, hour && (says({ weekday: 'short' }) || says({ weekday: 'long' })));
+  return hour && says({ month: 'short', day: 'numeric' }) ? '' : inWords(o.due, hour && (says({ weekday: 'short' }) || says({ weekday: 'long' })));
 }
 
 // What the agents said in the talk behind it.
@@ -1091,7 +1092,7 @@ function resultCard(c, o) {
   const late = missing.length ? missing : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], named = late.length > 3 ? late.filter((uid) => uid === me) : late;
   const face = rows.filter((row) => !named.some((uid) => saysNothing(row, [personName(uid), firstName(personName(uid))])));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state,
-    words: o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && dueInFull(o.due), result: true, turns, goal, source,
+    words: o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
@@ -1130,6 +1131,8 @@ function talkCard(n) {
   const people = [...new Set(n.parties.map(ownerOf))], others = people.filter((uid) => uid !== me), inIt = (uid) => !n.approvedBy || n.approvedBy.includes(ownerOf(uid)), missing = people.filter((uid) => !inIt(uid));
   const turns = turnsOf(c, n.id), was = c.outcomes.findLast((o) => o.negotiationId === n.id);
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
+  // The last thing said there. What my own agent passes on of what I told it I have just read in my own words.
+  const last = turns.findLast((m) => !said || ownerOf(m.senderId) !== me);
   const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, isGone = (uid) => !c.memberIds.includes(uid), out = leaverOf(n);
   // What an agent asks by itself its person has not said, and may not even know of.
   const wants = n.startedBy !== me ? t(n.askedBy?.includes('/') ? "{name}'s AI would like your agents to work it out" : '{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
@@ -1147,7 +1150,7 @@ function talkCard(n) {
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
-    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), last && lineOf(last)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : come?.words ?? '', come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }
