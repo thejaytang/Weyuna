@@ -641,7 +641,8 @@ test('a card that my agent showed me first, or that came of a talk, stays with t
   const tell = async (id, agentUid) => (await f.mia(`${chat}/outcomes/${id}`, 'PATCH', { action: 'decline', text: 'Sunday', agentUid })).status, mine = await f.say('mia', 'chat-studio', { text: 'Who brings what?' });
   await f.goal({ messageId: mine.id }, 'chat-studio');
   const { outcome: held } = await dots(`${chat}/outcomes`, 'POST', { text: 'Leo brings the lamps on Friday', sourceId: mine.id, people: ['leo'] });
-  assert.deepEqual([await tell(held.id, 'mia/duvet'), await tell(held.id, 'mia/dots')], [409, 200]);
+  const say = (text) => f.mia(`${chat}/outcomes/${held.id}`, 'PATCH', { action: 'decline', text, agentUid: 'mia/dots' });
+  assert.deepEqual([await tell(held.id, 'mia/duvet'), (await say('Ask everybody who brings drinks')).status, (await say('add the chairs')).status], [409, 409, 200]);
   await woken(f.store, 'leo/muse', 'chat-studio');
   const { message: asked } = await muse.write('chat-studio', { text: 'When does Mia try the stall with Leo?', mentions: ['mia'] }), { message: goal } = await f.goal({ text: 'Some evening', messageId: asked.id }, 'chat-studio');
   await dots.write('chat-studio', { text: 'Tuesday?', negotiationId: goal.assist.negotiationId });
