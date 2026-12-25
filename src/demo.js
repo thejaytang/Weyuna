@@ -495,7 +495,7 @@ export function simulate(store) {
     // A card that waits for its writer (`under`). A yes that has not counted by the time a friend answers, whoever put the card up says so; not
     // while it may yet count, once the others have said theirs, nor where they have said no to it since. A no gets no cheer. Under one with a
     // time nothing but a yes gets one, or it would sound agreed: another time they are told where to tap for, else they are asked which day.
-    const no = refuses(text), yes = YES.test(text) || YES_BUT.test(text) || (under && (anyDay(text) || (under.sourceId === 's8' && !asks(text) && !NOT_YET.test(text) && whenTold(text).when && !besides(text)) || meansYes(s, c, under, m)));
+    const no = refuses(text), yes = YES.test(text) || YES_BUT.test(text) || (under && (anyDay(text) || (under.sourceId === 's8' && !asks(text) && !NOT_YET.test(text) && !no && clauses(text).some((v) => whenTold(v).when && !besides(v)) && !namesOther(under, text)) || meansYes(s, c, under, m)));
     const timed = under && !isList(under.text), day = timed && daysIn(under.text, weekday(s.friends?.offset)).join(), back = read.some((v) => v.seq > under?.seq && v.senderId === m.senderId && refuses(v.text));
     const card = under && (no || (yes && !back) || (timed && !yes && !asks(text.replace(/^[^，。,.!！?？]{0,8}[?？]\s*(?=[^\s?？])/, '').replace(/(我[^，。,.!！?？你]*)呢\P{L}*$/u, '$1')))) && under; // "周三？我在外地呢" asks nothing
     // Whoever has a line of their own on a list that is not agreed yet writes nothing beside it, or it would be no quotation any more.
@@ -598,10 +598,13 @@ export function simulate(store) {
     if (o?.status !== 'proposed' || o.required.some(off)) return;
     if (o.sourceId === 's8' && !s.friends) s.messages.find((m) => m.id === 's8').demoHint = voice(s, s.currentUserId).say(HOUR_LATER); // for when it does not suit; saved with the first yes
     (o.heldFor ? [o.heldFor] : o.required).filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
-      const waits = () => o.status === 'proposed' && !o.confirmedBy.includes(uid) && !store.connections.get(uid);
+      const waits = () => o.status === 'proposed' && !o.confirmedBy.includes(uid), key = `${o.id} ${uid}`;
       const says = () => (suits(uid, o.text, o.due) ? { action: 'confirm' } : { action: 'decline', text: voice(s, uid, o.text).say(BUSY[uid][1]) });
       const line = () => store.sendMessage(c.id, { text: voice(s, uid, o.text).say(saysTo(c, uid, s.messages.find((m) => m.id === o.sourceId).text)), replyToId: o.sourceId, clientMessageId: `demo:${o.id}:${uid}` });
-      if (waits()) later(isList(o.text) ? (o.unsaid?.includes(uid) ? 5 : 0) : 2 + 3 * i, () => waits() && as(uid, () => (o.unsaid?.includes(uid) ? line() : store.respondOutcome(c.id, o.id, says()))), `${o.id} ${uid}`);
+      // On the shared page every phone is connected: there they do it by themselves after fifteen seconds, while nobody has that phone before them.
+      // What an agent of theirs brought is theirs to send.
+      const nods = () => waits() && (inHand(uid) ? later(2, nods, key) : as(uid, () => (o.unsaid?.includes(uid) ? line() : store.respondOutcome(c.id, o.id, says()))));
+      if (waits() && !(o.heldFor && store.connections.get(uid))) later(store.connections.get(uid) ? 15 : isList(o.text) ? (o.unsaid?.includes(uid) ? 5 : 0) : 2 + 3 * i, nods, key);
     });
   };
 

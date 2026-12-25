@@ -721,7 +721,7 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
       ['6号不行，7号晚上七点吧', '周四 19:00'], ['1月8号可以吗', '周五 15:00']].map(([v, time]) => [v, null, time]),
     // Neither: it is not settled yet, or a yes with something to it, or a question. A day on which something else happens is no wish.
     ...['等我看下排班哈，晚上回你', '先别算我死的，明天给你准信', '我问下我对象，她那天好像也约了我', '周四再说', '明天再定吧', '晚点说', '我得再想想', '让我想想', '你们先摆，我晚点到', "I'll think about it", "I'll let you know tomorrow"].map((v) => [v, LATER]),
-    ...['可以是可以，但我九点前得走🥲', '行啊 不过阿乐你家猫得关起来，我过敏😂', '我没问题，就是得有人来地铁站捞我一下', '可以但别指望我搬重的，腰还没好', '算我一个', '我都可以', '随便哪天'].map((v) => [v, TAP]),
+    ...['可以是可以，但我九点前得走🥲', '行啊 不过阿乐你家猫得关起来，我过敏😂', '我没问题，就是得有人来地铁站捞我一下', '可以但别指望我搬重的，腰还没好', '算我一个', '我都可以', '随便哪天', '周三晚上可以，我带桌布'].map((v) => [v, TAP]),
     ['2月20号可以吗', '那你点下“换个时间”呀😂'], // a date too far off for the script: it says yes to none that the card does not have
     ['试摆是要摆啥呀，我需要带东西不', '我家 人来就行'], ['大概要弄多久啊？', '我想想'], ['emmm周三我得接娃，能带着一起去吗', '我想想'], ['周五晚上火锅吗', '行 几点'], ['哈哈哈', '哈哈哈'],
     // A time with anything else in the line is none for the plan, and small talk is small talk.
@@ -962,6 +962,18 @@ test('Ava lets an agent in by the script, but not while somebody has her phone i
     await wait(9 * 20);
     assert.equal(isIn(), soon);
     await until('dots to be in', isIn);
+  }
+  // So with her yes to what I have agreed to: by herself after fifteen seconds while nobody has her phone, and never while somebody does.
+  for (const shown of [false, true]) {
+    const { store, as, chat, until, goal, first } = await demo({ chinese: true, replyDelay: 8 }), agreed = () => chat('chat-ava').outcomes.at(-1).status === 'agreed';
+    await goal('chat-ava', 'a5', '周四下午三点');
+    const card = await first('chat-ava');
+    store.connections.set('ava', 1);
+    store.shown = (uid) => uid !== 'ava' || shown;
+    await as('mia', () => store.respondOutcome('chat-ava', card.id, { action: 'confirm' }));
+    await wait(8 * 9);
+    assert.equal(agreed(), false);
+    if (shown) { await wait(8 * 20); assert.equal(agreed(), false); } else await until('her yes', agreed);
   }
   // Whoever has her phone answers, and with that the script is done with it; a second request is answered like the first.
   const { store, as, chat, until, s } = await demo({ chinese: true }), isIn = () => chat('chat-ski').openAgents?.includes('mia/dots'), ask = (openAgents) => as('mia', () => store.setAccess('chat-ski', { openAgents }));
