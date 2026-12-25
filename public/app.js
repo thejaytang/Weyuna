@@ -943,19 +943,21 @@ const wishFor = (o) => (isTime(o)
 const lateOf = (o) => o.required.filter((uid) => !o.confirmedBy.includes(uid));
 // Of those, whoever has to say yes. Who has said nothing yet for a list (`unsaid`) is asked for their line, and for no yes.
 const leftOf = (o) => lateOf(o).filter((uid) => !o.unsaid?.includes(uid));
-const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
+const missingFrom = (o, most) => peopleIn(leftOf(o), { pair: true, most });
 // Whoever was in it and has left the group since.
 const goneFrom = (o) => (o.without ?? []).filter((uid) => !chatOf(o).memberIds.includes(uid));
 const leftIt = (uids) => t('No longer in the group: {names}', { names: peopleIn(uids) });
-function outcomeState(o) {
+// `most`: how many of those it waits for stand by name before there is a number. The card has room for six, and there one looks whom to nudge;
+// a line of the chat list or a notification has not. Who has said yes is never more than three.
+function outcomeState(o, most) {
   const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me), mine = yes.length < o.confirmedBy.length;
-  const names = capital(peopleIn(mine ? [me, ...yes] : yes, { pair: mine })), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: calledBy(uid) }));
+  const names = capital(peopleIn(mine ? [me, ...yes] : yes, { pair: mine })), others = missingFrom(o, most), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: calledBy(uid) }));
   if (o.heldFor) {
     if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(chatOf(o), o.proposedBy, o.wantsOwner)].filter(Boolean).join(' · ');
     return o.reason ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) }) : firstState(chatOf(o), o);
   }
   if (o.status === 'proposed') {
-    const long = waitedLong(o, serverNow()), unsaid = o.unsaid ?? [], late = peopleIn(unsaid, { pair: true });
+    const long = waitedLong(o, serverNow()), unsaid = o.unsaid ?? [], late = peopleIn(unsaid, { pair: true, most });
     if (unsaid.length && !others) return t(long ? 'Nothing from {names}' : unsaid.length > 1 ? 'Still missing: {names}' : 'Still missing: {name}', { name: late, names: late });
     if (unsaid.length && !long && !leftOf(o).includes(me)) return t('Waiting for {others}. Still missing: {names}', { others, names: late });
     if (long) return t(!o.confirmedBy.length ? 'No luck' : !yes.length ? 'You said yes' : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
@@ -979,14 +981,15 @@ const dayName = (day) => new Date(Date.UTC(2023, 0, 1 + 'sun mon tue wed thu fri
 // The same until I have said yes, asked or not: it says besides that what was agreed has changed, and to me alone that a no I typed did not
 // end it, for nobody has taken it up.
 function cardState(o, me) {
-  if (o.status === 'agreed') return o.otherwise ? t('{state}. If you cannot make it, open this card', { state: outcomeState(o) }) : outcomeState(o);
-  if (o.off && !o.otherwise) return t(o.off === 'time' ? 'Not the time you said. {state}' : 'Not the {day} you said. {state}', { day: dayName(o.off), state: outcomeState(o) }); // the reason is behind the tap
-  const waits = o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !o.confirmedBy.includes(me), yes = o.confirmedBy, names = capital(peopleIn(yes)), others = missingFrom(o);
-  if (!waits || (o.unsaid?.length && !leftOf(o).includes(me))) return outcomeState(o);
+  const state = outcomeState(o, 6);
+  if (o.status === 'agreed') return o.otherwise ? t('{state}. If you cannot make it, open this card', { state }) : state;
+  if (o.off && !o.otherwise) return t(o.off === 'time' ? 'Not the time you said. {state}' : 'Not the {day} you said. {state}', { day: dayName(o.off), state }); // the reason is behind the tap
+  const waits = o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !o.confirmedBy.includes(me), yes = o.confirmedBy, names = capital(peopleIn(yes)), others = missingFrom(o, 6);
+  if (!waits || (o.unsaid?.length && !leftOf(o).includes(me))) return state;
   if (o.otherwise) return t(!yes.length ? 'Still waiting for {others}. If it does not suit you, tap {word}' : yes.length > 1 ? '{names} said yes, still waiting for {others}. If it does not suit you, tap {word}'
     : '{name} said yes, still waiting for {others}. If it does not suit you, tap {word}', { name: names, names, others, word: t(wishFor(o).word) });
-  if (!o.replaces || o.typed?.[me]) return outcomeState(o);
-  return yes.length ? t('It has changed. {state}', { state: outcomeState(o) }) : t('It has changed. Waiting for {names} again', { names: others });
+  if (!o.replaces || o.typed?.[me]) return state;
+  return yes.length ? t('It has changed. {state}', { state }) : t('It has changed. Waiting for {names} again', { names: others });
 }
 // A list in which everybody has their own line, as they typed it: its rows have the names already, and nobody had to say yes to it.
 const ownWords = (o) => o.text.includes('\n') && o.required.every((uid) => uid === ownerOf(o.proposedBy) || o.typed?.[uid] || o.unsaid?.includes(uid));
@@ -1970,30 +1973,34 @@ const remindsAt = ({ lines }) => untilThen(readyEnds()[0], lines.at(-1).createdA
 // What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded. I may
 // want that (`silent`), which stands at its end.
 function remindNote({ lines, missing }, text, agent) {
-  const me = userById(app.data.currentUserId), silent = app.goal.silent, at = remindsAt({ lines }), now = Date.parse(at) <= serverNow();
-  if (text) return at && !now && !silent ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
+  const silent = app.goal.silent, at = remindsAt({ lines }), now = Date.parse(at) <= serverNow(), who = metMine() ? t('it') : t('{agent}, your AI assistant,', { agent });
+  if (text) return sentences(seesIt(agent), at && !now && !silent ? t('What you add it asks now, and at {time} it reminds once.', { time: hourOf(at) }) : t('What you add it asks now.'));
   if (!at) return null;
   if (silent) return t('It reminds nobody and brings you their answers.');
   // My question stands right above: what the reminder says is not quoted, only that it is mine.
   const names = peopleIn(missing), many = missing.length > 1;
-  return now ? t(many ? '{names} have not answered, so it reminds them in the group now, in your words.' : '{name} has not answered, so it reminds them in the group now, in your words.', { name: names, names })
-    : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group, in your words.', { time: hourOf(at) })
-    : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group, in your words.' : 'If {name} has not answered by {time}, it reminds them once in the group, in your words.', { name: names, names, time: hourOf(at) });
+  return now ? t(many ? '{names} have not answered, so {who} reminds them in the group now, in your words.' : '{name} has not answered, so {who} reminds them in the group now, in your words.', { name: names, names, who })
+    : missing.length > 3 ? t(metMine() ? 'Whoever has not answered by {time} is reminded once in the group, in your words.' : 'Whoever has not answered by {time} is reminded once in the group by {agent}, your AI assistant, in your words.', { time: hourOf(at), agent })
+    : t(many ? 'If {names} have not answered by {time}, {who} reminds them once in the group, in your words.' : 'If {name} has not answered by {time}, {who} reminds them once in the group, in your words.', { name: names, names, time: hourOf(at), who });
 }
+
+// The box calls my agent by name alone, so the first time the row under it says who that is: until I have handed one of mine anything.
+const metMine = () => app.data.messages.some((m) => m.assist);
+const seesIt = (agent) => t(metMine() ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent });
+const sentences = (...parts) => parts.join(language === 'zh-CN' ? '' : ' ');
 
 function goalNote(text) {
   const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
   const asks = boxAsks();
-  if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
+  if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${seesIt(agent)}`;
   const c = activeConversation(), two = twoWays(), others = c.memberIds.filter((uid) => uid !== app.data.currentUserId);
   const some = two || app.goal.messageId || readyMade(text) ? [] : goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
   if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
-  // The box calls my agent by name alone, so the first time this row says who that is.
-  const known = app.data.messages.some((m) => m.assist), sees = t(known ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent }), and = (then) => `${sees}${language === 'zh-CN' ? '' : ' '}${then}`;
+  const and = (then) => sentences(seesIt(agent), then);
   // What a friend asks me in a chat of two I answer myself: without a word of mine it only thinks of a sentence for me. With one the two buttons say
   // whom it asks. In a group this row does.
-  if (two) return !text && by === decides(c) ? and(t('It writes, you send.')) : t(known ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
-  if (readyMade(text) || !others.length || by === app.data.currentUserId) return sees;
+  if (two) return !text && by === decides(c) ? and(t('It writes, you send.')) : t(metMine() ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
+  if (readyMade(text) || !others.length || by === app.data.currentUserId) return seesIt(agent);
   const one = { name: calledBy(by ?? others[0]) }; // whoever wrote what I bring along has asked me, and is answered
   return and(by ? t('It answers {name} for you, and asks you before anything is settled.', one) : others.length > 1 ? t('It asks the others, and asks you before anything is settled.') : t('It asks {name}, and asks you before anything is settled.', one));
 }
@@ -2135,7 +2142,7 @@ function syncSendSlot() {
   element('goal-note').hidden = !goal && !unsent;
   const turn = asks && !unsent && remindsAt(asks) ? ` <button class="text-button" type="button" data-silent>${t(goal.silent ? 'Remind once' : 'No reminder')}</button>` : '';
   const at = goal && gone(goal.agentUid) && lastHere(goal.agentUid).at, late = at && serverNow() - Date.parse(at) >= 10 * 60_000; // that it was here just now helps nobody
-  draw(element('goal-note'), wholeWords(unsent ? notSent() : goal ? [late && capital(t('looked in {ago}', { ago: agoText(at) })), goalNote(words)].filter(Boolean).join(' · ').replace(/、/g, '、\u2060') : '') + turn); // names stay together, and it breaks where the sentence pauses
+  draw(element('goal-note'), wholeWords(unsent ? notSent() : goal ? [late && capital(t('looked in {ago}', { ago: agoText(at) })), goalNote(words)].filter(Boolean).join(' · ').replace(/、/g, '、\u2060').replace(/ (?=\d+ 点|点)/g, '\u00a0') : '') + turn); // names stay together and so does 下午 4 点: it breaks where the sentence pauses
   if (sends) togglePlus(false);
 }
 
