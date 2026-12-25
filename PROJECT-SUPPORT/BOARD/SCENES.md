@@ -84,7 +84,7 @@ On Ava's phone the list is 摆摊小分队 (1 unread), 米粒, 娜娜生日（�
 
 People answer after 3 to 8 seconds, agents after 2. The made-up people say yes by themselves.
 
-**1 A time for three (摆摊小分队).** You open the box: s8 is brought along. The box is empty and shows an example, 你哪天有空？比如：周三五点以后 / When are you free? Such as: Wednesday after five. You write that, and tap 开始. No word of yours stands anywhere that you have not written or tapped.
+**1 A time for three (摆摊小分队).** You open the box: s8 is brought along. After @dots the field is empty and shows an example, 你哪天有空？比如：周三五点以后 / When are you free? Such as: Wednesday after five. You write that, and tap 开始. No word of yours stands anywhere that you have not written or tapped.
 
 ```js
 // The talk about s8. Sora woke her agent a moment after you.
@@ -111,13 +111,13 @@ both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐�
 
 - Told nothing, dots knows nothing, and leaves a gap that you fill: 好呀 我（哪天？）有空 / sure! I'm free (which day?). So it does where something stands at that very hour by now, the practice run on Thursday at six if it was 周四晚上. A day you took back, 周三不行，周五晚上七点吧, it does not offer. It looks at no calendar. On a Wednesday and after it, 周三 is 下周三 / next Wednesday.
 - That is all: two friends, no card. Ava takes whatever time you name, the last of several, 周四三点吧 我带过去, and says 行呀 / sure where you name none.
-- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：周四下午三点，行吗？ / Asking for Mia: Thursday at three, would that work? Ava answers 行呀 / sure, or where you named no hour the one that suits her, 行 三点吧 / sure, at three then, and the result is that time and what it is about: 周四下午三点，看贴纸 / Thursday at three, seeing the stickers.
+- If you write something into the field and tap 去问小雅 / Ask Ava instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：周四下午三点，行吗？ / Asking for Mia: Thursday at three, would that work? Ava answers 行呀 / sure, or where you named no hour the one that suits her, 行 三点吧 / sure, at three then, and the result is that time and what it is about: 周四下午三点，看贴纸 / Thursday at three, seeing the stickers.
 - Told only to find a time, 帮我约个时间 / find a time with Ava, it asks you for one first, as in the group: 你哪天有空？ / Which day are you free?, and goes on with what you answer.
 - **What else you tell it stays with it.** Write 周三要去医院，周四下午可以 / I'm at the hospital on Wednesday, Thursday afternoon works, and Ava reads 帮米粒问一下：周四下午，行吗？ She asks 别的天不行吗 / no other day?, and now dots asks you, for you alone: 小雅问别的天行不行。能告诉她“周三要去医院”吗？ / Ava asks if another day works. May I tell her “I'm at the hospital on Wednesday”? [别说，接着约 | 可以说] / [Don't say why, go on | You may say it]. After 可以说 it tells her: 米粒周三要去医院。周四下午行吗？ / Mia says: “I'm at the hospital on Wednesday.” Would Thursday afternoon work?, and she: 没事吧？那就周四下午三点 / oh, everything ok? Thursday at 3 pm then. After anything else, and at once where you had written 别告诉她 yourself: 先只问周四，别的得问米粒。 / Just asking about Thursday. For anything else, ask Mia., and she: 行 那就周四 / ok, Thursday then. It knows of no hospital that you have not named. On Ava's own phone you may ask 为什么周三不行 yourself. With only 周三不行 there is nothing to tell, and Ava does not ask.
 
 **3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Tap the mark AI · dots on l5: 撤回 / Take back.
 
-**4 Who brings what (摆摊小分队).** Several things at once, each friend asked for what is theirs. It shows what a goal is for: one line to dots, three friends who answer as always, and a list. The three have nothing to tap before the list. You write what the field gives as its example, 我先睡了，出摊谁带什么、几点到，帮我问齐 / I'm off to bed, ask who brings what to the stall and when we meet, and tap 开始.
+**4 Who brings what (摆摊小分队).** Several things at once, each friend asked for what is theirs. It shows what a goal is for: one line to dots, three friends who answer as always, and a list. The three have nothing to tap before the list. The field's example is short, 我先睡了，帮我问齐谁带什么 / I'm off to bed, ask who brings what, and gives a list 出摊带什么. With the hour in it too, 我先睡了，出摊谁带什么、几点到，帮我问齐 / I'm off to bed, ask who brings what to the stall and when we meet, and tap 开始.
 
 ```js
 // in the chat, on your side, with the mark; it begins with whom it asks for, no numbers
@@ -132,7 +132,7 @@ both('Who brings what to the stall, and when\nLeo: table, lamp, 9:00\nSora: cand
 ```
 
 - You may also ask the group yourself, 出摊谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and its list quotes everybody, letter for letter, under your question: 出摊谁带什么？ / 阿乐：桌子有 灯也拿上 九点到 / 苏苏：蜡烛够了😂 袋子也带 九点到 / 小雅：贴纸来得及 小黑板也带 九点到. What they typed is their yes, so after 发给大家 it says 大家自己说的 / In their own words, and nobody taps. Wanted otherwise, dots puts it in order, and they are asked.
-- In a chat of two the example is 帮我约小雅吃个饭 / find an evening for dinner with Ava. dots asks 帮米粒问一下：小雅哪天晚上有空？一起吃个饭 / Asking for Mia: which evening would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots asks for that: 周四下午三点，行吗？
+- In a chat of two the example is 约小雅吃个饭 / find an evening for dinner with Ava. dots asks 帮米粒问一下：小雅哪天晚上有空？一起吃个饭 / Asking for Mia: which evening would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots asks for that: 周四下午三点，行吗？
 
 - **The demo's clock is quick, and says so.** The box names real hours, 今晚 8 点 for the reminder and the one you tap for the list, and both come within seconds. A grey line in the middle, for you alone, comes before each: 演示快进：今晚 8 点 / Demo, fast forward: 8 tonight, in the words the box had for it. Before the list only if you tapped an hour, or if somebody is still missing at it.
 

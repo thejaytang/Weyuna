@@ -49,6 +49,13 @@ export default {
       }
       await me.tap('pickUp'); await wait(600); must((await rung()).status === 'active', 'A moment later I cannot take it'); await me.tap('hangUp');
     });
+    await step('A window closes under two taps, with Start of the box for my agent beneath: nobody is set to work', async () => {
+      await me.open('stall'); await me.tap('agent'); await me.field(word('forAgent', { name: 'dots' })).fill(zh ? '问问大家谁带灯' : 'Ask who brings the lamps'); const goals = async () => (await dots.inbox()).waiting.filter((w) => w.message?.assist).length, had = await goals(), { x, y } = await middle(button('start'));
+      // A window with its own Close just there, as the one that asks whether another agent of mine may read here has it on some phones.
+      await page.evaluate(([x, y]) => { document.getElementById('chat-agents').click(); const close = document.getElementById('dialog-close'); Object.assign(close.style, { position: 'fixed', left: `${x - 22}px`, top: `${y - 22}px`, zIndex: 9 }); }, [x, y]); await wait(450);
+      for (const ms of [60, 900]) { await page.touchscreen.tap(x, y); await wait(ms); } must(await goals() === had, 'The second tap on Close starts my agent');
+      await page.evaluate(() => { document.getElementById('dialog-close').removeAttribute('style'); }); await wait(300);
+    });
     await step('I tap Voice call twice, and then Hang up twice: Leo is rung once, until I hang up', async () => {
       const live = async () => (await friend('leo').ask('GET', '/api/bootstrap')).calls.filter((c) => ['ringing', 'active'].includes(c.status)).length, both = async (name) => { await wait(450); const { x, y } = await middle(button(name)); for (const ms of [60, 900]) { await page.touchscreen.tap(x, y); await wait(ms); } };
       await me.open('leo'); await me.tap('more'); await both('voiceCall'); must(await live() === 1, 'The second tap hangs up, and Leo reads that he missed a call'); await both('hangUp'); must(await live() === 0, 'The second tap rings Leo again');
