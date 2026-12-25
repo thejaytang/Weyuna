@@ -1878,7 +1878,7 @@ function comesAlong(c) {
   return found.confided ? null : found.asks.id;
 }
 // The one that stands on top of the box now, if one does.
-const boxAsks = () => (app.goal?.messageId ? myQuestion(activeConversation(), app.goal.messageId) : null);
+const boxAsks = () => (app.goal?.messageId && activeConversation() ? myQuestion(activeConversation(), app.goal.messageId) : null);
 // When it tells me what has come: the next two of noon and ten at night, by my clock. Tonight begins at seven, and lasts until five.
 function readyEnds(now = new Date()) {
   const hour = now.getHours(), at = (days, h) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, h).toISOString();
@@ -2790,6 +2790,7 @@ function ask(question, lost, verb, yes, no = 'Cancel') {
 }
 
 function closeDialog() {
+  if (elements.dialog.open) app.turnedAt = performance.now(); // what it covered lies under the finger now
   if (elements.dialog.open) elements.dialog.close();
   elements.dialogContent.replaceChildren();
   app.dialogDraft = null;
