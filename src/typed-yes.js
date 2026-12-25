@@ -402,20 +402,22 @@ export function isLine(text, question) {
 const HELLO = /^(?:大家|各位|你们|哈喽|哈罗|嗨|嘿|hi+|hey+|hello|早(?:上好|安)?|(?:中午|下午|晚上)好|晚安|在(?:吗)?|回?来了|收到|[谢多]谢你?|生日快乐|新年快乐|我?刚刚?(?:下班|下课|到家?|醒|起床?|睡醒|忙完|看到|开完会|洗完澡|吃完饭?)|(?:good )?(?:morning|evening|night+|afternoon)|x|happy (?:birthday|new year)|thanks?(?: you)?|just (?:got|woke|saw|finished)\b.*|back|all|everyone|guys|[了的呀啊哇哦哈~\s])+$/iu;
 const WHICH = /[几哪谁啥]|什么|多[久少]|怎么|为何|\b(?:what|when|where|who|which|why|how)\b/i, OTHER_THAN_WHEN = /谁|什么(?!时候)|啥|哪(?![天晚])|多少|几(?![点号])|还是|\b(?:who|where|what(?! (?:time|day))|which(?! (?:time|day|evening|night))|how many|or)\b/i;
 const YES_FIRST = /^(?:那|就|我|都|也|哦|噢|啊|应该|当然)*(?:行|可以|好(?=$|[的呀啊哇哒滴啦嘞勒咧哦噢喔哟哈吧呢就那我\s])|成|妥|没问题|没毛病|[嗯恩]+|要得|算我一个|[看听随]你们?(?:方便|的)?|你们?定|都?有空|(?:[能会]?[来去到]|能|会|要|中|可|冲)(?=$|[的呀啊哇哒滴啦嘞咧哦噢喔哟吧呢\s])|(?:ok+a?y?|yes|yep|yeah|yup|sure|fine|great|works|perfect|sounds|deal|i can|i'?m (?:in|free)|count me)(?![a-z]))/iu;
+const A_TIME = '(?:(?:周|星期|礼拜)[一二三四五六日天末]|[今明后]天|[上下中]午|[早晚]上|[\\d一二两三四五六七八九十]+点?半?|\\w+day|to(?:day|night|morrow)|noon|morning|afternoon|evening|one|two|three|four|five|six|seven|eight|nine|ten)', TWO_TIMES = new RegExp(`${A_TIME}\\s*(?:还是|,? or)\\s*(?:(?:on|at) )?${A_TIME}|^or\\b`, 'giu'); // 周四还是周五 asks for nothing else than when
 const SOME_DAY = /下下?个?周|周末|(?<!根)[一二三四五六七八九十]{1,3}(?:号|月)|\b(?:next week|weekend|half past \w+|(?:do|make it) \d{1,2})\b/giu;
-const AGREES = /(?<!有)没(?:有|啥|什么)?(?:问题|意见)|问题不大|约起|走起|\b(?:no problem|absolutely|definitely|of course|let's do (?:it|that))\b/i; // a yes wherever it stands: 周四没问题
+const ONE_OF_TWO = /第[一二]个|[前后](?:者|一?[个天])|两[个天]都|\b(?:both|neither|whichever|whatever'?s|the (?:first|second|former|latter|other(?! (?:day|night|week))))\b/i; // to 周四还是周五？
+const AGREES = /(?<!有)没(?:有|啥|什么)?(?:问题|意见)|问题不大|约起|走起|\b(?:no problem|absolutely|definitely|of course|either|let's do (?:it|that))\b/i; // a yes wherever it stands: 周四没问题
 const AROUND = [LAUGH, TIME, DAY, PARTS, SOME_DAY, /有[课会事]|约了|休息|空着|不忙|左右|会儿|一点|估计|应该|可能|大概|[你我]家|算我一个|这周|真的?|满了|悬|[就都也只但不过得要会才还多半有点在呗]|\b(?:i'?m|out of town|whatever|any|time|you|class|have|really|bit)\b/giu, OFFERS, SOFT, SUITS, SORRY, VAGUE, new RegExp(`${AGREES.source}|${NO.source}`, 'giu')], MORE_NO = /^悬|满了|\bout of town\b/i;
 const CHATTER = /[了好不没这那是又太真很死我你他她]|\b(?:so|too|very|is|was|were|are|be|been|has|had|it|this|that|i'?m|just|you|we|me|he|she|they|wants?|needs?|going|gone|home)\b/i; // to who brings what: 蜡烛 is one, 地铁又停了 is none
 export function answersUnder(question, text) {
   const words = spoken(text.replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' '), parts = (words.replace(PICTURE, ' ').match(CLAUSES) ?? []).map((v) => v.trim()).filter((v) => SAID.test(v) && !HELLO.test(v.replace(/[!！?？.。…]+$/, ''))), when = asksWhen(question);
-  if (when && (HANDS.test(text) || yesTo(question, text) || parts.some((v) => {
+  if (when && (HANDS.test(text) || yesTo(question, text) || (ONE_OF_TWO.test(words) && question.replace(TWO_TIMES, '') !== question) || parts.some((v) => {
     if (NOT_KNOWN.test(v) || (WHICH.test(v) && !FREE.test(v) && !AGREES.test(v))) return false;
     // A yes, a no or a day is an answer where that is nearly all of it: "my cat is on my homework and i'm not moving her" is none, nor is 周六那家店好吃. Of a day, 今天 alone says nothing (今天好热).
     const rest = AROUND.reduce((w, list) => w.replace(list, ' '), v.replace(AGREES, ' ').replace(NOT_NO, ' ')).match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{N}])+/gu) ?? [], times = [TIME, DAY, PARTS, SOME_DAY].flatMap((re) => v.match(re) ?? []);
     if (rest.reduce((n, w) => n + (/\p{sc=Han}/u.test(w) ? 1 : 1.5), 0) >= 3) return false;
     return YES_FIRST.test(v) || AGREES.test(v) || FREE.test(v) || NO.test(v.replace(NOT_NO, ' ')) || MORE_NO.test(v) || times.some((w) => !/^(?:今|today|tonight)/i.test(w));
   }))) return true;
-  if ((!when || OTHER_THAN_WHEN.test(question)) && isAnswer({ text: parts.join('，') }, question) && isLine(parts.join('，'), question) && (!BRINGS.test(question) || parts.some((v) => I_BRING.test(v) || /[带拿买]/.test(v) || !CHATTER.test(v)))) return true;
+  if ((!when || OTHER_THAN_WHEN.test(question.replace(TWO_TIMES, ' '))) && isAnswer({ text: parts.join('，') }, question) && isLine(parts.join('，'), question) && (!BRINGS.test(question) || parts.some((v) => I_BRING.test(v) || /[带拿买]/.test(v) || !CHATTER.test(v)))) return true;
   return parts.every((v) => NOT_KNOWN.test(v) || PUTS_OFF.test(v) || WHICH.test(v) || asksSomething(v)) ? false : null;
 }
 // The list with what this person says in their row, the last one where they had none. Without `words` they have said nothing.

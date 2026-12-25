@@ -30,9 +30,9 @@ export default {
       await me.open('stall'); await asks(muse, 'stall', zh ? '周四下午三点，半小时，行吗？' : 'Thursday at three, half an hour, all right?'); must(!await stands(muse), 'Its question stands at my field before I have touched it'); await goIn(); await page.waitForTimeout(300); must(await stands(muse) === me.phone, 'On a phone it comes with the keyboard, at a computer with the first letter');
       await type(zh ? '可以呀' : 'Sure'); await send(muse); await type(zh ? '不过四点以后' : 'but after four'); await send(muse);
     });
-    await step('then I write to Sora and tap the × beside it, twice, as one does: nothing goes out half written, and my line is for the group alone, as is the next', async () => {
+    await step('then I write to Sora and tap the × beside it, twice, as one does: nothing goes out half written, and my line is for the group alone; with the next its question is back, and what I add there still goes to it', async () => {
       await type(zh ? '苏苏蜡烛' : 'Sora, the can'); const x = await page.getByRole('button', { name: word('notToIt'), exact: true }).last().boundingBox(), begun = await field.inputValue(); for (let i = 0; i < 2; i += 1) { await (me.phone ? page.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2) : page.mouse.click(x.x + x.width / 2, x.y + x.height / 2)); await page.waitForTimeout(160); }
-      must(await field.inputValue() === begun, 'A second tap on the × sent half a line, or lost it'); await type(zh ? '多少根了' : 'dles, how many?'); await send(null); await sora.say('stall', zh ? '六十根' : 'Sixty', { replyToId: null }); await me.sees(zh ? '六十根' : 'Sixty'); await goIn(); await type(zh ? '厉害' : 'Wow'); await send(null);
+      must(await field.inputValue() === begun, 'A second tap on the × sent half a line, or lost it'); await type(zh ? '多少根了' : 'dles, how many?'); await send(null); await type(zh ? '四点半也行' : 'Half past four works too'); await send(muse); await sora.say('stall', zh ? '六十根' : 'Sixty', { replyToId: null }); await me.sees(zh ? '六十根' : 'Sixty');
     });
     await step('it asks again: a word to Sora by name goes past it, a reply to her as well, and the next line is my answer, without a quote in the chat', async () => {
       await asks(muse, 'stall', zh ? '那周四四点，在阿乐家？' : 'Thursday at four then, at home?'); await goIn(); await type(zh ? '苏苏你还好吗？' : 'Sora, are you all right?'); await send(null, muse);
@@ -45,11 +45,15 @@ export default {
     await step('a line I had left half written before it asked is still for the group when I come back to it', async () => {
       await goIn(); await type(zh ? '明天我' : 'Tomorrow I'); await me.open('sora'); const text = zh ? '周四谁先到？' : 'Who comes first on Thursday?'; await muse.asks('stall', goals[`${muse.uid} stall`], `@mia @sora ${text}`, { mentions: ['mia', 'sora'] }); asked[muse.uid] = text; await me.open('stall'); await me.sees(text); await goIn(); await type(zh ? '要加班' : ' have to work late'); await send(null);
     });
-    await step("Ava's agent asks as well: I tap its question away as I write to Sora, and my line goes to neither of the two; the next answers the one that is left", async () => {
-      await asks(kit, 'stall', zh ? '贴纸要几张？' : 'How many stickers?'); await type(zh ? '蜡烛别忘' : 'Mind the can'); must(await stands(kit), 'The newest question does not stand under my field'); await me.tap('notToIt'); await type(zh ? '了' : 'dles'); await send(null); await type(zh ? '阿乐先到吧' : 'Leo, I guess'); await send(muse);
+    await step("Ava's agent asks as well: I tap its question away as I write to Sora, and my line goes to neither of the two; then I answer both, one after the other", async () => {
+      await asks(kit, 'stall', zh ? '贴纸要几张？' : 'How many stickers?'); await type(zh ? '蜡烛别忘' : 'Mind the can'); must(await stands(kit), 'The newest question does not stand under my field'); await me.tap('notToIt'); await type(zh ? '了' : 'dles'); await send(null); await type(zh ? '二十张' : 'Twenty'); await send(kit); await later(3); await goIn(); await type(zh ? '阿乐先到吧' : 'Leo, I guess'); await send(muse); await later(3);
     });
-    await step('in the chat with Leo it is the same; what I tapped away I still answer by a reply', async () => {
-      await me.open('leo'); await asks(muse, 'leo', zh ? '周六借你的梯子行吗？' : 'May they borrow your ladder on Saturday?'); await goIn(); await type(zh ? '等我' : 'Let me'); await me.tap('notToIt'); await type(zh ? '问下我爸' : ' ask my dad'); await send(null); await me.menu(asked[muse.uid], 'reply'); await type(zh ? '行 十点来拿' : 'Yes, come at ten'); await send(muse);
+    await step('three times I have something else to say when it asks: after the third × its question is gone, my next line is for the group, and a reply by hand still goes to it; when it asks anew it is back', async () => {
+      await asks(kit, 'stall', zh ? '要圆的吗？' : 'Round ones?'); for (const [begun, rest] of zh ? [['蜡烛装', '盒了'], ['一共五', '盒'], ['放在我', '家门口']] : [['The candles are', ' packed'], ['Five box', 'es'], ['They are at my', ' door']]) { await goIn(); await type(begun); must(await stands(kit), `Its question is not back with "${begun}"`); await me.tap('notToIt'); await type(rest); await send(null); }
+      await type(zh ? '辛苦苏苏了' : 'Thank you, Sora'); await send(null); await me.menu(asked[kit.uid], 'reply'); await type(zh ? '圆的吧' : 'Round, please'); await send(kit); await later(3); await asks(kit, 'stall', zh ? '那要防水的吗？' : 'Waterproof ones, then?'); await goIn(); await type(zh ? '要' : 'Yes'); await send(kit);
+    });
+    await step('in the chat with Leo it is the same, also where I tap it away before I have written a letter, and then wipe my line and begin it anew', async () => {
+      await me.open('leo'); await asks(muse, 'leo', zh ? '周六借你的梯子行吗？' : 'May they borrow your ladder on Saturday?'); await goIn(); if (me.phone) await me.tap('notToIt'); else { await type(zh ? '等' : 'L'); await me.tap('notToIt'); } await type(zh ? '我' : 'I'); await field.fill(''); await type(zh ? '等我问下我爸' : 'Let me ask my dad'); await send(null); await type(zh ? '行 十点来拿' : 'Yes, come at ten'); await send(muse);
     });
   },
 };

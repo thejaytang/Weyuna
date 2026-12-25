@@ -77,7 +77,7 @@ test('a goal reaches my agent alone; what it can do alone it answers in private,
   assert.equal((await f.goal({ text: 'x' }, 'chat-trip')).status, 400, 'dots was not let into this chat');
 });
 
-test('the question of a friend\'s agent stands under my field, told to me alone: what I send there goes to it, until I have answered and two minutes more, until I tap it away, or until its goal is over', async (t) => {
+test('the question of a friend\'s agent stands under my field, told to me alone: what I send there goes to it, until I have answered and two minutes more, for three tries, or until its goal is over', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-studio', c = f.store.state.conversations.find((v) => v.id === chat);
   const asks = async (who) => (await f.view(who)).conversations.find((v) => v.id === chat).asksMe ?? [], send = async (who, body) => (await f[who](`/conversations/${chat}/messages`, 'POST', body)).message;
   const heard = async () => (await dots.news()).filter((e) => e.delivery === 'mentioned').map((e) => [e.message.content.text, e.goal?.id]), old = (m, minutes) => { f.live(m.id).createdAt = new Date(Date.now() - minutes * 6e4).toISOString(); };
@@ -110,11 +110,12 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   assert.equal((await asks('ava')).length, 1);
   old(yes, 3);
   assert.deepEqual(await asks('ava'), []);
-  // Asked once more, it stands there once more. The × is for that question, on each of her devices, and for good.
-  const more = await ask('Or at four, @ava?', ['ava']);
+  // Asked once more, it stands there once more. The × is for the line she writes, and takes one of three tries; so does a line that nobody can place.
+  const more = await ask('Or on Friday at four, @ava, does that work?', ['ava']);
   assert.deepEqual([(await asks('ava')).map((v) => v.id), await asks('leo')], [[more.id], [{ id: q.id }]]);
   for (const passed of ['x'.repeat(50_000), other.id, more.id, more.id]) assert.equal((await f.ava(`/conversations/${chat}`, 'PATCH', { passed })).status, 200);
-  assert.deepEqual(f.store.chatPrefs(c, 'ava').passed, [more.id], 'nothing is kept but what asks her');
+  assert.deepEqual([f.store.chatPrefs(c, 'ava').passed, (await asks('ava')).map((v) => v.id)], [[more.id, more.id], [more.id]], 'nothing is kept but what asks her');
+  await send('ava', { replyToId: more.id, linked: true, text: 'so tired today' });
   assert.deepEqual([await asks('ava'), JSON.stringify(await f.view('leo')).includes('passed'), JSON.stringify(await f.view('mia')).includes('passed')], [[], false, false]);
   // What it only tells them is no question; the one before stands there still.
   await ask('Mia brings the cable, @leo.', ['leo']);

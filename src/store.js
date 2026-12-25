@@ -857,8 +857,8 @@ export class Store {
       for (const key of ['pinned', 'muted', 'archived']) {
         if (typeof input[key] === 'boolean') prefs[key] = input[key];
       }
-      // The question of somebody's agent, one that asks me now, is not what I write about here, now or later. shortcut: the last twenty of a chat.
-      if (asksMe(this.state, conversation, this.viewer, prefs.passed).some(({ id }) => id === input.passed)) prefs.passed = [...(prefs.passed ?? []), input.passed].slice(-20);
+      // The question of somebody's agent, one that asks me now, is not what this line of mine is for: one of its three tries. shortcut: the last sixty in a chat.
+      if (asksMe(this.state, conversation, this.viewer, prefs.passed).some(({ id }) => id === input.passed)) prefs.passed = [...(prefs.passed ?? []), input.passed].slice(-60);
       return this.humanConversation(conversation);
     });
   }

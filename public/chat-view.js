@@ -170,8 +170,8 @@ const OWN = /我(?!们)(?=来|带|拿|买|出|有|可以|能|去|行|到|想|要
 const YES = /^都?(?:行(?!不行)|可以(?!吗|么|不)|好(?!不好|吗|几|多|像|久)|没问题)|^(?:ok|okay|yes|yeah|sure|fine|works)\b/i, WHEN = /哪[天晚]|几[点号]|周几|什么时候|\bwhen\b|\bwh(?:at|ich) (?:time|day|evening|night|date|weekend)\b/i;
 const DAY = /[周期拜][一二三四五六日天末]|[今明后]天|[今明]晚|\d{1,2}\s*[点号日:：]|[一二两三四五六七八九十]点|\b(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|today|tonight|tomorrow|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|\d{1,2})\b/i;
 const HOUR = /[\d一二两三四五六七八九十]\s*点|\bat (?:\d|noon|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|\d\s?(?:am|pm|o'clock)\b/i;
-// Whether a question wants a day or an hour, or a yes to one.
-export const asksWhen = (question) => WHEN.test(question) || (SUITS.test(question) && (DAY.test(question) || HOUR.test(question)));
+// Whether a question wants a day or an hour, or a yes to one, or one of two: 周四还是周五？
+export const asksWhen = (question) => WHEN.test(question) || ((SUITS.test(question) || /还是|\bor\b/i.test(question)) && (DAY.test(question) || HOUR.test(question)));
 function onlyAsks(text, question) {
   const bare = (v) => v.replace(/[^\p{L}\p{N}@/]/gu, ''), parts = text.replaceAll('’', "'").split(/(?<=[?？!！。.;；\n])|[,，、]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+/u).map((v) => v.trim()).filter((v) => bare(v.replace(LAUGHS, '')) && !CALLS.test(bare(v)));
   if (!parts.length) return /[?？]/.test(text);
