@@ -1264,3 +1264,11 @@ test('one line with a long gap in it, or of nothing but laughs, stands nobody st
   await wait(40); // the friends have read it
   assert.ok(performance.now() - at < 3000, `${Math.round(performance.now() - at)} ms`);
 });
+
+test('a question of mine with a long gap in it is put to the group by the script as fast as any other', async () => {
+  const { store, as, goal, until } = await demo({ chinese: true }), at = performance.now();
+  const mine = await as('mia', () => store.sendMessage('chat-stall', { text: `周六出摊谁带什么${'\t'.repeat(3000)}好看？` }));
+  const given = await goal('chat-stall', mine.id, '');
+  await until('what the script does with it', () => store.state.messages.some((m) => m.senderId === 'mia/dots' && m.seq >= mine.seq && m.createdAt > given.createdAt) || store.state.messages.find((m) => m.id === given.id).assist.ended);
+  assert.ok(performance.now() - at < 3000, `${Math.round(performance.now() - at)} ms`);
+});
