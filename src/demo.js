@@ -3,7 +3,7 @@
 // lets a talk between agents start at once (requestTalk in store.js). The same friends live on a server of one's own that was begun with
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
-import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, takesOn, turnIn } from './agents.js';
+import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, keptAway, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, takesOn, turnIn } from './agents.js';
 import { oneOffer, yesUnder } from './typed-yes.js';
 import { asksSomething, firstName, onClock, remindAt, withNames } from '../public/chat-view.js';
 
@@ -267,14 +267,14 @@ const HOUR_ASKED = /几点|什么时候|\bwhen\b|what time/i, LEAVES = /出发|�
 const BRINGS = /谁.{0,3}带|带(点|些)?(什么|啥)|(什么|啥).{0,3}带|\b(who|what)\b.{0,24}\bbring/i;
 const BRING = {
   'chat-stall': { day: both('to the stall', '出摊'), mia: [null, both('tablecloth', '桌布')],
-    leo: [both("table yes, I'll bring the lamp too. nine", '桌子有 灯也拿上 九点到'), both('table, lamp, 9:00', '桌子、灯，9:00'), both('you have a table, right?', '桌子你有吧')],
-    sora: [both('30 candles, plenty 😂 and some bags. nine', '蜡烛够了😂 袋子也带 九点到'), both('candles, bags, 9:00', '蜡烛、袋子，9:00'), both('enough candles?', '蜡烛够不够')],
-    ava: [both('the stickers will be ready! chalkboard too. nine', '贴纸来得及 小黑板也带 九点到'), both('stickers, chalkboard, 9:00', '贴纸、小黑板，9:00'), both('will the stickers be ready?', '贴纸来得及吗')] },
+    leo: [both("table yes, I'll bring the lamp too. there at nine", '桌子有 灯也拿上 九点到'), both('table, lamp, 9:00', '桌子、灯，9:00'), both('you have a table, right?', '桌子你有吧')],
+    sora: [both('30 candles, plenty 😂 and some bags. there at nine', '蜡烛够了😂 袋子也带 九点到'), both('candles, bags, 9:00', '蜡烛、袋子，9:00'), both('enough candles?', '蜡烛够不够')],
+    ava: [both('the stickers will be ready! chalkboard too. there at nine', '贴纸来得及 小黑板也带 九点到'), both('stickers, chalkboard, 9:00', '贴纸、小黑板，9:00'), both('will the stickers be ready?', '贴纸来得及吗')] },
   'chat-birthday': { day: both('Friday', '周五'), leo: [both("the place is booked. I'll get flowers too, there at half past six", '位子订好了 花也我买 六点半到'), both('flowers, 18:30', '花，18:30')],
-    sora: [both('candles, obviously. seven', '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both('the cake, and a card you all have to sign. half past six', '蛋糕 还有卡片 你们都要签名 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
-    noah: [both('a speaker. half past six', '音箱 六点半'), both('speaker, 18:30', '音箱，18:30')] },
+    sora: [both('candles, obviously. there at seven', '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both('the cake, and a card you all have to sign. there at half past six', '蛋糕 还有卡片 你们都要签名 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
+    noah: [both('a speaker. there at half past six', '音箱 六点半'), both('speaker, 18:30', '音箱，18:30')] },
   'chat-ski': { leo: [both('snow chains and the big pan. we leave at seven', '防滑链和大锅 七点出发'), both('snow chains, big pan, 7:00', '防滑链、大锅，7:00')],
-    sora: [both('snacks for the whole way 😋 seven, ok', '一路的零食😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both('first-aid kit and cards. wake me at half past six', '药箱和扑克 六点半叫醒我'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },
+    sora: [both('snacks for the whole way 😋 seven is fine', '一路的零食😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both('first-aid kit and cards. wake me at half past six', '药箱和扑克 六点半叫醒我'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },
 };
 
 // Anything else they are asked, by its words, the first that fits: what each of them says. When they come is in what they bring, and what
@@ -938,14 +938,15 @@ function matter(s, c, goal) {
   const told = leave ? at(asked.replyToId)?.text ?? '' : given, { when, no } = whenTold(told), meets = findsTime(given), before = results(c, targetId).at(-1), open = !when || before?.declinedBy === person; // or the time I gave did not suit them
   if (meets && open && !before && forTime(about)) return { question: { text: L.say(WHICH_DAY) } };
   if (given && !meets && !when && before?.declinedBy !== person) return { question: { text: L.script(actor(s, agentUid).displayName) } };
-  // One time that she says yes to: the card has its day, so that her typed yes can count, and what it is about.
-  const agreed = () => timeCard(s, L.about(when, L.say(targetId === 'a5' ? STICKERS : MEETING)));
+  // One time that she says yes to: the card has its day and hour, so that her typed yes can count, and what it is about. Where I named none, she does: "行 三点吧".
+  const named = when && Boolean(momentIn(when, s.friends?.offset)), hour = !named && dayWord(when) ? hourIn(when) : '', full = hour ? L.atHour(when, hour) : when;
+  const sure = hour ? both(`sure, at ${spoken(hour, 1)} then`, `行 ${spoken(hour, 0)}吧`) : SURE, agreed = () => timeCard(s, L.about(full, L.say(targetId === 'a5' ? STICKERS : MEETING)));
   const why = !s.friends && no.length > 0 && clauses(told).find((v) => whenTold(v).no.length && besides(v.replace(PLAIN_NO, ''))), says = leave ? Number(isText(given, MAY_I[1])) : -1, day = dayWord(when); // anything else than 可以说 is no leave to
-  const only = L.onlyAsks(me, day), then = L.thenOn(day, says === 1 && ILL.test(why)), again = s.messages.filter((m) => m.goalId === goal.id && m.senderId === agentUid && !m.privateTo).length > 1;
-  return { asks: open ? L.when(me, them) : says === 1 ? L.because(me, why, when) : says === 0 ? only : L.passOn(me, when), says: open ? FRIDAY : says >= 0 || again ? then : why ? L.otherDay : SURE,
+  const only = L.onlyAsks(me, day), then = L.thenOn(hour ? L.atHour(day, hour) : day, says === 1 && ILL.test(why)), again = s.messages.filter((m) => m.goalId === goal.id && m.senderId === agentUid && !m.privateTo).length > 1;
+  return { asks: open ? L.when(me, them) : says === 1 ? L.because(me, why, when) : says === 0 ? only : L.passOn(me, when), says: open ? FRIDAY : says >= 0 || again ? then : why ? L.otherDay : sure,
     // They ask back about another day than the one they were asked for.
     back: (said) => (open || !WHY_NOT.test(said) || daysIn(said, weekday()).some((v) => daysIn(when, weekday()).includes(v)) ? null : why && says < 0 && !again && !KEEP_BACK.test(told) ? { text: L.mayI(them, daysIn(said, weekday()).length > 0 && dayWord(why), why.trim(), ['leo', 'noah'].includes(person)), answers: MAY_I.map(L.say) } : { text: only }),
-    result: (said) => (!open && (isText(said, SURE) || said === then) ? agreed() : meets && isText(said, FRIDAY) ? timeCard(s, L.say(MEET)) : { text: L.settled(them, said, clip(about)) }) };
+    result: (said) => (!open && (isText(said, sure) || said === then) ? agreed() : meets && isText(said, FRIDAY) ? timeCard(s, L.say(MEET)) : { text: L.settled(them, said, clip(about)) }) };
 }
 // That a day will not do, and nothing on why.
 const PLAIN_NO = /没(空|时间|办?法)|不(太|大)?(行|可以|方便|能|在)|[来去]不了|有事|忙|\b(no|not|can't|cannot|won't work|doesn't work|busy)\b/gi;
@@ -1054,7 +1055,8 @@ function scriptOf(s, c, n, turns) {
 // What scripted agents say with a name in it, and what they tell their owner.
 const on = (day) => day && (/(?<!to)day$/i.test(day) ? ` on ${day}` : ` ${day}`);
 const WORDS = {
-  en: { when: (me, them) => `Asking for ${me}: when would suit you, ${them}?`, passOn: (me, words) => `Asking for ${me}: ${words}, would that work?`, about: (words, what) => `${words[0].toUpperCase()}${words.slice(1)}${what ? `, ${what}` : ''}`,
+  en: { atHour: (when, at) => `${dayWord(when)} at ${at === '12:00' ? 12 : parseInt(at) % 12}${at.endsWith('30') ? ':30' : ''} ${parseInt(at) < 12 ? 'am' : 'pm'}`,
+    when: (me, them) => `Asking for ${me}: when would suit you, ${them}?`, passOn: (me, words) => `Asking for ${me}: ${words}, would that work?`, about: (words, what) => `${words[0].toUpperCase()}${words.slice(1)}${what ? `, ${what}` : ''}`,
     because: (me, why, when) => `${me} says: “${why.trim()}.” Would ${when} work?`, onlyAsks: (me, day) => `Just asking about ${day}. For anything else, ask ${me}.`, mayI: (them, day, why, he) => (day ? `${them} asks why not ${day}. May I tell ${he ? 'him' : 'her'}?` : `${them} asks if another day works. May I tell ${he ? 'him' : 'her'} “${why}”?`),
     otherDay: 'no other day?', thenOn: (day, worried) => `${worried ? 'oh, everything ok? ' : 'ok, '}${day} then`,
     suits: (me, when) => `${when[0].toUpperCase()}${when.slice(1)} works for ${me}.`, anyDay: (me) => `Any day works for ${me}.`, free: (when) => `sure! I'm free ${when || '(which day?)'}`, freeUntil: (when, at) => `yes! free ${when.replace(/\b(after|from) /, 'at ')}, have to go at ${spoken(at, 1)}`,
@@ -1074,10 +1076,12 @@ const WORDS = {
     news: (n, who) => `${n} new from ${who.join(' and ')}.`, nothingNew: 'Nothing new here.', waits: (who) => `Waiting for your answer: ${who.join(' and ')}.`, calm: 'Nothing is waiting for you.',
     agreed: (list) => `Agreed: ${list.join('; ')}.`, open: (list) => `Still waiting for a yes: ${list.join('; ')}.`, none: 'Nothing has been agreed here yet.', gone: 'That message is gone.',
     wait: 'let me check, back in a bit', ok: 'haha ok', question: (who) => `${who} is asking something and waits for an answer.`, remark: (who) => `Just something ${who} said. Nothing to answer.`,
+    already: (plan) => `This is agreed already: ${plan}. To change it, open the card and tap “Another time”.`, calledOff: (plan) => `You called this off: ${plan}. So I asked nobody.`, shutOut: (who, agent) => `You told ${who}'s ${agent} to leave you alone, so I cannot talk to it. Tap “Undo” under its message to let it.`,
     script: (name) => `${name} follows a script in this demo and only knows the scenes of the guide. Your own agent would get to work on this now.`,
     notAsked: (name, words) => `${name} follows a script in this demo and asks only what is in it. This was not asked: "${words}"`, notChanged: (name, words) => `${name} follows a script in this demo. This did not go into the list: "${words}"`,
     noWords: (name) => `${name} follows a script in this demo and can only translate the demo's own lines. Your own agent can translate anything.` },
-  zh: { when: (me, them) => `帮${me}问一下：${them}什么时候方便？`, passOn: (me, words) => `帮${me}问一下：${words}，行吗？`, about: (words, what) => `${words}${what ? `，${what}` : ''}`,
+  zh: { atHour: (when, at) => `${when}${/[早午晚]/.test(when) ? '' : parseInt(at) < 12 ? '上午' : at === '12:00' ? '中午' : parseInt(at) < 18 ? '下午' : '晚上'}${spoken(at, 0)}`,
+    when: (me, them) => `帮${me}问一下：${them}什么时候方便？`, passOn: (me, words) => `帮${me}问一下：${words}，行吗？`, about: (words, what) => `${words}${what ? `，${what}` : ''}`,
     because: (me, why, when) => `${me}${why.trim().replace(/^我|(?<=[一二三四五六日天午晚])我/, '').replaceAll('我', '她')}。${when}行吗？`, onlyAsks: (me, day) => `先只问${day}，别的得问${me}。`, mayI: (them, day, why, he) => (day ? `${them}问${day}为什么不行，能说吗？` : `${them}问别的天行不行。能告诉${he ? '他' : '她'}“${why}”吗？`),
     otherDay: '别的天不行吗', thenOn: (day, worried) => `${worried ? '没事吧？' : '行 '}那就${day}`,
     suits: (me, when) => `${me}${when}可以。`, anyDay: (me) => `${me}哪天都可以。`, free: (when) => `好呀 我${when || '（哪天？）'}有空`, freeUntil: (when, at) => `好呀 我${when.replace(/(以|之)?后$/, '')}有空 ${spoken(at, 0)}得走`,
@@ -1094,6 +1098,7 @@ const WORDS = {
     news: (n, who) => `${who.join('、')}发了 ${n} 条。`, nothingNew: '没有新消息。', waits: (who) => `${who.join('、')}在等你回。`, calm: '没有事在等你。',
     agreed: (list) => `说好了：${list.join('；')}。`, open: (list) => `还等点头：${list.join('；')}。`, none: '这里还没说好什么。', gone: '那条消息不在了。',
     wait: '我看一下 晚点回你', ok: '哈哈 好', question: (who) => `${who}在问一件事，等人回。`, remark: (who) => `${who}随口一说，不用回。`,
+    already: (plan) => `这件已经说好了：${plan}。想改就点开卡片，点“换个时间”。`, calledOff: (plan) => `这件说过不约了：${plan}。所以我没去问。`, shutOut: (who, agent) => `你不让${who}的 ${agent} 找你了，我没法跟它商量。在它那句话下面点“恢复”就行。`,
     script: (name) => `演示里的 ${name} 照着稿子说话，只会引导里的那几件事。换成你自己的 Agent，它现在就去办了。`,
     notAsked: (name, words) => `演示里的 ${name} 只会问稿子上有的，这句没问：“${words}”`, notChanged: (name, words) => `演示里的 ${name} 照着稿子说话，这句没写进去：“${words}”`,
     noWords: (name) => `演示里的 ${name} 照着稿子说话，只会翻演示里的句子。换成你自己的 Agent，什么都能翻。` },
@@ -1145,6 +1150,12 @@ export function demoNote(s, c, goal) {
   }
   if (kind === 'ask' && /agree|decid|plan|open|confirm|说好|约定|定了|决定|计划|确认/i.test(goal.text)) return { text: settled.join('\n') || L.none, cites: [...new Set(all.map((o) => o.sourceId))].filter((id) => shared.some((v) => v.id === id)) };
   if (['ask', 'time'].includes(kind) && tooLate(s, targetId, whenTold(goal.text).when)) return { text: L.say(beforeIt(s.stallDay)) };
+  // The practice run has been settled already, or called off, or I have shut its agent out: that is why dots cannot do it, and not its script.
+  if (['ask', 'time'].includes(kind) && c.id === 'chat-stall' && (whenTold(goal.text).when || findsTime(goal.text))) {
+    const run = all.findLast((o) => o.sourceId === 's8' && ['agreed', 'cancelled'].includes(o.status)), muse = s.agents.find((a) => a.uid === 'leo/muse');
+    if (run) return { text: run.status === 'agreed' ? L.already(run.text) : L.calledOff(run.text) };
+    if (keptAway(s, owner, muse?.uid)) return { text: L.shutOut(first(s, muse.ownerUid), actor(s, muse.uid).displayName) };
+  }
   if (['ask', 'time'].includes(kind)) return { text: m && forTime(m.text) && (!goal.text || findsTime(goal.text) || whenTold(goal.text).no.length) ? L.say(WHICH_DAY) : L.script(name) };
   if (!m) return { text: L.gone };
   if (told(m)) return { text: L.say(told(m)), cites: [m.id] };

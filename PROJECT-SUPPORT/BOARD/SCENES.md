@@ -111,9 +111,9 @@ both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐�
 
 - Told nothing, dots knows nothing, and leaves a gap that you fill: 好呀 我（哪天？）有空 / sure! I'm free (which day?). So it does where something stands at that very hour by now, the practice run on Thursday at six if it was 周四晚上. A day you took back, 周三不行，周五晚上七点吧, it does not offer. It looks at no calendar. On a Wednesday and after it, 周三 is 下周三 / next Wednesday.
 - That is all: two friends, no card. Ava takes whatever time you name, the last of several, 周四三点吧 我带过去, and says 行呀 / sure where you name none.
-- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：周四下午三点，行吗？ / Asking for Mia: Thursday at three, would that work? Ava answers 行呀 / sure, and the result is that time and what it is about: 周四下午三点，看贴纸 / Thursday at three, seeing the stickers.
+- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：周四下午三点，行吗？ / Asking for Mia: Thursday at three, would that work? Ava answers 行呀 / sure, or where you named no hour the one that suits her, 行 三点吧 / sure, at three then, and the result is that time and what it is about: 周四下午三点，看贴纸 / Thursday at three, seeing the stickers.
 - Told only to find a time, 帮我约个时间 / find a time with Ava, it asks you for one first, as in the group: 你哪天有空？ / Which day are you free?, and goes on with what you answer.
-- **What else you tell it stays with it.** Write 周三要去医院，周四下午可以 / I'm at the hospital on Wednesday, Thursday afternoon works, and Ava reads 帮米粒问一下：周四下午，行吗？ She asks 别的天不行吗 / no other day?, and now dots asks you, for you alone: 小雅问别的天行不行。能告诉她“周三要去医院”吗？ / Ava asks if another day works. May I tell her “I'm at the hospital on Wednesday”? [别说，接着约 | 可以说] / [Don't say why, go on | You may say it]. After 可以说 it tells her: 米粒周三要去医院。周四下午行吗？ / Mia says: “I'm at the hospital on Wednesday.” Would Thursday afternoon work?, and she: 没事吧？那就周四 / oh, everything ok? Thursday then. After anything else, and at once where you had written 别告诉她 yourself: 先只问周四，别的得问米粒。 / Just asking about Thursday. For anything else, ask Mia., and she: 行 那就周四 / ok, Thursday then. It knows of no hospital that you have not named. On Ava's own phone you may ask 为什么周三不行 yourself. With only 周三不行 there is nothing to tell, and Ava does not ask.
+- **What else you tell it stays with it.** Write 周三要去医院，周四下午可以 / I'm at the hospital on Wednesday, Thursday afternoon works, and Ava reads 帮米粒问一下：周四下午，行吗？ She asks 别的天不行吗 / no other day?, and now dots asks you, for you alone: 小雅问别的天行不行。能告诉她“周三要去医院”吗？ / Ava asks if another day works. May I tell her “I'm at the hospital on Wednesday”? [别说，接着约 | 可以说] / [Don't say why, go on | You may say it]. After 可以说 it tells her: 米粒周三要去医院。周四下午行吗？ / Mia says: “I'm at the hospital on Wednesday.” Would Thursday afternoon work?, and she: 没事吧？那就周四下午三点 / oh, everything ok? Thursday at 3 pm then. After anything else, and at once where you had written 别告诉她 yourself: 先只问周四，别的得问米粒。 / Just asking about Thursday. For anything else, ask Mia., and she: 行 那就周四 / ok, Thursday then. It knows of no hospital that you have not named. On Ava's own phone you may ask 为什么周三不行 yourself. With only 周三不行 there is nothing to tell, and Ava does not ask.
 
 **3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Tap the mark AI · dots on l5: 撤回 / Take back.
 
@@ -122,9 +122,9 @@ both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐�
 ```js
 // in the chat, on your side, with the mark; it begins with whom it asks for, no numbers
 ['mia/dots', both('Asking for Mia: who brings what to the stall, and when can you be there? @Leo you have a table, right? @Sora enough candles? @Ava will the stickers be ready?', '帮米粒问一下：出摊谁带什么、几点能到？@阿乐 桌子你有吧 @苏苏 蜡烛够不够 @小雅 贴纸来得及吗')],
-['leo', both("table yes, I'll bring the lamp too. nine", '桌子有 灯也拿上 九点到')], // typed in the chat
-['sora', both('30 candles, plenty 😂 and some bags. nine', '蜡烛够了😂 袋子也带 九点到')],
-['ava', both('the stickers will be ready! chalkboard too. nine', '贴纸来得及 小黑板也带 九点到')],
+['leo', both("table yes, I'll bring the lamp too. there at nine", '桌子有 灯也拿上 九点到')], // typed in the chat
+['sora', both('30 candles, plenty 😂 and some bags. there at nine', '蜡烛够了😂 袋子也带 九点到')],
+['ava', both('the stickers will be ready! chalkboard too. there at nine', '贴纸来得及 小黑板也带 九点到')],
 // The list, for you alone first. The last line comes from what Mia wrote earlier (桌布我有 白的那块), so nobody asked for it.
 both('Who brings what to the stall, and when\nLeo: table, lamp, 9:00\nSora: candles, bags, 9:00\nAva: stickers, chalkboard, 9:00\nMia: tablecloth', '出摊带什么、几点到\n阿乐：桌子、灯，9:00\n苏苏：蜡烛、袋子，9:00\n小雅：贴纸、小黑板，9:00\n米粒：桌布')
 // Under it: 先给你看 [改一下] [发给大家]. dots has put it in order, so it is not what they typed: after 发给大家 the three say yes, one after the other.
