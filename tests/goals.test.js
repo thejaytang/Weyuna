@@ -776,6 +776,15 @@ test('what I want to see and send myself my agent writes to nobody else, whateve
   for (const [body, chat] of [[{ ownerSends: true }], [{ ...own, ownerSends: 'yes' }], [own, 'chat-studio']]) assert.equal((await f.goal({ text: 'x', ...body }, chat)).status, 400);
 });
 
+test('the app knows that I have met my agent also when all it did ended in a sentence of my own, and tells nobody else', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), met = async (who) => (await f.view(who)).agents.find((a) => a.uid === 'mia/dots')?.met, hers = await f.say('ava', 'chat-mia', { text: 'Which day suits you?' });
+  assert.equal(await met('mia'), undefined);
+  const { message: goal } = await f.goal({ text: 'Thursday', messageId: hers.id, alone: true, ownerSends: true }), { message: note } = await dots.write('chat-mia', { replyToId: goal.id, private: true, text: 'Thursday?', draft: true });
+  await f.say('mia', 'chat-mia', { text: 'Thursday?' });
+  await f.mia(`/messages/${note.id}`, 'DELETE');
+  assert.deepEqual([(await f.view('mia')).messages.some((m) => m.assist), await met('mia'), await met('ava')], [false, true, undefined]);
+});
+
 test('what I want to say myself stays mine once I have said it, or closed the sentence for it; taken back before there was one, it is as it was', async (t) => {
   const own = { alone: true, ownerSends: true }, SAY = { text: 'Thursday at three suits Mia.' };
   for (const [what, held, answer, then] of [

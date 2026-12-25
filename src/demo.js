@@ -837,16 +837,17 @@ const WEEKEND = /(周|星期|礼拜)[六日天]|周末|(satur|sun)day|weekend/i,
 // Where a line names one day alone and something in it says that she can, but not that plainly, Leo asks about that day: "周三你行吗？". "周日我要去爬山" says no such
 // thing, and with a no in it, or two days, there is none to ask about.
 const ASKED_BACK = /(\S+)你行吗？$|((?:next |this )?\S+) works for you\?$/i, INDEED = /^(嗯+|恩+|对+|是)(的|啊|呀|哒|呢|嘞|滴|吧|哦|噢)*(?=$|[^\p{L}\p{N}])|^(yup|it does)\b/iu;
-const DAY_OFF = /[有得]空|有时间|没(什么|啥|有)?安排|闲着|休息|[调轮补]休|放假|请假|没课|不(上班|加班|忙)|早下班|躺平|随叫随到|随时|待命|奉陪|[有得]闲|空闲|不出门|哪(儿|里)?[都也]不去|腾得?出|抽得出|走起|约起|安排上|来[吧呗]|\b(off|best|manage|i can|can do|could do|could be|(?<=day (next week )?)for me|(my|the) only day)\b/i, ITS_DAY = new RegExp(`(?:${ANY_ZH.source})[^，,。.!！?？\\s]{0,4}[吧呗]`);
-const A_WEEKEND = /周末|weekend/i, OR = /或|还是|选一|都|\bor\b|either|whichever/i, BUT = /(除了|除开|除|except( for)?|not)\s*$/i;
+const DAY_OFF = /[有得]空|有时间|没(什么|啥|有)?安排|闲着|休息|[调轮补]休|放假|请假|没课|不(上班|加班|忙)|早下班|躺平|随叫随到|随时|待命|奉陪|[有得]闲|空着|空闲|不出门|得(等?到|等)?(?=下?(周|星期|礼拜)|明|后天)|哪(儿|里)?[都也]不去|腾得?出|抽得出|走起|约起|安排上|来[吧呗]|\b(off|best|manage|i can|can do|could do|could be|would be|perfect|ideal|earliest|(?<=day (next week )?)for me|(my|the) only day)\b/i, ITS_DAY = new RegExp(`(?:${ANY_ZH.source})[^，,。.!！?？\\s]{0,4}[吧呗]`);
+const A_WEEKEND = /周末|weekend/i, OR = /或|还是|选一|都|\bor\b|either|whichever/i, BUT = /(除了|除开|除|except( for)?|not|till|until)\s*$/i, FULL = /packed|\bfull\b|chaos|booked|排满|满了/i;
 function oneDay(s, text, sure) {
   // A no counts for the clause it stands in, and a day after 除了 is the one that will not do.
-  const parts = clauses(text).filter((v) => !NO.test(aNotA(v))), { no } = whenTold(text.replace('请假', '休息')), left = parts.join('，'), days = [], out = [];
+  // Nor does a question about something else say that she can: "is your dog ok?".
+  const parts = clauses(text.replace(/[^,，.。!！?？\n]*[?？]/g, (v) => (dayWord(v) ? v : ''))).filter((v) => !NO.test(aNotA(v)) && !FULL.test(v)), { no } = whenTold(text.replace('请假', '休息')), left = parts.join('，'), days = [], out = [];
   for (const v of parts) for (const m of v.matchAll(new RegExp((isZh(v) ? ANY_ZH : ANY_EN).source, 'gi'))) {
     const before = v.slice(0, m.index), with_ = out.length && before.endsWith(out.at(-1) + before.match(/\s*(?:and|or|和|跟|与|、|[,，/])\s*$/i)?.[0]);
     (BUT.test(before) || with_ ? out : days).push(m[0]);
   }
-  const on = (v) => daysIn(v, weekday()).join(), can = /哪天都/.test(left) || CAN.test(left.replace(/\bcan\b|\bi (have to )?work\b/gi, '')) || DAY_OFF.test(left) || ANY_DAY.test(left) || ITS_DAY.test(left);
+  const on = (v) => daysIn(v, weekday()).join(), can = /哪天.{0,4}都/.test(left) || CAN.test(left.replace(/\bcan\b|\bi (have to )?work\b/gi, '')) || DAY_OFF.test(left) || ANY_DAY.test(left) || ITS_DAY.test(left);
   let open = days.filter((v) => !out.map(on).includes(on(v)) && (A_WEEKEND.test(v) || out.length || !no.includes(Number(on(v)))));
   if (open.some((v) => !A_WEEKEND.test(v))) open = open.filter((v) => !A_WEEKEND.test(v));
   // Any day but that one: he asks about another.
@@ -860,7 +861,7 @@ const inFull = (text) => text.replace(/([今明])儿个?/g, '$1天').replace(/�
   // The half that will not do, and then the one that does; and an hour before which it will not.
   .replace(/([上下中]午|早上|晚上)(不行|不可以|没空|有事|不太行)[，,。\s]*(?=[上下中]午|早上|晚上)/g, '').replace(/([\d一二两三四五六七八九十]+点半?)(?:以前|之前|前)(?:都|我)?(?:不行|不可以|没空|到不了|来不了|不方便)/g, '$1以后').replace(/\bnot before (?=\d|\w+\b)/gi, 'after ').replace(/[,.]?\s*\b(tho|though)\b/gi, '')
   .replace(/[（(][^（()）]*[）)]/g, '').replace(/\bif (that|it)('s| is) not [^,.!?，。！？]*/gi, '').replace(/阔以/g, '可以').replace(/俺|咱(?!们)/g, '我').replace(/^(e?m{2,}|[呃额唔]+|hmm+|um+|uh+|嗯+(?=[这下]?周|今|明|后|大后))[，,。.…~～\s]*(?=\S)/i, '')
-  .replace(/\b(any ?(thing|day|time)|every ?(thing|day)) but\b/gi, 'except').replace(/day{1}y+\b/gi, 'day').replace(/\b(only|the) one\b/gi, '$1 day').replace(/\b(mon|tue|wed|thu|fri|sat|sun)(s|rs?)?\b/gi, (all, v) => WEEKDAYS.find((day) => day.toLowerCase().startsWith(v.toLowerCase()))).replace(/\b(\w+day) (next|this) week\b/gi, '$2 $1').replace(/\b(tmrw?|tmw)\b/gi, 'tomorrow');
+  .replace(/\b(any ?(thing|day|time)|every ?(thing|day)) but\b/gi, 'except').replace(/day{1}y+\b/gi, 'day').replace(/\b(only|the) one\b/gi, '$1 day').replace(/\b(mon|tue|wed|thu|fri|sat|sun)(s|rs?)?\b/gi, (all, v) => WEEKDAYS.find((day) => day.toLowerCase().startsWith(v.toLowerCase()))).replace(/\b(\w+day) (next|this) week\b/gi, '$2 $1').replace(/(?<=day )pm\b/gi, 'afternoon').replace(/(?<=day )am\b/gi, 'morning').replace(/\bone (hr|hour)\b/gi, '').replace(/(我[^，,。.!！?？你]*)呢(?=\P{L}*$)/u, '$1').replace(/\b(tmrw?|tmw)\b/gi, 'tomorrow');
 function dayTyped(s, c, line, under) {
   const found = typedDay(s, c, line, under), day = found?.word ?? found?.ask;
   if (!day) return found;
@@ -895,11 +896,11 @@ function typedDay(s, c, line, under) {
   }
   // "周五晚上娜娜生日呀 换一天？": then in the afternoon of it.
   if (party && !dayWord(m.text) && !NO.test(m.text) && clauses(m.text).some((v) => SAYS_HOUR.test(v) && !besides(v))) return { says: 'other', word: isZh(last.text) ? (/^明/.test(last.text) ? '明天' : last.text.match(/下?周五/)[0]) : 'Friday', at: hourIn(m.text) };
-  if (asksElse(m.text) || clauses(m.text).some((v) => dayWord(v) && besides(v) && asks(v) && !OFFERS_DAY.test(v) && !/哪天都/.test(v))) return null; // "周六几点集合呀"
+  if (asksElse(m.text) || clauses(m.text).some((v) => dayWord(v) && besides(v) && asks(v) && !OFFERS_DAY.test(v) && !/哪天.{0,4}都/.test(v))) return null; // "周六几点集合呀"
   const parts = clauses(m.text), late = (v) => tooLate(s, 's8', dayWord(v)), named = parts.filter((v) => dayWord(v) && !(here ? late(v) : WEEKEND.test(v)));
   // Elsewhere in the chat only what is short, or says that it suits her: "周五我请大家喝奶茶" is no answer.
   // Nor what only has today or tomorrow in it: "今天好冷". And nowhere a day with something else on it: "周日我要去爬山", "我周日要加班".
-  const good = named.filter((v) => !NO.test(aNotA(v)) && !KEPT_FROM.test(aNotA(v)) && !besides(v) && (!/今|明|to(day|night|morrow)/i.test(dayWord(v)) || HOUR_NAMED.test(v) || CAN.test(v)) && (here || v.length < (isZh(v) ? 9 : 30) || /可以|有空|方便|\b(works?|free|suits?)\b/i.test(v)));
+  const good = named.filter((v) => !NO.test(aNotA(v)) && !KEPT_FROM.test(aNotA(v)) && !besides(v) && (!/今|明|to(day|night|morrow)/i.test(dayWord(v)) || HOUR_NAMED.test(v) || CAN.test(v) || DAY_OFF.test(v)) && (here || v.length < (isZh(v) ? 9 : 30) || /可以|有空|方便|\b(works?|free|suits?)\b/i.test(v)));
   const at = (v) => { const rest = parts.slice(parts.indexOf(v)).filter((w) => !besides(w)), on = (w) => daysIn(dayWord(w), weekday()).join(), next = rest.findIndex((w, i) => i && dayWord(w) && on(w) !== on(v)); return hourIn(rest.slice(0, next < 0 ? undefined : next).join(' ')); };
   const wednesday = good.find((v) => /[周期拜]三|\bwed/i.test(v)), isTuesday = (v) => /[周期拜]二|\btue/i.test(v);
   // Sora cannot on Tuesday: of two days it is the other.
@@ -961,8 +962,8 @@ function offers(text, when) {
   return !NOT_YET.test(part) && !besides(part);
 }
 // What a clause has in it besides the time, whether it will do, and the practice run it is about.
-const LEISURE = /有时间|没(什么|啥|有)?安排|闲着?|比较|挺|有?空(?![调气间])|一?整天|全天|(下班|[早午晚]?饭)?[以之]?后(?!天)|选|如何|可(?=\P{L}*$)|\bafter (work|class|school|lunch|dinner)\b/giu;
-const besides = (clause) => aNotA(clause).replace(/\bi'm\b/gi, 'i').replace(/\bi (have to )?work\b/i, 'busy').replace(/(?<=[一二三四五六日天])(更|比较)?好的?$/, '').replace(LEISURE, '').replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家搞挪推成不呗诶欸哈]|要不|不如|或(者|是)?|和|只有?|一下|一次|阿乐|怎么样|咋样|同一时间|应该|\b(leo|meet|practice|run|push|move|change|shift|really|better|instead|all|me|do|should|probably|or|and|only|so|say|pls|please|honestly|actually|either)\b/gi, '').replace(AROUND, '');
+const LEISURE = /有时间|没(什么|啥|有)?安排|闲着?|比较|挺|有?空着?(?![调气间])|一?整天|全天|(下班|[早午晚]?饭)?[以之]?后(?!天)|选|如何|可(?=\P{L}*$)|\bafter (work|class|school|lunch|dinner)\b/giu;
+const besides = (clause) => aNotA(clause).replace(/\bi'm\b/gi, 'i').replace(/\bi (have to )?work\b/i, 'busy').replace(/(?<=[一二三四五六日天])(更|比较)?好的?$/, '').replace(LEISURE, '').replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家搞挪推成不呗诶欸哈]|要不|不如|或(者|是)?|和|只有?|一下|一次|阿乐|怎么样|咋样|同一时间|应该|\b(leo|meet|practice|run|push|move|change|shift|really|better|instead|all|me|do|should|probably|or|and|only|so|say|pls|please|honestly|actually|either|yes|yep|yeah|sorry|lol|haha)\b/gi, '').replace(AROUND, '');
 
 // What became of a message so far, when it is asked about once more.
 const results = (c, id) => (c.outcomes || []).filter((o) => o.sourceId === id && o.status !== 'proposed');
@@ -1190,7 +1191,7 @@ export function demoNote(s, c, goal) {
   // "Help me reply" without a message is about the last one somebody wrote here.
   const wish = kindOf(goal), on = wish === 'ask' && last && GOALS.find(([, words]) => words.test(goal.text))?.[0], kind = on || wish;
   const m = on ? last : shared.find((v) => v.id === targetId), told = (v) => { const line = v && TOLD[kind]?.[v.id]; return typeof line === 'function' ? line(s) : line; };
-  const all = outcomesFor(s, c, owner).filter((o) => !(o.seq < from)), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);
+  const all = outcomesFor(s, c, owner).filter((o) => !(o.seq < from)), texts = (status) => all.filter((o) => o.status === status && !isList(o.text)).map((o) => o.text); // of a list nobody says that it is agreed
   const settled = [texts('proposed').length && L.open(texts('proposed')), texts('agreed').length && L.agreed(texts('agreed'))].filter(Boolean);
 
   const helps = m && ['a5', 's8'].includes(m.id) && (kind === 'draft' || (goal.assist.ownerSends && findsTime(goal.text))), theirs = !helps && goal.assist.ownerSends && ['ask', 'time'].includes(kind) && inTheirWords(s, c, goal, m);

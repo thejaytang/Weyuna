@@ -355,9 +355,9 @@ test('a list is a yes of theirs only where it is nothing but quotations: the que
     ['a second line for him', [['leo', 'the table']], `${Q}\nLeo: the table\nLeo: cleans up`, {}, []],
     ['no line for him', [['leo', 'ok']], 'Leo cleans up', {}, []],
     ['a time that nobody named', [['leo', 'the table']], `${Q}\nLeo: the table`, { due: SOON }, []],
-    ['money', [['leo', 'I pay the drinks']], `${Q}\nLeo: I pay the drinks`, {}, []],
-    ['a home', [['leo', 'the table, it is at my place']], `${Q}\nLeo: the table, it is at my place`, {}, []],
-    ['he asks back', [['leo', 'the table?']], `${Q}\nLeo: the table`, {}, []],
+    ['money and a home in his own words', [['leo', 'I pay the drinks, the table is at my place']], `${Q}\nLeo: I pay the drinks, the table is at my place`],
+    ['his question as he asked it', [['leo', 'the table?']], `${Q}\nLeo: the table?`],
+    ['what he asks back, as if he had said it', [['leo', 'the table?']], `${Q}\nLeo: the table`, {}, []],
     ['he is in doubt', [['leo', 'the table 🤷']], `${Q}\nLeo: the table`, {}, []],
     ['he answers somebody else', [['ava', 'Leo, do you still have my drill?'], ['leo', 'the drill, yes']], `${Q}\nLeo: the drill, yes`, {}, []],
   ]) {
@@ -372,8 +372,8 @@ test('a list is a yes of theirs only where it is nothing but quotations: the que
 test('whoever changes or takes back what stands for their yes is asked, before the list is sent and after', async () => {
   const LIST = 'Who brings what on Saturday?\nLeo: the table\nAva: stickers', people = ['leo', 'ava'], said = [['leo', 'the table'], ['ava', 'stickers']], change = (f, [m]) => f.as('leo', () => f.store.editMessage(m.id, 'nothing')), takeBack = (f, [m]) => f.as('leo', () => f.store.deleteMessage(m.id)), more = (f) => f.say('leo', 'no wait, I have none');
   const stands = (f) => { const { status, confirmedBy, typed, agreedAt } = f.now(); return [status, confirmedBy.toSorted(), typed, Boolean(agreedAt)]; }, open = ['proposed', ['ava', 'mia'], { ava: 'stickers' }, false], agreed = ['agreed', ['ava', 'leo', 'mia'], { leo: 'the table', ava: 'stickers' }, true];
-  // With a line that is no quotation any more the list is nobody's.
-  for (const [then, now] of [[change, ['proposed', ['mia'], undefined, false]], [takeBack, ['proposed', ['mia'], undefined, false]], [more, open]]) assert.deepEqual(stands(await quoted(said, LIST, { people, then })), now, then.name);
+  // Whose line is no quotation any more is asked, and nobody else.
+  for (const then of [change, takeBack, more]) assert.deepEqual(stands(await quoted(said, LIST, { people, then })), open, then.name);
   for (const then of [change, takeBack]) {
     const f = await quoted(said, LIST, { people });
     assert.deepEqual(stands(f), agreed);
@@ -398,6 +398,7 @@ test('whoever changes or takes back what stands for their yes is asked, before t
 });
 
 // Sending a list only sends it. Leo has typed what he brings, Ava nothing yet, and Mia's dots makes a list of it.
+const asReply = (v) => ({ replyToId: v.s.messages.findLast((m) => m.senderId === 'mia' && !m.privateTo && /\?|？/.test(m.text)).id });
 async function missing({ list = (Q) => `${Q}\nLeo: the table\nAva: not said yet`, question = 'Who brings what on Saturday?', people = ['ava', 'leo'], quote = true, reminds, before, named, ...switches } = {}) {
   const f = await asked({ chat: 'chat-trip', typedYes: true, saidYes: true, ...switches });
   if (named) await f.as('ava', () => f.store.updateProfile({ name: named }));
@@ -415,13 +416,9 @@ test('who has said nothing for a list is asked for their line and for no yes; wh
   const open = ['proposed', ['leo', 'mia'], ['ava'], ['Leo: the table', 'Ava: not said yet']], done = (words) => ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${words}`]];
   const f = await missing(), chat = (uid) => f.as(uid, () => f.store.snapshot()).conversations.find((v) => v.id === 'chat-trip');
   assert.deepEqual([f.stands(), f.may('ava'), f.may('leo').includes('confirm'), chat('ava').unread > 0], [open, ['say'], false, true]);
-  // No yes of hers, tapped or typed, no laugh and nothing she only asks back; and what is no answer to the question stays out of it.
+  // No yes of hers, tapped or typed, and no laugh or face alone; nor what she writes in the chat, or in reply to something else.
   await assert.rejects(f.yes('ava', f.o), { status: 409, message: /your line/ });
-  for (const [text, more] of [['sure!', {}], ['haha'], ['which table?'], ['see you there', {}], ['fine with me', { replyToId: f.table.id }]]) await f.line(text, more);
-  // Nor that she does not know yet, a bare yes to who brings what, or what she says to somebody else there.
-  for (const text of ["not sure yet, I'll let you know", 'let me check', 'ok!', 'fine', '还没想好', '等我问问我妈', '可以的', '都行', '还没说']) await f.line(text);
-  await f.line('@leo can you take the stickers', { replyToId: f.ask.id, mentions: ['leo'] });
-  await f.line('@Leo 你带贴纸');
+  for (const [text, more] of [['sure!', {}], ['haha'], ['😂'], ['哈哈哈'], ['see you there', {}], ['fine with me', { replyToId: f.table.id }], ["not sure yet, I'll let you know", {}]]) await f.line(text, more);
   assert.deepEqual(f.stands(), open);
   await f.line('stickers,\nand tape');
   assert.deepEqual([f.stands(), f.card('leo').typed, chat('leo').news], [done('stickers, and tape'), { leo: 'the table', ava: 'stickers,\nand tape' }, f.o.id]);
@@ -444,7 +441,18 @@ test('who has said nothing for a list is asked for their line and for no yes; wh
   assert.deepEqual(g.stands(), done('stickers'));
 });
 
-test('what is a line of a list, and what says nothing for it', () => {
+test('a reply with words in it is the row, whatever it says: put off, asked back or a bare yes, and nobody nods to it; so is one from before the list went out', async () => {
+  for (const text of ['not sure yet, maybe later', 'which table?', 'ok!', '晚点跟你说哈', '还缺啥不', '都行', "no idea, I'll let you know", '我带折叠桌，家里那张还结实']) {
+    const done = ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${text}`]], f = await missing(), g = await missing({ before: (v) => v.say('ava', text, { replyToId: v.s.messages.findLast((m) => m.senderId === 'mia' && !m.privateTo).id }) });
+    await f.line(text);
+    assert.deepEqual([f.stands(), g.stands()], [done, done], text);
+  }
+  // Without a reply it has to be plain that she means the list.
+  const f = await missing({ before: (v) => v.say('ava', 'let me check') });
+  assert.deepEqual(f.may('ava'), ['say']);
+});
+
+test('what is a line of a list where it is no reply, and what says nothing for it', () => {
   const Q = '周六谁带什么？', EN = 'Who brings what on Saturday?';
   for (const [question, lines] of [[Q, ['桌子', '我带桌子，灯还没想好', '桌布我带 九点到', '不来了', '这次我不带东西', '阿乐：桌子有 灯也拿上', '30 个蜡烛', '啥也不带哈哈', '可以带个锅', '桌子，要几张？', '忙死了，但蛋糕我会做', '随便，那我带水吧', '你们带啥我不管，我带音响', '问题不大，桌椅都有', '带两盏灯，还缺什么跟我说', '叫两个披萨', '找了个大锅']], [EN, ['the table', "I'll bring the lamp, not sure about the chairs", 'nothing from me this time', 'stickers and tape', "I can't come", 'cups, what size?', "I guess I'll bring the tent", 'bags. busy that morning so I come at ten']],
     ['周六谁能来？', ['可以', '我能来', '来不了']], ['周六中午吃什么？', ['都行', '火锅']], ['Can everybody make it at seven?', ['yes', 'sure!', 'only at eight']]]) assert.deepEqual(lines.filter((v) => !isLine(v, question)), [], question);
@@ -467,46 +475,101 @@ test('somebody whose row is not their own words says yes to it, beside one whose
   assert.equal(g.o.status, 'agreed');
 });
 
-test('a line is a yes to a list of nothing but such rows: what costs her besides, or speaks of her elsewhere, waits for her tap, and so does all she has not seen', async () => {
+test('a line is a yes to a list of nothing but such rows: what costs her besides, or speaks of her elsewhere, waits for her tap', async () => {
   const f = async (row, more) => { const v = await missing({ list: (Q) => `${Q}\nLeo: a table\nAva: not said yet${row}`, quote: false, typedYes: false, saidYes: false, ...more }); return { ...v, after: async () => { await v.line('stickers'); return [v.o.confirmedBy.includes('ava'), v.may('ava').includes('confirm'), v.rows()[1]]; } }; };
   assert.deepEqual(await (await f('')).after(), [true, false, 'Ava: stickers']); // the table is Leo's to say yes to
   for (const row of ['\nEach of us pays 200', '\nAva: pays the deposit', '\nMia: the lamps, and Ava buys them', '\nMia: the lamps, everybody else cooks']) assert.deepEqual(await (await f(row)).after(), [false, true, 'Ava: stickers'], row);
   // The agent says that she has not answered, although she has: her words are put in, and what else it wrote has no yes of hers.
-  const g = await f('\nEach of us pays 200', { before: (v) => v.say('ava', 'stickers') });
+  const g = await f('\nEach of us pays 200', { before: (v) => v.say('ava', 'stickers', asReply(v)) });
   assert.deepEqual([g.o.confirmedBy, g.may('ava').includes('confirm'), g.rows()[1]], [['mia'], true, 'Ava: stickers']);
-  // Nor has a row for Leo in the agent's own words, which she would have said yes to had she had it before her.
-  const h = await f('', { before: (v) => v.say('ava', 'stickers') });
-  assert.deepEqual([h.o.confirmedBy, h.may('ava').includes('confirm')], [['mia'], true]);
+  // A row for Leo in the agent's own words is his to say yes to, and none of hers.
+  const h = await f('', { before: (v) => v.say('ava', 'stickers', asReply(v)) });
+  assert.deepEqual([h.o.confirmedBy.toSorted(), h.may('ava').includes('confirm'), h.may('leo').includes('confirm')], [['ava', 'mia'], false, true]);
 });
 
-test('what somebody writes into their row of somebody else, of everybody or of money, the others are asked about again', async () => {
-  const f = await missing(), said = () => [f.o.status, f.o.confirmedBy.toSorted()];
+test('what somebody writes into their own row asks nobody else, whatever it says of them, of everybody or of money: it stands under their name, and nothing is settled by it', async () => {
+  const f = await missing();
+  await f.line('stickers');
+  const mine = f.s.messages.at(-1).id;
+  for (const text of ['stickers and 30 candles', 'stickers, and Leo gets the ice', 'stickers, everybody else cooks', 'stickers, you owe me 20 euros', '我带折叠桌，家里那张还结实']) {
+    await f.as('ava', () => f.store.editMessage(mine, text));
+    assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${text}`]], text);
+  }
+});
+
+test('whose row is in other words than their own says yes to it, and so does everybody whom it names, asked or not; nobody else, unless it speaks of all, of money or of a home', async () => {
+  const asks = (f) => ['leo', 'ava', 'sora'].filter((uid) => f.may(uid).includes('confirm')), list = (row, more) => missing({ list: (Q) => `${Q}\nLeo: the table\n${row}`, before: (v) => v.say('ava', 'stickers', asReply(v)), ...more });
+  for (const [row, who] of [['Ava: the stickers for the stall', ['ava']], ['Ava: stickers, and Sora drives', ['ava', 'sora']], ["Lamps: Sora's", ['sora']], ['Lamps: nobody yet', []], ['Ava: stickers\nLamps: 20 euros', ['leo', 'ava']], ['Ava: stickers\nAlso: we meet at seven', ['leo', 'ava']], ['Ava: stickers', []]]) assert.deepEqual(asks(await list(row)), who, row);
+  // The line on top is not the question as she asked it.
+  assert.deepEqual(asks(await list('Ava: stickers', { list: () => 'Saturday\nLeo: the table\nAva: stickers' })), ['leo', 'ava']);
+});
+
+test('whoever nodded to a row in the words of an agent is asked again once somebody writes of them, of everybody or of money into their own; whoever typed theirs is not', async () => {
+  const f = await missing({ list: (Q) => `${Q}\nLeo: table, 9:00\nAva: not said yet`, quote: false }), said = () => [f.o.status, f.o.confirmedBy.toSorted()];
+  await f.yes('leo', f.o);
   await f.line('stickers');
   assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']]);
   const mine = f.s.messages.at(-1).id, edit = (text) => f.as('ava', () => f.store.editMessage(mine, text));
-  await edit('stickers and 30 candles');
-  assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']]);
-  for (const text of ['stickers, and Leo gets the ice', 'stickers, everybody else cooks', 'stickers, you owe me 20 euros']) {
-    await edit('stickers');
-    for (const uid of ['leo', 'mia']) if (f.may(uid).includes('confirm')) await f.yes(uid, f.o);
-    assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']], text);
+  for (const text of ['stickers, and Leo pays the van', 'stickers, everybody else cooks', 'stickers, 20 euros each']) {
     await edit(text);
-    assert.deepEqual([said(), f.may('leo').includes('confirm'), f.rows()[1]], [['proposed', ['ava']], true, `Ava: ${text}`], text);
+    assert.deepEqual([said(), f.may('leo').includes('confirm')], [['proposed', ['ava', 'mia']], true], text);
+    await f.yes('leo', f.o);
+    await edit('stickers and tape');
+    assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']], text);
+  }
+  const own = await missing(); // Leo's row is what he typed: nothing is settled by such a list, and nobody nods to it
+  await own.line('stickers, and Leo pays the van');
+  assert.deepEqual([own.o.status, own.o.confirmedBy.toSorted()], ['agreed', ['ava', 'leo', 'mia']]);
+});
+
+test('somebody puts another line in the place of theirs, or says that it was none: the row follows, the messages stay, and nobody nods to it', async () => {
+  const open = ['proposed', ['leo', 'mia'], ['ava'], ['Leo: the table', 'Ava: not said yet']], done = (words) => ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${words}`]];
+  const f = await missing(), instead = (text, more) => f.line(text, { replyToId: f.ask.id, line: f.o.id, ...more });
+  await assert.rejects(instead('tape'), { status: 409 }); // she has none yet
+  await f.line("I'll tell you later");
+  assert.deepEqual([f.stands(), f.may('ava').includes('unsay'), f.may('mia').includes('unsay')], [done("I'll tell you later"), true, false]);
+  await instead('stickers and tape');
+  await f.line('and scissors');
+  assert.deepEqual(f.stands(), done('stickers and tape and scissors'));
+  for (const wrong of [{ line: 'nothing' }, { replyToId: f.table.id }]) await assert.rejects(instead('glue', wrong), { status: 409 });
+  await assert.rejects(instead('😂'), { status: 409 });
+  await f.as('ava', () => f.store.respondOutcome('chat-trip', f.o.id, { action: 'unsay' }));
+  assert.deepEqual([f.stands(), f.may('ava'), f.s.messages.filter((m) => m.senderId === 'ava' && m.replyToId === f.ask.id && !m.deleted).length], [open, ['say'], 3]);
+  await f.line('stickers');
+  assert.deepEqual(f.stands(), done('stickers'));
+  // Leo's row is a quotation by the agent: his to change as well, and nobody else's.
+  await f.as('leo', () => f.store.sendMessage('chat-trip', { text: 'two tables', replyToId: f.ask.id, line: f.o.id }));
+  assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: two tables', 'Ava: stickers']]);
+});
+
+test('whoever sends a list in which their own row says that they have said nothing yet is asked for their line as anybody is, and can go on without it', async () => {
+  const f = await missing({ list: (Q) => `${Q}\nLeo: the table\nAva: stickers\nMia: not said yet`, before: (v) => v.say('ava', 'stickers', asReply(v)) });
+  assert.deepEqual([f.stands(), f.may('mia')], [['proposed', ['ava', 'leo'], ['mia'], ['Leo: the table', 'Ava: stickers', 'Mia: not said yet']], ['say', 'cancel']]);
+  await f.say('mia', 'the lamps', { replyToId: f.ask.id });
+  assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', 'Ava: stickers', 'Mia: the lamps']]);
+});
+
+test('what somebody only chats before a list goes out is no row of theirs: they are asked for their line', async () => {
+  for (const text of ['my mum wants me home for dinner', '我妈又催我回家吃饭', 'stickers']) {
+    const f = await missing({ before: (v) => v.say('ava', text) });
+    assert.deepEqual([f.rows()[1], f.may('ava'), f.o.confirmedBy.includes('ava')], ['Ava: not said yet', ['say'], false], text);
+    await f.line('the lamps');
+    assert.equal(f.rows()[1], 'Ava: the lamps');
   }
 });
 
 test('a line that came between the list and its sending is in it; a row that the list has not is added; without her it goes on as before', async () => {
-  // She answers in the chat as anybody does, before Mia sends the list: nobody asks her for it again, and Leo's own words stay his yes.
-  const f = await missing({ before: (v) => v.say('ava', 'stickers') });
+  // She replies to the question before Mia sends the list: nobody asks her for it again, and Leo's own words stay his yes.
+  const f = await missing({ before: (v) => v.say('ava', 'stickers', asReply(v)) });
   assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', 'Ava: stickers']]);
-  // An agent that calls her silent although she has written: her line is in the list as it goes out, and Leo, whose words stood beside a wrong row, taps.
+  // An agent that calls her silent although she has written: her line is in the list as it goes out, and Leo's own words stay his yes.
   const wrong = await asked({ chat: 'chat-trip', saidYes: true });
   wrong.c.openAgents.push('mia/dots');
   const q = await wrong.say('mia', 'Who brings what on Saturday?');
   await wrong.as('mia', () => wrong.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: q.id }));
-  const [leo] = [await wrong.say('leo', 'the table'), await wrong.say('ava', 'stickers')];
+  const [leo] = [await wrong.say('leo', 'the table'), await wrong.say('ava', 'stickers', { replyToId: q.id })];
   await wrong.yes('mia', (await wrong.propose({ text: `${q.text}\nLeo: the table\nAva: not said yet`, sourceId: q.id, said: { leo: leo.id } })).outcome);
-  assert.deepEqual([wrong.card('leo').text.split('\n')[2], wrong.card('leo').confirmedBy.toSorted(), wrong.card('leo').may[0], wrong.card('ava').unsaid], ['Ava: stickers', ['ava', 'mia'], 'confirm', ['sora']]); // Sora was asked too, and nothing speaks of her
+  assert.deepEqual([wrong.card('leo').text.split('\n')[2], wrong.card('leo').confirmedBy.toSorted(), wrong.card('leo').may[0], wrong.card('ava').unsaid], ['Ava: stickers', ['ava', 'leo', 'mia'], 'decline', ['sora']]); // Sora was asked too, and nothing speaks of her
   const g = await missing({ list: (Q) => `${Q}\nLeo: the table` });
   assert.deepEqual([g.o.unsaid, g.rows()], [['ava'], ['Leo: the table']]);
   await g.line('stickers');
@@ -545,9 +608,9 @@ test('two of one first name stand in a list by their whole names; the first alon
     await f.line('Leo Kim: stickers');
     await f.line('and tape');
     assert.deepEqual(f.stands(), done('stickers and tape'), row);
-    // Whom he means by Leo he alone knows: the words stay as they are, and the others are asked again.
+    // Whom he means by Leo he alone knows: the words stay as they are.
     await f.line('Leo: a chair');
-    assert.deepEqual(f.stands(), ['proposed', ['ava'], [], ['Leo Martin: the table', 'Leo Kim: stickers and tape Leo: a chair']], row);
+    assert.deepEqual(f.stands(), done('stickers and tape Leo: a chair'), row);
   }
   // With the first name alone in it, everybody taps: whose words they are, or whose are missing, it does not say.
   for (const rows of ['Leo: the table\nLeo: not said yet', 'Leo: the table', 'Leo: not said yet\nLeo Kim: stickers']) {
