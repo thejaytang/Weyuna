@@ -128,7 +128,7 @@ export function seed({ now = Date.now(), offset = new Date(now).getTimezoneOffse
     messages: MESSAGES.flatMap(([conversationId, id, senderId, when, text, more]) => [...(id === 's8' ? [{ id: 's8-goal', conversationId, senderId: 'leo', privateTo: 'leo', text: STALL.asks, createdAt: ago(21),
       assist: { kind: 'goal', agentUid: senderId, targetId: id, asked: more.mentions, deadline: ago(21 - 24 * 60) } }] : []), { id, conversationId, senderId, text: said(text, when), createdAt: ago(typeof when === 'function' ? when(night) : when),
       ...structuredClone(more), ...(id === 's8' && { demoHint: WHEN_FREE, goalId: 's8-goal' }) }]),
-    settings: { theme: 'system', sound: true, demoReplies: true, agentTalks: '10m' },
+    settings: { theme: 'system', sound: true, demoReplies: true, agentTalks: 'ask' },
     calls: [],
   };
   if (!friends) return state;

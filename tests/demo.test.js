@@ -51,6 +51,8 @@ test('Mia finds six chats among friends, with what waits for her, who has read w
   const readers = (id) => { const m = mia.messages.find((v) => v.id === id), c = mia.conversations.find((v) => v.id === m.conversationId);
     return [c.memberIds.filter((uid) => uid !== 'mia' && c.reads[uid] >= m.seq), agentsWhoRead(c, m)]; };
   assert.deepEqual(['s4', 'a2', 'n4', 'b8'].map(readers), [[['leo', 'sora', 'ava'], ['mia/dots', 'leo/muse', 'sora/duet']], [['ava'], ['mia/dots']], [[], []], [['noah', 'leo', 'sora', 'ava'], []]]);
+  // Leo's agent has waited for twenty minutes, so it cannot be that hers would answer after ten: it is Mia who answers.
+  assert.equal(mia.settings.agentTalks, 'ask');
   // The three agents that can be connected, each its person's one.
   assert.deepEqual(mia.agents.map((a) => a.uid), ['mia/dots', 'leo/muse', 'sora/duet']);
   // Each step of the guide leads whoever it is for into a chat of theirs.
