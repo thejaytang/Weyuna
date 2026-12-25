@@ -1621,9 +1621,10 @@ export class Store {
       const now = new Date().toISOString();
       // My agent showed it to me first: with my yes it goes out, and the others are asked from now on.
       if (action === 'confirm' && o.heldFor) {
-        // Whoever had said nothing and has answered since has their line in it now.
+        // Whoever had said nothing and has answered since has their line in it now: what they gave as a reply. Of anything else they wrote nobody knows whether it was meant for
+        // the list, and 我妈又催我回家吃饭 was not.
         const goal = this.state.messages.findLast((m) => m.assist?.outcomeId === o.id), q = o.unsaid && goal && questionBehind(this.state, goal);
-        const late = q ? o.unsaid.map((uid) => this.state.messages.filter(saidIn(c)).filter((m) => m.senderId === uid && m.seq > q.lines.at(-1).seq && lineIn(this.state, o, m, q.lines.map((v) => v.text).join('\n')))).filter((lines) => lines.length) : [];
+        const late = q ? o.unsaid.map((uid) => this.state.messages.filter(saidIn(c)).filter((m) => m.senderId === uid && m.seq > q.lines.at(-1).seq && answersList(this.state, o, m))).filter((lines) => lines.length) : [];
         // Whoever has typed something else since, or changed it, is asked.
         if (o.typed || (this.saidYes && goal && o.text.includes('\n'))) {
           const own = this.ownWords(c, goal, { ...o, text: late.reduce((text, lines) => withLine(text, namesIn(this.state, c), lines[0].senderId, this.lineOf(lines)), o.text) }, o.typed ?? {}, o.required.filter((uid) => uid !== me));
