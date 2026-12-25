@@ -1976,7 +1976,7 @@ function turnBox() {
   if (!c || elements.messageInput.value.trim() || (inField && performance.now() - app.typedAt < 3000)) return; // I may go on writing
   const back = app.goal?.turned && !(last && app.goal.messageId === q.id);
   if (back) closeGoal();
-  const turn = last && !app.goal && !app.editingMessageId && !app.recording && !app.attachment && !app.replyToId && !draftsFor().get(c.id)?.goal && !app.given.has(q.id);
+  const turn = last && !app.goal && !app.editingMessageId && !app.recording && !app.attachment && !app.replyToId && elements.plusPanel.hidden && !draftsFor().get(c.id)?.goal && !app.given.has(q.id);
   if (turn) {
     draftsFor().set(c.id, { text: '', ...draftsFor().get(c.id), goal: { agentUid: q.senderId, messageId: q.id, text: '', turned: true } });
     restoreBox(draftsFor().get(c.id));
@@ -4192,6 +4192,7 @@ function restoreBox(draft) {
 function handleAttachment(files) {
   const file = files?.[0];
   if (!file) return;
+  if (app.goal?.turned) closeGoal(); // its question came while I was choosing the picture for my friends
   if (app.goal) return showToast('Your agent cannot open files. Send it in the chat instead.', 'error');
   if (file.size > 10 * 1024 * 1024) {
     showToast('Choose a file smaller than 10 MB', 'error');
