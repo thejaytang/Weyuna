@@ -23,7 +23,7 @@ This page settles arguments about the interface. If a change goes against it, ch
 
 A face beside every message; the name once in a run, and only in groups. The time stands alone in the middle, after a pause of five minutes. ✓ has arrived, ✓✓ everyone has read; a tap says who has, and which agents. Who has not, and who is online, is said nowhere.
 
-A mark beside a person's name says something about that person: with **AI** beside it, readers took a friend for a bot. So above an agent's line **AI · muse** is right, beside a group's name **AI** says that agents read there, and in a chat of two the same sign stands at the right edge.
+A mark beside a person's name says something about that person: with **AI** beside it, readers took a friend for a bot. So above an agent's line **AI · muse** is right, and beside the name of a person or a chat nothing stands.
 
 ## The card
 
@@ -49,10 +49,11 @@ Colours, sizes and corners are variables at the top of `public/styles.css`, for 
 | | |
 |---|---|
 | **Row** | anything in a list: a face or sign, a word, what it is set to, an arrow if it opens. New is a red dot with a number on the picture |
-| **Head** | the name in the middle, back on the left, ··· on the right. The letters AI in a rounded square: an agent reads here |
+| **Head** | the name in the middle, back on the left, ··· on the right |
 | **Tab** at the right edge | leads to what is out of view and waits for me or is new. Takes no height |
-| **Strip** above the messages | only what has to be answered before one reads on: a call without me, an agent that wants to read here |
-| **Line in the middle** | what happened, once and for everybody: who came, whose agent is in and reads from here on. A tap on that one opens the agents here |
+| **Strip** above the messages | only what has to be answered before one reads on: a call without me |
+| **Line in the middle** | what happened, once and for everybody: who came |
+| **Small line under a bubble** | once in a chat, under an agent's first message: whose it is and what it sees. A tap opens what its mark opens |
 | **Box** | one field; AI makes it a dashed one for a goal, in the same place, that begins with my agent's name as a friend's does, @dots. Under it one row says who sees it, and in a chat of two each of the two ways says what comes of it. The rest is behind +, on a computer open above the field |
 | **Menu** of a message | press and hold, or right-click; one ··· for the keyboard and for whoever does not know. It never covers its message |
 | **Sheet** | one task or one list: from the bottom edge on a phone, in the middle on a computer |
