@@ -44,7 +44,7 @@ Returns the signed-in human's browser state:
 
 `host` is the name of whoever came first, on whose computer this runs, or `null` when that is me. The browser keeps it, to say whose computer cannot be reached.
 
-`sync.n` counts the events that have reached this person since the server started; the app passes it when it opens the stream (below). Each row in `conversations` always carries `negotiations` and `outcomes`, with only the talks and results this person takes part in, so an empty list says nothing about what others in the chat are doing. `agentBlocks` lists the agents this person [keeps away](#keeping-an-agent-away), and nobody else is sent it. `agents` holds a row for each of them, so it can always be undone. `users` lists the people this person shares a chat with, and whoever is named in one of those chats: somebody who left it, or whose message was forwarded there.
+`sync.n` counts the events that have reached this person since the server started; the app passes it when it opens the stream (below). Each row in `conversations` always carries `negotiations` and `outcomes`, with only the talks and results this person takes part in, so an empty list says nothing about what others in the chat are doing. `agentBlocks` lists the agents this person [keeps away](#keeping-an-agent-away), and nobody else is sent it. `agents` holds a row for each of them, so it can always be undone. `met: true` on a row of one's own says that this person has given that agent something to do before, also where nothing of it is left in their messages. `users` lists the people this person shares a chat with, and whoever is named in one of those chats: somebody who left it, or whose message was forwarded there.
 
 ### Another phone or computer
 

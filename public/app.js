@@ -1985,7 +1985,7 @@ function remindNote({ lines, missing }, text, agent) {
 }
 
 // The box calls my agent by name alone, so the first time the row under it says who that is: until I have handed one of mine anything.
-const metMine = () => app.data.messages.some((m) => m.assist);
+const metMine = () => app.data.agents.some((a) => a.met);
 const seesIt = (agent) => t(metMine() ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent });
 const sentences = (...parts) => parts.join(language === 'zh-CN' ? '' : ' ');
 
