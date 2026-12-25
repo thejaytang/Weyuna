@@ -39,18 +39,25 @@ export function mayRead(s, c, item, uid, given) {
 // What lies between an agent and its owner, the talks it is in, what it put up itself, and the messages it was given: nothing around them.
 const handed = (s, c, item, uid, given) => Boolean(item.privateTo) || (item.parties ?? negotiationOf(c, item.negotiationId)?.parties ?? [item.proposedBy]).includes(uid) ||
   (!item.parties && !item.proposedBy && (given ?? givenTo(s, c, uid)).has(item.id));
+// Who wrote a copy that was passed on, and when, back to the first: a copy of a copy names only whoever made the one before. Worked out once for each, since it never changes.
+const passedOn = new WeakMap();
+function writersOf(s, copy) {
+  if (!passedOn.has(copy)) {
+    const all = [];
+    for (let m = copy; m?.forwardedFrom && all.length < 100;) {
+      const { senderId, messageId } = m.forwardedFrom;
+      m = s.messages.find((v) => v.id === messageId);
+      all.push([senderId, m?.createdAt]);
+    }
+    passedOn.set(copy, all);
+  }
+  return passedOn.get(copy);
+}
 // What somebody who keeps this agent away has written, themselves or through an agent of theirs, is lost to it on every route, what it had read before as well; so is a copy that somebody forwarded.
 // Once they have let it back (`agentLetBack`: when they had written their last line until then), only what they write from then on comes to it.
 export const lostTo = (s, uid, item) => {
   const lost = (by, at) => { const who = ownerOf(s, by), back = s.agentLetBack?.[who]?.[uid]; return who !== ownerOf(s, uid) && (keptAway(s, who, uid) || (Boolean(back) && !(at > back))); }, by = item.senderId ?? item.proposedBy;
-  if (by && lost(by, item.createdAt ?? item.at)) return true;
-  // A copy of a copy names whoever passed the first one on: it goes back to the one who wrote it.
-  for (let m = item, hops = 0; m?.forwardedFrom && hops < 50; hops += 1) {
-    const { senderId, messageId } = m.forwardedFrom;
-    m = s.messages.find((v) => v.id === messageId);
-    if (lost(senderId, m?.createdAt)) return true;
-  }
-  return false;
+  return Boolean(by && lost(by, item.createdAt ?? item.at)) || Boolean(item.forwardedFrom && s.agentBlocks && writersOf(s, item).some(([who, at]) => lost(who, at)));
 };
 // On a card that others have made, a row of theirs keeps their name and none of their words: one that begins with it, with a colon or without; also one they share with somebody, and a line
 // under it that names nobody. The first line says what the card is about, unless it is such a row itself, "Ava: the cloth".
