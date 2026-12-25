@@ -985,6 +985,13 @@ function gathering(s, c, goal, q) {
     },
   };
 }
+// Which of the guide's four steps are done already, in whatever way: followed once more they would not end in what they say.
+export function stepsDone(s) {
+  const chat = (id) => s.conversations.find((c) => c.id === id), results = (id) => chat(id)?.outcomes ?? [], from = s.messages.find((m) => m.id === 'a5')?.seq;
+  const listed = (id, owner) => results(id).some((o) => ownerOf(s, o.proposedBy) === owner && isList(o.text) && (!o.heldFor || !chat(id).memberIds.some((uid) => unsaid(s, uid, o.text)))); // everybody is in it, or it has gone out
+  return [results('chat-stall').some((o) => o.sourceId === 's8' && !['proposed', 'declined'].includes(o.status)), listed('chat-stall', 'mia'),
+    results('chat-ava').length > 0 || s.messages.some((m) => m.conversationId === 'chat-ava' && m.senderId === 'mia' && m.seq > from), listed('chat-ski', 'ava')];
+}
 const isList = (text) => text.includes('\n'), unsaid = (s, uid, text) => ['en', 'zh'].some((v) => text.includes(WORDS[v].row(first(s, uid), WORDS[v].unsaid)));
 
 // "I'll bring the table": it goes from whoever had it to my row. Anything else I want of the list is a row of its own.

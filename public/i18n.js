@@ -40,7 +40,7 @@ export const zh = {
   'You are called {name} here. Your name and photo can be changed under Me.': '你在这里叫{name}，名字和头像点“我”可以改。',
   'Demo guide': '演示指南',
   Switch: '切换', 'Second window': '第二个窗口',
-  'Reset demo data': '重置演示数据', 'You have left the chat for this. Reset the demo to get it back.': '这个聊天你已经退出了，重置演示就回来了。',
+  'Reset demo data': '重置演示数据', 'You have left the chat for this. Reset the demo to get it back.': '这个聊天你已经退出了，重置演示就回来了。', 'This is done already. To do it once more, reset the demo.': '这件已经办好了，想再来一遍就重置演示。',
   'Reset the demo?': '重置演示？', 'Messages, outcomes and agents go back to the start, for everyone.': '所有人的消息、结果和 Agent 都会回到初始状态。', 'Could not reset the demo': '无法重置演示',
   'Demo mode: choose who you are.': '这是演示，你想当谁？', 'Continue as {name}': '我是{name}',
   'You are {name}. People stay in charge; agents act for them.': '你现在是 {name}。人做决定，Agent 替人办事。', Go: '前往', 'As {name}': '切换为 {name}',
