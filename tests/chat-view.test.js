@@ -282,8 +282,9 @@ test('a plan keeps the clock it was agreed by, and only whoever has another one 
 
 test('a title that has the hour of my own clock is known, and one that has another is not', () => {
   const at = (h, m = 0) => new Date(2026, 11, 30, h, m).toISOString();
-  for (const [title, due] of [['周三 18:00 在阿乐家试摆一次', at(18)], ['Wednesday 18:00, trying the stall out', at(18)], ['Wednesday, 6 pm', at(18)], ['Wed 06:00\u202fPM', at(18)], ['周六 9:00 出发', at(9)], ['Sat 09:00 AM', at(9)], ['周五 18:30 吃饭', at(18, 30)]]) assert.equal(saysHour(title, due), true, title);
-  for (const [title, due] of [['周四 19:00 视频碰一下', at(11)], ['周三 18:30 试摆', at(18)], ['周三下午六点试摆', at(18)], ['周三 19:00 出发', at(9)], ['Sat 9:00 pm', at(9)], ['周六晚上 9:00', at(9)], ['周三试摆', at(18)]]) assert.equal(saysHour(title, due), false, title);
+  for (const [title, due] of [['周三 18:00 在阿乐家试摆一次', at(18)], ['Wednesday 18:00, trying the stall out', at(18)], ['Wednesday, 6 pm', at(18)], ['Wed 06:00\u202fPM', at(18)], ['周六 9:00 出发', at(9)], ['Sat 09:00 AM', at(9)], ['周五 18:30 吃饭', at(18, 30)],
+    ['周四下午三点，看贴纸', at(15)], ['周四三点看贴纸', at(15)], ['下午三点半见', at(15, 30)], ['周三下午六点试摆', at(18)], ['明晚七点吃饭', at(19)], ['中午十二点', at(12)], ['十一点见', at(11)], ['Thursday at three, seeing the stickers', at(15)]]) assert.equal(saysHour(title, due), true, title);
+  for (const [title, due] of [['周四 19:00 视频碰一下', at(11)], ['周三 18:30 试摆', at(18)], ['周四下午三点', at(3)], ['下午三点半见', at(15)], ['三点十分', at(15)], ['二三点吧', at(15)], ['七点吃饭', at(19)], ['晚上七点吃饭', at(7)], ['晚上三点', at(15)], ['十一点见', at(13)], ['at three thirty', at(15)], ['at seven', at(19)], ['周三 19:00 出发', at(9)], ['Sat 9:00 pm', at(9)], ['周六晚上 9:00', at(9)], ['周三试摆', at(18)]]) assert.equal(saysHour(title, due), false, title);
 });
 
 test('what I have heard stays heard, however much I listen to, and what I have not stays new', () => {

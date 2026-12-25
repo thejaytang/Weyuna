@@ -12,6 +12,12 @@ const LOOK = () => {
     const under = []; for (let p = e; p; p = p.parentElement) { const c = parts(getComputedStyle(p).backgroundColor); if (c[3]) under.push(c); if (c[3] === 1) break; } const back = under.reduceRight((b, c) => over(c, b), [1, 1, 1]), [x, y] = [light(over(parts(getComputedStyle(e).color), back)), light(back)].sort((a, b) => b - a); if ((x + .05) / (y + .05) < 4.5) out.push(`"${t.data.trim().slice(0, 30)}" is pale, ${((x + .05) / (y + .05)).toFixed(1)} to 1`); }
   return [...new Set(out)];
 };
+// A Chinese keyboard sends a phrase in one piece, and a button comes beside the box with it: is the box high enough at once? If not, it grows at the next letter.
+const PIECE = (words) => {
+  const box = document.querySelector('#message-input'), typed = () => { box.dispatchEvent(new Event('input', { bubbles: true })); return box.style.height; };
+  const low = [...words].map((_, n) => { box.value = ''; typed(); box.value = words.slice(0, n + 1); return typed() !== typed(); }).indexOf(true); box.value = ''; typed();
+  return low < 0 ? [] : [`the box hides words that come in one piece, such as "${words.slice(0, low + 1)}"`];
+};
 const SCREENS = [['small', { width: 320, height: 568 }], ['sideways', { width: 740, height: 360 }], ['with letters twice as large', { width: 390, height: 800 }, '200%'], ['dark', { width: 390, height: 800 }, '100%', 'dark']];
 export default {
   n: 39, title: 'A small phone, one held sideways, large letters, the dark: nothing runs out of the screen, every button can be pressed, all words can be read', home: ['zh', 'phone'], only: 'phone',
@@ -22,7 +28,7 @@ export default {
     for (const [what, viewport, letters, theme = 'light'] of SCREENS) await step(what, async () => {
       const who = await also('mia', { viewport, screen: viewport }), { page } = who; await page.evaluate((v) => fetch('/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme: v }) }), theme); await page.addInitScript((v) => { addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = v; }); }, letters ?? '100%'); await page.reload(); await who.sees(word('stall'));
       const wrong = [], at = async (place, go) => { await go(); await page.waitForTimeout(350); wrong.push(...(await page.evaluate(LOOK)).map((v) => `${place}: ${v}`)); }, close = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(250); };
-      await at('the list', async () => {}); await at('the group', () => who.open('stall')); await at('the box for my agent', () => who.tap('agent')); await who.tap('typing'); await at('the opened card', () => who.press(plan)); await close(); await at('the page about the chat', () => who.tap('info')); if (who.phone) { await who.tap('backOne'); await who.home(); }
+      await at('the list', async () => {}); await at('the group', () => who.open('stall')); wrong.push(...await page.evaluate(PIECE, zh ? '周四下午有空帮我约一下要是不行就周五晚上或者下周随便哪天别太早就好' : 'I am free on Thursday afternoon, and if that does not do, on Friday evening')); await at('the box for my agent', () => who.tap('agent')); await who.tap('typing'); await at('the opened card', () => who.press(plan)); await close(); await at('the page about the chat', () => who.tap('info')); if (who.phone) { await who.tap('backOne'); await who.home(); }
       await at('Me', () => who.tab('aboutMe')); for (const key of ['myAgents', 'privacy']) { await at(word(key), () => page.getByRole('link', { name: new RegExp(`^${word(key)}`) }).first().click()); if (who.phone) await who.tap('backOne'); }
       must(!wrong.length, wrong.slice(0, 4).join('; ')); await page.context().close();
     });
