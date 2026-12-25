@@ -32,7 +32,7 @@
 // the card, and what she writes a minute later, 不过我四点得走, stands in the chat for them to read; in one message with it, it is no yes.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
-import { asksSomething } from '../public/chat-view.js';
+import { UNSAID, asksSomething } from '../public/chat-view.js';
 
 const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
 const number = (w) => { if (/^\d+$/.test(w)) return Number(w); if (HOURS.includes(w.toLowerCase())) return HOURS.indexOf(w.toLowerCase()) + 1; if (w === '两') return 2; const [tens, ones] = w.split('十'); return w.includes('十') ? (tens ? NUM.indexOf(tens) : 1) * 10 + (ones ? NUM.indexOf(ones) : 0) : NUM.indexOf(w); };
@@ -249,16 +249,50 @@ export function ownTime(was, card, words, { names, hers, typed, at, zone, due, b
 // asked for the tap. So are all where one line is no quotation, or a home or money stands in the list.
 //   wrote   { uid: { lines, sure } }: each thing they typed; `sure`: all of it is an answer to this
 //   names   { uid: what this chat calls them }
-const UNSAID = /^(?:还没说|not said yet)$/i, wordsIn = (v = '') => (v.normalize('NFKC').replace(/@\S+/g, ' ').replace(PICTURE, ' ').replace(LAUGH, ' ').toLowerCase().match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{M}\p{N}])+/gu) ?? []).join(' ');
-export function ownLines(list, question, wrote, names) {
+const wordsIn = (v = '') => (v.normalize('NFKC').replace(/@\S+/g, ' ').replace(PICTURE, ' ').replace(LAUGH, ' ').toLowerCase().match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{M}\p{N}])+/gu) ?? []).join(' ');
+// Whose row it is, by the name before its colon: one person's, or nobody's.
+const rowOf = (row, names) => { const [, name, text = ''] = /^([^:：]+)[:：](.*)$/.exec(row.trim()) ?? [], who = Object.keys(names).filter((uid) => name && names[uid].some((v) => wordsIn(v) === wordsIn(name))); return { uid: who.length === 1 ? who[0] : null, text: text.trim() }; };
+// `any`: each of them who has a row in such a list, also where the row is not all they wrote and the
+// title is only a part of the question.
+export function ownLines(list, question, wrote, names, any = false) {
   const [head, ...rows] = list.split('\n').filter((v) => v.trim()), own = new Map();
-  if (!rows.length || PRIVATE.test(list) || !wordsIn(head) || wordsIn(head) !== wordsIn(question.replace(FOR, ''))) return [];
+  if (!rows.length || PRIVATE.test(list) || !wordsIn(head) || !(any ? titled(head, question) : wordsIn(head) === wordsIn(question.replace(FOR, '')))) return [];
   for (const row of rows) {
-    const [, name, text = ''] = /^([^:：]+)[:：](.*)$/.exec(row.trim()) ?? [], who = Object.keys(names).filter((uid) => name && names[uid].some((v) => wordsIn(v) === wordsIn(name)));
-    if (who.length !== 1) return [];
-    const { lines, sure } = wrote[who[0]], words = wordsIn(text), all = lines.join('\n');
-    if (words ? ![all, ...lines].some((v) => wordsIn(v) === words) && !(UNSAID.test(text.trim()) && !wordsIn(all)) : true) return [];
-    own.set(who[0], sure && wordsIn(all) === words && !/[?？]/.test(all) && !unhappy(all));
+    const { uid, text } = rowOf(row, names);
+    if (!uid) return [];
+    const { lines, sure } = wrote[uid], words = wordsIn(text), all = lines.join('\n');
+    if (words ? ![all, ...lines].some((v) => wordsIn(v) === words) && !(UNSAID.test(text) && !wordsIn(all)) : true) return [];
+    own.set(uid, any || (sure && wordsIn(all) === words && !/[?？]/.test(all) && !unhappy(all)));
   }
   return [...own].filter(([, yes]) => yes).map(([uid]) => uid);
+}
+
+const titled = (head, question) => Boolean(wordsIn(head)) && ` ${wordsIn(question.replace(FOR, ''))} `.includes(` ${wordsIn(head)} `);
+// Whether the line of somebody who has the list before them is their yes to all of it: it has one row for each and nothing else, under what was asked,
+// and no other row speaks of them or of everybody, or of what waits for a tap. shortcut: words and no sense; what it does not know costs a tap.
+const EVERYBODY = /大家|每(?:个人|人|位)|人均|所有|全[体员部]|各[自人位]|你们|咱|我们|其[他它余]|剩下|没(?:来|说|带)的|都[要得由归]|\b(?:every(?:body|one)|each|all|we|us|our|you|others?|the rest|whoever|nobody|anyone)\b/i;
+export function onlyRows(list, question, uid, names) {
+  const [head, ...rows] = list.split('\n').filter((v) => v.trim()), whose = rows.map((row) => rowOf(row, names).uid), others = rows.filter((_, i) => whose[i] !== uid).join('\n');
+  return titled(head, question) && whose.includes(uid) && whose.every(Boolean) && new Set(whose).size === whose.length && !EVERYBODY.test(others) &&
+    !names[uid].some((name) => others.toLowerCase().includes(name.toLowerCase())) && !waitsForTap(others, { names: Object.values(names).flat(), hers: names[uid] });
+}
+
+// Whether what somebody writes into their own row is of somebody else in the chat, of everybody or of money: "我带灯，阿乐出场地费".
+export const bindsOthers = (words, uid, names) => PRIVATE.test(words) || /大家|每(?:个人|人|位)|人均|所有人|各[自人位]|你们|\b(?:every(?:body|one)|each of|all of (?:us|you)|you|the rest)\b/i.test(words) ||
+  Object.entries(names).some(([who, list]) => who !== uid && list.some((name) => name !== who && words.toLowerCase().includes(name.toLowerCase())));
+
+// Who has said nothing yet, by a list: their row says so, or they were asked and have not answered (`silent`), and it does not speak of them.
+export const unsaidIn = (list, names, silent = []) => [...new Set([...list.split('\n').slice(1).map((row) => rowOf(row, names)).filter(({ uid, text }) => uid && UNSAID.test(text)).map(({ uid }) => uid),
+  ...silent.filter((uid) => !names[uid].some((name) => list.toLowerCase().includes(name.toLowerCase())))])];
+// Whether an answer says something for such a row: not that they do not know yet, and to who brings what no bare yes. Read bit by bit: 桌子我带，灯还没想好 does.
+// shortcut: words and no sense; what it takes wrongly stands under their own name, and goes with the message.
+const NOT_KNOWN = /没(?:有)?(?:想好|想到|想|定(?!金)|决定|说|看|问)|不(?:知道|清楚|确定|一定|好说)|想一?想|看一?看|考虑|问一?问|问一?下|等我|等[等下会]|稍等|晚(?:一?点|会儿?)(?:再|说|回|告诉|看)|待会|回头|到时候?(?:再|看|说)|再(?:说|看|想|定|议)|\b(?:not sure|no idea|don'?t know|dunno|haven'?t (?:decided|thought|checked)|not (?:decided|said|yet)|let me (?:check|think|see|ask|get back)|(?:i'?ll|i will|will) (?:check|see|think|ask|let you know|tell you|get back)|later|tbd)\b/iu;
+const ONLY_YES = /^(?:(?:我?都|那|就)?(?:行|可以|好|成|没问题|ok(?:ay)?|[嗯恩]|收到|知道了|随便|无所谓|听你们?的|yes|yep|yeah|sure|fine|great|sounds good|works(?: for me)?|anything|whatever|got it|noted)[的呀啊哦噢哈啦嘞呢吧滴哒\s]*){1,6}$/iu, BRINGS = /谁.{0,6}[带拿买出做]|谁.{0,4}负责|[带拿买](?:点|些)?(?:什么|啥)|\bwho\b.{0,12}\b(?:bring|get|buy|do|make|cook|drive)|\bbring/i;
+export const isLine = (text, question) => text.replace(PICTURE, ' ').replace(LAUGH, ' ').split(/[，,。.!！~～?？;；\n]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+|\s(?:but|and)\s/iu).map((v) => v.trim()).some((v) => /[\p{L}\p{N}]/u.test(v) && !NOT_KNOWN.test(v) && !(ONLY_YES.test(v) && BRINGS.test(question)));
+// The list with what this person says in their row, the last one where they had none. Without `words` they have said nothing.
+export function withLine(list, names, uid, words) {
+  const rows = list.split('\n'), chinese = /：/.test(rows.slice(1).join('')) || !/:/.test(rows.slice(1).join('')), at = rows.findIndex((row, i) => i > 0 && rowOf(row, names).uid === uid);
+  const said = words?.replace(/^([^:：]+)[:：]\s*(?=\S)/, (all, name) => (names[uid].some((v) => wordsIn(v) === wordsIn(name)) ? '' : all)); // who writes their name before it
+  const line = `${at < 0 ? names[uid][1] : rows[at].split(/[:：]/)[0].trim()}${chinese ? '：' : ': '}${said ?? (chinese ? '还没说' : 'not said yet')}`;
+  return (at < 0 ? [...rows, line] : rows.with(at, line)).join('\n');
 }

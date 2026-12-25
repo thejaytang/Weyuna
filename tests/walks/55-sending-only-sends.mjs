@@ -1,0 +1,29 @@
+import { must } from './walk.mjs';
+
+// A friend's list in which my row is missing: nobody asks me for a yes to it, and what I say goes into it.
+export default {
+  n: 55, title: "A friend's list without my line: I am asked for it and not for a yes, I write it under the question, and it stands in my row on every phone", home: ['zh', 'phone'],
+  evening: (lang) => ({ typed: true, agents: { mia: ['dots'], leo: ['muse'] }, said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60]] }),
+  async run({ me, friend, agent, step, also, zh, word }) {
+    const leo = friend('leo'), muse = agent('leo/muse'), question = zh ? '周六谁带什么？' : 'Who brings what on Saturday?', unsaid = zh ? '还没说' : 'not said yet', mia = word('mia');
+    const row = (uid, what) => (zh ? `${word(uid)}：${what}` : `${word(uid)}: ${what}`), hers = zh ? '30 个蜡烛 袋子也带' : 'thirty candles, and bags', stickers = zh ? '贴纸来得及' : 'the stickers will be ready', mine = zh ? '桌布我带 九点到' : 'I bring the tablecloth, there at nine';
+    const missing = (name) => word('onlyMissing', { name }), you = zh ? '你' : 'you'; let sora, ask;
+    await step('Leo asks the group, Sora and Ava answer, and his agent makes a list; he sends it', async () => {
+      ask = await leo.say('stall', question); await leo.ask('POST', '/api/conversations/stall/goals', { agentUid: 'leo/muse', messageId: ask.id }); await muse.goal();
+      const said = { sora: (await friend('sora').say('stall', hers)).id, ava: (await friend('ava').say('stall', stickers)).id };
+      await muse.call('propose_outcome', { chatId: 'stall', text: [question, row('sora', hers), row('ava', stickers), row('mia', unsaid)].join('\n'), sourceId: ask.id, said }); await leo.answer();
+    });
+    await step('my list of chats says that they wait for a line of mine', async () => { await me.sees(word('yourLine')); await me.seesNot(zh ? '等你点头' : 'Waiting for your yes'); });
+    await step('the card says that I am the one who is missing, and offers no yes; Sora reads my name and has nothing to tap', async () => {
+      await me.open('stall'); await me.sees(missing(you)); await me.sees(row('ava', stickers)); await me.seesNot(row('mia', unsaid)); must(!await me.page.getByRole('button', { name: word('works'), exact: true }).count() && !await me.page.getByRole('button', { name: word('change'), exact: true }).count(), 'I can say yes to a list without me');
+      sora = await also('sora'); await sora.open('stall'); await sora.sees(missing(mia)); must(!await sora.page.getByRole('button', { name: word('addYours'), exact: true }).count(), 'Sora is asked for a line');
+      await me.press(question); await me.sees(row('mia', unsaid)); await me.tap('close');
+    });
+    await step('a yes typed under it is none, and the card goes on waiting', async () => { await me.say(zh ? '可以呀' : 'Sure'); await me.page.waitForTimeout(600); await me.sees(missing(you)); });
+    await step('I tap, the question stands over my box, and what I write is in my row on every phone', async () => {
+      await me.tap('addYours'); await me.sees(zh ? `${word('leo')}：${question}` : `${word('leo')}: ${question}`); await me.say(mine);
+      for (const one of [me, sora]) { await one.sees(row('mia', mine)); await one.sees(word('ownWords')); } await sora.hears(word('ownWords')); must(!await me.page.getByRole('button', { name: word('addYours'), exact: true }).count(), 'I am still asked');
+    });
+    await step('I take it back: my row is empty again, and it waits for me', async () => { await me.menu(mine, 'takeBack'); await me.tap('takeBack'); await me.sees(missing(you)); await sora.sees(missing(mia)); await sora.seesNot(mine); });
+  },
+};
