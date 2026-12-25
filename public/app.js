@@ -958,7 +958,10 @@ function outcomeState(o) {
   if (o.status === 'expired') return t('That day has passed, and it was not settled');
   // The others did not wait for me: that is no no of mine.
   if (o.notAwaited?.includes(me)) return t(isTime(o) ? 'They went ahead. Say so if you want to come' : 'They went ahead');
-  return ownWords(o) ? t("In everyone's own words") : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
+  if (ownWords(o)) return t("In everyone's own words");
+  // A list that names in its rows all who said yes does not name them again under them, nor whoever sent it.
+  const rows = o.text.split('\n').slice(1), inRow = (uid) => uid === ownerOf(o.proposedBy) || rows.some((row) => row.startsWith(firstName(personName(uid))));
+  return rows.length && o.confirmedBy.every(inRow) ? t('Agreed') : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
 }
 // The same until I have said yes, asked or not: it says besides that what was agreed has changed, and to me alone that a no I typed did not
 // end it, for nobody has taken it up.
