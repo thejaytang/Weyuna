@@ -1648,8 +1648,8 @@ export class Store {
     }
     let result;
     await this.commitAll((change) => {
-      // My answer to a list ends what still runs for it.
-      for (const m of this.state.messages.filter((v) => v.assist?.outcomeId === o.id && !v.assist.ended)) change('message.updated', () => this.endGoal(m, 'proposed'));
+      // My answer to a list ends what still runs for it; a line put into it does not, as a reply would not.
+      if (action !== 'say') for (const m of this.state.messages.filter((v) => v.assist?.outcomeId === o.id && !v.assist.ended)) change('message.updated', () => this.endGoal(m, 'proposed'));
       if (action === 'confirm' && o.heldFor) this.takeOver(change, c, o, me);
       // My wish is off, and that is all: a yes I give in so many words.
       if (action === 'keep') {
