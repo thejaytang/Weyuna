@@ -921,6 +921,8 @@ summary.face-row { cursor: pointer; }
   #agent-button { grid-area: agent; }
   .composer > #message-input { grid-area: field; align-self: stretch; min-height: 0; margin: 4px 14px 0 7px; padding: 0; background: none; }
   .composer > #send-button { grid-area: send; align-self: end; justify-self: end; min-height: 34px; margin: 0 14px 0 0; }
+  .composer.is-named > #send-button { max-width: none; white-space: nowrap; } /* wider than its place: it reaches over the free one on its left */
+  .composer-wrap:has(> .is-named) > .reply-banner { margin-right: 96px; }
   .goal-to { position: relative; top: 0; left: 0; grid-area: field; align-self: start; justify-self: start; margin: 11px 0 0 20px; }
   .composer.is-private > #message-input { field-sizing: fixed; margin: 2px 14px 8px 7px; padding: 8px 12px; }
   .outbox { grid-area: out; }
