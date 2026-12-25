@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -2183,7 +2183,7 @@ function renderComposerBanner() {
   // What waits for my first letter whoever hears the field hears with it already.
   const asks = boxAsks(), agents = !goal && !about && c && !app.placeKept && messageById(waitsUnder(c));
   // Whom an agent names before or after its question stands over there, in the chat.
-  const said = (m) => (m.senderId.includes('/') && previewForMessage(m).replace(/^(?:@\S+[\s，,、]*)+|(?:[\s，,、]*@\S+)+$/g, '')) || previewForMessage(m);
+  const said = (m) => (m.senderId.includes('/') && withoutNames(previewForMessage(m))) || previewForMessage(m);
   elements.replyText.textContent = card ? headOf(card) : !about ? (agents ? t('{name}: {text}', { name: shortByline(agents), text: said(agents) }) : '') : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
     : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: said(about) });
   if (linked) elements.replyText.dataset.jumpMessage = about.id;

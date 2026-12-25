@@ -298,6 +298,9 @@ export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character]);
 }
 
+// A line without the names it is addressed to, before or after what it says. A name ends at the next @: were it allowed inside one, "@a@a@a… x" would be tried in every way there is, and stand the page still.
+export const withoutNames = (text) => text.replace(/^(?:@[^@\s，,、]+[\s，,、]*)+|(?:[\s，,、]*@[^@\s，,、]+)+$/g, '');
+
 // An agent's question begins with whom it asks for: 帮阿乐问一下：… / Asking for Leo: …. Where that stands beside it anyway, it is left out.
 const FOR_WHOM = /^\s*(?:帮[^：:]{1,24}问一下|asking for [^：:]{1,40})[：:]\s*/iu;
 export const withoutForWhom = (text) => text.replace(FOR_WHOM, '') || text;
