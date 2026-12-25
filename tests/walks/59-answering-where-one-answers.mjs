@@ -6,7 +6,7 @@ export default {
   n: 59, title: "My agent asks me alone, and I answer in the one field there is: nobody else comes across a word of it; and while its question waits, the button says who gets what I write to my friends", home: ['zh', 'phone'],
   evening: (lang) => ({ said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60], ['ava', 'ava', lang === 'zh' ? '贴纸画好了 周六给你看？' : 'The stickers are done, shall I show you on Saturday?', 20]] }),
   async run({ me, friend, agent, step, zh, word }) {
-    const { page } = me, dots = agent('mia/dots'), ava = friend('ava'), others = [friend('leo'), friend('sora'), ava], own = word('forAgent', { name: 'dots' }), toAva = word('toOne', { name: word('ava') });
+    const { page } = me, dots = agent('mia/dots'), ava = friend('ava'), others = [friend('leo'), friend('sora'), ava], own = word('forAgent', { name: 'dots' }), toAva = word('toFriend', { name: word('ava') });
     const wish = zh ? '约个时间看贴纸，周六我临时有事' : 'find a time for the stickers, something came up on Saturday', asks = zh ? '帮米粒问一下：周日看贴纸行吗？' : 'Asking for Mia: the stickers on Sunday?', no = zh ? '别说，就说我要加班' : 'No, just tell them I have to work', day = zh ? '周五五点以后吧，周六要陪我妈去医院' : 'Friday after five, on Saturday I take my mother to the hospital', later = zh ? '那就说周日下午吧' : 'then take Sunday afternoon';
     const button = (name) => page.getByRole('button', { name, exact: true }).last(), stands = (name) => button(name).isVisible(), nobodyHas = async (...words) => { for (const f of others) for (const v of words) must(!await f.comesAcross(new RegExp(v)), `${f.uid} came across "${v}", which was for my agent`); };
     // As somebody does who has not read a word around it: into the field that is there, and then what stands at its end, or Enter.
@@ -20,7 +20,7 @@ export default {
     });
     await step('it asks once more: the field is its own by itself, @dots stands in it, it says that nobody else sees my words, and the button is for dots', async () => {
       await asksMe('ava', goal, zh ? '那我说你要加班。周日下午还是晚上？' : 'I say that you have to work. Sunday afternoon or evening?'); const field = me.field(own); await field.waitFor({ state: 'visible' }); await page.getByText('@dots', { exact: true }).last().waitFor({ state: 'visible' });
-      must(await field.getAttribute('placeholder') === word('answerHidden', { agent: 'dots' }), `The field says "${await field.getAttribute('placeholder')}"`); await field.fill(later); must(await stands(word('tellIt')) && !await stands(word('send')), 'The button does not say that dots gets it'); await field.fill('');
+      must(await field.getAttribute('placeholder') === word('yourAnswer'), `The field says "${await field.getAttribute('placeholder')}"`); await field.fill(later); must(await stands(word('tellIt')) && !await stands(word('send')), 'The button does not say that dots gets it'); await field.fill('');
     });
     await step('the keyboard sign gives it back to my friends, and there it stays; as I write, the button says that Ava gets it, and Ava does', async () => {
       await me.tap('typing'); const soon = zh ? '等我一下' : 'Give me a minute', field = me.field(); await page.waitForTimeout(1200); must(await field.isVisible() && !await me.field(own).isVisible(), 'The field has turned to dots again');

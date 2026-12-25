@@ -1081,7 +1081,8 @@ const answerWords = (o) => `<button type="button" data-change="${escapeHtml(o.id
 const sendWord = (o) => `<button type="button" data-outcome-action="confirm" data-outcome-id="${escapeHtml(o.id)}">${escapeHtml(!o.heldFor || (isTime(o) && !o.reason) ? t('Works for me')
     : chatOf(o).type === 'direct' ? t('Send to {name}', { name: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId)) }) : t('Send to everyone'))}</button>`;
 
-// Wanted otherwise, and nothing has come yet: I may take that back. It is no yes, so it does not sound like one.
+// Wanted otherwise, and nothing has come yet: the card of my agent at work says which one stands until then, and I may take my wish back to it. That is no yes, so it does not sound like one.
+const replacing = (o) => t('Replaces: {text}', { text: headOf(o) });
 const keepWord = (o) => `<button type="button" data-outcome-action="keep" data-outcome-id="${escapeHtml(o.id)}">${language === 'zh-CN' && !isTime(o) ? '不改了' : t('Never mind')}</button>`;
 
 // A card as it stands in the chat: `by` is whose words it takes the place of, whose face, name and mark stand by it.
@@ -1091,7 +1092,7 @@ function drawCard(v, first) {
   const found = v.turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
   // At work it stands right under the message I brought along, which it does not say again: its title is what I told my agent. 你说 stays before that,
   // or it looks like something the others have read.
-  const { goal } = v, told = v.working && !v.keeps && goal?.text && !goal.assist.asked && !readyMade(goal.text) && lineBefore(goal) === v.source && youSaid(goal.text);
+  const { goal } = v, told = v.working && goal?.text && !goal.assist.asked && !readyMade(goal.text) && lineBefore(goal) === v.source && youSaid(goal.text);
   return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(told ? { ...v, told, title: told, lines: v.lines.filter((line) => line !== told) } : v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
 
@@ -1178,9 +1179,9 @@ function talkCard(n) {
     : sure || t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const keeps = was?.may.includes('keep') && isLive(n) && !held && !invited && was;
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
-  return { c, id: n.id, own: true, invited, working: isLive(n) && !held && !invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title: keeps ? headOf(keeps) : title, state, turns, goal, source,
-    lines: state === sure ? [] : [(at || first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
-    words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : (come?.words ?? '') + (keeps ? keepWord(keeps) : ''), come, again: goOn(goal, mine, source),
+  return { c, id: n.id, own: true, invited, working: isLive(n) && !held && !invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
+    lines: state === sure ? [keeps && replacing(keeps)].filter(Boolean) : [(at || first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), keeps ? replacing(keeps) : was && outcomeState(was), youSaid(said, title)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : (keeps ? keepWord(keeps) : '') + (come?.words ?? ''), come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }
 
@@ -1200,13 +1201,13 @@ function goalCard(m) {
   const aside = !ended && asideOn(c, (v) => v.held && !v.negotiationId && v.senderId === agentUid && v.createdAt > m.createdAt && v.replyToId === (targetId ?? v.replyToId)), held = aside && heldBack(aside);
   const was = c.outcomes.find((o) => o.id === m.assist.replaces), turn = since.findLast((v) => (asked ?? [person]).includes(ownerOf(v.senderId)))?.createdAt ?? m.createdAt; // since when it is my agent's
   const wrote = since.some((v) => v.senderId === agentUid), come = !held && reachable(mine) && !waits && notCome(m.id, agentUid, turn);
-  const keeps = was?.may.includes('keep') && !held && !ended && was; // it stands until another comes, and is what this card is about
+  const keeps = was?.may.includes('keep') && !held && !ended && was;
   const state = held ? held.state : ended && !asked ? person && nobodyCame({ ...m.assist, at: m.createdAt }, [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? t('{agent} asked {names} and waits for an answer', { agent, names })
     : keeps ? t(wishFor(keeps).waits, { agent }) : come ? come.state : t('{agent} is on it…', { agent });
-  const card = { c, id: m.id, own: true, working: !held && !ended, keeps, by: agentUid, title: keeps ? headOf(keeps) : title, lines: [keeps && whenOf(keeps), was && !(keeps && !waits && reachable(mine)) && outcomeState(was), youSaid(m.text, title), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, after: held?.after, turns: [], goal: m, source, state,
+  const card = { c, id: m.id, own: true, working: !held && !ended, by: agentUid, title, lines: [...(keeps ? [youSaid(m.text, title), replacing(keeps)] : [was && outcomeState(was), youSaid(m.text, title)]), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, after: held?.after, turns: [], goal: m, source, state,
     // Under the question it answers: nothing once the chat shows what it wrote, or a slip of its own what it holds back.
     brief: held || waits ? '' : reachable(mine) && !come && person && !wrote ? t('about to write') : state,
-    words: held ? held.words : ended ? (canAsk(c, agentUid) ? askAgain(m.id, agent) : '') : (reachable(mine) ? come?.words ?? '' : `<button type="button" data-connect>${t('Connect again')}</button>`) + (keeps ? keepWord(keeps) : ''), come: !ended && come, again: goOn(m, agentUid, source),
+    words: held ? held.words : ended ? (canAsk(c, agentUid) ? askAgain(m.id, agent) : '') : (keeps ? keepWord(keeps) : '') + (reachable(mine) ? come?.words ?? '' : `<button type="button" data-connect>${t('Connect again')}</button>`), come: !ended && come, again: goOn(m, agentUid, source),
     cells: [!ended && reachable(mine) && cellTo('data-message-action="tell" data-message-id', m.id, t('Tell {agent} more', { agent })),
       ended ? cellTo('data-stop', m.id, t('Close')) : cellTo('data-stop', m.id, t('Stop'), question ? t('What was sent stays') : '')] };
   return asked && !held ? questionCard(m, card, come, reachable(mine)) : card;
@@ -1591,7 +1592,7 @@ function syncComposerHint() {
   if (goal) {
     const about = messageById(goal.messageId), agent = agentLabel(goal.agentUid), example = (goal.messageId ? about : c)?.demoHint; // what the demo has to do there
     return void (box.placeholder = goal.leaving ? t('Sending…') : boxCard() ? t(wishFor(boxCard()).asks) : example ? example
-      : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
+      : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Your answer', { agent })
       : boxAsks() ? t('Anything else to ask? (optional)') : goal.messageId ? t('What should it say? (optional)')
       : c.type === 'direct' ? t('What should it do? Such as: find an evening for dinner with {name}', { name: calledBy(decides(c)) }) : t("What should it do? Such as: I'm off to bed, ask who brings what"));
   }
@@ -2209,19 +2210,26 @@ function renderComposerBanner() {
   syncSendSlot();
 }
 
+// Whom what I write goes to, short enough for a button beside the field: a long name gives way to the chat.
+function toWhom(c) {
+  const name = c.type === 'direct' && calledBy(decides(c));
+  return !name ? t('To group') : name.length > (/\p{sc=Han}/u.test(name) ? 4 : 8) ? t('To chat') : t('To {name}', { name });
+}
+
 // One slot at the end: what else there is, until there is something to send. An edit and a goal always end in their button.
 function syncSendSlot() {
   syncDraft(); // every change to the box passes here
   const { goal } = app, words = (goal?.leaving ? goal.text : elements.messageInput.value).trim(); // on its way all stands as I sent it
   const typed = Boolean(words), sends = Boolean(goal || app.editingMessageId || typed || app.attachment), asks = goal && boxAsks(), two = twoWays();
   // To my agent nothing can go before it has my words or a message to answer: until then no grey button takes room from the field.
-  elements.sendButton.hidden = !sends || two || Boolean(goal && !typed && !goal.leaving && (asks || !wordless(goal)));
-  elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
-  // While my agent waits for an answer it says that this goes to my friends, in a row of its own, for the sign of my agent keeps its place as I write.
+  // While my agent waits for an answer it says that this goes to my friends, and keeps its room beside the field before I write: the sign of my agent moves for no letter.
   const c = activeConversation(), named = !goal && !app.editingMessageId && Boolean(c && questionFor(c, true));
-  elements.messageForm.classList.toggle('is-named', named && sends);
-  elements.sendButton.textContent = named ? (c.type === 'direct' ? t('Send to {name}', { name: calledBy(decides(c)) }) : t('Send to the group')) : t(!goal ? 'Send' : boxCard() || messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
-  element('plus-button').hidden = sends && !named;
+  if (named !== elements.messageForm.classList.contains('is-named')) app.turnedAt = performance.now(); // it lies under the finger where the sign was
+  elements.messageForm.classList.toggle('is-named', named);
+  elements.sendButton.hidden = !named && (!sends || two || Boolean(goal && !typed && !goal.leaving && (asks || !wordless(goal))));
+  elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
+  elements.sendButton.textContent = named ? toWhom(c) : t(!goal ? 'Send' : boxCard() || messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
+  element('plus-button').hidden = sends;
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
   // Under the field: my words' two ways in a chat of two; a time for my own question, which what I add to it goes along with; or what is ready-made.
   const row = element('goal-ready'), choice = (data, label) => `<button class="secondary-button" type="button" ${data}>${escapeHtml(label)}</button>`;

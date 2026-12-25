@@ -533,14 +533,16 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .composer .primary-button, .recording-bar .primary-button { flex: none; min-height: 36px; margin: 4px var(--in) 4px 4px; padding: 0 16px; font-weight: 500; border-radius: var(--radius-m); }
 .recording-bar .primary-button { margin: 2px; }
 .composer > [hidden] + textarea { margin-left: var(--in); }
-/* On a phone too the sign of my agent keeps its place as I write: Send takes that of the + and no more, and one that says to whom stands in a row over the
-   field, for under it it would lie where the sign was. A finger that went for the sign sent the words to a friend. */
+/* On a phone too the sign of my agent keeps its place as I write: Send takes that of the + and no more, and one that says to whom has its room there before the
+   first letter. A finger that went for the sign sent the words to a friend. */
+.composer.is-named:has(> #plus-button:not([hidden])) > #send-button { visibility: hidden; }
 @media not all and (min-width: 821px) and (min-height: 600px) and (hover: hover) {
   .composer > #plus-button { width: 64px; }
-  .composer:not(.is-private, .is-named) > #send-button { min-width: 52px; padding: 0 6px; }
-  .composer.is-named { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }
-  .composer.is-named > #send-button { grid-area: 1 / 1 / 2 / -1; justify-self: end; }
-  .composer.is-named > :not(#send-button) { grid-row: 2; }
+  .composer:not(.is-private) > #send-button { min-width: 52px; padding: 0 6px; }
+  .composer.is-named { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: end; }
+  .composer.is-named > :is(#plus-button, #send-button) { grid-area: 1 / 4; justify-self: end; }
+  .composer.is-named > #send-button { padding: 0 10px; white-space: nowrap; }
+}
 }
 .primary-button:disabled { color: var(--text-faint); background: var(--fill); }
 /* To my agent alone: dashed, as everything is that only I see. */
@@ -922,7 +924,7 @@ summary.face-row { cursor: pointer; }
   .composer > #message-input { grid-area: field; align-self: stretch; min-height: 0; margin: 4px 14px 0 7px; padding: 0; background: none; }
   .composer > #send-button { grid-area: send; align-self: end; justify-self: end; min-height: 34px; margin: 0 14px 0 0; }
   .composer.is-named > #send-button { max-width: none; white-space: nowrap; } /* wider than its place: it reaches over the free one on its left */
-  .composer-wrap:has(> .is-named) > .reply-banner { margin-right: 96px; }
+  .composer-wrap:has(> .is-named) > .reply-banner { margin-right: 48px; }
   .goal-to { position: relative; top: 0; left: 0; grid-area: field; align-self: start; justify-self: start; margin: 11px 0 0 20px; }
   .composer.is-private > #message-input { field-sizing: fixed; margin: 2px 14px 8px 7px; padding: 8px 12px; }
   .outbox { grid-area: out; }
