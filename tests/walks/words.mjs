@@ -8,7 +8,7 @@ export const WORDS = {
   box: [/^发[给到].+的消息$/, /^Message to /], forAgent: ['交给我的 Agent {name}', 'For my agent {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], writeIt: ['写好给我看', 'Write it for me'], goAsk: ['去问{name}', 'Ask {name}'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
   jumps: [/^演示快进：/, /^Demo, fast forward: /], answerIt: ['回答 {name}', 'Answer {name}'], leaveOut: ['不带这条消息', 'Leave this message out'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], keepIt: ['别说，接着约', "Don't say why, go on"], tellIt: ['告诉它', 'Tell it'],
-  tonight: ['今晚 10 点告诉我结果', 'The answers at 10 tonight'], noon: ['明天中午告诉我结果', 'The answers tomorrow at noon'], noonToday: ['今天中午告诉我结果', 'The answers at noon'], tomorrowNight: ['明晚 10 点告诉我结果', 'The answers at 10 tomorrow night'],
+  tonight: ['今晚 10 点', '10 tonight'], noon: ['明天中午', 'Tomorrow at noon'], noonToday: ['今天中午', 'Noon'], tomorrowNight: ['明晚 10 点', '10 tomorrow night'],
   // a message
   reply: ['回复', 'Reply'], forward: ['转发', 'Forward'], edit: ['编辑', 'Edit'], takeBack: ['撤回', 'Take back'], more: ['更多', 'More'], copy: ['复制', 'Copy'], edited: ['已编辑', 'edited'],
   open: ['打开', 'Open'], photo: ['图片', 'Photo'], photos: ['照片', 'Photos'], voice: ['语音消息', 'Voice message'], notHeard: ['没听过', 'not heard yet'], cannotPlay: ['这条语音在这里放不出来', 'This voice message cannot be played here'], chatInfo: ['聊天信息', 'Chat info'],
@@ -23,10 +23,10 @@ export const WORDS = {
   works: ['可以', 'Works for me'], another: ['换个时间', 'Another time'], when: ['换到什么时候？', 'When instead?'], change: ['改一下', 'Change it'], toAll: ['发给大家', 'Send to everyone'], toOne: ['发给{name}', 'Send to {name}'],
   allIn: ['问齐了，先给你看', 'All in, and you see it first'], agreed: ['说好了', 'Agreed'], again: ['再问一次', 'Ask again'], myself: ['我自己来', "I'll do it myself"], stop: ['停下', 'Stop'], stopped: ['你停下了', 'You stopped it'],
   nobodyYet: ['到点了，还没人回', 'Time is up, and nobody has answered'], oneMissing: ['到点了，{name}还没回', 'Time is up, and {name}'], askAlone: ['单独问{name}', 'Ask {name} alone'],
-  remindsBox: ['还没回的话，它在群里提醒一次', 'it reminds them once'], remindsCard: ['下午 6 点提醒一次', 'Reminds at 6 pm'], stillMissing: ['还差{name}', '{name} is missing'], whatTheySay: ['{name}怎么说？', 'What did {name} say?'],
+  remindsBox: ['还没回的话，它在群里用你这句话提醒一次', 'it reminds them once'], remindsCard: ['下午 6 点提醒一次', 'Reminds at 6 pm'], stillMissing: ['还差{name}', '{name} is missing'], whatTheySay: ['{name}怎么说？', 'What did {name} say?'],
   stillWaits: ['还在等你。不行就点“换个时间”', 'still waiting for you. If it does not suit you, tap Another time'], youSaidYes: ['你说：行呀', 'You said: Sure'],
   callOff: ['不约了', 'Call it off'], calledOff: ['{name}说不约了', '{name} called it off'], youCalledOff: ['你说不约了', 'You called it off'],
-  heldNumber: ['这句话里有你的电话号码，还没发给大家', 'It has a phone number in it'], onlyYou: ['只有你看得到', 'Only you see this'], onlyTwo: ['你和{name}看得到这张卡片', 'You and {name} can see this card'], sendIt: ['发出去', 'Send it'], dontSend: ['不发', "Don't send"],
+  heldNumber: ['这句话里有你的电话号码，还没发给大家', 'It has a phone number in it'], onlyYou: ['只有你看得到', 'Only you see this'], onlyTwo: ['上面这几个人看得到这张卡片', 'The people named above can see this card'], sendIt: ['发出去', 'Send it'], dontSend: ['不发', "Don't send"],
   letIt: ['让 {agent} 去商量', 'Let {agent} do it'],
   notSent: ['未发送', 'Not sent'],
   // the door of a server that nobody is on yet, and the one a friend's link opens
