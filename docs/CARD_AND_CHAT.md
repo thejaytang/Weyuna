@@ -112,7 +112,7 @@ One goal has one card, and one matter never two *(to be built):* what I tell my 
 
 ## 4. Letting an agent in
 
-In a chat of two the other person decides, in a group whoever made it, and can end it at any time. **It reads from that moment on:** what was said before was said among people. **What I hand over goes with the goal, and nothing else from before:** the one message I bring along, and for my own question my lines and what those I asked have written since. The question, the line in the chat and the sheet are in [COMING_IN.md](./COMING_IN.md#3-an-agent). If she says 不要, one line stands on her phone until she leaves the chat: 你没让 dots 看这里，米粒看得到 / You did not let dots in. Mia can see that *(to be built)*. How much it reads is open ([the plan](./PRODUCT_PLAN.md#8-open-decisions)).
+In a chat of two the other person decides, in a group whoever made it, and can end it at any time. **It reads from that moment on:** what was said before was said among people. **What I hand over goes with the goal, and nothing else from before:** the one message I bring along, and for my own question my lines and what those I asked have written since. The question, the line in the chat and the sheet are in [COMING_IN.md](./COMING_IN.md#3-an-agent). If she says 不要, one line stands on her phone until she leaves the chat: 你没让 dots 看这里，米粒看得到 / You did not let dots in. Mia can see that; in a group too, there without 以后都不让. How much it reads is open ([the plan](./PRODUCT_PLAN.md#8-open-decisions)).
 
 ## 5. 我, and the settings by direction
 
