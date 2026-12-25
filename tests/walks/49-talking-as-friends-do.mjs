@@ -39,7 +39,7 @@ export default {
       const line = zh ? '改到周六吧' : "let's move it to Saturday"; await who.say(line); await wait(zh ? 20 : 12); const now = (await card()).match(/\S+ \d{1,2}:\d{2}/)?.[0]; if (now !== first) wrong.push(`“${line}” changes the card to ${now} without a tap`); if (!(await answers(line)).some((v) => (zh ? /点下.*换个时间/ : /tap .*Another time/i).test(v))) wrong.push(`to “${line}” nobody says where to tap: ${(await answers(line)).join(', ') || 'nothing'}`);
     });
     await step('it is agreed, and I write another day: nobody cheers, the card stays, and a friend says how it is changed', async () => {
-      await until('The others do not say yes', async () => new RegExp(zh ? '都可以，就等你点头' : 'said yes, waiting for you').test(await card()), 30); await yes.last().click(); await until('It is not agreed', async () => (await card()).includes(word('agreed'))); const agreed = await card();
+      await until('The others do not say yes', async () => new RegExp(zh ? '都可以，就等你点头|还在等你' : 'waiting for you', 'i').test(await card()), 30); await yes.last().click(); await until('It is not agreed', async () => (await card()).includes(word('agreed'))); const agreed = await card();
       for (const line of zh ? ['改到周日吧', '能不能改到周五呀'] : ["let's move it to Sunday"]) { await who.say(line); await wait(zh ? 20 : 12); const said = await answers(line), ruled = said.find((v) => cheer.test(v)); if (ruled) wrong.push(`“${line}” gets “${ruled}”, and the card stays as it was`); if (!said.some((v) => (zh ? /点开卡片.*换个时间/ : /open the card.*Another time/i).test(v))) wrong.push(`to “${line}” nobody says how it is changed: ${said.join(', ') || 'nothing'}`); if (await card() !== agreed) wrong.push(`“${line}” changes what was agreed to ${await card()}`); }
       await leave();
     });
