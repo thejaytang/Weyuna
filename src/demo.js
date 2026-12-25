@@ -808,7 +808,8 @@ export function momentIn(text, offset = new Date().getTimezoneOffset(), now = Da
   return at > now ? onClock(at, offset) : undefined;
 }
 function fromThen(text, offset, now) {
-  const [hour, minute] = hourIn(text).split(':');
+  // On a card stands the hour itself, "周一 8:00"; as people say it, eight without 早上 is the evening.
+  const [hour, minute] = (text.match(/^\S+(?: [a-z]+)? (\d{1,2}:\d\d)/i)?.[1] ?? hourIn(text)).split(':');
   return dayMeant(text, dayAt(offset, now)) * DAY + offset * MINUTE + hour * HOUR + minute * MINUTE;
 }
 // On a card stands the day of the week, never "tomorrow" or "next", and beside it the moment, which the app shows as a date.

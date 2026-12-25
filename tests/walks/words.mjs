@@ -56,6 +56,7 @@ export const WORDS = {
   askFriend: ['问{name}', 'Ask {name}'], letRead: ['让它看', 'Let it'], agentsHere: ['这里的 Agent', 'Agents here'], takeOut: ['不让它看了 · {agent}（{name}的 Agent）', "Stop it · {agent} ({name}'s agent)"], cameIn: ['进来了，从现在起看得到这里的消息', 'is in and sees the messages here from now on'],
   // a friend's agent that comes to me, and what I have chosen for that under Me
   aboutMe: ['我', 'Me'], chats: ['聊天', 'Chats'], comesToMe: ['别人的 Agent 找我时', 'When another agent comes to me'], tenMinutes: ['10 分钟没回，就让我的 Agent 去商量', 'My agent takes it up after 10 minutes'], atOnce: ['直接让我的 Agent 去商量', 'My agent takes it up at once'], ifNot: ['你不回的话', "If you don't answer"],
+  notIn: ['不要', 'No'], iSaidNo: ['你没让 {agent} 看这里，{name}看得到', 'You did not let {agent} in. {name} can see that'], theySaidNo: ['{name}没让 {agent} 看这里', '{name} did not let {agent} in'],
   keepAway: ['别让它找我', 'Keep it away from me'], keptAway: ['不会再找你', 'will not contact you again'], undo: ['恢复', 'Undo'],
   backOnline: ['又连上了', 'Connected again'], newFrom: ['{name}发来了消息', 'New message from {name}'], newIn: ['{group}有新消息', 'New messages in {group}'], namedIn: ['{group}里有人@你', 'You were mentioned in {group}'], offline: ['你已离线', 'You are offline'], unshown: ['这条显示不出来', 'This one cannot be shown'],
 };
