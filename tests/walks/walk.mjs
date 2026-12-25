@@ -85,7 +85,11 @@ async function friendOf(server, uid) {
   const friend = { uid, heard: '' };
   friend.ask = async (method, path, body, again) => { const r = await fetch(server.base + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); if (r.status === 401 && !again) { await signIn(); return friend.ask(method, path, body, true); } const data = await r.json().catch(() => null); if (!r.ok) throw new Error(`${uid} ${method} ${path}: ${r.status} ${data?.error}`); return data; };
   friend.all = () => friend.ask('GET', '/api/bootstrap');
-  friend.say = (chat, text, more = {}) => friend.ask('POST', `/api/conversations/${chat}/messages`, { text, ...more }).then((d) => d.message);
+  // As their app sends it: what stands under their field, the question of somebody's agent, is what they answer. `more`: they reply by hand, or have tapped it away ({ replyToId: null }).
+  friend.say = async (chat, text, more = {}) => {
+    const asks = more.replyToId === undefined && (await friend.all()).conversations.find((c) => c.id === chat)?.asksMe?.find((q) => !q.until || Date.parse(q.until) > Date.now());
+    return (await friend.ask('POST', `/api/conversations/${chat}/messages`, { text, ...(asks && { replyToId: asks.id, linked: true }), ...more })).message;
+  };
   friend.messages = async (chat) => (await friend.all()).messages.filter((m) => m.conversationId === chat && !m.system);
   friend.results = async () => (await friend.all()).conversations.flatMap((c) => (c.outcomes ?? []).map((o) => ({ ...o, chat: c.id })));
   friend.answer = async (action = 'confirm') => { const o = (await friend.results()).findLast((v) => v.required?.includes(uid) && !v.confirmedBy?.includes(uid)); if (!o) throw new Error(`Nothing waits for ${uid}`); return friend.ask('PATCH', `/api/conversations/${o.chat}/outcomes/${o.id}`, { action }); };

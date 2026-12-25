@@ -237,7 +237,7 @@ export const zh = {
   '{who} will not contact you again, and does not get what you write.': '{who} 不会再找你，也看不到你写的。',
   '{count} of them were not given to it. Read them yourself': '有 {count} 条没给它看，你自己读一下', '1 of them was not given to it. Read it yourself': '有 1 条没给它看，你自己读一下',
   'Ask {name}': '问 {name}', 'Ask {person}': '去问{person}', 'Says it is your AI': '会说是 AI 帮你问的', 'Write it for me': '写好给我看', 'Into your box, you send it': '放进输入框，你来发', 'More': '更多',
-  'Answer {name}...': '回答 {name}…',
+  'Not an answer to it': '不是回它的',
   'This agent no longer reads the chat.': '这个 Agent 看不到这个聊天了',
   "Don't send": '不发', 'Send it': '发出去',
   'an email address': '邮箱地址', 'a password or code': '密码或验证码', 'an address': '地址', 'an account number': '账号',

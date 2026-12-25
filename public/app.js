@@ -119,6 +119,8 @@ const app = {
   declinedCalls: new Set(),
   typedAt: -Infinity,
   given: new Set(), // questions of my agent's from which I gave the box back to the chat
+  linkedTo: null, // the question of a friend's agent that stands under my field: what I send goes to it (strip)
+  passed: new Set(), // those I tapped away
   data: null,
   activeConversationId: null,
   search: '',
@@ -1568,7 +1570,7 @@ function renderMessage(message, previous) {
   return messageRow(message, `
         ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
         ${parts.join('')}
-        ${message.replyToId && !reply?.deleted && !goesOn && !under ? quoteMarkup(reply) : ''}
+        ${message.replyToId && !message.linked && !reply?.deleted && !goesOn && !under ? quoteMarkup(reply) : ''}
         ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         <button class="message-more" data-message-action="more" data-message-id="${id}" aria-haspopup="menu" aria-label="${t('More')}" title="${t('More')}">${icon('more')}</button>`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
@@ -1576,17 +1578,18 @@ function renderMessage(message, previous) {
 // A talk I take part in that is still going on about this message (talks I take no part in never reach me).
 const liveTalkOn = (message) => !!conversationById(message?.conversationId)?.negotiations.some((n) => n.topicId === message.id && isLive(n));
 
-// In a direct chat the box answers the last thing that somebody's agent asked me there, in a message of its own: people type straight in, and
-// without this it got the answer only as background. Not of one that was removed, nor of anybody I keep away, nor what a talk settles or has
-// settled; and only until I have answered.
-const composerAnswers = (c = activeConversation()) => (c?.type === 'direct' && conversationMessages(c.id).findLast((m) => {
-  const me = app.data.currentUserId, a = app.data.agents.find((v) => v.uid === m.senderId), fell = (id) => ['declined', 'expired'].includes(c.outcomes.find((o) => o.id === id)?.status);
-  return a && !a.revoked && a.ownerUid !== me && c.memberIds.includes(a.ownerUid) && !m.deleted && !m.negotiationId && !m.replyToId && (!m.mentions?.length || m.mentions.includes(me)) &&
-    !app.data.agentBlocks.some((h) => ownerOf(h.uid) === a.ownerUid) && !liveTalkOn(m) && !c.negotiations.some((n) => n.topicId === m.id && n.status === 'concluded' && !fell(n.outcomeId)) &&
-    !conversationMessages(c.id).some((v) => v.senderId === me && !v.privateTo && !v.system && v.replyToId === m.id);
-})) || null;
+// The question of a friend's agent that waits for me here: the newest one, until I have answered it and two minutes more. The server says which (asksMe).
+const waitsUnder = (c) => c.asksMe?.find(({ id, until }) => !app.passed.has(id) && !(Date.parse(until) <= serverNow()) && messageById(id) && !messageById(id).deleted)?.id ?? null;
+// What stands under my field by itself comes, goes and gives its place free only as my fingers go to the keys: with the keyboard on a phone, with the first letter of a line anywhere. In between
+// nothing at the box moves, so that no finger on its way to Send meets the ×, and none that has met it meets Send.
+function strip(away) {
+  const c = activeConversation(), was = app.linkedTo;
+  app.linkedTo = away || !c || app.goal || app.replyToId || app.editingMessageId || app.attachment || app.recording ? null : waitsUnder(c);
+  app.placeKept = false;
+  if (was !== app.linkedTo || !elements.replyBanner.hidden) renderComposerBanner();
+}
 
-// Nothing else marks a send as an answer, so the empty box says so; to my agent it says what it wants to know.
+// The empty box says to my agent what it wants to know; in the chat it says nothing.
 function syncComposerHint() {
   const { goal } = app, box = elements.messageInput, c = activeConversation();
   box.maxLength = goal ? 500 : 4000;
@@ -1600,10 +1603,7 @@ function syncComposerHint() {
       : boxAsks() ? t('Anything else to ask? (optional)') : goal.messageId ? t('What should it say? (optional)')
       : c.type === 'direct' ? t('What should it do? Such as: find an evening for dinner with {name}', { name: calledBy(decides(c)) }) : t("What should it do? Such as: I'm off to bed, ask who brings what"));
   }
-  const ask = !app.replyToId && !app.editingMessageId && composerAnswers();
-  // What it says as I begin to write is what I answer: a question that comes meanwhile is not what my words are about.
-  if (!elements.messageInput.value.trim()) app.answering = ask?.id ?? null;
-  elements.messageInput.placeholder = ask ? t('Answer {name}...', { name: agentLabel(ask.senderId) }) : '';
+  box.placeholder = '';
 }
 
 function renderMissed(v) {
@@ -2166,6 +2166,7 @@ function togglePlus(open = elements.plusPanel.hidden) {
   if (open !== elements.plusPanel.hidden) return;
   elements.plusPanel.hidden = !open;
   if (open) app.turnedAt = performance.now(); // on a phone the video call lies where + was
+  if (open && app.linkedTo) strip(true); // at once: later it would push what lies under the finger
   element('plus-button').setAttribute('aria-expanded', String(open));
   if (!open) return closedLayer('plus');
   if (phoneLayout()) openLayer('plus');
@@ -2173,13 +2174,18 @@ function togglePlus(open = elements.plusPanel.hidden) {
 }
 
 function renderComposerBanner() {
-  const { goal } = app, card = boxCard(), about = messageById(goal ? goal.messageId : app.replyToId ?? app.editingMessageId);
-  // Under the field, the message my words belong to: the one I reply to, that I am editing, or that comes along with a goal.
-  elements.replyBanner.hidden = !about && !card;
-  const asks = boxAsks();
-  elements.replyText.textContent = card ? headOf(card) : !about ? '' : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
+  const { goal } = app, card = boxCard(), c = activeConversation(), about = messageById(goal ? goal.messageId : app.replyToId ?? app.editingMessageId ?? app.linkedTo), linked = Boolean(about) && about.id === app.linkedTo && !goal && !app.replyToId && !app.editingMessageId;
+  // Under the field, the message my words belong to: the one I reply to, that I am editing, that comes along with a goal, or that a friend's agent asks me with.
+  if (about || card) app.placeKept = false;
+  elements.replyBanner.classList.toggle('is-kept', Boolean(app.placeKept));
+  elements.replyBanner.hidden = !about && !card && !app.placeKept;
+  // What waits for my first letter whoever hears the field hears with it already.
+  const asks = boxAsks(), agents = linked ? about : !goal && !about && c && !app.placeKept && messageById(waitsUnder(c));
+  elements.replyText.textContent = card ? headOf(card) : agents ? t('{name}: {text}', { name: shortByline(agents), text: previewForMessage(agents).replace(/^(?:@\S+[\s，,、]*)+|(?:[\s，,、]*@\S+)+$/g, '') }) : !about ? '' : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
     : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: previewForMessage(about) });
-  element('cancel-reply').setAttribute('aria-label', t(card ? 'Leave this card out' : goal ? 'Leave this message out' : 'Cancel reply'));
+  if (linked) elements.replyText.dataset.jumpMessage = about.id;
+  else delete elements.replyText.dataset.jumpMessage;
+  element('cancel-reply').setAttribute('aria-label', t(card ? 'Leave this card out' : goal ? 'Leave this message out' : linked ? 'Not an answer to it' : 'Cancel reply'));
   elements.messageForm.classList.toggle('is-private', Boolean(goal));
   const button = element('agent-button'), to = element('goal-to');
   draw(button.firstElementChild, icon(goal ? 'keyboard' : 'agent'));
@@ -3657,7 +3663,7 @@ function startReply(message) {
   if (app.editingMessageId) cancelComposerContext(); // my draft comes back, and is the reply
   if (app.goal) closeGoal(); // an answer is for the chat
   app.replyToId = message.id;
-  app.rowOf = null;
+  app.linkedTo = app.rowOf = null;
   renderComposerBanner();
   elements.messageInput.focus();
 }
@@ -3707,7 +3713,8 @@ async function submitMessage() {
     return wake(asked.uid, undefined, asked.words);
   }
   app.turned = null;
-  const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || boxAnswers(conversation), at: Date.now(), ...(replyToId && app.rowOf?.replyToId === replyToId && { line: app.rowOf.list }),
+  const linked = !replyToId && !attachment && app.linkedTo;
+  const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || linked || null, ...(linked && { linked: true }), at: Date.now(), ...(replyToId && app.rowOf?.replyToId === replyToId && { line: app.rowOf.list }),
     // Sent again, it carries the same name: if only the answer was lost, the server has it and does not take it twice.
     key: `${PAGE}${app.sentCount++}` };
   // So does one I took back and send as it was.
@@ -3724,12 +3731,6 @@ async function submitMessage() {
   elements.messageInput.focus();
   requestAnimationFrame(scrollToLatest);
   sendAgain(conversation.id);
-}
-
-// Unless I have answered that since, or it is gone.
-function boxAnswers(c) {
-  const id = app.answering, mine = (m) => m.senderId === app.data.currentUserId && m.replyToId === id;
-  return id && !messageById(id)?.deleted && !conversationMessages(c.id).some(mine) && !outboxOf(c.id).some((m) => m.answers === id) ? id : null;
 }
 
 // All that waits in a chat, in the order it was written.
@@ -3779,7 +3780,7 @@ async function sendOut(id) {
       error = await api(`/api/conversations/${encodeURIComponent(id)}/messages`, {
         method: 'POST',
         signal: app.line.signal,
-        body: { text: message.text, replyToId: message.answers, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key, line: message.line },
+        body: { text: message.text, replyToId: message.answers, linked: message.linked, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key, line: message.line },
       }).then(() => null, (e) => e);
       message.leaving = false;
     }
@@ -3828,7 +3829,7 @@ function takeBack(id, message) {
   message.take?.();
   app.taken = { ...message, to: id };
   const draft = { text: [message.typed, now?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: now?.replyToId ?? message.replyToId,
-    answering: now?.answering ?? message.answers, attachment: now?.attachment ?? message.attachment, goal: now?.goal, from: now?.from };
+    attachment: now?.attachment ?? message.attachment, goal: now?.goal, from: now?.from };
   draftsFor().set(id, draft);
   saveDrafts();
   if (!app.editingMessageId) restoreBox(draft);
@@ -4151,10 +4152,10 @@ function saveDrafts() {
   // A message that waits with a file cannot outlive the page as it is: its words go to the draft.
   const chats = draftsFor(), words = [...new Set([...chats.keys(), ...app.outbox.keys()])].map((id) => {
     const draft = chats.get(id);
-    return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, answering: draft?.answering,
+    return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId,
       from: draft?.from, goal: draft?.goal && { ...draft.goal, leaving: undefined } }];
   }).filter(([, d]) => d.text || d.goal);
-  const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, at, key, line }) => ({ typed, text, mentions, replyToId, answers, at, key, line }))])
+  const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, linked, at, key, line }) => ({ typed, text, mentions, replyToId, answers, linked, at, key, line }))])
     .filter(([, messages]) => messages.length));
   const drafts = { uid: app.drafts.uid, chats: Object.fromEntries(words), waiting }, saved = JSON.stringify(drafts);
   // Drawing passes here too: writing only a change keeps a late event from putting back what sign-out just cleared.
@@ -4174,7 +4175,7 @@ function saveDrafts() {
 function syncDraft() {
   const id = app.activeConversationId, { goal } = app;
   if (!app.data || !id || app.editingMessageId) return;
-  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, answering: app.answering, attachment: app.attachment, goal: draftsFor().get(id)?.goal, from: draftsFor().get(id)?.from };
+  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, attachment: app.attachment, goal: draftsFor().get(id)?.goal, from: draftsFor().get(id)?.from };
   if (!goal && draft.from && !text.trim()) {
     dropDraft(draft.from);
     delete draft.from;
@@ -4197,9 +4198,11 @@ function restoreBox(draft) {
   app.goal = goal;
   elements.messageInput.value = held.text || '';
   elements.messageInput.readOnly = Boolean(goal?.leaving);
-  app.answering = held.answering ?? null;
   app.replyToId = stillThere(held.replyToId);
   app.attachment = held.attachment || null;
+  // A line that I had begun has the question it goes to under it from the start.
+  app.begun = Boolean(!goal && held.text?.trim());
+  if (app.begun || to !== app.writesTo) Object.assign(app, { placeKept: false, linkedTo: app.begun && !app.replyToId && !app.attachment && activeConversation() ? waitsUnder(activeConversation()) : null });
   elements.fileInput.value = '';
   if (to !== app.writesTo && elements.composer.contains(document.activeElement) && document.activeElement !== element('agent-button')) {
     focusAt(elements.composer);
@@ -4228,6 +4231,7 @@ function handleAttachment(files) {
   }
   dropAttachment();
   app.attachment = stageAttachment(file, file.name, type);
+  app.linkedTo = null; // no agent sees what is in it
   renderComposerBanner();
   // A screen reader hears what is now in the box, in the box's words; the upload finishing says nothing more.
   say(`${file.name} · ${formatSize(file.size)} · ${t('Uploading…')}`);
@@ -4260,6 +4264,7 @@ async function startRecording() {
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   recorder.start();
   app.recording = { startedAt: Date.now(), recorder, chunks, stream };
+  strip(true); // no agent hears it
   elements.messageForm.hidden = true;
   elements.recordingBar.hidden = false;
   // Files are capped at 10 MB; five minutes of speech stays well below it. The limit stands beside the time, since the note is sent there.
@@ -4901,6 +4906,14 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('scroll', ({ target: { scrollTop: up } }) => { named.style.translate = `0 ${-up}px`; named.style.clipPath = up ? `inset(${Math.max(0, up - 7)}px 0 0)` : ''; });
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('input', checkCard);
+  elements.messageInput.addEventListener('input', () => { const typed = Boolean(elements.messageInput.value.trim()); if ((typed && !app.begun) || app.placeKept) strip(); app.begun = typed; });
+  if (matchMedia('(hover: none)').matches) {
+    elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden) strip(); });
+    // The cursor leaves for a moment as a finger comes down on Send: gone then, it would take the button from under it. Under a line I have begun it stays: it says where that goes.
+    elements.messageInput.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== elements.messageInput && (app.placeKept || (app.linkedTo && !elements.messageInput.value.trim()))) strip(true); }, 400));
+  }
+  elements.composer.addEventListener('mousedown', (event) => { if (event.target === elements.composer || elements.replyBanner.contains(event.target)) event.preventDefault(); }); // the keyboard stays, also for a tap on the empty place
+  elements.replyText.addEventListener('click', ({ currentTarget: { dataset } }) => { if (dataset.jumpMessage) void goToMessage(dataset.jumpMessage); });
   elements.messageInput.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
     if (!element('mention-picker').hidden && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key) && !event.shiftKey) {
@@ -4924,10 +4937,20 @@ function bindStaticEvents() {
     submitMessage();
   });
   element('cancel-reply').addEventListener('click', () => {
-    if (!app.goal) return cancelComposerContext();
+    const { linkedTo } = app;
+    // Whatever stood there, its place stays until the next letter or until the keyboard goes: closed at once, it would put Send under the finger, and a second tap would send half a sentence.
+    const keep = () => { app.placeKept = true; renderComposerBanner(); };
+    if (linkedTo && !app.goal && !app.replyToId && !app.editingMessageId) {
+      app.passed.add(linkedTo);
+      app.linkedTo = null;
+      void api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { passed: linkedTo } }).catch(() => {}); // offline it stays away until the page is loaded anew
+      return keep();
+    }
+    if (!app.goal) { cancelComposerContext(); return keep(); }
     Object.assign(app.goal, { messageId: false, outcomeId: null }); // which the server is told: it is not about that
     app.turnedAt = performance.now();
     boxChanged();
+    keep();
     elements.messageInput.focus();
   });
   // They take the place of Send, where the second tap of a double tap lands. No longer than that: who means the sign and is not heard
