@@ -22,5 +22,17 @@ export default {
       await me.open('ava'); await me.write(line); await turns('With a line in the box for Ava'); must(await mine().inputValue() === line, 'What I wrote is not in the box for my agent'); must(!(await friend('ava').messages('ava')).some((m) => /^mia/.test(m.senderId) && m.text), 'Ava was written to');
       await me.tap('goAsk', { name: word('ava') }); await wait(600); must((await goals()).at(-1)?.content.text === line, 'A moment later I tap "Ask her", and my agent is told nothing');
     });
+    await step('I tap + twice: the panel comes up with the calls in it, and nobody is rung', async () => {
+      const calls = async () => (await friend('leo').ask('GET', '/api/bootstrap')).calls.length, { x, y } = await (async () => { await me.open('leo'); await wait(450); return middle(button('more')); })();
+      for (const ms of [150, 900]) { await page.touchscreen.tap(x, y); await wait(ms); } must(!await calls(), 'The second tap rings Leo'); await page.keyboard.press('Escape'); await wait(400);
+    });
+    await step('While my finger is on its way a card of Leo comes in below it, and then their call: neither has a yes of mine, and a moment later both do', async () => {
+      // Taps where the button has come to rest, so many ms after it did.
+      const under = async (name, ms) => { const it = button(name); await it.waitFor(); const at = await it.evaluate((b) => new Promise((done) => { let was = null; const look = () => { const r = b.getBoundingClientRect(), now = `${r.x} ${r.y}`; if (now === was && r.width) return done({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); was = now; requestAnimationFrame(look); }; look(); })); await wait(ms); await page.touchscreen.tap(at.x, at.y); await wait(500); };
+      const yes = async () => (await friend('leo').results('leo')).at(-1).confirmedBy.includes('mia'), text = zh ? '周四晚上六点搬桌子' : 'Moving the table on Thursday at 6 pm', leo = friend('leo'), rung = async () => (await leo.ask('GET', '/api/bootstrap')).calls.at(-1);
+      for (let i = 0; i < 16; i += 1) await leo.say('leo', zh ? `搬家的事 ${i}` : `About the move ${i}`); await wait(800);
+      const { id } = await leo.say('leo', `${(zh ? '东西不少 一趟搬不完 ' : 'There is a lot to carry, and one trip will not do. ').repeat(zh ? 14 : 8)}${zh ? '哪天搬？' : 'Which day?'}`); await leo.ask('POST', '/api/conversations/leo/outcomes', { sourceId: id, text }); await under('works', 110); must(!await yes(), 'A card that has only just come in has my yes'); await me.tap('works'); await wait(400); must(await yes(), 'A moment later my yes does not count');
+      await leo.ask('POST', '/api/calls', { conversationId: 'leo', type: 'voice' }); await under('pickUp', 60); must((await rung()).status === 'ringing', `A call that has only just come in is taken: ${(await rung())?.status}`); await me.tap('pickUp'); await wait(600); must((await rung()).status === 'active', 'A moment later I cannot take it'); await me.tap('hangUp');
+    });
   },
 };
