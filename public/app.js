@@ -1051,8 +1051,8 @@ function announceCard(id, state, fresh = state) {
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `after`: what my yes sets going, which
 // under a list its own word says, "Send to everyone". `face`: the rows that stand on it, without those whose person the sentence names as missing.
 // It opens only where its sheet says or offers more than it does itself.
-const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, after, ready = '', words = '', own = false, working, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
-    <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
+const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, after, ready = '', words = '', own = false, working, told, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+    <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : told ? ' is-told' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${wholeWords(line)}</small>`).join('')}
       <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}${!rows.length && after ? `<br>${wholeWords(after)}` : ''}</span>${own && !result ? `<span class="${working ? 'slip-mine' : 'sr-only'}">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
     ${answersTo(body || title, ready, words)}</div>`;
@@ -1072,7 +1072,7 @@ function drawCard(v, first) {
   // At work it stands right under the message I brought along, which it does not say again: its title is what I told my agent. 你说 stays before that,
   // or it looks like something the others have read.
   const { goal } = v, told = v.working && goal?.text && !goal.assist.asked && !readyMade(goal.text) && lineBefore(goal) === v.source && youSaid(goal.text);
-  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(told ? { ...v, title: told, lines: v.lines.filter((line) => line !== told) } : v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
+  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(told ? { ...v, told, title: told, lines: v.lines.filter((line) => line !== told) } : v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
 
 function resultCard(c, o) {

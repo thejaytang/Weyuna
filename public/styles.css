@@ -503,7 +503,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 
 /* Mine alone, what my agent has in hand, holds back or tells me: a dashed edge, and no ground. */
 .slip.is-own { border: 1px dashed var(--field-edge); background: none; }
-.is-own .slip-title:not(.is-result) { -webkit-line-clamp: 2; }
+.is-own .slip-title:not(.is-result, .is-told) { -webkit-line-clamp: 2; }
 .slip-body { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-body); line-height: 1.38; word-break: normal; overflow-wrap: anywhere; }
 .slip.is-note { width: fit-content; min-width: min(100%, calc(200 * var(--px))); }
 .is-note .slip-open { gap: 4px; }
