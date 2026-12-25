@@ -865,7 +865,7 @@ function dayTyped(s, c, line) {
 }
 // Nina's dinner, agreed in the other group: whoever is asked is there that evening, and Mia too. The hour at which something else can be on that day, null for
 // the evening; where `said` names none it is three o'clock.
-const SAYS_HOUR = /[早晚夜]|[上下中]午|午[休饭]|傍晚|白天|下班|[\d一二两三四五六七八九十][:：点]|\b(morning|noon|lunch\w*|afternoon|evening|night|tonight|work|[ap]m)\b|\d ?[ap]m\b|\b(at|after|by|from|around) \d/i;
+const SAYS_HOUR = /[早晚夜]|[上下中]午|午[休饭]|傍晚|白天|下班|[\d一二两三四五六七八九十][:：点]|\b(morning|noon|lunch\w*|afternoon|evening|night|tonight|work|[ap]m)\b|\d ?([ap]m|ish)\b|\b(at|after|by|from|around) \d/i;
 function freeAt(s, day, at, said) {
   const party = s.conversations.find((c) => c.id === 'chat-birthday')?.outcomes?.find((o) => o.id === 'o-birthday' && o.status === 'agreed'), offset = s.friends?.offset;
   if (!party || !dayNamed(day) || dayMeant(dayNamed(day), dayAt(offset)) !== dayAt(offset, Date.parse(party.due))) return at;
