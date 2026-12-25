@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asksOthers, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1026,7 +1026,7 @@ const overWords = (c, id, missing, last) => (missing.length === 1 && c.type !== 
 function askedAlone(c, o) {
   const goal = goalBehind(c, o)?.assist, missing = o.heldFor && goal?.asked ? missingFor(c, goal) : [], me = app.data.currentUserId;
   const ours = missing.length === 1 && app.data.conversations.find((v) => v.type === 'direct' && decides(v) === missing[0]);
-  const since = ours ? saidIn(ours).filter((m) => m.createdAt > o.at) : [], asks = since.find((m) => m.senderId === me && madeFrom(aloneWords(c, missing[0], goal), m.text));
+  const since = ours ? saidIn(ours).filter((m) => m.createdAt > o.at) : [], asks = since.find((m) => m.senderId === me && asksTheSame(aloneWords(c, missing[0], goal), m.text));
   return asks ? { uid: missing[0], said: since.some((m) => m.senderId === missing[0] && m.createdAt > asks.createdAt && isAnswer(m, asks.text)) } : null;
 }
 // What was last asked of somebody, my agent's words or my own, as I would write it to them alone.

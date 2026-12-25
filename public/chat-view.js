@@ -129,6 +129,11 @@ export function madeFrom(was, now) {
   return now.includes(was) || start + end >= was.length / 2;
 }
 
+// Whether what I wrote to one of them still asks what that question asked them all: 周六谁带什么？ is 周六你带什么呀 then. By half of the words that say what it is about; a day, or whom it asks, does not.
+const NO_MATTER = /[谁你您我他她它们的了吗呢吧呀啊哦嘛哈都也就还有没是在要会能]|什么|啥|大家|可以|哪[天个里儿]?|几[点号个]?|多少|怎么|周[一二三四五六日天末]|今[天晚]|明[天晚]|\b(?:who|what|when|where|which|how|do|does|did|is|are|will|can|could|you|your|i|me|we|it|the|an?|on|at|in|to|for|of|and|or|please|hey|hi|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|everyone|everybody)\b/giu;
+const matterOf = (text) => text.toLowerCase().replace(NO_MATTER, ' ').match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{N}]){3,}/gu)?.map((v) => v.slice(0, 4)) ?? []; // bring, brings, bringing
+export const asksTheSame = (was, now) => { const about = matterOf(was), said = matterOf(now); return madeFrom(was, now) || (about.length > 0 && about.filter((v) => said.includes(v)).length * 2 >= about.length); };
+
 // Whether a line asks its readers something: by its question mark, or by words that do.
 // shortcut: words and no sense, tried on six made-up chats (tests/fixtures/open-question.json): it misses 周六带啥 and takes a question in
 // jest for one. Let my agent say which line asks, once it reads the chat for that.
