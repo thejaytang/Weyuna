@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { answersTo, asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
+import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
 import { bindsOthers, isZone, onlyRows, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -485,12 +485,13 @@ export class Store {
     // tell someone outside the talk that it began.
     // For an open talk, `turn`: whose turn it is (turnIn), and heldFor: the owners it waits for, while something their agent wrote is
     // held for their approval. `first`: my agent would take it up after ten minutes, but it never talked with one of theirs, so it waits for me.
+    // `settles`: what I named for it will be my yes, so that nobody asks me again (willSettle).
     const first = (n) => LIVE.includes(n.status) && n.approvedBy && !n.approvedBy.includes(uid) && this.setting(uid, 'agentTalks') === '10m' && !n.approveAt?.[uid] && !this.haveAllTalked(uid, ownersOf(this.state, n.parties));
-    const waits = (n) => { const heldFor = awaited(this.state, n); return { ...n, ...(first(n) && { first: true }), ...(n.status === 'open' && { turn: turnIn(this.state, n), ...(heldFor.length && { heldFor }) }) }; };
+    const waits = (n) => { const heldFor = awaited(this.state, n); return { ...n, ...(first(n) && { first: true }), ...(n.status === 'open' && { turn: turnIn(this.state, n), ...(heldFor.length && { heldFor }), ...(willSettle(this.state, c, n, uid) && { settles: true }) }) }; };
     // `may`: what I can do about a result, `goesTo`: the agent that takes what I want otherwise, and `wantsOwner`: who would rather hear from
     // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send.
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
-      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(!o.heldFor && o.status === 'proposed' && may.includes('confirm') && typedOtherwise(this.state, c, o, uid) && { otherwise: true }) }; });
+      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(!o.heldFor && o.status === 'proposed' && may.includes('confirm') && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,

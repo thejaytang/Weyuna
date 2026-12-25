@@ -242,6 +242,54 @@ export function ownTime(was, card, words, { names, hers, mine: myName = hers, ty
     (sheet || !/[\p{L}\p{N}]/u.test(said.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ').replace(LAUGH, ' ').replace(OFFERS, ' ')));
 }
 
+// The moment that words at 换到什么时候？ name, if they will be a yes to a result at it. ownTime itself says so, of two bare cards, for each hour and day that
+// stand in them in any way; null where it takes none, or where the card before (`card`) has its hour in a word, "at seven", which no other is compared with.
+export function momentIn(words, { typed, zone, before, card = '', ...about }) {
+  const ofDay = (c) => c.at + (c.half === 'p' ? 720 : 0), from = clock(typed, zone), numbers = (words.match(new RegExp(`${ZH_HOUR}|\\b(?:${EN_HOUR})\\b`, 'gi')) ?? []).map(number);
+  if (new RegExp(`\\bat (?:${EN_HOUR})\\b`, 'i').test(card) || new Set(numbers).size > 6) return null; // no moment has so many
+  const bare = (at) => { const c = clock(at, zone); return `${new Date(c.days * 864e5).getUTCMonth() + 1}月${c.date}日 ${Math.floor(ofDay(c) / 60)}:${String(c.at % 60).padStart(2, '0')}`; };
+  const at = (days, minute) => { const rough = Math.floor(Date.parse(typed) / 6e4) + days * 1440 + minute - ofDay(from); return new Date((rough + minute - ofDay(clock(rough * 6e4, zone))) * 6e4).toISOString(); }; // the clocks may have changed between
+  const days = [...words.matchAll(DAY)].map((m) => dayOf(m, typed, zone)), dates = words.match(DATE) ?? [], hours = new Set(numbers.flatMap((n) => [n % 12, (n % 12) + 12])), parts = new Set([0, 15, 30, 45, ...numbers.filter((n) => n < 60)]);
+  for (let ahead = 0; ahead <= 31; ahead += 1) {
+    const on = clock(at(ahead, 720), zone);
+    if (days.some((d) => isThat(d, on, from)) || dates.some((w) => isDate(w, on))) for (const hour of hours) for (const minute of parts) {
+      const due = at(ahead, hour * 60 + minute);
+      if (ownTime(bare(before), bare(due), words, { ...about, typed, zone, before, due, at: typed, sheet: true })) return due;
+    }
+  }
+  return null;
+}
+
+// A card at another time than somebody had told their own agent: the weekday they named ('tue') if they named one and the card is on another, else 'time'. Null where it
+// fits or any time would do, undefined where their words give none. Read clause by clause: a no to a day gives none, nor does a clause with anything in it but
+// times, how one gives them and what the card is about: 周六出摊 is no time for trying it out. shortcut: words and no sense; what it does not know says nothing.
+const GIVES = /帮我|帮忙|问[问下]?|一下|[约找定选挑]个?|安排|时间|时候|大家|[他她]们?|都|左右|以[后前]|之[后前]|[前后]|(?<!一)起|到|或者?|[和跟]|最好|尽量|\b(?:find|set|plan|ask|see|them|everyone|every|all|any|anytime|time|day|after|before|from|or|later|onwards?|about|around|with|when|which|whether|if|only|have|can)\b/giu;
+const FREE = /哪天都|什么时候都|随便|都[行可好]|\b(?:any ?(?:day|time)|whenever|whatever)\b/i, SPAN = /[到至~～–-]|\b(?:to|until|till|through)\b/i, LATER = /以后|之后|后|(?<!一)起|\b(?:after|from|onwards?|or later)\b/i, SOONER = /以前|之前|前|\b(?:before|by|until|till)\b/i, ROUGHLY = /左右|大概|差不多|约|\b(?:around|about)\b/i;
+export function notAsSaid(words, card, { names, typed, zone, due }) {
+  const on = clock(due, zone), from = clock(typed, zone), now = on.at + (on.half === 'p' ? 720 : 0), about = new Set(wordsOf(plain(card, names))), given = [];
+  let free = false;
+  const hour = new RegExp(`\\b(after|from|before|by|until|till|around|about|at|to) (${EN_HOUR}|\\d{1,2})\\b(?!\\s*(?:[:.]\\d|[ap]\\.?m|o'?clock))`, 'gi'); // from five
+  for (const clause of plain(words, names).replace(hour, "$1 $2 o'clock").match(CLAUSES) ?? []) {
+    const { times, days, parts } = timesIn(clause, typed, zone), dates = clause.match(DATE) ?? [], bare = clause.replace(TIME, ' ').replace(DATE, ' ').replace(DAY, ' ').replace(PARTS, ' ');
+    if (!times.length && !days.length && !parts.length && !dates.length) { free ||= FREE.test(clause); continue; }
+    if (NO.test(clause.replace(NOT_NO, ' ')) || wordsOf([SOFT, ASKS, SUITS, GIVES, LAUGH, PICTURE].reduce((v, list) => v.replace(list, ' '), bare)).some((w) => !about.has(w))) continue;
+    if (!times.length && (days.length > 1 ? SPAN : days.length ? LATER : /$^/).test(bare)) { free = true; continue; } // 周三以后都行, 周三到周五
+    if (times.length || !days.length || !SOONER.test(bare)) given.push({ times, days, parts, dates, bare });
+  }
+  if (!given.length) return free ? null : undefined;
+  const dated = given.filter((v) => v.days.length || v.dates.length), other = given.filter((v) => !dated.includes(v)), thatDay = (v) => v.days.some((d) => isThat(d, on, from)) || v.dates.some((w) => isDate(w, on));
+  const thatHour = ({ times, parts, bare }) => {
+    if (!times.length) return !parts.length || parts.some((p) => ({ morning: now < 720, noon: now >= 660 && now < 840, afternoon: now >= 720 && now < 1140, evening: now >= 1020 })[p]);
+    const could = times.map((m) => { const at = minutes(m), half = halfOf(m) ?? (parts.length ? (parts.includes('morning') ? 'a' : 'p') : at < 420 ? 'p' : on.half); return at + (half === 'p' ? 720 : 0); }); // 五点 is five in the afternoon, 七点 in the half of the day the card is in
+    if (times.length > 1 && SPAN.test(bare)) return could[0] <= now && could.at(-1) >= now;
+    return could.some((v) => (LATER.test(bare) ? v <= now : SOONER.test(bare) ? v >= now : ROUGHLY.test(bare) ? Math.abs(v - now) <= 60 : v === now));
+  };
+  const hours = !other.length || other.some(thatHour);
+  if (hours && (!dated.length || dated.some((v) => thatDay(v) && thatHour(v)))) return null;
+  const named = dated.some(thatDay) ? [] : [...new Set(dated.flatMap((v) => (v.dates.length ? ['time'] : v.days.map((d) => (d.ahead == null && d.day !== on.day ? d.day : 'time')))))];
+  return named.length === 1 ? named[0] : 'time';
+}
+
 // A list in everyone's own words (`said` in proposeOutcome): what somebody typed is their yes to it as it stands, so the list is nothing but
 // quotations. On top the question, whole, since "who can come" over the answers to "who can't come" turns them round; under it a line for
 // each person, the name before the colon and then what they typed since they were asked, or that they have said nothing yet. Letters and
