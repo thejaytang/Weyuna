@@ -624,7 +624,7 @@ const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conv
 const newsState = (o) => (!o.parties ? outcomeState(o) : talkCard(o).state);
 // A list is its text: the first line says what it is about, each further line is a row.
 const headOf = (o) => o.text.split('\n')[0];
-const newsLine = (o) => (o.status === 'agreed' ? t('Agreed: {text}', { text: headOf(o) })
+const newsLine = (o) => (o.status === 'agreed' ? t(ownWords(o) ? 'Everyone has replied: {text}' : 'Agreed: {text}', { text: headOf(o) })
   : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !(o.unsaid?.length && language === 'zh-CN') ? t('Waiting for {names}', { names: peopleIn(lateOf(o), { pair: true }) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
 // A talk I am asked into: who asks, and what about.
 const askLine = (n) => { const { state, lines, title } = talkCard(n); return t('{name}: {text}', { name: n.approveAt?.[app.data.currentUserId] || n.first ? lines[0] : state, text: title }); };
@@ -970,7 +970,7 @@ function outcomeState(o) {
   if (o.status === 'expired') return t('That day has passed, and it was not settled');
   // The others did not wait for me: that is no no of mine.
   if (o.notAwaited?.includes(me)) return t(isTime(o) ? 'They went ahead. Say so if you want to come' : 'They went ahead');
-  if (ownWords(o)) return t("In everyone's own words");
+  if (ownWords(o)) return t('Everyone has replied'); // whatever they said: nothing is settled by it
   // A list that names in its rows all who said yes does not name them again under them, nor whoever sent it.
   const rows = o.text.split('\n').slice(1), inRow = (uid) => uid === ownerOf(o.proposedBy) || rows.some((row) => row.startsWith(calledBy(uid)));
   return rows.length && o.confirmedBy.every(inRow) ? t('Agreed') : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });

@@ -51,7 +51,7 @@ export const WORDS = {
   // the page about my agent
   myAgents: ['我的 Agent', 'My agents'], maySay: ['关于我，它可以说什么', 'What it may say about me'], disconnect: ['断开', 'Disconnect'], tookBackMine: ['你撤回了一条消息', 'You took back a message'],
   // the demo
-  guide: ['演示指南', 'Demo guide'], contacts: ['通讯录', 'Contacts'], demo: ['演示', 'Demo'], switch: ['切换', 'Switch'], go: ['前往', 'Go'], ownWords: ['大家自己说的', "In everyone's own words"], addYours: ['补一句', 'Add yours'], yourLine: ['等你说一句', 'Add yours'], onlyMissing: ['就差{name}还没说', 'Still missing: {name}'], notAsked: ['这句没问：', 'This was not asked:'],
+  guide: ['演示指南', 'Demo guide'], contacts: ['通讯录', 'Contacts'], demo: ['演示', 'Demo'], switch: ['切换', 'Switch'], go: ['前往', 'Go'], ownWords: ['都回了', 'Everyone has replied'], addYours: ['补一句', 'Add yours'], yourLine: ['等你说一句', 'Add yours'], onlyMissing: ['就差{name}还没说', 'Still missing: {name}'], notAsked: ['这句没问：', 'This was not asked:'],
   // who may read here
   askFriend: ['问{name}', 'Ask {name}'], letRead: ['让它看', 'Let it'], agentsHere: ['这里的 Agent', 'Agents here'], takeOut: ['不让它看了 · {agent}（{name}的 Agent）', "Stop it · {agent} ({name}'s agent)"], cameIn: ['进来了，从现在起看得到这里的消息', 'is in and sees the messages here from now on'],
   // a friend's agent that comes to me, and what I have chosen for that under Me

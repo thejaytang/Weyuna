@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { answersTo, asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
+import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
 import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
@@ -1612,7 +1612,7 @@ export class Store {
       if (action === 'confirm' && o.heldFor) {
         // Whoever had said nothing and has answered since has their line in it now.
         const goal = this.state.messages.findLast((m) => m.assist?.outcomeId === o.id), q = o.unsaid && goal && questionBehind(this.state, goal);
-        const late = q ? o.unsaid.filter((uid) => !q.missing.includes(uid)).map((uid) => answersTo(this.state.messages.filter(saidIn(c)), q.lines.at(-1).id, [uid]).filter((m) => m.senderId === uid && lineIn(this.state, o, m, q.lines.map((v) => v.text).join('\n')))).filter((lines) => lines.length) : [];
+        const late = q ? o.unsaid.map((uid) => this.state.messages.filter(saidIn(c)).filter((m) => m.senderId === uid && m.seq > q.lines.at(-1).seq && lineIn(this.state, o, m, q.lines.map((v) => v.text).join('\n')))).filter((lines) => lines.length) : [];
         // Whoever has typed something else since, or changed it, is asked.
         if (o.typed) {
           const own = this.ownWords(c, goal, { ...o, text: late.reduce((text, lines) => withLine(text, namesIn(this.state, c), lines[0].senderId, this.lineOf(lines)), o.text) }, o.typed);

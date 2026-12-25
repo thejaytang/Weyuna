@@ -116,7 +116,7 @@ export const zh = {
   Translate: '翻译', 'Help me reply': '帮我想想怎么回', 'Catch me up': '跟上新消息', 'Catch up on {count} new': '跟上 {count} 条新消息',
   'Let my agent do it': '让我的 Agent 来办', Start: '开始', 'Tell it': '告诉它', Stop: '停下', 'What does this mean?': '这是什么意思',
   'What should it say? (optional)': '想怎么回？不写也行', 'Anything else to ask? (optional)': '还有别的要一起问吗？不写也行',
-  "In everyone's own words": '大家自己说的', 'Your row counts as your yes': '你写的那行就算点头了', 'Still waiting for {others}. If it does not suit you, tap {word}': '还在等{others}。不行就点“{word}”', 'Go ahead without {names}': '不等{names}了',
+  'Everyone has replied': '都回了', 'Everyone has replied: {text}': '都回了：{text}', 'Your row counts as your yes': '你写的那行就算点头了', 'Still waiting for {others}. If it does not suit you, tap {word}': '还在等{others}。不行就点“{word}”', 'Go ahead without {names}': '不等{names}了',
   'Nobody has answered yet, you hear {when}': '还没人回，{when}告诉你', '{names} is missing, you hear {when}': '还差{names}，{when}告诉你', '{names} are missing, you hear {when}': '还差{names}，{when}告诉你',
   'Time is up, and nobody has answered': '到点了，还没人回', 'Time is up, and {what}': '到点了，{what}',
   'You see it first': '先给你看',

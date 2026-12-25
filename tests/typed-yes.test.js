@@ -415,13 +415,9 @@ test('who has said nothing for a list is asked for their line and for no yes; wh
   const open = ['proposed', ['leo', 'mia'], ['ava'], ['Leo: the table', 'Ava: not said yet']], done = (words) => ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${words}`]];
   const f = await missing(), chat = (uid) => f.as(uid, () => f.store.snapshot()).conversations.find((v) => v.id === 'chat-trip');
   assert.deepEqual([f.stands(), f.may('ava'), f.may('leo').includes('confirm'), chat('ava').unread > 0], [open, ['say'], false, true]);
-  // No yes of hers, tapped or typed, no laugh and nothing she only asks back; and what is no answer to the question stays out of it.
+  // No yes of hers, tapped or typed, and no laugh or face alone; nor what she writes in the chat, or in reply to something else.
   await assert.rejects(f.yes('ava', f.o), { status: 409, message: /your line/ });
-  for (const [text, more] of [['sure!', {}], ['haha'], ['which table?'], ['see you there', {}], ['fine with me', { replyToId: f.table.id }]]) await f.line(text, more);
-  // Nor that she does not know yet, a bare yes to who brings what, or what she says to somebody else there.
-  for (const text of ["not sure yet, I'll let you know", 'let me check', 'ok!', 'fine', '还没想好', '等我问问我妈', '可以的', '都行', '还没说']) await f.line(text);
-  await f.line('@leo can you take the stickers', { replyToId: f.ask.id, mentions: ['leo'] });
-  await f.line('@Leo 你带贴纸');
+  for (const [text, more] of [['sure!', {}], ['haha'], ['😂'], ['哈哈哈'], ['see you there', {}], ['fine with me', { replyToId: f.table.id }], ["not sure yet, I'll let you know", {}]]) await f.line(text, more);
   assert.deepEqual(f.stands(), open);
   await f.line('stickers,\nand tape');
   assert.deepEqual([f.stands(), f.card('leo').typed, chat('leo').news], [done('stickers, and tape'), { leo: 'the table', ava: 'stickers,\nand tape' }, f.o.id]);
@@ -444,7 +440,18 @@ test('who has said nothing for a list is asked for their line and for no yes; wh
   assert.deepEqual(g.stands(), done('stickers'));
 });
 
-test('what is a line of a list, and what says nothing for it', () => {
+test('a reply with words in it is the row, whatever it says: put off, asked back or a bare yes, and nobody nods to it; so is one from before the list went out', async () => {
+  for (const text of ['not sure yet, maybe later', 'which table?', 'ok!', '晚点跟你说哈', '还缺啥不', '都行']) {
+    const done = ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${text}`]], f = await missing(), g = await missing({ before: (v) => v.say('ava', text, { replyToId: v.s.messages.findLast((m) => m.senderId === 'mia' && !m.privateTo).id }) });
+    await f.line(text);
+    assert.deepEqual([f.stands(), g.stands()], [done, done], text);
+  }
+  // Without a reply it has to be plain that she means the list.
+  const f = await missing({ before: (v) => v.say('ava', 'let me check') });
+  assert.deepEqual(f.may('ava'), ['say']);
+});
+
+test('what is a line of a list where it is no reply, and what says nothing for it', () => {
   const Q = '周六谁带什么？', EN = 'Who brings what on Saturday?';
   for (const [question, lines] of [[Q, ['桌子', '我带桌子，灯还没想好', '桌布我带 九点到', '不来了', '这次我不带东西', '阿乐：桌子有 灯也拿上', '30 个蜡烛', '啥也不带哈哈', '可以带个锅', '桌子，要几张？', '忙死了，但蛋糕我会做', '随便，那我带水吧', '你们带啥我不管，我带音响', '问题不大，桌椅都有', '带两盏灯，还缺什么跟我说', '叫两个披萨', '找了个大锅']], [EN, ['the table', "I'll bring the lamp, not sure about the chairs", 'nothing from me this time', 'stickers and tape', "I can't come", 'cups, what size?', "I guess I'll bring the tent", 'bags. busy that morning so I come at ten']],
     ['周六谁能来？', ['可以', '我能来', '来不了']], ['周六中午吃什么？', ['都行', '火锅']], ['Can everybody make it at seven?', ['yes', 'sure!', 'only at eight']]]) assert.deepEqual(lines.filter((v) => !isLine(v, question)), [], question);

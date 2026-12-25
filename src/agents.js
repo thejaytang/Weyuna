@@ -175,16 +175,19 @@ const alone = (s, c, names) => names.filter((name) => !sharedIn(s, c).has(name.t
 export const calledIn = (s, c, uid) => { const name = actor(s, uid).displayName; return alone(s, c, [firstName(name)])[0] ?? name; };
 // What a list may call each of them; the second is what the chat does.
 export const namesIn = (s, c) => Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, calledIn(s, c, uid), firstName(actor(s, uid).displayName), uid]]));
-// Whether this message has their line for a list: something of their own, and nothing that is said to somebody else here than whoever asks.
+// Whether this message is given to a list: a reply to the question it is about, or to what its agent asked for it. It is their row whatever it says, a put-off or a question back
+// too: nobody judges it, it stands under their name. Only a laugh or a face alone is none.
+export function answersList(s, o, m) {
+  const to = s.messages.find((v) => v.id === m.replyToId && !v.deleted), goal = s.messages.find((v) => v.assist?.outcomeId === o.id)?.id;
+  return /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) && Boolean(to) && (to.id === o.sourceId || (to.senderId === o.proposedBy && (to.replyToId === o.sourceId || (goal && to.goalId === goal))));
+}
+// Whether it has their line for that list. What they wrote without replying does only where it can be meant for nothing else: an answer that puts nothing off (isLine), and is not
+// said to somebody else here than whoever asks.
 export function lineIn(s, o, m, question) {
+  if (answersList(s, o, m)) return true;
   const asks = [o.proposedBy, s.messages.find((v) => v.id === o.sourceId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid)), text = m.text.trimStart().toLowerCase();
   const others = Object.entries(namesIn(s, s.conversations.find((v) => v.id === m.conversationId))).filter(([uid]) => !asks.includes(uid)).flatMap(([, names]) => names);
   return text !== '' && isAnswer(m, question) && isLine(m.text, question) && !others.some((name) => text.startsWith(`@${name.toLowerCase()}`));
-}
-// And whether it is given to it: as a reply to the question the list is about, or to what its agent asked for it.
-export function answersList(s, o, m) {
-  const to = s.messages.find((v) => v.id === m.replyToId && !v.deleted), goal = s.messages.find((v) => v.assist?.outcomeId === o.id)?.id;
-  return Boolean(to) && (to.id === o.sourceId || (to.senderId === o.proposedBy && (to.replyToId === o.sourceId || (goal && to.goalId === goal)))) && lineIn(s, o, m, to.text);
 }
 
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
