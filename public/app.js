@@ -943,19 +943,21 @@ const wishFor = (o) => (isTime(o)
 const lateOf = (o) => o.required.filter((uid) => !o.confirmedBy.includes(uid));
 // Of those, whoever has to say yes. Who has said nothing yet for a list (`unsaid`) is asked for their line, and for no yes.
 const leftOf = (o) => lateOf(o).filter((uid) => !o.unsaid?.includes(uid));
-const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
+const missingFrom = (o, most) => peopleIn(leftOf(o), { pair: true, most });
 // Whoever was in it and has left the group since.
 const goneFrom = (o) => (o.without ?? []).filter((uid) => !chatOf(o).memberIds.includes(uid));
 const leftIt = (uids) => t('No longer in the group: {names}', { names: peopleIn(uids) });
-function outcomeState(o) {
+// `most`: how many of those it waits for stand by name before there is a number. The card has room for six, and there one looks whom to nudge;
+// a line of the chat list or a notification has not. Who has said yes is never more than three.
+function outcomeState(o, most) {
   const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me), mine = yes.length < o.confirmedBy.length;
-  const names = capital(peopleIn(mine ? [me, ...yes] : yes, { pair: mine })), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: calledBy(uid) }));
+  const names = capital(peopleIn(mine ? [me, ...yes] : yes, { pair: mine })), others = missingFrom(o, most), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: calledBy(uid) }));
   if (o.heldFor) {
     if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(chatOf(o), o.proposedBy, o.wantsOwner)].filter(Boolean).join(' · ');
     return o.reason ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) }) : firstState(chatOf(o), o);
   }
   if (o.status === 'proposed') {
-    const long = waitedLong(o, serverNow()), unsaid = o.unsaid ?? [], late = peopleIn(unsaid, { pair: true });
+    const long = waitedLong(o, serverNow()), unsaid = o.unsaid ?? [], late = peopleIn(unsaid, { pair: true, most });
     if (unsaid.length && !others) return t(long ? 'Nothing from {names}' : unsaid.length > 1 ? 'Still missing: {names}' : 'Still missing: {name}', { name: late, names: late });
     if (unsaid.length && !long && !leftOf(o).includes(me)) return t('Waiting for {others}. Still missing: {names}', { others, names: late });
     if (long) return t(!o.confirmedBy.length ? 'No luck' : !yes.length ? 'You said yes' : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
@@ -979,14 +981,15 @@ const dayName = (day) => new Date(Date.UTC(2023, 0, 1 + 'sun mon tue wed thu fri
 // The same until I have said yes, asked or not: it says besides that what was agreed has changed, and to me alone that a no I typed did not
 // end it, for nobody has taken it up.
 function cardState(o, me) {
-  if (o.status === 'agreed') return o.otherwise ? t('{state}. If you cannot make it, open this card', { state: outcomeState(o) }) : outcomeState(o);
-  if (o.off && !o.otherwise) return t(o.off === 'time' ? 'Not the time you said. {state}' : 'Not the {day} you said. {state}', { day: dayName(o.off), state: outcomeState(o) }); // the reason is behind the tap
-  const waits = o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !o.confirmedBy.includes(me), yes = o.confirmedBy, names = capital(peopleIn(yes)), others = missingFrom(o);
-  if (!waits || (o.unsaid?.length && !leftOf(o).includes(me))) return outcomeState(o);
+  const state = outcomeState(o, 6);
+  if (o.status === 'agreed') return o.otherwise ? t('{state}. If you cannot make it, open this card', { state }) : state;
+  if (o.off && !o.otherwise) return t(o.off === 'time' ? 'Not the time you said. {state}' : 'Not the {day} you said. {state}', { day: dayName(o.off), state }); // the reason is behind the tap
+  const waits = o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !o.confirmedBy.includes(me), yes = o.confirmedBy, names = capital(peopleIn(yes)), others = missingFrom(o, 6);
+  if (!waits || (o.unsaid?.length && !leftOf(o).includes(me))) return state;
   if (o.otherwise) return t(!yes.length ? 'Still waiting for {others}. If it does not suit you, tap {word}' : yes.length > 1 ? '{names} said yes, still waiting for {others}. If it does not suit you, tap {word}'
     : '{name} said yes, still waiting for {others}. If it does not suit you, tap {word}', { name: names, names, others, word: t(wishFor(o).word) });
-  if (!o.replaces || o.typed?.[me]) return outcomeState(o);
-  return yes.length ? t('It has changed. {state}', { state: outcomeState(o) }) : t('It has changed. Waiting for {names} again', { names: others });
+  if (!o.replaces || o.typed?.[me]) return state;
+  return yes.length ? t('It has changed. {state}', { state }) : t('It has changed. Waiting for {names} again', { names: others });
 }
 // A list in which everybody has their own line, as they typed it: its rows have the names already, and nobody had to say yes to it.
 const ownWords = (o) => o.text.includes('\n') && o.required.every((uid) => uid === ownerOf(o.proposedBy) || o.typed?.[uid] || o.unsaid?.includes(uid));
