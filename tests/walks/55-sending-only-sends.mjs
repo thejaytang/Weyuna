@@ -25,5 +25,10 @@ export default {
       for (const one of [me, sora]) { await one.sees(row('mia', mine)); await one.sees(word('ownWords')); } await sora.hears(word('ownWords')); must(!await me.page.getByRole('button', { name: word('addYours'), exact: true }).count(), 'I am still asked');
     });
     await step('I take it back: my row is empty again, and it waits for me', async () => { await me.menu(mine, 'takeBack'); await me.tap('takeBack'); await me.sees(missing(you)); await sora.sees(missing(mia)); await sora.seesNot(mine); });
+    await step('the next list has Sora in words that are not hers: she is asked for a yes, and does not read that only she is missing', async () => {
+      const next = zh ? '周日谁收摊？' : 'Who packs up on Sunday?', about = await leo.say('stall', next); await leo.ask('POST', '/api/conversations/stall/goals', { agentUid: 'leo/muse', messageId: about.id }); await muse.goal();
+      await muse.call('propose_outcome', { chatId: 'stall', text: [next, row('sora', zh ? '收棚子' : 'the tent'), row('mia', unsaid)].join('\n'), sourceId: about.id }); await leo.answer();
+      await sora.sees(zh ? `${word('leo')}可以，还等你点头` : `${word('leo')} said yes, waiting for you`);
+    });
   },
 };
