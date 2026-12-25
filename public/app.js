@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -609,9 +609,10 @@ const unheard = (m) => ownerOf(m.senderId) !== app.data.currentUserId && !wasHea
 const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceSeconds(a) && a.name?.toLowerCase().includes(q));
 const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (wordsOf(message).toLowerCase().includes(q) || Boolean(namedFile(message, q)));
 
-// What a chat is waiting on me to confirm, and how the list row and the open chat say it.
-const waitingOnMe = (conversation) => conversation.outcomes.filter((o) => o.may.includes('confirm') && !waitedLong(o, serverNow()) && !stillAsking(conversation, o));
-const waitingTitle = (count) => t(count > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count });
+// What a chat is waiting on me for, my yes or my line of a list, and how the list row and the open chat say it.
+const waitingOnMe = (conversation) => conversation.outcomes.filter((o) => ['confirm', 'say'].some((v) => o.may.includes(v)) && !waitedLong(o, serverNow()) && !stillAsking(conversation, o));
+const waitingTitle = (on) => (!on.some((o) => o.may.includes('say')) ? t(on.length > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count: on.length })
+  : on.length > 1 ? t('{count} waiting for you', { count: on.length }) : language === 'zh-CN' ? '等你说一句' : t('Add yours')); // in English as on the card
 // A result I had confirmed that was settled or fell while I was away (`news`, until I read the chat), as its row and notification
 // say it.
 // So is a talk that someone else ended, or that nobody settled. One begun again since speaks for itself.
@@ -624,7 +625,7 @@ const newsState = (o) => (!o.parties ? outcomeState(o) : talkCard(o).state);
 // A list is its text: the first line says what it is about, each further line is a row.
 const headOf = (o) => o.text.split('\n')[0];
 const newsLine = (o) => (o.status === 'agreed' ? t('Agreed: {text}', { text: headOf(o) })
-  : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) ? t('Waiting for {names}', { names: missingFrom(o) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
+  : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !(o.unsaid?.length && language === 'zh-CN') ? t('Waiting for {names}', { names: peopleIn(lateOf(o), { pair: true }) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
 // A talk I am asked into: who asks, and what about.
 const askLine = (n) => { const { state, lines, title } = talkCard(n); return t('{name}: {text}', { name: n.approveAt?.[app.data.currentUserId] || n.first ? lines[0] : state, text: title }); };
 const isLive = (n) => ['pending', 'open'].includes(n.status);
@@ -681,7 +682,7 @@ function renderConversationRow(conversation, hit) {
   const preview = decision || (latest.result ? newsLine(latest.result) : '') || unsent || (message ? (named ? lineOf : previewForMessage)(message)
     : conversation.type !== 'direct' && conversation.createdAt && conversation.ownerUid !== app.data.currentUserId ? t('{name} added you', { name: personName(conversation.ownerUid) }) : t('No messages yet'));
   // What calls me stands before it, in red: that it waits for my yes, that somebody named me, that I have not sent it.
-  const calls = waiting || joins || talk ? waitingTitle(waiting || 1) : asks ? t('{agent} asks you', { agent: agentLabel(asks.senderId) }) : hit ? '' : unsent ? t(stuck ? 'Not sent' : 'Draft') : conversation.mentions ? t('You were mentioned') : '';
+  const calls = waiting ? waitingTitle(asked) : joins || talk ? t('Waiting for your yes') : asks ? t('{agent} asks you', { agent: agentLabel(asks.senderId) }) : hit ? '' : unsent ? t(stuck ? 'Not sent' : 'Draft') : conversation.mentions ? t('You were mentioned') : '';
   // A muted chat does not count aloud: a plain dot on its picture, and the number before the words.
   const unread = !hit && conversation.unread, quiet = unread && conversation.muted;
   const live = joinableCall(conversation.id);
@@ -921,7 +922,7 @@ const andNames = (names, type = 'conjunction') => (language !== 'zh-CN' ? new In
 // People in a sentence, I first: up to `most` by name, beyond that by number. Two whose yes is still missing are joined by 和.
 function peopleIn(uids, { most = 3, pair = false } = {}) {
   const others = uids.filter((uid) => uid !== app.data.currentUserId), mine = others.length < uids.length ? [t('you')] : [];
-  const many = uids.length > most && others.length > 1, names = [...mine, ...(many ? [t('{count} people', { count: others.length })] : others.map((uid) => firstName(personName(uid))))];
+  const many = uids.length > most && others.length > 1, names = [...mine, ...(many ? [t(mine.length ? '{count} others' : '{count} people', { count: others.length })] : others.map((uid) => firstName(personName(uid))))];
   return names.length === 2 && (pair || many) ? t('{a} and {b}', { a: names[0], b: names[1] }) : andNames(names);
 }
 
@@ -933,7 +934,9 @@ const wishFor = (o) => (isTime(o)
   : { word: 'Change it', asks: 'What should change?', mine: 'You asked for a change', theirs: '{name} asks for a change' });
 
 // How it stands, in one line: who has said yes, then for whom it waits. The other way round it read as if it waited for those who had.
-const leftOf = (o) => o.required.filter((uid) => !o.confirmedBy.includes(uid));
+const lateOf = (o) => o.required.filter((uid) => !o.confirmedBy.includes(uid));
+// Of those, whoever has to say yes. Who has said nothing yet for a list (`unsaid`) is asked for their line, and for no yes.
+const leftOf = (o) => lateOf(o).filter((uid) => !o.unsaid?.includes(uid));
 const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
 // Whoever was in it and has left the group since.
 const goneFrom = (o) => (o.without ?? []).filter((uid) => !chatOf(o).memberIds.includes(uid));
@@ -946,7 +949,10 @@ function outcomeState(o) {
     return o.reason ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) }) : firstState(chatOf(o), o);
   }
   if (o.status === 'proposed') {
-    if (waitedLong(o, serverNow())) return t(!o.confirmedBy.length ? 'No luck' : !yes.length ? 'You said yes' : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
+    const long = waitedLong(o, serverNow()), unsaid = o.unsaid ?? [], late = peopleIn(unsaid, { pair: true });
+    if (unsaid.length && !others) return t(long ? 'Nothing from {names}' : unsaid.length > 1 ? 'Still missing: {names}' : 'Still missing: {name}', { name: late, names: late });
+    if (unsaid.length && !long && !leftOf(o).includes(me)) return t('Waiting for {others}. Still missing: {names}', { others, names: late });
+    if (long) return t(!o.confirmedBy.length ? 'No luck' : !yes.length ? 'You said yes' : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
     if (mine) return t(yes.length ? '{names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
     const one = leftOf(o).length === 1, many = one && yes.length > 1;
@@ -958,20 +964,23 @@ function outcomeState(o) {
   if (o.status === 'expired') return t('That day has passed, and it was not settled');
   // The others did not wait for me: that is no no of mine.
   if (o.notAwaited?.includes(me)) return t(isTime(o) ? 'They went ahead. Say so if you want to come' : 'They went ahead');
-  return ownWords(o) ? t("In everyone's own words") : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
+  if (ownWords(o)) return t("In everyone's own words");
+  // A list that names in its rows all who said yes does not name them again under them, nor whoever sent it.
+  const rows = o.text.split('\n').slice(1), inRow = (uid) => uid === ownerOf(o.proposedBy) || rows.some((row) => row.startsWith(firstName(personName(uid))));
+  return rows.length && o.confirmedBy.every(inRow) ? t('Agreed') : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
 }
 // The same until I have said yes, asked or not: it says besides that what was agreed has changed, and to me alone that a no I typed did not
 // end it, for nobody has taken it up.
 function cardState(o, me) {
   const waits = o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !o.confirmedBy.includes(me), yes = o.confirmedBy, names = capital(peopleIn(yes)), others = missingFrom(o);
-  if (!waits) return outcomeState(o);
+  if (!waits || (o.unsaid?.length && !leftOf(o).includes(me))) return outcomeState(o);
   if (o.otherwise) return t(!yes.length ? 'Still waiting for {others}. If it does not suit you, tap {word}' : yes.length > 1 ? '{names} said yes, still waiting for {others}. If it does not suit you, tap {word}'
     : '{name} said yes, still waiting for {others}. If it does not suit you, tap {word}', { name: names, names, others, word: t(wishFor(o).word) });
   if (!o.replaces || o.typed?.[me]) return outcomeState(o);
   return yes.length ? t('It has changed. {state}', { state: outcomeState(o) }) : t('It has changed. Waiting for {names} again', { names: others });
 }
 // A list in which everybody has their own line, as they typed it: its rows have the names already, and nobody had to say yes to it.
-const ownWords = (o) => o.text.includes('\n') && o.required.every((uid) => uid === ownerOf(o.proposedBy) || o.typed?.[uid]);
+const ownWords = (o) => o.text.includes('\n') && o.required.every((uid) => uid === ownerOf(o.proposedBy) || o.typed?.[uid] || o.unsaid?.includes(uid));
 
 // Who has yet to write of those a goal about my own question asks. The app sees that by itself, whether my agent has been here or not.
 const missingFor = (c, { asked, targetId }, at = '~') => silentSince(saidIn(c).filter((m) => m.createdAt <= at), targetId, asked.filter((uid) => c.memberIds.includes(uid)));
@@ -1013,15 +1022,16 @@ async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } 
 // When it happens: today, tomorrow, or its date with the weekday, so that an agent which wrote the wrong date beside "Friday" is caught by
 // whoever says yes. Opened, it names the zone where my clock is not the one it was agreed by, and nobody takes their own hour for the one its
 // words give. The card says the day alone where its title has the weekday and the hour of my clock, and nothing where it has the date too.
-const dueInFull = (due) => formatFullDate(due, { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
+// In the sheet of a card: the date also where the card says Tomorrow, and nothing that its title has already.
+const dueInFull = (due, alone) => formatFullDate(due, alone && onMyClock(due) ? { hour: undefined, minute: undefined } : { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
 function formatDue(due, alone) {
   const days = daysTo(due), day = days !== undefined && t(days ? 'Tomorrow' : 'Today');
   return day ? [day, !alone && formatTime(due)].filter(Boolean).join(' ') : formatFullDate(due, alone ? { hour: undefined, minute: undefined } : { weekday: 'short' });
 }
-function whenOf(o) {
+function whenOf(o, inWords = formatDue) {
   if (!o.due) return '';
   const title = headOf(o), says = (more) => title.includes(new Intl.DateTimeFormat(language, more).format(new Date(o.due))), hour = saysHour(title, o.due);
-  return hour && says({ month: 'short', day: 'numeric' }) ? '' : formatDue(o.due, hour && (says({ weekday: 'short' }) || says({ weekday: 'long' })));
+  return hour && says({ month: 'short', day: 'numeric' }) ? '' : inWords(o.due, hour && (says({ weekday: 'short' }) || says({ weekday: 'long' })));
 }
 
 // What the agents said in the talk behind it.
@@ -1039,8 +1049,9 @@ function announceCard(id, state, fresh = state) {
 
 // `own`: mine alone, which its dashed edge says, and a word for whoever hears it; a result I have first says so itself. `body` is what my agent asks me, or would send, about it. A result can be a list, a
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `after`: what my yes sets going, which
-// under a list its own word says, "Send to everyone". It opens only where its sheet says or offers more than it does itself.
-const slipMarkup = ({ id, title, rows = [], lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+// under a list its own word says, "Send to everyone". `face`: the rows that stand on it, without those whose person the sentence names as missing.
+// It opens only where its sheet says or offers more than it does itself.
+const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
     <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${wholeWords(line)}</small>`).join('')}
       <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}${!rows.length && after ? `<br>${wholeWords(after)}` : ''}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
@@ -1051,14 +1062,14 @@ const answersTo = (matter, ready, words) => (ready || words) && `<div role="grou
 // words where that is more than a time.
 const answerWords = (o) => `<button type="button" data-change="${escapeHtml(o.id)}">${t(wishFor(o).word)}</button>${sendWord(o)}`;
 const sendWord = (o) => `<button type="button" data-outcome-action="confirm" data-outcome-id="${escapeHtml(o.id)}">${escapeHtml(!o.heldFor || (isTime(o) && !o.reason) ? t('Works for me')
-    : chatOf(o).type === 'direct' ? t('Send to {name}', { name: peopleIn(leftOf(o).filter((uid) => uid !== app.data.currentUserId)) }) : t('Send to everyone'))}</button>`;
+    : chatOf(o).type === 'direct' ? t('Send to {name}', { name: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId)) }) : t('Send to everyone'))}</button>`;
 
 // A card as it stands in the chat: `by` is whose words it takes the place of, whose face, name and mark stand by it.
 function drawCard(v, first) {
   const { state } = v;
   announceCard(v.id, [v.body, state].filter(Boolean).join(' · '), [v.body, state, v.title].filter(Boolean).join(' · '));
   const found = v.turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
-  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v, v.goal?.text || v.turns.length || v.seen || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
+  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
 
 function resultCard(c, o) {
@@ -1068,9 +1079,8 @@ function resultCard(c, o) {
   // What a talk of agents came to is for those who took part, and the others in the group have no card.
   // Its sheet says so (`seen`), and the card itself does not: that kept people from asking the others.
   const parties = c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf) ?? [], seers = c.memberIds.filter((uid) => parties.includes(uid));
-  const seen = seers.length > 0 && seers.length < c.memberIds.length && t('{names} can see this card', { names: capital(peopleIn(seers, { pair: true })) });
   const lines = [whenOf(o), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
-  const open = o.required.filter((uid) => uid !== me && !o.typed?.[uid]), then = first && open.length > 0 && peopleIn(open, { pair: true });
+  const open = o.required.filter((uid) => uid !== me && !o.typed?.[uid] && !o.unsaid?.includes(uid)), then = first && open.length > 0 && peopleIn(open, { pair: true });
   // Whoever typed their yes taps nothing more: I read what they typed before my own, and later in the sheet. My own words that counted stay on
   // the card. A list has them in my row, and says so where not all of it is what each of us typed.
   const counted = o.typed?.[me] && (rows.length ? !ownWords(o) && t('Your row counts as your yes') : t('You said: {text}', { text: o.typed[me] }));
@@ -1080,9 +1090,14 @@ function resultCard(c, o) {
   // I have typed a no, or another time: nobody has taken it up, and I am told where to.
   // Beside the title and its day the card says one sentence with the names; who has the card stands in its sheet.
   const how = cardState(o, me), sentence = then && !rows.length && how === t('You see it first') && t('You see it first. Once it is sent, waiting for {names}', { names: then });
+  // Where that sentence names them all, the line under it does not say their names again.
+  const named = (uid) => how.toLowerCase().includes((uid === me ? t('you') : firstName(personName(uid))).toLowerCase());
+  const seen = seers.length > 0 && seers.length < c.memberIds.length && (seers.every(named) ? t('The people named above can see this card') : t('{names} can see this card', { names: capital(peopleIn(seers, { pair: true })) }));
   const state = sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
-  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, typed, after, seen, state,
-    words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && dueInFull(o.due), result: true, turns, goal, source,
+  const late = missing.length ? missing : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], silent = late.length > 3 ? late.filter((uid) => uid === me) : late;
+  const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), firstName(personName(uid))])));
+  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state,
+    words: o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
@@ -1092,7 +1107,7 @@ const goesOnIn = (c, o) => c.negotiations.find((n) => n.id === o.negotiationId &
   conversationMessages(c.id).find((m) => m.assist?.replaces === o.id && m.createdAt >= o.endedAt && goalCard(m)) ?? stillAsking(c, o);
 const stillAsking = (c, o) => (o.heldFor ? conversationMessages(c.id) : []).find((m) => m.assist?.outcomeId === o.id && !m.assist.ended && !m.deleted && goalCard(m));
 // Somebody never answers, and I put it up: with those who have, it can be settled now.
-const goAhead = (o) => { const late = leftOf(o).filter((uid) => uid !== app.data.currentUserId); return cellTo(`data-outcome-action="without" data-people="${escapeHtml(late.join())}" data-outcome-id`, o.id, t('Go ahead without {names}', { names: peopleIn(late) })); };
+const goAhead = (o) => { const late = lateOf(o).filter((uid) => uid !== app.data.currentUserId); return cellTo(`data-outcome-action="without" data-people="${escapeHtml(late.join())}" data-outcome-id`, o.id, t('Go ahead without {names}', { names: peopleIn(late) })); };
 const cellTo = (data, id, label, note = '') => `<button class="cell is-act" type="button" ${data}="${escapeHtml(id)}">${note ? `<span>${escapeHtml(label)}<small>${escapeHtml(note)}</small></span>` : escapeHtml(label)}</button>`;
 
 // --- What my agent has in hand for me, a goal I gave it or a talk of agents it was let into, is the same card and mine alone, until
@@ -1121,6 +1136,8 @@ function talkCard(n) {
   const people = [...new Set(n.parties.map(ownerOf))], others = people.filter((uid) => uid !== me), inIt = (uid) => !n.approvedBy || n.approvedBy.includes(ownerOf(uid)), missing = people.filter((uid) => !inIt(uid));
   const turns = turnsOf(c, n.id), was = c.outcomes.findLast((o) => o.negotiationId === n.id);
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
+  // The last thing said there. What my own agent passes on of what I told it I have just read in my own words.
+  const last = turns.findLast((m) => !said || ownerOf(m.senderId) !== me);
   const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, isGone = (uid) => !c.memberIds.includes(uid), out = leaverOf(n);
   // What an agent asks by itself its person has not said, and may not even know of.
   const wants = n.startedBy !== me ? t(n.askedBy?.includes('/') ? "{name}'s AI would like your agents to work it out" : '{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
@@ -1138,7 +1155,7 @@ function talkCard(n) {
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
-    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), last && lineOf(last)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : come?.words ?? '', come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }
@@ -1252,10 +1269,14 @@ async function once(target, action, sorry) {
 
 // A tap on what a card offers, in the chat or in its sheet, which then closes: the card says the rest. False where it was on none of it.
 function tapCard({ target }) {
-  const on = (name) => target.closest(`[data-${name}]`)?.dataset, open = on('open-card'), change = on('change'), result = on('outcome-action'), talk = on('negotiation-action'), again = on('again'), stop = on('stop'), look = on('look-in'), alone = on('ask-alone');
+  const on = (name) => target.closest(`[data-${name}]`)?.dataset, open = on('open-card'), change = on('change'), result = on('outcome-action'), talk = on('negotiation-action'), again = on('again'), stop = on('stop'), look = on('look-in'), alone = on('ask-alone'), line = on('say');
   if (open) openCard(open.openCard);
   if (look) sendHere(matterOf(look.lookIn).by);
   if (change) openChange(change.change);
+  if (line) {
+    if (elements.dialog.open) closeDialog();
+    startReply(messageById(outcomeById(line.say)[1].sourceId));
+  }
   if (alone) void askAlone(alone.askAlone, matterOf(alone.about) ?? { c: activeConversation(), goal: messageById(alone.about) });
   const chat = (c, path) => `/api/conversations/${encodeURIComponent(c.id)}/${path}`, patch = (path, action, more) => api(path, { method: 'PATCH', body: { action, ...more } });
   // What I say to my agent about it.
@@ -1275,13 +1296,13 @@ function tapCard({ target }) {
     if (elements.dialog.open) closeDialog();
     await refresh();
   }, 'That did not work. Try again');
-  return Boolean(open || look || change || alone || note || act);
+  return Boolean(open || look || change || alone || line || note || act);
 }
 
 // Whoever wants it otherwise says how; until it is sent nobody sees a thing. An agent in the matter (`goesTo`) comes back with a new
 // result for all; without one the words are a message in the chat, and it is for the people to go on. What only I have goes back to my agent.
 function openChange(id) {
-  const [c, o] = outcomeById(id), others = o && peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId));
+  const [c, o] = outcomeById(id), others = o && peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId && !o.unsaid?.includes(uid)));
   if (!o?.may.includes('decline')) return;
   const friend = askedAlone(c, o), asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks));
   const note = o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) }) : o.goesTo ? t('Nobody has seen this yet. Sending it asks {names} again.', { names: others }) : '';
@@ -1423,6 +1444,8 @@ function messageRow(m, inside, first, look = '') {
 const lineMarkup = (m, words) => `<p class="moment" id="message-${escapeHtml(m.id)}">${m.system?.kind === 'reads' ? `<button type="button" data-agents-here aria-haspopup="dialog">${escapeHtml(words)}</button>` : escapeHtml(words)}</p>`;
 const isPicture = (a) => servedUrl(a.url) && /^(image\/(?!svg)|video\/)/.test(a.type || '');
 // Under a bubble, as in WeChat; whoever does not know it from there is told by the arrow. Without `m` it is one the reader came after.
+// What stands before it in the chat for everybody there.
+const lineBefore = (m) => { const all = conversationMessages(m.conversationId); return all.slice(0, all.indexOf(m)).findLast((v) => !v.privateTo && !v.negotiationId && !v.system && !v.deleted); };
 const quoteMarkup = (m) => (!m ? `<span class="reply-quote">${t('A message from before you came')}</span>` : `<button class="reply-quote" data-jump-message="${escapeHtml(m.id)}" type="button">${language === 'zh-CN' ? '' : icon('reply')}${escapeHtml(lineOf(m))}</button>`);
 
 // The last word between my agent and me, and it was the agent's, a question: what I say to it belongs there and not into the chat. Not
@@ -1502,6 +1525,8 @@ function renderMessage(message, previous) {
   const from = message.forwardedFrom?.senderId;
   // An agent that asks for its person says so in its words: the line of theirs it goes on is not quoted under it as well.
   const goesOn = reply && ownerOf(message.senderId) === reply.senderId && message.senderId !== reply.senderId;
+  // Nor is the line right above it that it answers. Whoever replies by hand quotes on purpose.
+  const under = reply && message.senderId.includes('/') && lineBefore(message) === reply;
   const files = message.attachments || [], pictures = files.filter(isPicture), inside = files.filter((a) => !isPicture(a)).map((a) => attachmentMarkup(a, message)).join('') +
     (message.text ? `<p class="message-text" dir="auto">${richText(message.text, message.mentions, message.senderId.includes('/'), nameInWords)}</p>` : '');
   const parts = [...pictures.map((a) => attachmentMarkup(a, message)), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
@@ -1509,7 +1534,7 @@ function renderMessage(message, previous) {
   return messageRow(message, `
         ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
         ${parts.join('')}
-        ${message.replyToId && !reply?.deleted && !goesOn ? quoteMarkup(reply) : ''}
+        ${message.replyToId && !reply?.deleted && !goesOn && !under ? quoteMarkup(reply) : ''}
         ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         <button class="message-more" data-message-action="more" data-message-id="${id}" aria-haspopup="menu" aria-label="${t('More')}" title="${t('More')}">${icon('more')}</button>`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
@@ -1719,8 +1744,8 @@ function renderMessages({ scroll = false } = {}) {
 // result I had said yes to, until its card has been on screen (`looked`: the chat stands where I left it or put it); else what I missed.
 function syncTab(looked) {
   const box = elements.messageScroller.getBoundingClientRect(), c = activeConversation(), tab = elements.chatTab;
-  const waits = c ? waitingOnMe(c) : [], off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"]')]
-    .filter((b) => { const r = b.getBoundingClientRect(); return (r.bottom <= box.top || r.top >= box.bottom) && waits.some((v) => v.id === b.dataset.outcomeId); }).at(-1)?.dataset.outcomeId;
+  const waits = c ? waitingOnMe(c) : [], off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"], [data-say]')]
+    .filter((b) => { const r = b.getBoundingClientRect(); return (r.bottom <= box.top || r.top >= box.bottom) && waits.some((v) => v.id === (b.dataset.say ?? b.dataset.outcomeId)); }).map((b) => b.dataset.say ?? b.dataset.outcomeId).at(-1);
   // A card further up than what is drawn is out of view as well.
   const o = waits.findLast((v) => (off ? v.id === off : cardIndex(c, v.id) < app.drawn?.from));
   if (c?.news) app.news = c.news;
@@ -1735,7 +1760,7 @@ function syncTab(looked) {
   tab.hidden = !said && !behind;
   if (tab.hidden) return;
   tab.dataset.outcomeId = said ? cardOf(said) : '';
-  tab.textContent = o ? waitingTitle(waits.length) : said ? newsLine(said) : t('Catch up on {count} new', { count: app.catchup.count });
+  tab.textContent = o ? waitingTitle(waits) : said ? newsLine(said) : t('Catch up on {count} new', { count: app.catchup.count });
 }
 
 function scrollToLatest(atOnce = false) {
@@ -1935,10 +1960,11 @@ function remindNote({ lines, missing }, text, agent) {
   if (text) return at && !now && !silent ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
   if (!at) return null;
   if (silent) return t('It reminds nobody and brings you their answers.');
-  const question = inOneLine(lines, nameInWords), words = t('Asking for {name}, {question}', { name: firstName(me.name), question: question.length > 80 ? `${question.slice(0, 79)}…` : question }), names = peopleIn(missing), many = missing.length > 1;
-  return now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
-    : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group: {words}', { time: hourOf(at), words })
-    : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group: {words}' : 'If {name} has not answered by {time}, it reminds them once in the group: {words}', { name: names, names, time: hourOf(at), words });
+  // My question stands right above: what the reminder says is not quoted, only that it is mine.
+  const names = peopleIn(missing), many = missing.length > 1;
+  return now ? t(many ? '{names} have not answered, so it reminds them in the group now, in your words.' : '{name} has not answered, so it reminds them in the group now, in your words.', { name: names, names })
+    : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group, in your words.', { time: hourOf(at) })
+    : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group, in your words.' : 'If {name} has not answered by {time}, it reminds them once in the group, in your words.', { name: names, names, time: hourOf(at) });
 }
 
 function goalNote(text) {
@@ -2089,7 +2115,7 @@ function syncSendSlot() {
   row.hidden = !goal || (typed && !asks && !two);
   row.classList.toggle('is-two', two && typed);
   draw(row, (!goal ? [] : two && typed ? [choice('data-goes="me"', t('Write it for me')), choice('data-goes="ask"', t('Ask {person}', { person: calledBy(decides(activeConversation())) }))]
-    : asks ? [`<p>${t('Tap a time to hand it over')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, t('The answers {when}', { when: formatSoon(iso) })))]
+    : asks ? [`<p>${t('Tap a time, and you get the answers then')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, capital(formatSoon(iso).replace(/^at /, ''))))]
     : readyGoals().map((key) => choice(`data-ready="${key}"`, t(key)))).join(''));
   const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
   element('goal-note').hidden = !goal && !unsent;
@@ -3282,7 +3308,7 @@ function notifyWaiting(before, newsBefore) {
     if (c.muted || (watching() && chatOnScreen(c.id))) continue;
     const waiting = waitingOnMe(c);
     const talk = c.negotiations.find((n) => asksMe(c).includes(n.id) && !before.has(n.id));
-    if (waiting.some((o) => !before.has(o.id))) showNotification(c, waiting.length > 1 ? waitingTitle(waiting.length) : `${headOf(waiting[0])} · ${outcomeState(waiting[0])}`);
+    if (waiting.some((o) => !before.has(o.id))) showNotification(c, waiting.length > 1 ? waitingTitle(waiting) : `${headOf(waiting[0])} · ${outcomeState(waiting[0])}`);
     else if (talk) showNotification(c, askLine(talk));
     else if (newsIn(c) && !newsBefore.has(newsMark(c))) showNotification(c, newsLine(newsIn(c)));
   }
@@ -3835,7 +3861,7 @@ function openRoomAgents(id = app.activeConversationId) {
     const note = keptAway(uid) ? t('Kept away from you') : reads ? ''
       : asked === 'pending' ? t('Waiting for {name} to agree', { name }) : asked ? t('{name} did not let {agent} in', { name, agent })
         : by !== me && t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name });
-    const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agent)}</strong><small>${escapeHtml([agentOf(uid).slice(agent.length).replace(/[（()）]/g, '').trim(), note].filter(Boolean).join(' · '))}</small></span>`;
+    const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agent)}</strong><small>${escapeHtml([owner === me ? t('mine') : t("{name}'s", { name: bareName(firstName(personName(owner))) }), note].filter(Boolean).join(' · '))}</small></span>`;
     return owner === me ? `<label class="face-row switch-control">${words}<input type="checkbox" role="switch" data-reads="${escapeHtml(uid)}" ${reads || asked === 'pending' ? 'checked' : ''}><span class="switch"></span></label>`
       : `<div class="face-row">${words}${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}" aria-label="${escapeHtml(`${t('Stop it')} · ${agentOf(uid)}`)}">${t('Stop it')}</button>` : ''}</div>`;
   });
