@@ -45,10 +45,12 @@ export const lostTo = (s, uid, item) => [item.senderId ?? item.proposedBy, item.
   const back = s.agentLetBack?.[who]?.[uid];
   return who !== ownerOf(s, uid) && (keptAway(s, who, uid) || (back && !((item.createdAt ?? item.at) >= back)));
 });
-// On a card that others have made, a row of theirs has their name and none of their words.
+// On a card that others have made, a row that begins with their name has that name and none of their words; also one they share with somebody.
 function hush(s, c, o, uid) {
-  const kept = c.memberIds.filter((who) => who !== ownerOf(s, uid) && lostTo(s, uid, { senderId: who, createdAt: o.at })), names = namesIn(s, c), low = (v) => v.trim().toLowerCase();
-  return !kept.length ? o.text : o.text.split('\n').map((row, i) => { const [, name, sign] = (i && /^([^:：]+)([:：])/.exec(row)) || []; return name && kept.some((who) => names[who].some((v) => low(v) === low(name))) ? `${name}${sign}${sign === ':' ? ' ' : ''}…` : row; }).join('\n');
+  const kept = c.memberIds.filter((who) => who !== ownerOf(s, uid) && lostTo(s, uid, { senderId: who, createdAt: o.at }));
+  if (!kept.length) return o.text;
+  const names = namesIn(s, c), theirs = (label) => kept.some((who) => names[who].some((name) => label.toLowerCase().includes(name.toLowerCase())));
+  return o.text.split('\n').map((row, i) => { const [, label, sign] = (i && /^([^:：]+)([:：])/.exec(row)) || []; return label && theirs(label) ? `${label}${sign}${sign === ':' ? ' ' : ''}…` : row; }).join('\n');
 }
 // The message each goal of its owner is about, and each talk it is in; where that is a question of theirs, all its lines and the answers.
 export function givenTo(s, c, uid) {

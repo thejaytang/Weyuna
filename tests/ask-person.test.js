@@ -271,9 +271,9 @@ test('what somebody who keeps an agent away has written is lost to it by every r
   const line = await f.say('leo', 'chat-trip', 'HERS-line my back hurts again'), asks = await f.say('leo', 'chat-trip', 'HERS-asks @dots when is Mia free?', { mentions: ['mia/dots'] });
   assert.equal((await f.leo('/conversations/chat-trip/outcomes', 'POST', { text: 'HERS-card we meet at nine', due: day, sourceId: asks.id, people: ['mia', 'sora'] })).status, 201);
   const q = await f.say('ava', 'chat-trip', 'Who brings what?');
-  assert.equal((await f.ava('/conversations/chat-trip/outcomes', 'POST', { text: 'Who brings what?\nLeo: HERS-row the table\nSora: her lamp', sourceId: q.id, people: ['mia', 'sora', 'leo'] })).status, 201);
+  assert.equal((await f.ava('/conversations/chat-trip/outcomes', 'POST', { text: 'Who brings what?\nLeo: HERS-row the table\nSora: her lamp\nLeo and Sora: HERS-shared the bread', sourceId: q.id, people: ['mia', 'sora', 'leo'] })).status, 201);
   assert.equal((await f.sora(`/messages/${line.id}/forward`, 'POST', { conversationId: 'chat-trip' })).status, 201);
-  assert.deepEqual(await has('n-trip'), ['HERS-asks', 'HERS-card', 'HERS-line', 'HERS-row', 'HERS-topic', 'HERS-turn'], 'all of it reads so far');
+  assert.deepEqual(await has('n-trip'), ['HERS-asks', 'HERS-card', 'HERS-line', 'HERS-row', 'HERS-shared', 'HERS-topic', 'HERS-turn'], 'all of it reads so far');
   assert.equal((await f.mia('/conversations/chat-trip/goals', 'POST', { messageId: line.id, agentUid: 'mia/dots', alone: true })).status, 201);
 
   assert.equal((await keep(f, 'leo', 'mia/dots')).status, 200);
