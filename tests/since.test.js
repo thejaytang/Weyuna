@@ -218,7 +218,7 @@ test('with a question of its owner to the group it is given all lines of it and 
   await say('mia', 90, 'Hello all');
   const first = await say('mia', 62, 'Can you come on Saturday?'), last = await say('mia', 60, '@leo @sora and who brings the tent?', { mentions: ['leo', 'sora'] });
   await say('leo', 58, 'haha');
-  const aside = await say('ava', 57, 'I was not asked'), answer = await say('leo', 50, 'I have a tent'), added = await say('leo', 45, 'and a lamp');
+  const aside = await say('ava', 57, 'I was not asked'), answer = await say('leo', 50, 'I have a tent'), added = await say('leo', 49, 'and a lamp');
   await say('leo', 30, 'My knee hurts again');
   const reply = await say('leo', 20, 'No, it is torn', { replyToId: last }), sora = await say('sora', 10, 'Not me');
   const pal = await letIn('mia', 'pal'), reads = () => history(store, pal, c, new URLSearchParams()).messages.filter((m) => !m.system && !m.private).map((m) => m.id);
