@@ -1123,7 +1123,7 @@ function resultCard(c, o) {
   const named = (uid) => how.toLowerCase().includes((uid === me ? t('you') : calledBy(uid)).toLowerCase());
   const seen = seers.length > 0 && seers.length < c.memberIds.length && (seers.every(named) ? t('The people named above can see this card') : t('{names} can see this card', { names: capital(peopleIn(seers, { pair: true })) }));
   const offer = o.offer && messageById(o.offer); // what I typed myself, to me alone
-  const state = offer ? t('“{text}”: add it?', { text: offer.text }) : sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
+  const state = offer ? t('“{text}”: add it?', { text: wordsOf(offer) }) : sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
   const late = missing.length ? missing : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], silent = late.length > 3 ? late.filter((uid) => uid === me) : late;
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state, inside: o.status === 'agreed' && outcomeState(o),
