@@ -1947,10 +1947,11 @@ function remindNote({ lines, missing }, text, agent) {
   if (text) return at && !now && !silent ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
   if (!at) return null;
   if (silent) return t('It reminds nobody and brings you their answers.');
-  const question = inOneLine(lines, nameInWords), words = t('Asking for {name}, {question}', { name: firstName(me.name), question: question.length > 80 ? `${question.slice(0, 79)}…` : question }), names = peopleIn(missing), many = missing.length > 1;
-  return now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
-    : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group: {words}', { time: hourOf(at), words })
-    : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group: {words}' : 'If {name} has not answered by {time}, it reminds them once in the group: {words}', { name: names, names, time: hourOf(at), words });
+  // My question stands right above: what the reminder says is not quoted, only that it is mine.
+  const names = peopleIn(missing), many = missing.length > 1;
+  return now ? t(many ? '{names} have not answered, so it reminds them in the group now, in your words.' : '{name} has not answered, so it reminds them in the group now, in your words.', { name: names, names })
+    : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group, in your words.', { time: hourOf(at) })
+    : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group, in your words.' : 'If {name} has not answered by {time}, it reminds them once in the group, in your words.', { name: names, names, time: hourOf(at) });
 }
 
 function goalNote(text) {

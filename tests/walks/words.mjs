@@ -23,7 +23,7 @@ export const WORDS = {
   works: ['可以', 'Works for me'], another: ['换个时间', 'Another time'], when: ['换到什么时候？', 'When instead?'], change: ['改一下', 'Change it'], toAll: ['发给大家', 'Send to everyone'], toOne: ['发给{name}', 'Send to {name}'],
   allIn: ['问齐了，先给你看', 'All in, and you see it first'], agreed: ['说好了', 'Agreed'], again: ['再问一次', 'Ask again'], myself: ['我自己来', "I'll do it myself"], stop: ['停下', 'Stop'], stopped: ['你停下了', 'You stopped it'],
   nobodyYet: ['到点了，还没人回', 'Time is up, and nobody has answered'], oneMissing: ['到点了，{name}还没回', 'Time is up, and {name}'], askAlone: ['单独问{name}', 'Ask {name} alone'],
-  remindsBox: ['还没回的话，它在群里提醒一次', 'it reminds them once'], remindsCard: ['下午 6 点提醒一次', 'Reminds at 6 pm'], stillMissing: ['还差{name}', '{name} is missing'], whatTheySay: ['{name}怎么说？', 'What did {name} say?'],
+  remindsBox: ['还没回的话，它在群里用你这句话提醒一次', 'it reminds them once'], remindsCard: ['下午 6 点提醒一次', 'Reminds at 6 pm'], stillMissing: ['还差{name}', '{name} is missing'], whatTheySay: ['{name}怎么说？', 'What did {name} say?'],
   stillWaits: ['还在等你。不行就点“换个时间”', 'still waiting for you. If it does not suit you, tap Another time'], youSaidYes: ['你说：行呀', 'You said: Sure'],
   callOff: ['不约了', 'Call it off'], calledOff: ['{name}说不约了', '{name} called it off'], youCalledOff: ['你说不约了', 'You called it off'],
   heldNumber: ['这句话里有你的电话号码，还没发给大家', 'It has a phone number in it'], onlyYou: ['只有你看得到', 'Only you see this'], onlyTwo: ['上面这几个人看得到这张卡片', 'The people named above can see this card'], sendIt: ['发出去', 'Send it'], dontSend: ['不发', "Don't send"],
