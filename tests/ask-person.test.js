@@ -252,6 +252,78 @@ test('an agent I keep away reaches me in no chat until I undo it, and toward eve
   assert.deepEqual([await kept(f, 'ava'), (await post(dots, 'chat-mia', { text: 'And now?' })).status], [[], 201]);
 });
 
+// Everything an agent can get out of here, by every route and tool, with all that happened from the first event on.
+async function allOf(f, secret, cid, nid) {
+  const dots = f.agent(secret), a = f.store.state.agents.find((v) => v.uid === 'mia/dots'), json = async (path) => (await dots(path)).json(), tool = async (name, args) => (await f.mcp(secret, name, args)).structuredContent;
+  a.inboxCursor = 0;
+  return JSON.stringify([await json('/sync?cursor=u0'), await tool('check_inbox'), await json(`/conversations/${cid}/messages`), await tool('read_messages', { chatId: cid }), await json(`/conversations/${cid}/outcomes`), await tool('read_outcomes', { chatId: cid }),
+    ...(nid ? [await json(`/conversations/${cid}/negotiations/${nid}`), await tool('read_negotiation', { chatId: cid, negotiationId: nid })] : [])]);
+}
+
+test('what somebody who keeps an agent away has written is lost to it by every route: their lines, a copy that was forwarded, their cards, their row on a card of somebody else, and the talk they were in; once they let it back, only what they write then comes to it', async (t) => {
+  const f = await fixture(t), secret = await f.token('mia', 'mia/dots', 'writes'), dots = f.agent(secret), day = new Date(Date.now() + 2 * 864e5).toISOString(), has = async (nid) => [...new Set((await allOf(f, secret, 'chat-trip', nid)).match(/HERS-\w+/g))].sort();
+  Object.assign(f.chat('chat-trip'), { openAgents: [...new Set([...f.chat('chat-trip').openAgents, 'mia/dots'])] });
+  // Leo writes, puts up a card, is a row on a list of Ava's, had a talk with dots through his muse, and Sora passes on a line of his.
+  const talk = f.chat('chat-trip').negotiations.find((n) => n.id === 'n-trip');
+  f.store.state.messages.find((m) => m.id === talk.topicId).text = 'HERS-topic which train?';
+  f.store.state.messages.find((m) => m.id === 'm-trip-n2').text = 'HERS-turn one seat moves';
+  assert.equal(f.store.state.messages.find((m) => m.id === talk.topicId).senderId.split('/')[0], 'leo');
+  const line = await f.say('leo', 'chat-trip', 'HERS-line my back hurts again'), asks = await f.say('leo', 'chat-trip', 'HERS-asks @dots when is Mia free?', { mentions: ['mia/dots'] });
+  assert.equal((await f.leo('/conversations/chat-trip/outcomes', 'POST', { text: 'HERS-card we meet at nine', due: day, sourceId: asks.id, people: ['mia', 'sora'] })).status, 201);
+  const q = await f.say('ava', 'chat-trip', 'Who brings what?');
+  assert.equal((await f.ava('/conversations/chat-trip/outcomes', 'POST', { text: 'Who brings what?\nLeo: HERS-row the table\nSora: her lamp', sourceId: q.id, people: ['mia', 'sora', 'leo'] })).status, 201);
+  assert.equal((await f.sora(`/messages/${line.id}/forward`, 'POST', { conversationId: 'chat-trip' })).status, 201);
+  assert.deepEqual(await has('n-trip'), ['HERS-asks', 'HERS-card', 'HERS-line', 'HERS-row', 'HERS-topic', 'HERS-turn'], 'all of it reads so far');
+  assert.equal((await f.mia('/conversations/chat-trip/goals', 'POST', { messageId: line.id, agentUid: 'mia/dots', alone: true })).status, 201);
+
+  assert.equal((await keep(f, 'leo', 'mia/dots')).status, 200);
+  assert.deepEqual(await has('n-trip'), []);
+  // The row keeps his name, and Sora's her words.
+  assert.match(await allOf(f, secret, 'chat-trip'), /Leo: …\\nSora: her lamp/);
+  // Nor what he writes while it holds, not even handed over; the others read it all, Mia's other agent and she herself too.
+  const later = await f.say('leo', 'chat-trip', 'HERS-later I stay at home');
+  assert.deepEqual([await has(), (await f.mia('/conversations/chat-trip/goals', 'POST', { messageId: later.id, agentUid: 'mia/dots' })).status, JSON.stringify(await f.view('mia')).includes('HERS-later')], [[], 403, true]);
+  await undo(f, 'leo', 'mia/dots');
+  assert.deepEqual(await has('n-trip'), [], 'what he wrote until then stays lost to it');
+  const now = await f.say('leo', 'chat-trip', 'HERS-now I come after all');
+  assert.deepEqual([await has('n-trip'), (await f.mia('/conversations/chat-trip/goals', 'POST', { messageId: now.id, agentUid: 'mia/dots' })).status], [['HERS-now'], 201]);
+  assert.equal((await dots(`/conversations/chat-trip/messages`, 'POST', { text: 'About that.', replyToId: line.id, clientMessageId: 'old' })).status, 400);
+});
+
+test('of two agents of one person each reads the talks it is in itself, and none of the other\'s: no turn, no result, no event', async (t) => {
+  const f = await fixture(t), other = f.agent(await f.token('mia', 'mia/duvet')), c = f.chat('chat-trip'), json = async (path) => JSON.stringify(await (await other(path)).json());
+  c.openAgents = [...new Set([...c.openAgents, 'mia/duvet'])];
+  const all = [await json('/sync?cursor=u0'), await json('/conversations/chat-trip/messages'), await json('/conversations/chat-trip/outcomes')].join();
+  for (const mine of ['one seat moves', 'has a call until', 'o-trip', 'n-trip']) assert.equal(all.includes(mine), false, mine);
+  assert.equal((await other('/conversations/chat-trip/negotiations/n-trip')).status, 404);
+  assert.ok(all.includes('Cabin is booked'), 'the chat itself it reads');
+});
+
+test('a goal on a message brings that message and nothing around it: not what it quotes, not what stands beside it, not what answers it', async (t) => {
+  const f = await fixture(t), secret = await f.token('mia', 'mia/dots'), dots = f.agent(secret), from = (await (await dots('/sync')).json()).nextCursor;
+  const quoted = await f.say('nina', 'chat-studio', 'AROUND-quoted the old plan'), hers = await f.say('ava', 'chat-studio', 'GIVEN shall we meet on Friday?', { replyToId: quoted.id });
+  await f.say('noah', 'chat-studio', 'AROUND-beside I sold my bike');
+  await f.say('leo', 'chat-studio', 'AROUND-answer Friday is bad', { replyToId: hers.id });
+  assert.equal((await f.mia('/conversations/chat-studio/goals', 'POST', { messageId: hers.id, agentUid: 'mia/dots', text: 'Find a time' })).status, 201);
+  const { events } = await (await dots(`/sync?cursor=${from}`)).json(), goal = events.find((e) => e.delivery === 'assist'), { waiting } = (await f.mcp(secret, 'check_inbox')).structuredContent;
+  for (const got of [goal, waiting.find((e) => e.delivery === 'assist')]) assert.deepEqual([got.request.content.text, JSON.stringify(got).match(/AROUND-\w+/g)], ['GIVEN shall we meet on Friday?', null]);
+});
+
+test('Catch up tells me, and not my agent, that lines were left out since their writer keeps it away', async (t) => {
+  const f = await fixture(t), secret = await f.token('mia', 'mia/dots'), dots = f.agent(secret), last = () => f.chat('chat-studio').lastSeq, from = (await (await dots('/sync')).json()).nextCursor;
+  const goal = async (since) => (await (await f.mia('/conversations/chat-studio/goals', 'POST', { text: 'Catch me up', agentUid: 'mia/dots', alone: true, since })).json()).message;
+  const first = last();
+  await f.say('leo', 'chat-studio', 'The room is booked.');
+  assert.equal((await goal(first)).leftOut, undefined);
+  await keep(f, 'ava', 'mia/dots');
+  const then = last();
+  const [one, two] = [await f.say('ava', 'chat-studio', 'I am late.'), await f.say('ava', 'chat-studio', 'By an hour.')];
+  const { id, leftOut } = await goal(then);
+  assert.deepEqual([leftOut, (await f.view('mia')).messages.find((m) => m.id === id).leftOut], [[one.id, two.id], [one.id, two.id]]);
+  const told = JSON.stringify([await (await dots(`/sync?cursor=${from}`)).json(), (await f.mcp(secret, 'check_inbox')).structuredContent, (await f.mcp(secret, 'read_messages', { chatId: 'chat-studio' })).structuredContent]);
+  for (const hers of ['leftOut', one.id, two.id, 'I am late']) assert.equal(told.includes(hers), false, hers);
+});
+
 test('keeping an agent away reaches nobody else\'s page, not its owner\'s either: no note, no unread, no line, no event', async (t) => {
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'writes'));
   // As each of them is sent it, with the count of what has reached them.
