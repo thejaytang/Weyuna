@@ -1694,7 +1694,7 @@ function sayElsewhere(before) {
 const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device], [data-change], [data-call-accept], [data-call-decline], [data-join-call]';
 
 // Those that send what is in the box, to the chat or to my agent, which may then go and ask; that ask a friend to let it in; and that ring somebody.
-const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure]';
+const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure], #end-call';
 
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => JSON.stringify(el.dataset);
@@ -4170,6 +4170,7 @@ function setCallStatus(text) {
 // It covers the app, so the keyboard and a screen reader stay on it, and come back to what opened it (or to the bar).
 function toggleCallScreen(open) {
   const was = !elements.callScreen.hidden, from = document.activeElement;
+  if (open !== was) app.turnedAt = performance.now(); // Hang up comes where Voice call was, and what lies under Hang up may ring again
   if (open && !was) openLayer('call');
   if (!open) closedLayer('call');
   elements.callScreen.hidden = !open;

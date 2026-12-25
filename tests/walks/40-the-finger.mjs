@@ -49,6 +49,10 @@ export default {
       }
       await me.tap('pickUp'); await wait(600); must((await rung()).status === 'active', 'A moment later I cannot take it'); await me.tap('hangUp');
     });
+    await step('I tap Voice call twice, and then Hang up twice: Leo is rung once, until I hang up', async () => {
+      const live = async () => (await friend('leo').ask('GET', '/api/bootstrap')).calls.filter((c) => ['ringing', 'active'].includes(c.status)).length, both = async (name) => { await wait(450); const { x, y } = await middle(button(name)); for (const ms of [60, 900]) { await page.touchscreen.tap(x, y); await wait(ms); } };
+      await me.open('leo'); await me.tap('more'); await both('voiceCall'); must(await live() === 1, 'The second tap hangs up, and Leo reads that he missed a call'); await both('hangUp'); must(await live() === 0, 'The second tap rings Leo again');
+    });
     await step('I call off a plan of mine with two taps where some phones count each as the first: I am asked, and nobody reads anything yet', async () => {
       await page.evaluate(() => { const { get } = Object.getOwnPropertyDescriptor(UIEvent.prototype, 'detail'); Object.defineProperty(UIEvent.prototype, 'detail', { get() { return Math.min(get.call(this), 1); } }); });
       const text = zh ? '周日上午收拾帐篷' : 'Packing the tent on Sunday morning', status = async () => (await friend('ava').results('ava')).findLast((o) => o.text === text)?.status;
