@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-25, round 500. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-25, round 501. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## In five lines
 
@@ -41,7 +41,7 @@ All of it from language models that played people. Real friends may differ.
 
 Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODUCT_PLAN.md#8-open-decisions):
 
-1. **An agent reads only what it is given** (decided by the owner on 25 December: 只看交给它的). Being built: who keeps an agent away is no longer read by it (499); apart from that it still reads everything from when it was let in (442), until the switch. The rule, and what falls away with it, is in the plan.
+1. **An agent reads only what it is given** (decided by the owner on 25 December: 只看交给它的). Being built: who keeps an agent away is no longer read by it (499), and only what a friend sends under an agent's question goes to it (501); apart from that it still reads everything from when it was let in (442), until the switch. The rule, and what falls away with it, is in the plan.
 2. **Which plan is their Claude on, and where is it paid?** It decides whether Duet or Muse is made ready first.
 3. **May the server wake a closed phone?** Until then nobody hears anything while Weyuna is closed.
 4. **Is a sentence my agent wrote and I sent myself marked as AI?** As built: no.
@@ -57,7 +57,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 709 of 709 on round 500, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty-eight for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
+`npm test`: 715 of 715 on round 501, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty-nine for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
 
 ## 7. Next step
 
