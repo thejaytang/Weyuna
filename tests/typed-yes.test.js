@@ -454,9 +454,9 @@ test('who has said nothing for a list is asked for their line and for no yes; wh
 
 test('what is a line of a list, and what says nothing for it', () => {
   const Q = '周六谁带什么？', EN = 'Who brings what on Saturday?';
-  for (const [question, lines] of [[Q, ['桌子', '我带桌子，灯还没想好', '桌布我带 九点到', '不来了', '这次我不带东西', '阿乐：桌子有 灯也拿上', '30 个蜡烛', '啥也不带哈哈', '可以带个锅']], [EN, ['the table', "I'll bring the lamp, not sure about the chairs", 'nothing from me this time', 'stickers and tape', "I can't come"]],
+  for (const [question, lines] of [[Q, ['桌子', '我带桌子，灯还没想好', '桌布我带 九点到', '不来了', '这次我不带东西', '阿乐：桌子有 灯也拿上', '30 个蜡烛', '啥也不带哈哈', '可以带个锅', '桌子，要几张？', '忙死了，但蛋糕我会做', '随便，那我带水吧', '你们带啥我不管，我带音响', '问题不大，桌椅都有', '带两盏灯，还缺什么跟我说', '叫两个披萨', '找了个大锅']], [EN, ['the table', "I'll bring the lamp, not sure about the chairs", 'nothing from me this time', 'stickers and tape', "I can't come", 'cups, what size?', "I guess I'll bring the tent", 'bags. busy that morning so I come at ten']],
     ['周六谁能来？', ['可以', '我能来', '来不了']], ['周六中午吃什么？', ['都行', '火锅']], ['Can everybody make it at seven?', ['yes', 'sure!', 'only at eight']]]) assert.deepEqual(lines.filter((v) => !isLine(v, question)), [], question);
-  for (const [question, lines] of [[Q, ['还没想好', '等我问问', '可以', '都行', '还没说', '好的好的', '晚点告诉你', '不知道诶', '看看再说', '哈哈哈', '收到！', '😂']], [EN, ['ok', 'sure!', 'not sure yet', "I'll let you know", 'let me ask my mum', "don't know", 'haha', 'sounds good']],
+  for (const [question, lines] of [[Q, ['还没想好', '等我问问', '可以', '都行', '还没说', '好的好的', '晚点告诉你', '不知道诶', '看看再说', '哈哈哈', '收到！', '😂', '在开会，晚点说', '还差什么？', '你带啥我就带啥', '有人带桌子了吗', '能不能让阿乐带', '现在说不好', '叫阿乐带吧', '找个人带桌子', '真的吗？！可以呀']], [EN, ['ok', 'sure!', 'not sure yet', "I'll let you know", 'let me ask my mum', "don't know", 'haha', 'sounds good', "what's left?", 'depends on the weather', 'does anyone have a table?', 'one sec', 'really? but ok']],
     ['周六谁能来？', ['还不确定', '我看看']]]) assert.deepEqual(lines.filter((v) => isLine(v, question)), [], question);
 });
 

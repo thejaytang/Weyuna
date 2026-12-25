@@ -1060,10 +1060,10 @@ function announceCard(id, state, fresh = state) {
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `after`: what my yes sets going, which
 // under a list its own word says, "Send to everyone". `face`: the rows that stand on it, without those whose person the sentence names as missing.
 // It opens only where its sheet says or offers more than it does itself.
-const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
-    <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
+const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, after, ready = '', words = '', own = false, working, told, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+    <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : told ? ' is-told' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${wholeWords(line)}</small>`).join('')}
-      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}${!rows.length && after ? `<br>${wholeWords(after)}` : ''}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
+      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}${!rows.length && after ? `<br>${wholeWords(after)}` : ''}</span>${own && !result ? `<span class="${working ? 'slip-mine' : 'sr-only'}">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
     ${answersTo(body || title, ready, words)}</div>`;
 // What I can answer there: a group with its matter for a name, since the Tab key alone comes to the words and to nothing before them.
 const answersTo = (matter, ready, words) => (ready || words) && `<div role="group" aria-label="${escapeHtml(matter)}">${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
@@ -1081,7 +1081,7 @@ function drawCard(v, first) {
   // At work it stands right under the message I brought along, which it does not say again: its title is what I told my agent. 你说 stays before that,
   // or it looks like something the others have read.
   const { goal } = v, told = v.working && goal?.text && !goal.assist.asked && !readyMade(goal.text) && lineBefore(goal) === v.source && youSaid(goal.text);
-  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(told ? { ...v, title: told, lines: v.lines.filter((line) => line !== told) } : v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
+  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(told ? { ...v, told, title: told, lines: v.lines.filter((line) => line !== told) } : v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
 
 function resultCard(c, o) {
@@ -1147,8 +1147,6 @@ function talkCard(n) {
   const people = [...new Set(n.parties.map(ownerOf))], others = people.filter((uid) => uid !== me), inIt = (uid) => !n.approvedBy || n.approvedBy.includes(ownerOf(uid)), missing = people.filter((uid) => !inIt(uid));
   const turns = turnsOf(c, n.id), was = c.outcomes.findLast((o) => o.negotiationId === n.id);
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
-  // The last thing said there. What my own agent passes on of what I told it I have just read in my own words.
-  const last = turns.findLast((m) => !said || ownerOf(m.senderId) !== me);
   const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, isGone = (uid) => !c.memberIds.includes(uid), out = leaverOf(n);
   // What an agent asks by itself its person has not said, and may not even know of.
   const wants = n.startedBy !== me ? t(n.askedBy?.includes('/') ? "{name}'s AI would like your agents to work it out" : '{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
@@ -1167,7 +1165,7 @@ function talkCard(n) {
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, working: isLive(n) && !held && !invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
-    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), last && lineOf(last)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : come?.words ?? '', come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }
@@ -1569,7 +1567,7 @@ function syncComposerHint() {
   const { goal } = app, box = elements.messageInput, c = activeConversation();
   box.maxLength = goal ? 500 : 4000;
   // Whom my words go to, for whoever hears the box and does not see the chat over it.
-  const to = goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : !c ? t('Message') : c.type === 'direct' ? t('Message to {name}', { name: calledBy(decides(c)) }) : t('Message to {group}', { group: c.title });
+  const to = goal ? t('For {name}', { name: agentLabel(goal.agentUid) }) : !c ? t('Message') : c.type === 'direct' ? t('Message to {name}', { name: calledBy(decides(c)) }) : t('Message to {group}', { group: c.title });
   for (const named of [box, elements.composer]) named.setAttribute('aria-label', to);
   if (goal) {
     const about = messageById(goal.messageId), agent = agentLabel(goal.agentUid), example = (goal.messageId ? about : c)?.demoHint; // what the demo has to do there
@@ -1698,7 +1696,7 @@ function sayElsewhere(before) {
 const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device], [data-change], [data-call-accept], [data-call-decline], [data-join-call]';
 
 // Those that send what is in the box, to the chat or to my agent, which may then go and ask; that ask a friend to let it in; and that ring somebody.
-const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure]';
+const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again], [data-sure], #end-call';
 
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => JSON.stringify(el.dataset);
@@ -2009,28 +2007,28 @@ function remindNote({ lines, missing }, text, agent) {
     : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group, in your words.' : 'If {name} has not answered by {time}, it reminds them once in the group, in your words.', { name: names, names, time: hourOf(at) });
 }
 
-function cardNote(card, agent) {
+// What the others learn when my words are about a card that waits for my yes.
+function cardSays(card) {
   const others = card.required.filter((uid) => uid !== app.data.currentUserId && !card.unsaid?.includes(uid)), names = peopleIn(others), many = others.length > 1;
-  return isTime(card) ? t(many ? 'Only {agent} sees this. {names} see that you want another time, and are asked again.' : 'Only {agent} sees this. {name} sees that you want another time, and is asked again.', { agent, name: names, names })
-    : t(many ? 'Only {agent} sees this. {names} see that you want a change, and are asked again.' : 'Only {agent} sees this. {name} sees that you want a change, and is asked again.', { agent, name: names, names });
+  return isTime(card) ? t(many ? '{names} see that you want another time, and are asked again.' : '{name} sees that you want another time, and is asked again.', { name: names, names })
+    : t(many ? '{names} see that you want a change, and are asked again.' : '{name} sees that you want a change, and is asked again.', { name: names, names });
 }
 function goalNote(text) {
   const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
+  // The box calls my agent by name alone, so the first time this row says who that is.
+  const known = app.data.messages.some((m) => m.assist), sees = t(known ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent }), and = (then) => `${sees}${language === 'zh-CN' ? '' : ' '}${then}`;
   const asks = boxAsks(), card = boxCard();
-  if (card) return card.heldFor ? t('Only {agent} sees what you write here.', { agent }) : cardNote(card, agent);
+  if (card) return card.heldFor ? sees : and(cardSays(card));
   if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
-  const c = activeConversation();
-  // What a friend asks me there I answer myself: without a word my agent only thinks of a sentence for me.
-  if (twoWays()) return !text && by === decides(c) ? t('Only {agent} sees this. It writes, you send.', { agent })
-    : t('Only {agent} sees this. It tells {name} it is your AI, and asks you before anything is settled.', { agent, name: calledBy(decides(c)) });
-  if (!app.goal.messageId && !readyMade(text) && c.memberIds.length > 1) {
-    const others = c.memberIds.filter((uid) => uid !== app.data.currentUserId), some = goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
-    if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
-    return t('Only {agent} sees this. It asks the others, and asks you before anything is settled.', { agent });
-  }
-  return by && by !== app.data.currentUserId && !readyMade(text)
-    ? t('Only {agent} sees this. It asks {name}, and asks you before anything is settled.', { agent, name: calledBy(by) })
-    : t('Only {agent} sees what you write here.', { agent });
+  const c = activeConversation(), two = twoWays(), others = c.memberIds.filter((uid) => uid !== app.data.currentUserId);
+  const some = two || app.goal.messageId || readyMade(text) ? [] : goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
+  if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
+  // What a friend asks me in a chat of two I answer myself: without a word of mine it only thinks of a sentence for me. With one the two buttons say
+  // whom it asks. In a group this row does.
+  if (two) return !text && by === decides(c) ? and(t('It writes, you send.')) : t(known ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
+  if (readyMade(text) || !others.length || by === app.data.currentUserId) return sees;
+  const one = { name: calledBy(by ?? others[0]) }; // whoever wrote what I bring along has asked me, and is answered
+  return and(by ? t('It answers {name} for you, and asks you before anything is settled.', one) : others.length > 1 ? t('It asks the others, and asks you before anything is settled.') : t('It asks {name}, and asks you before anything is settled.', one));
 }
 
 // `alone`: the answer is for me and nobody else is asked, whoever wrote the message.
@@ -2134,10 +2132,8 @@ function renderComposerBanner() {
   button.setAttribute('aria-label', button.title);
   to.hidden = !goal;
   if (goal) {
-    const name = escapeHtml(agentLabel(goal.agentUid)), known = app.data.messages.some((m) => m.assist);
-    const at = gone(goal.agentUid) && lastHere(goal.agentUid).at, away = at && t('looked in {ago}', { ago: agoText(at) });
-    draw(to, `${t(known ? 'For my agent {name}' : 'For my AI assistant {name}', { name: ownedAgents().length > 1
-      ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : `<b>${name}</b>` })}${away ? ` <small>${away}</small>` : ''}`);
+    const name = `<span>@${escapeHtml(agentLabel(goal.agentUid))}</span>`;
+    draw(to, ownedAgents().length > 1 ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : name);
   }
   const from = !goal && !app.editingMessageId && fromAgent(), line = element('draft-from');
   line.hidden = !from;
@@ -2179,13 +2175,15 @@ function syncSendSlot() {
   const row = element('goal-ready'), choice = (data, label) => `<button class="secondary-button" type="button" ${data}>${escapeHtml(label)}</button>`;
   row.hidden = !goal || (typed && !asks && !two);
   row.classList.toggle('is-two', two && typed);
-  draw(row, (!goal ? [] : two && typed ? [choice('data-goes="me"', t('Write it for me')), choice('data-goes="ask"', t('Ask {person}', { person: calledBy(decides(activeConversation())) }))]
+  const way = (goes, label, then) => `<button class="secondary-button" type="button" data-goes="${goes}" aria-label="${escapeHtml(label)}" aria-describedby="goes-${goes}">${escapeHtml(label)}<small id="goes-${goes}">${then}</small></button>`;
+  draw(row, (!goal ? [] : two && typed ? [way('me', t('Write it for me'), t('Into your box, you send it')), way('ask', t('Ask {person}', { person: calledBy(decides(activeConversation())) }), t('Says it is your AI'))]
     : asks ? [`<p>${t('Tap a time, and you get the answers then')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, capital(formatSoon(iso).replace(/^at /, ''))))]
     : readyGoals().map((key) => choice(`data-ready="${key}"`, t(key)))).join(''));
   const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
   element('goal-note').hidden = !goal && !unsent;
   const turn = asks && !unsent && remindsAt(asks) ? ` <button class="text-button" type="button" data-silent>${t(goal.silent ? 'Remind once' : 'No reminder')}</button>` : '';
-  draw(element('goal-note'), escapeHtml(unsent ? notSent() : goal ? goalNote(words) : '') + turn);
+  const at = goal && gone(goal.agentUid) && lastHere(goal.agentUid).at;
+  draw(element('goal-note'), wholeWords(unsent ? notSent() : goal ? [at && capital(t('looked in {ago}', { ago: agoText(at) })), goalNote(words)].filter(Boolean).join(' · ') : '') + turn);
   if (sends) togglePlus(false);
 }
 
@@ -3960,7 +3958,7 @@ function openMark(id) {
       : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}
     ${stands ? `<button class="cell is-act" type="button" data-stand-down="${escapeHtml(uid)}">${t('Do not answer for me again')}</button>` : ''}`, () => openMark(id));
   const name = calledBy(uid), kept = keptAway(uid), gone = app.data.agents.find((a) => a.uid === uid)?.revoked;
-  const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
+  const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : o?.confirmedBy.includes(ownerOf(uid)) ? 'It wrote this, and {name} has said yes to it since.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
   openDialog(`${title}<p>${escapeHtml([t("{agent} is {name}'s agent, an AI assistant.", { agent, name }), t(seen, { name })].join(language === 'zh-CN' ? '' : ' '))}</p>
     ${kept ? `<p class="dialog-subtitle">${escapeHtml(keptOut(uid))}</p>` : ''}
     ${kept || !gone ? `<button class="cell is-act" type="button" data-${kept ? 'unblock' : 'keep-away'}="${escapeHtml(uid)}">${t(kept ? 'Undo' : 'Keep it away from me')}</button>` : ''}`, () => openMark(id));
@@ -4223,6 +4221,7 @@ function setCallStatus(text) {
 // It covers the app, so the keyboard and a screen reader stay on it, and come back to what opened it (or to the bar).
 function toggleCallScreen(open) {
   const was = !elements.callScreen.hidden, from = document.activeElement;
+  if (open !== was) app.turnedAt = performance.now(); // Hang up comes where Voice call was, and what lies under Hang up may ring again
   if (open && !was) openLayer('call');
   if (!open) closedLayer('call');
   elements.callScreen.hidden = !open;
@@ -4803,6 +4802,10 @@ function bindStaticEvents() {
     else app.fromEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
   }).observe(elements.messageScroller);
   new ResizeObserver(([{ target }]) => document.documentElement.style.setProperty('--arrival', `${target.offsetHeight}px`)).observe(element('arrival'), { box: 'border-box' });
+  // What I write to my agent begins behind its name, and the name scrolls away with that line.
+  const named = element('goal-to');
+  new ResizeObserver(() => { elements.messageForm.style.setProperty('--named', `${named.offsetWidth}px`); if (app.goal) resizeComposer(); }).observe(named);
+  elements.messageInput.addEventListener('scroll', ({ target: { scrollTop: up } }) => { named.style.translate = `0 ${-up}px`; named.style.clipPath = up ? `inset(${Math.max(0, up - 7)}px 0 0)` : ''; });
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('input', checkCard);
   elements.messageInput.addEventListener('keydown', (event) => {
