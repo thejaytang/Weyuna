@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-25, round 494. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-25, round 495. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## In five lines
 
@@ -25,7 +25,7 @@ To see it: the owner's private page (made-up friends, opens on a phone), `npm ru
 | **The look the owner chose:** light, close to WeChat, photographs as faces | In every screen, on phone and computer | |
 | **The chat:** one writer is one face and one name, with **AI · muse** beside it where an agent wrote; a tap on the tick shows which people and, apart from them, which agents have read | Built; one menu for a message (433) | |
 | **Goals at the message box,** the only way to an agent | Built; the box itself is lighter since round 490 (the owner: 输入框也改); my own question that somebody has not answered comes along (432), and my agent asks me with answers to tap (433); a goal without a message asks the others for me (440), and its name at the start of a line is enough to call it (443) | |
-| **One card for each goal,** its result first to whoever gave it | Built; says who is missing (434), and the box says before the tap who is reminded, when and how (436); in a list, whoever has said nothing is asked for their line, never for a yes (484); whoever replied has their row, whatever it says, and a list in everybody's own words says 都回了, not 说好了 (493) | What people typed themselves counts as their yes in the demo (one time: 443; their row of a list: 441); off on a server of one's own until its owner says. Next: what I tell my agent while a card waits changes that card (product's second ruling) |
+| **One card for each goal,** its result first to whoever gave it | Built; says who is missing (434), and the box says before the tap who is reminded, when and how (436); in a list, whoever has said nothing is asked for their line, never for a yes (484); whoever replied has their row, whatever it says, and a list in everybody's own words says 都回了, not 说好了 (493) | What people typed themselves counts as their yes in the demo (one time: 443; their row of a list: 441); off on a server of one's own until its owner says. What I tell my agent while a card waits for my yes changes that card; until the new one is there nobody loses a yes or hears of it (495) |
 | **Me:** settings by direction, a second phone or computer by a link that works once | Built (432); whoever joins a group reads from then on (434), and a group can be left (436) | |
 | **Connecting Dots, Duet or Muse** in a few taps | Built, tried against stand-ins only; an address for them alone is ready and off (434) | See section 4 |
 | **A server for friends** | `npm start` begins with nobody and prints a link for whoever comes first (439); `npm run friends` has made-up friends on it | The app says when that computer sleeps (440), friends get a message with the link at its end (446), a group can be renamed and somebody taken out (451). Next: a real evening with one friend ([the first ten minutes](./docs/FIRST_MINUTES.md)) |
@@ -57,7 +57,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 685 of 685 on round 494, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty-five for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
+`npm test`: 698 of 698 on round 495, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty-seven for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
 
 ## 7. Next step
 
