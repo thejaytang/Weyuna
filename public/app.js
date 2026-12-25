@@ -3768,9 +3768,9 @@ async function forwardMessage(messageId, conversationId) {
 }
 
 function resizeComposer() {
+  syncSendSlot(); // first: a button that comes with my words takes room from them
   elements.messageInput.style.height = 'auto';
   elements.messageInput.style.height = `${Math.min(elements.messageInput.scrollHeight, 130)}px`;
-  syncSendSlot();
 }
 
 const lastOfMine = (c) => conversationMessages(c.id).findLast((m) => m.senderId === app.data.currentUserId);
