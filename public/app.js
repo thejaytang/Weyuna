@@ -1120,12 +1120,13 @@ function resultCard(c, o) {
   // Where that sentence names them all, the line under it does not say their names again.
   const named = (uid) => how.toLowerCase().includes((uid === me ? t('you') : calledBy(uid)).toLowerCase());
   const seen = seers.length > 0 && seers.length < c.memberIds.length && (seers.every(named) ? t('The people named above can see this card') : t('{names} can see this card', { names: capital(peopleIn(seers, { pair: true })) }));
-  const state = sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
+  const offer = o.offer && messageById(o.offer); // what I typed myself, to me alone
+  const state = offer ? t('“{text}”: add it?', { text: offer.text }) : sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
   const late = missing.length ? missing : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], silent = late.length > 3 ? late.filter((uid) => uid === me) : late;
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state, inside: o.status === 'agreed' && outcomeState(o),
-    words: o.may.includes('keep') ? keepWord(o) : o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
-    cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('unsay') && !source?.deleted && cellTo('data-my-row', o.id, t('Change my line')), o.may.includes('unsay') && cellTo('data-outcome-action="unsay" data-outcome-id', o.id, t('Not for the list')), o.may.includes('without') && goAhead(o),
+    words: o.may.includes('keep') ? keepWord(o) : offer ? `<button type="button" data-outcome-action="say" data-outcome-id="${escapeHtml(o.id)}" data-line="${escapeHtml(offer.id)}">${t('Add it')}</button>` : o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
+    cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), offer && !source?.deleted && cellTo('data-say', o.id, t('Add yours')), o.may.includes('line') && !source?.deleted && cellTo('data-my-row', o.id, t('Change my line')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
 // Wanted otherwise, it goes on in the card of my own agent, which says so: the talk it came of, or what I told my agent then. A list for
@@ -1318,7 +1319,7 @@ function tapCard({ target }) {
   }
   const act = result || talk || again || stop, v = act && matterOf(result?.outcomeId ?? talk?.negotiationId ?? again?.again ?? stop.stop);
   if (v) void once(target, async () => {
-    if (result) await patch(chat(v.c, `outcomes/${encodeURIComponent(result.outcomeId)}`), result.outcomeAction, result.people && { people: result.people.split(',') });
+    if (result) await patch(chat(v.c, `outcomes/${encodeURIComponent(result.outcomeId)}`), result.outcomeAction, { ...(result.people && { people: result.people.split(',') }), ...(result.line && { messageId: result.line }) });
     else if (talk || (stop && talkById(stop.stop))) await patch(chat(v.c, `negotiations/${encodeURIComponent(v.id)}`), talk?.negotiationAction ?? 'stop');
     else if (stop) await api(`/api/messages/${encodeURIComponent(v.id)}`, { method: 'DELETE' });
     else return void await giveGoal(v.c, v.again);
@@ -1778,7 +1779,7 @@ function renderMessages({ scroll = false } = {}) {
 // result I had said yes to, until its card has been on screen (`looked`: the chat stands where I left it or put it); else what I missed.
 function syncTab(looked) {
   const box = elements.messageScroller.getBoundingClientRect(), c = activeConversation(), tab = elements.chatTab;
-  const waits = c ? waitingOnMe(c) : [], off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"], [data-say]')]
+  const waits = c ? waitingOnMe(c) : [], off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"], [data-outcome-action="say"], [data-say]')]
     .filter((b) => { const r = b.getBoundingClientRect(); return (r.bottom <= box.top || r.top >= box.bottom) && waits.some((v) => v.id === (b.dataset.say ?? b.dataset.outcomeId)); }).map((b) => b.dataset.say ?? b.dataset.outcomeId).at(-1);
   // A card further up than what is drawn is out of view as well.
   const o = waits.findLast((v) => (off ? v.id === off : cardIndex(c, v.id) < app.drawn?.from));

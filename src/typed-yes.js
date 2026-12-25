@@ -377,6 +377,8 @@ const ONLY_YES = /^(?:(?:我?都|那|就)?(?:行|可以|好|成|没问题|ok(?:a
 const ASKS_BACK = /(?:(?<![不也])[带拿买出做补][点些]?|[缺差少])(?:啥|什么)|[吗么]\s*\??\s*$|(?:行|好|可以|有|去)[不没]\s*\??\s*$|来着|\b(?:what|who|whose|which|how many|does any(?:one|body))\b|\?\s*$/iu;
 const PUTS_OFF = /在(?:忙|开会|上课|上班|路上|地铁)|忙着|太忙|准话|看(?:情况|天气|心情|着办)|容我|三思|别催|(?:急|慌|催)(?:啥|什么)|[不别]急|还早|猜猜|抓阄|(?:这个?|好)问题|你们?先|(?:下班|回家|到家|回去|今晚|晚上|明[天早]|周[一二三四五六日])(?:以?后)?再?(?:给你|回你|告诉|跟你|答复|说)|^(?:能不能|可以|要不|不如)?(?:让(?!我)|(?:叫|喊)(?!我).{1,8}(?:带|拿|买|出|来|做|弄|搞|负责|去)|找(?:个|别|其他)?(?:人|谁))|\b(?:depends|busy|guess|(?:hang|hold) on|(?:one|a|in a) (?:sec|minute|moment|bit)|get back to|text you|tell you|ask me|(?:need|have|got) to check|good question)\b/iu;
 const I_BRING = /我(?:这边|自己|[会能可也就都再去还]|可以|还是)?(?:来|带|拿|买|出|有|搬|扛|拎|背|做|写|包|管|负责|准备|打印|换|塞|揣|开|空手|不)|归我|交给我|\bi(?:'ll|'m|'ve| will| can| have| got)?\b.{0,16}\b(?:bring|take|get|got|have|do|make|buy|carry|cover|handle|own)/iu;
+// Whether somebody says in it that they bring or do something themselves.
+export const brings = (text) => I_BRING.test(text) && !/我不(?!带)/.test(text);
 export function isLine(text, question) {
   const bits = text.replace(PICTURE, ' ').replace(LAUGH, ' ').split(/(?<=[?？])|[，,。.!！~～;；\n]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+|\s(?:but|and)\s/iu).map((v) => v.replace(/？/g, '?').replace(/^(?:[^\p{L}\p{N}]|(?:but|and)\s)+/iu, '').trim()).filter(Boolean); // what stands right after a question mark is no part of the next bit
   if (!BRINGS.test(question)) return bits.some((v) => !NOT_KNOWN.test(v));
@@ -391,7 +393,7 @@ const HELLO = /^(?:大家|各位|你们|哈喽|哈罗|嗨|嘿|hi+|hey+|hello|早
 const WHICH = /[几哪谁啥]|什么|多[久少]|怎么|为何|\b(?:what|when|where|who|which|why|how)\b/i, OTHER_THAN_WHEN = /谁|什么(?!时候)|啥|哪(?![天晚])|多少|几(?![点号])|还是|\b(?:who|where|what(?! (?:time|day))|which(?! (?:time|day|evening|night))|how many|or)\b/i;
 const YES_FIRST = /^(?:那|就|我|都|也|哦|噢|啊|应该|当然)*(?:行|可以|好(?=$|[的呀啊哇哒滴啦嘞勒咧哦噢喔哟哈吧呢就那我\s])|成|妥|没问题|没毛病|[嗯恩]+|要得|算我一个|[看听随]你们?(?:方便|的)?|你们?定|都?有空|(?:[能会]?[来去到]|能|会|要|中|可|冲)(?=$|[的呀啊哇哒滴啦嘞咧哦噢喔哟吧呢\s])|(?:ok+a?y?|yes|yep|yeah|yup|sure|fine|great|works|perfect|sounds|deal|i can|i'?m (?:in|free)|count me)(?![a-z]))/iu;
 const AROUND = [LAUGH, TIME, DAY, PARTS, OFFERS, SOFT, SUITS, SORRY, VAGUE, /下下?个?周|周末|[一二三四五六七八九十]{1,3}(?:号|月)|\b(?:next week|weekend|half past \w+|(?:do|make it) \d{1,2})\b/giu, /有[课会事]|约了|休息|空着|不忙|左右|会儿|一点|估计|应该|可能|大概|[你我]家|[就都也只但不过得要会才还多半有点在呗]/gu];
-const CHATTER = /[了好不没这那是又太真很死我你他她]|\b(?:so|too|very|is|was|are|it|this|that|i'?m|just|you|we)\b/i; // to who brings what: 蜡烛 is one, 地铁又停了 is none
+const CHATTER = /[了好不没这那是又太真很死我你他她]|\b(?:so|too|very|is|was|were|are|be|been|has|had|it|this|that|i'?m|just|you|we|me|he|she|they|wants?|needs?|going|gone|home)\b/i; // to who brings what: 蜡烛 is one, 地铁又停了 is none
 export function answersUnder(question, text) {
   const words = spoken(text.replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' '), parts = (words.replace(PICTURE, ' ').match(CLAUSES) ?? []).map((v) => v.trim()).filter((v) => SAID.test(v) && !HELLO.test(v.replace(/[!！?？.。…]+$/, ''))), when = asksWhen(question);
   if (when && (HANDS.test(text) || yesTo(question, text) || parts.some((v) => {
