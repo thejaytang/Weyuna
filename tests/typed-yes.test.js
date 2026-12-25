@@ -431,6 +431,34 @@ test('somebody whose row is not their own words says yes to it, beside one whose
   assert.equal(g.o.status, 'agreed');
 });
 
+test('a line is a yes to a list of nothing but such rows: what costs her besides, or speaks of her elsewhere, waits for her tap, and so does all she has not seen', async () => {
+  const f = async (row, more) => { const v = await missing({ list: (Q) => `${Q}\nLeo: a table\nAva: not said yet${row}`, quote: false, typedYes: false, saidYes: false, ...more }); return { ...v, after: async () => { await v.line('stickers'); return [v.o.confirmedBy.includes('ava'), v.may('ava').includes('confirm'), v.rows()[1]]; } }; };
+  assert.deepEqual(await (await f('')).after(), [true, false, 'Ava: stickers']); // the table is Leo's to say yes to
+  for (const row of ['\nEach of us pays 200', '\nAva: pays the deposit', '\nMia: the lamps, and Ava buys them', '\nMia: the lamps, everybody else cooks']) assert.deepEqual(await (await f(row)).after(), [false, true, 'Ava: stickers'], row);
+  // The agent says that she has not answered, although she has: her words are put in, and what else it wrote has no yes of hers.
+  const g = await f('\nEach of us pays 200', { before: (v) => v.say('ava', 'stickers') });
+  assert.deepEqual([g.o.confirmedBy, g.may('ava').includes('confirm'), g.rows()[1]], [['mia'], true, 'Ava: stickers']);
+  // Nor has a row for Leo in the agent's own words, which she would have said yes to had she had it before her.
+  const h = await f('', { before: (v) => v.say('ava', 'stickers') });
+  assert.deepEqual([h.o.confirmedBy, h.may('ava').includes('confirm')], [['mia'], true]);
+});
+
+test('what somebody writes into their row of somebody else, of everybody or of money, the others are asked about again', async () => {
+  const f = await missing(), said = () => [f.o.status, f.o.confirmedBy.toSorted()];
+  await f.line('stickers');
+  assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']]);
+  const mine = f.s.messages.at(-1).id, edit = (text) => f.as('ava', () => f.store.editMessage(mine, text));
+  await edit('stickers and 30 candles');
+  assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']]);
+  for (const text of ['stickers, and Leo gets the ice', 'stickers, everybody else cooks', 'stickers, you owe me 20 euros']) {
+    await edit('stickers');
+    for (const uid of ['leo', 'mia']) if (f.may(uid).includes('confirm')) await f.yes(uid, f.o);
+    assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']], text);
+    await edit(text);
+    assert.deepEqual([said(), f.may('leo').includes('confirm'), f.rows()[1]], [['proposed', ['ava']], true, `Ava: ${text}`], text);
+  }
+});
+
 test('a line that came between the list and its sending is in it; a row that the list has not is added; without her it goes on as before', async () => {
   // She answers in the chat as anybody does, before Mia sends the list: nobody asks her for it again, and Leo's own words stay his yes.
   const f = await missing({ before: (v) => v.say('ava', 'stickers') });

@@ -252,18 +252,34 @@ export function ownTime(was, card, words, { names, hers, typed, at, zone, due, b
 const wordsIn = (v = '') => (v.normalize('NFKC').replace(/@\S+/g, ' ').replace(PICTURE, ' ').replace(LAUGH, ' ').toLowerCase().match(/\p{sc=Han}|(?:(?!\p{sc=Han})[\p{L}\p{M}\p{N}])+/gu) ?? []).join(' ');
 // Whose row it is, by the name before its colon: one person's, or nobody's.
 const rowOf = (row, names) => { const [, name, text = ''] = /^([^:：]+)[:：](.*)$/.exec(row.trim()) ?? [], who = Object.keys(names).filter((uid) => name && names[uid].some((v) => wordsIn(v) === wordsIn(name))); return { uid: who.length === 1 ? who[0] : null, text: text.trim() }; };
-export function ownLines(list, question, wrote, names) {
+// `any`: each of them who has a row in such a list, also where the row is not all they wrote and the
+// title is only a part of the question.
+export function ownLines(list, question, wrote, names, any = false) {
   const [head, ...rows] = list.split('\n').filter((v) => v.trim()), own = new Map();
-  if (!rows.length || PRIVATE.test(list) || !wordsIn(head) || wordsIn(head) !== wordsIn(question.replace(FOR, ''))) return [];
+  if (!rows.length || PRIVATE.test(list) || !wordsIn(head) || !(any ? titled(head, question) : wordsIn(head) === wordsIn(question.replace(FOR, '')))) return [];
   for (const row of rows) {
     const { uid, text } = rowOf(row, names);
     if (!uid) return [];
     const { lines, sure } = wrote[uid], words = wordsIn(text), all = lines.join('\n');
     if (words ? ![all, ...lines].some((v) => wordsIn(v) === words) && !(UNSAID.test(text) && !wordsIn(all)) : true) return [];
-    own.set(uid, sure && wordsIn(all) === words && !/[?？]/.test(all) && !unhappy(all));
+    own.set(uid, any || (sure && wordsIn(all) === words && !/[?？]/.test(all) && !unhappy(all)));
   }
   return [...own].filter(([, yes]) => yes).map(([uid]) => uid);
 }
+
+const titled = (head, question) => Boolean(wordsIn(head)) && ` ${wordsIn(question.replace(FOR, ''))} `.includes(` ${wordsIn(head)} `);
+// Whether the line of somebody who has the list before them is their yes to all of it: it has one row for each and nothing else, under what was asked,
+// and no other row speaks of them or of everybody, or of what waits for a tap. shortcut: words and no sense; what it does not know costs a tap.
+const EVERYBODY = /大家|每(?:个人|人|位)|人均|所有|全[体员部]|各[自人位]|你们|咱|我们|其[他它余]|剩下|没(?:来|说|带)的|都[要得由归]|\b(?:every(?:body|one)|each|all|we|us|our|you|others?|the rest|whoever|nobody|anyone)\b/i;
+export function onlyRows(list, question, uid, names) {
+  const [head, ...rows] = list.split('\n').filter((v) => v.trim()), whose = rows.map((row) => rowOf(row, names).uid), others = rows.filter((_, i) => whose[i] !== uid).join('\n');
+  return titled(head, question) && whose.includes(uid) && whose.every(Boolean) && new Set(whose).size === whose.length && !EVERYBODY.test(others) &&
+    !names[uid].some((name) => others.toLowerCase().includes(name.toLowerCase())) && !waitsForTap(others, { names: Object.values(names).flat(), hers: names[uid] });
+}
+
+// Whether what somebody writes into their own row is of somebody else in the chat, of everybody or of money: "我带灯，阿乐出场地费".
+export const bindsOthers = (words, uid, names) => PRIVATE.test(words) || /大家|每(?:个人|人|位)|人均|所有人|各[自人位]|你们|\b(?:every(?:body|one)|each of|all of (?:us|you)|you|the rest)\b/i.test(words) ||
+  Object.entries(names).some(([who, list]) => who !== uid && list.some((name) => name !== who && words.toLowerCase().includes(name.toLowerCase())));
 
 // Who has said nothing yet, by a list: their row says so, or they were asked and have not answered (`silent`), and it does not speak of them.
 export const unsaidIn = (list, names, silent = []) => [...new Set([...list.split('\n').slice(1).map((row) => rowOf(row, names)).filter(({ uid, text }) => uid && UNSAID.test(text)).map(({ uid }) => uid),

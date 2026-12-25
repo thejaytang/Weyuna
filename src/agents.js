@@ -141,7 +141,7 @@ export function typedOtherwise(s, c, o, uid) {
 // Of those its owner asked, whom a list quotes, where it does nothing else (ownLines): nobody taps for their own words.
 // What they typed is all they have sent here since they were asked; if somebody else asked something before they did, each line of it is a
 // reply to the question.
-export function inOwnWords(s, c, goal, { text, due }) {
+export function inOwnWords(s, c, goal, { text, due }, any) {
   const q = !due && goal?.assist.asked && questionBehind(s, goal), owner = goal?.privateTo;
   if (!q) return [];
   const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), since = all.slice(all.findIndex((m) => m.id === q.lines.at(-1).id) + 1);
@@ -151,7 +151,7 @@ export function inOwnWords(s, c, goal, { text, due }) {
     const told = uid === owner ? s.messages.filter((m) => m.assist?.agentUid === goal.assist.agentUid && m.conversationId === c.id && !m.deleted) : []; // she sends the list, and may have told only her agent
     return [uid, { lines: [...mine.filter(plain), ...told].map((m) => m.text), sure: mine.every((m) => plain(m) && (!apart || asks.has(m.replyToId))) }];
   }));
-  return ownLines(text, q.lines.map((m) => m.text).join('\n'), wrote, namesIn(s, c)).filter((uid) => q.asked.includes(uid));
+  return ownLines(text, q.lines.map((m) => m.text).join('\n'), wrote, namesIn(s, c), any).filter((uid) => q.asked.includes(uid));
 }
 // What a list may call each of them.
 export const namesIn = (s, c) => Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, firstName(actor(s, uid).displayName), uid]]));

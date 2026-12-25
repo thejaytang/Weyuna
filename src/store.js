@@ -8,7 +8,7 @@ import { answersTo, asksSomething, firstName, isAnswer, nobodyYet, withNames } f
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
 import { DAY, accessible, actor, answersList, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
-import { isZone, unsaidIn, withLine } from './typed-yes.js';
+import { bindsOthers, isZone, onlyRows, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1651,11 +1651,24 @@ export class Store {
   }
   // Inside a commit: who had said nothing for a list has answered its question, once or more (`lines`). Their words go into their row as they wrote them, and
   // are their yes to it. With none of them left they have said nothing. Whether there are any.
+  // Not where the list says more than what each of them typed, that everybody pays or a second thing of theirs: that waits for their tap. What an agent put
+  // down for one of the others is that one's to say yes to, if whoever writes their line has the list before them. And what they write there of somebody
+  // else, of everybody or of money, nobody else has said yes to: they are asked again.
   takeLines(c, o, uid, more = []) {
     const s = this.state, lines = [...(o.lines?.[uid] ?? []).map((id) => s.messages.find((m) => m.id === id)), ...more].filter((m) => m && !m.deleted && lineIn(s, o, m, s.messages.find((v) => v.id === o.sourceId)?.text ?? '')), last = lines.at(-1);
     const rest = (uids = []) => uids.filter((v) => v !== uid);
     Object.assign(o, { text: withLine(o.text, namesIn(s, c), uid, last && this.lineOf(lines)), unsaid: last ? rest(o.unsaid) : [...rest(o.unsaid), uid], lines: { ...o.lines, [uid]: lines.map((m) => m.id) } });
     if (!last) return false;
+    const goal = s.messages.findLast((v) => v.assist?.outcomeId === o.id), asked = (goal && questionBehind(s, goal)?.lines.map((v) => v.text).join('\n')) ?? s.messages.find((v) => v.id === o.sourceId)?.text ?? '';
+    if (bindsOthers(this.lineOf(lines), uid, namesIn(s, c))) for (const who of rest(o.confirmedBy)) {
+      o.confirmedBy = o.confirmedBy.filter((v) => v !== who);
+      delete o.typed?.[who];
+      delete o.confirmedAt?.[who];
+      delete o.agreedAt;
+      o.status = 'proposed';
+      this.bump(c, who);
+    }
+    if (!inOwnWords(s, c, goal, o, true).includes(uid) && (o.heldFor || lines.some((v) => v.seq <= o.seq) || !onlyRows(o.text, asked, uid, namesIn(s, c)))) return true;
     if (!o.confirmedBy.includes(uid)) o.confirmedBy.push(uid);
     Object.assign(o, { typed: { ...o.typed, [uid]: last.id }, confirmedAt: { ...o.confirmedAt, [uid]: last.createdAt } });
     return true;
