@@ -369,7 +369,8 @@ export function simulate(store) {
   // opens as Ava too), nor when its writer has written more: that gets the answer.
   const byHand = new Map(); // person and chat: when somebody last typed there as them
   let typing = false, turns = 0, typed = new Set(); // person and chat: an answer that is on its way
-  const answer = (c, uid, m, text, { seconds = 3 + m.text.length % 6, replyToId } = {}) => {
+  // What an agent has asked stands in the box of whom it asked, and what they send under it is linked to it (`to`): only that reaches the agent.
+  const answer = (c, uid, m, text, { seconds = 3 + m.text.length % 6, to = m.senderId.includes('/') && m.id } = {}) => {
     const s = store.state;
     const free = () => !m.deleted && Date.now() - (byHand.get(`${uid} ${c.id}`) ?? 0) > 5_000 &&
       !s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && [uid, m.senderId].includes(v.senderId) && !v.privateTo && !v.negotiationId);
@@ -384,7 +385,7 @@ export function simulate(store) {
     later(seconds, async () => {
       try {
         const line = (typeof text === 'function' ? text() : text) ?? saysBack(m, turns++), said = voice(s, uid, m.text).say(line);
-        if (free()) await as(uid, () => store.sendMessage(c.id, { text: AHEAD.has(line) ? ahead(said, s.friends?.offset) : said, clientMessageId: `demo:${m.id}`, ...(replyToId && { replyToId }) }));
+        if (free()) await as(uid, () => store.sendMessage(c.id, { text: AHEAD.has(line) ? ahead(said, s.friends?.offset) : said, clientMessageId: `demo:${m.id}`, ...(to && { replyToId: to, linked: true }) }));
       } finally { mine.delete(key); }
     });
   };
@@ -412,7 +413,7 @@ export function simulate(store) {
       const hour = new Date(Date.parse(m.createdAt) - (s.friends?.offset ?? new Date().getTimezoneOffset()) * 6e4).getUTCHours();
       if (hour >= parseInt(day.at)) { if (hour > 19) return answer(c, 'leo', m, STALL.typed.tomorrow, { seconds: 4 }) ?? true; day.at = `${hour + 2}:00`; }
     }
-    answer(c, day.word ? 'sora' : 'leo', m, day.says === 'late' ? sayBefore(s.stallDay) : day.ask ? STALL.typed.ask(day.ask) : STALL.typed[day.says], { seconds: 4 });
+    answer(c, day.word ? 'sora' : 'leo', m, day.says === 'late' ? sayBefore(s.stallDay) : day.ask ? STALL.typed.ask(day.ask) : STALL.typed[day.says], { seconds: 4, ...(day.word && { to: 's8' }) }); // Sora answers what Leo's agent has asked her too
     if (day.word) later(9, () => dayTyped(s, c, m) && !s.messages.some((v) => v.seq > m.seq && dayTyped(s, c, v)?.word) &&
       store.proposeOutcome(c.id, { ...timeCard(s, voice(s, m.senderId, m.text).tryOut(day.word, day.at)), sourceId: 's8', people: [m.senderId, 'sora'] }, muse));
     return true;
@@ -468,7 +469,7 @@ export function simulate(store) {
     if (m.senderId.includes('/')) {
       // What it asks the chat, everyone it names answers, or everyone if it names nobody. A connected one hears of it by a reply.
       if (asks(m.text)) friends.filter((uid) => uid !== ownerOf(s, m.senderId) && (!m.mentions.length || m.mentions.includes(uid)) && uid !== quiet(c, m))
-        .forEach((uid, i) => answer(c, uid, m, saysTo(c, uid, m.text), { seconds: 3 + 3 * i, replyToId: !scripted(m.senderId) && m.id }));
+        .forEach((uid, i) => answer(c, uid, m, saysTo(c, uid, m.text), { seconds: 3 + 3 * i }));
       return;
     }
     const read = before.filter((v) => v.conversationId === c.id && !v.privateTo && !v.negotiationId);
@@ -479,8 +480,9 @@ export function simulate(store) {
       .find(({ q }) => q?.missing.includes(one) && sameQuestion(q.lines.map((v) => v.text).join('\n'), m.text));
     if (owed) {
       answer(c, one, m, FORGOT, { seconds: 3 });
+      const asks = s.messages.findLast((v) => v.conversationId === owed.g.id && v.senderId.includes('/') && v.mentions?.includes(one) && v.seq > owed.q.lines.at(-1).seq); // an agent, since
       return later(7, () => questionOf(s, owed.g, undefined, m.senderId)?.missing.includes(one) &&
-        as(one, () => store.sendMessage(owed.g.id, { text: voice(s, one, m.text).say(saysTo(owed.g, one, owed.q.lines.map((v) => v.text).join('\n'))), clientMessageId: `demo:${m.id}` })));
+        as(one, () => store.sendMessage(owed.g.id, { text: voice(s, one, m.text).say(saysTo(owed.g, one, owed.q.lines.map((v) => v.text).join('\n'))), clientMessageId: `demo:${m.id}`, ...(asks && { replyToId: asks.id, linked: true }) })));
     }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), about = q?.missing?.includes(one) ? q.lines.map((v) => v.text).join('\n') : m.text;

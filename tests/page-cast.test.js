@@ -104,13 +104,14 @@ test('what dots asks the chat each friend answers once, having read the one befo
     const goal = await as('mia', () => store.giveGoal(c.id, { agentUid: 'mia/dots', text: '周六谁带什么，帮我问齐' }));
     if (typedByAva) {
       await until('the question', () => said().length);
-      await as('ava', () => store.sendMessage(c.id, { text: typedByAva }));
+      await as('ava', () => store.sendMessage(c.id, { text: typedByAva, replyToId: said()[0].id, linked: true })); // under the strip in her box
     }
     const first = await result(), [asked, ...answers] = said();
     assert.deepEqual([asked.senderId, asked.mentions, asked.text.includes('@leo')], ['mia/dots', ['leo', 'sora', 'ava'], !typedByAva]);
     assert.deepEqual(Object.fromEntries(answers.map((m) => [m.senderId, m.text])), { leo: LINES['阿乐'], sora: LINES['苏苏'], ava: typedByAva ?? LINES['小雅'] });
     // One for the goal, one for each friend, and one for the list where each was asked something of their own. Else it holds what they typed, which nobody has to write.
-    assert.deepEqual([answers.length, answers.some((m) => m.replyToId), prompts.length], [3, false, typedByAva ? 3 : 5]);
+    // Each goes to dots, linked to what it asked.
+    assert.deepEqual([answers.length, answers.every((m) => m.replyToId === asked.id), prompts.length], [3, true, typedByAva ? 3 : 5]);
     assert.ok(prompts.find((p) => p.startsWith('You play 苏苏')).includes('阿乐: 桌子有 灯也拿上') && !prompts.some((p) => /@(leo|sora|ava|mia)\b/.test(p)));
     if (!typedByAva) assert.ok(prompts.at(-1).includes(goal.text) && prompts.at(-1).includes('小雅: '));
     const { assist } = s.messages.find((m) => m.id === goal.id); // its card says whom it asked: no note says it twice
@@ -148,7 +149,7 @@ test('a question Mia asked the group herself: dots reads it, asks only whoever h
   const first = await list(), [, sora, asked, ...answers] = said(), ask = prompts.find((p) => p.includes('Nothing yet from'));
   assert.ok(ask.includes('米粒 asked in the chat: "周六谁带什么？"') && ask.includes('for you alone: "有没有车"') && ask.includes('Nothing yet from 阿乐, 小雅.'));
   assert.deepEqual([sora.senderId, asked.senderId, asked.replyToId, asked.mentions, asked.text], ['sora', 'mia/dots', question.id, ['leo', 'ava'], '帮米粒问一下：@leo @ava 周六带什么？有没有车？']);
-  assert.deepEqual([answers.map((m) => m.senderId), answers.some((m) => m.replyToId), prompts.length], [['leo', 'ava'], false, 5]); // one for each friend, one to ask, one for the list
+  assert.deepEqual([answers.map((m) => m.senderId), answers.every((m) => m.replyToId === asked.id), prompts.length], [['leo', 'ava'], true, 5]); // one for each friend, one to ask, one for the list
   assert.ok(['苏苏: 蜡烛和袋子', '阿乐: 桌子有 灯也拿上', '小雅: 贴纸'].every((v) => prompts.at(-1).split('What they answered:')[1].includes(v)) && !prompts.at(-1).includes('Nothing yet from'));
   assert.deepEqual([first.sourceId, first.required.toSorted()], [question.id, ['ava', 'leo', 'mia', 'sora']]);
   // Wanted otherwise, it comes back so without another question, and once it is sent everybody says yes.

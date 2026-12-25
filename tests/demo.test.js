@@ -30,7 +30,9 @@ async function demo({ chinese = false, replyDelay = 2, ...more } = {}) {
   const first = (id, text) => until('a result for Mia first', () => chat(id).outcomes?.find((o) => o.heldFor === 'mia' && o.status === 'proposed' && (!text || o.text === text)));
   // The result that waits for Mia last, everyone else having said yes.
   const waiting = (id, number = 0) => until('a result', () => { const o = chat(id).outcomes?.[number]; return o?.confirmedBy.length === o?.required.length - 1 && o; });
-  return { store, as, chat, said, until, goal, answer, first, waiting, s: store.state };
+  // What an agent asked stands in the box of whom it asked, and what they send there is linked to it.
+  const strip = (id) => ({ replyToId: store.state.messages.findLast((m) => m.conversationId === id && m.senderId.includes('/') && !m.privateTo && !m.negotiationId).id, linked: true });
+  return { store, as, chat, said, until, goal, answer, first, waiting, strip, s: store.state };
 }
 
 test('a goal the demo begins with has a time by which its owner hears of it: without one the chat it stands in cannot be drawn', () => {
@@ -604,21 +606,21 @@ test('dots says when it cannot follow a longer answer, and to a weekend it asks 
 
 test('on Ava\'s own phone somebody may ask as well, and a time she would rather have comes to Mia as a day and an hour', async () => {
   for (const [text, reply] of [['为什么周三不行', '先只问周四，别的得问米粒。'], ['周三不行吗？', '先只问周四，别的得问米粒。'], ['周四不行 周五可以吗', null]]) {
-    const { store, as, said, until, goal, first } = await demo({ chinese: true, replyDelay: 20 });
+    const { store, as, said, until, goal, first, strip } = await demo({ chinese: true, replyDelay: 20 });
     await goal('chat-ava', 'a5', '周四下午三点');
     await until('dots to ask her', () => said('chat-ava').at(-1)[0] === 'mia/dots');
     await as('ava', () => store.typing('chat-ava'));
-    await as('ava', () => store.sendMessage('chat-ava', { text }));
+    await as('ava', () => store.sendMessage('chat-ava', { text, ...strip('chat-ava') }));
     if (reply) await until('dots', () => said('chat-ava').at(-1).join() === `mia/dots,${reply}`);
     else assert.equal((await first('chat-ava')).text, '周五下午三点，看贴纸');
   }
   // Whoever is Ava there names the day themselves, or asks for any other: dots asks Mia about what was asked.
   for (const [text, asks] of [['为什么周三不行', '小雅问周三为什么不行，能说吗？'], ['那别的天不行吗', '小雅问别的天行不行。能告诉她“周三要去医院”吗？']]) {
-    const { store, s, as, said, until, goal } = await demo({ chinese: true, replyDelay: 20 });
+    const { store, s, as, said, until, goal, strip } = await demo({ chinese: true, replyDelay: 20 });
     await goal('chat-ava', 'a5', '周三要去医院，周四下午可以');
     await until('dots to ask her', () => said('chat-ava').at(-1)[0] === 'mia/dots');
     await as('ava', () => store.typing('chat-ava'));
-    await as('ava', () => store.sendMessage('chat-ava', { text }));
+    await as('ava', () => store.sendMessage('chat-ava', { text, ...strip('chat-ava') }));
     assert.equal((await until('dots to ask', () => s.messages.findLast((m) => m.senderId === 'mia/dots' && m.answers))).text, asks);
   }
 });
@@ -1063,14 +1065,14 @@ test('friends answer whatever Mia writes, one line after the other, in the langu
 });
 
 test('a friend lets dots into a chat when Mia asks, and whoever runs the demo can be Ava', async () => {
-  const { store, as, chat, said, until, goal, first } = await demo();
+  const { store, as, chat, said, until, goal, first, strip } = await demo();
   await as('mia', () => store.setAccess('chat-nina', { openAgents: ['mia/dots'] }));
   await until('Nina to let it in', () => chat('chat-nina').openAgents?.includes('mia/dots'));
   // Ava's own words, typed on her side, are the answer dots waits for; the script does not speak over them.
   await goal('chat-ava', 'a5', '');
   await until('dots to ask', () => said('chat-ava').at(-1)[0] === 'mia/dots');
   as('ava', () => store.typing('chat-ava'));
-  await as('ava', () => store.sendMessage('chat-ava', { text: 'sunday at noon' }));
+  await as('ava', () => store.sendMessage('chat-ava', { text: 'sunday at noon', ...strip('chat-ava') }));
   assert.match((await first('chat-ava')).text, /^Sunday at 12 pm, seeing the stickers/);
   assert.deepEqual(said('chat-ava').filter(([uid]) => uid === 'ava').at(-1), ['ava', 'sunday at noon']);
 });
