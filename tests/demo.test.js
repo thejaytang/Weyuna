@@ -530,7 +530,7 @@ test('and to a question of another kind each of them says something of their own
     // When everybody is free there is one time that suits them all.
     [true, '你们哪天有空？', '帮米粒问一下：@sora @ava 你们哪天有空？', '周五 10:00 碰个面'],
   ]) {
-    const d = await demo({ chinese }), made = await own(d, text, 5);
+    const d = await demo({ chinese, replyDelay: UNHURRIED }), made = await own(d, text, 5);
     assert.deepEqual([made.asks.text, made.plan.text, made.plan.heldFor], [asks, list, 'mia']);
     assert.ok(!d.store.state.messages.some((m) => m.privateTo && m.senderId === 'mia/dots' && m.replyToId === made.goal.id), 'and nothing else is said to her');
   }
