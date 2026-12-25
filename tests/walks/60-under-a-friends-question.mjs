@@ -52,6 +52,9 @@ export default {
       await asks(kit, 'stall', zh ? '要圆的吗？' : 'Round ones?'); for (const [begun, rest] of zh ? [['蜡烛装', '盒了'], ['一共五', '盒'], ['放在我', '家门口']] : [['The candles are', ' packed'], ['Five box', 'es'], ['They are at my', ' door']]) { await goIn(); await type(begun); must(await stands(kit), `Its question is not back with "${begun}"`); await me.tap('notToIt'); await type(rest); await send(null); }
       await type(zh ? '辛苦苏苏了' : 'Thank you, Sora'); await send(null); await me.menu(asked[kit.uid], 'reply'); await type(zh ? '圆的吧' : 'Round, please'); await send(kit); await later(3); await asks(kit, 'stall', zh ? '那要防水的吗？' : 'Waterproof ones, then?'); await goIn(); await type(zh ? '要' : 'Yes'); await send(kit);
     });
+    await step("Ava's agent asks, I tap that away and wipe my line; what Leo's agent asks only then I have not tapped away: it stands under the next line, and gets it", async () => {
+      await later(3); await asks(kit, 'stall', zh ? '贴纸贴哪儿？' : 'Where do the stickers go?'); await goIn(); await type(zh ? '我' : 'I'); await me.tap('notToIt'); await field.fill(''); delete goals[`${muse.uid} stall`]; await asks(muse, 'stall', zh ? '周四几点结束？' : 'When does Thursday end?'); await type(zh ? '九点' : 'At nine'); await send(muse);
+    });
     await step('in the chat with Leo it is the same, also where I tap it away before I have written a letter, and then wipe my line and begin it anew', async () => {
       await me.open('leo'); await asks(muse, 'leo', zh ? '周六借你的梯子行吗？' : 'May they borrow your ladder on Saturday?'); await goIn(); if (me.phone) await me.tap('notToIt'); else { await type(zh ? '等' : 'L'); await me.tap('notToIt'); } await type(zh ? '我' : 'I'); await field.fill(''); await type(zh ? '等我问下我爸' : 'Let me ask my dad'); await send(null); await type(zh ? '行 十点来拿' : 'Yes, come at ten'); await send(muse);
     });
