@@ -706,6 +706,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .demo-steps { margin: 8px 0; padding: 0; list-style: none; counter-reset: step; }
 .demo-step { display: grid; grid-template-columns: 14px 1fr; gap: 8px 14px; padding: 12px 0; counter-increment: step; }
 .demo-step::before { color: var(--text-faint); content: counter(step); }
+.demo-step.is-done::before { content: "✓"; }
 .demo-step .setting-copy strong { font-weight: 500; }
 .demo-step button { grid-column: 2; justify-self: start; }
 

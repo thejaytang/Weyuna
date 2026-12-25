@@ -1,6 +1,16 @@
 # Project State
 
-Updated 2026-12-25, round 482. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-25, round 483. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+
+## In five lines
+
+1. **Where it is:** it works, and no real person has used it yet. The owner tries it first, alone; on their word the first friend is asked.
+2. **What can be tried today:** open the private demo page on a phone, tap 试什么 and do its four steps, two minutes. The friends in it are stand-ins.
+3. **Waiting for the owner's word:** how much of a chat their AI assistant may read; which plan their Claude is on, and where it is paid; whether the box for dots gets lighter too. Nothing else waits for these.
+4. **Not known yet:** no real phone, no real friend, no real Claude or ChatGPT has been tried. Everyone who tried it so far was a language model in a person's place.
+5. **Next:** the owner's half hour, a week with their own assistant, an evening with the first friend, then the friends they make projects with.
+
+The rest of this page is for whoever builds.
 
 ## 1. Stage
 
@@ -48,7 +58,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 659 of 659 on round 482, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty-three for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
+`npm test`: 660 of 660 on round 483, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty-three for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
 
 ## 7. Next step
 
