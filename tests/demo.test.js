@@ -284,7 +284,7 @@ test('told nothing of when Mia is free, or where something stands at that hour s
     assert.equal(await until('Ava to say when she comes', () => said('chat-ava').at(-1)[0] === 'ava' && said('chat-ava').at(-1)[1]), says, told);
   }
   // Another day for the run leaves the one she named first, unless she took it back with that.
-  for (const [change, sentence] of [['周五晚上七点吧', '好呀 我周三五点以后有空'], ['周三不行，周五晚上七点吧', GAP]]) {
+  for (const [change, sentence] of [['周四晚上七点吧', '好呀 我周三五点以后有空'], ['周三不行，周四晚上七点吧', GAP]]) {
     const { store, as, goal, answer, waiting } = await demo({ chinese: true });
     await goal('chat-stall', 's8', '周三五点以后');
     await as('mia', async () => store.respondOutcome('chat-stall', (await waiting('chat-stall')).id, { action: 'decline', text: change }));
@@ -295,7 +295,7 @@ test('told nothing of when Mia is free, or where something stands at that hour s
 
 test('Ava comes by when Mia says she can, whichever day that is and in whatever words', async () => {
   await Promise.all([['好呀 我周三五点以后有空', '周三五点吧 我带过去'], ['周四下午三点或者周五上午十点 你哪个方便', '周五十点吧 我带过去'], ['周四下午三点行吗', '周四三点吧 我带过去'], ['可以呀 我周四下午有空 你几点方便？', '周四三点吧 我带过去'], ['明天上午可以', '明天十点吧 我带过去'],
-    ['周五六点半', '周五六点半吧 我带过去'], ['周三要去医院，周四下午可以', '周四三点吧 我带过去'], ['都行', '行呀'], ['周末吧', '行呀'], ['这周都没空', '啊 那下次'], ['周五晚上火锅吗', '我可以'], ["sure! I'm free Wednesday after five", "Wednesday at five. I'll bring them over"], ['tomorrow morning works', "Tomorrow at ten. I'll bring them over"]].map(async ([text, reply]) => {
+    ['周四六点半', '周四六点半吧 我带过去'], ['周五六点半', '周五晚上娜娜生日呀 换一天？'], ['周五可以', '周五十点吧 我带过去'], ['周三要去医院，周四下午可以', '周四三点吧 我带过去'], ['都行', '行呀'], ['周末吧', '行呀'], ['这周都没空', '啊 那下次'], ['周五晚上火锅吗', '我可以'], ["sure! I'm free Wednesday after five", "Wednesday at five. I'll bring them over"], ['tomorrow morning works', "Tomorrow at ten. I'll bring them over"]].map(async ([text, reply]) => {
     const { store, as, said, until } = await demo({ chinese: true });
     await as('mia', () => store.sendMessage('chat-ava', { text }));
     assert.equal(await until(`an answer to ${text}`, () => said('chat-ava').at(-1)[0] === 'ava' && said('chat-ava').at(-1)[1]), reply, text);
@@ -681,7 +681,7 @@ test('a no under the card gets no cheer, and another time typed there is taken u
     return { ...d, o: await d.waiting('chat-stall'), say: (text) => d.as('mia', () => d.store.sendMessage('chat-stall', { text })), last: () => d.said('chat-stall').at(-1).join() };
   };
   for (const typed of [false, true]) {
-    for (const [text, next] of [['周三不行，周五晚上七点吧', '周五 19:00'], ['八点行吗', '周三 20:00'], ['晚一小时行吗', '周三 19:00'], ['要不周四下午？', '周四 15:00'], ['周三不行，周二晚上可以', '周二 18:00']]) {
+    for (const [text, next] of [['周三不行，周四晚上七点吧', '周四 19:00'], ['八点行吗', '周三 20:00'], ['晚一小时行吗', '周三 19:00'], ['要不周四下午？', '周四 15:00'], ['周三不行，周二晚上可以', '周二 18:00']]) {
       const { chat, waiting, said, say, o, store, as } = await card(typed), before = said('chat-stall').length;
       await say(text);
       const other = await waiting('chat-stall', 1);
@@ -716,9 +716,9 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
       '刚看到，周三我去不鸟', '别等我了，周三我没空🙏', '我周四才回来', '我八点下班', '下周吧', "I'm working on Wednesday", "sorry, stuck at work until nine", "Thursday I'm out of town"].map((v) => [v, WHICH]),
     ...['去不了啊😭', '呜呜我也想去，但是真不行', "can't make it", '那天不方便哎', '那天不行', '不去了', '改天吧', '下次吧'].map((v) => [v, WHICH]),
     // Another day or hour instead.
-    ...[['周三我不行诶，周四晚上六点行不行', '周四 18:00'], ['哎呀周三要加班😭 周六下午可以不', '周六 15:00'], ['那天有事，改周五晚上呗', '周五 18:00'], ['周三不得行，礼拜天中午咋样', '周日 12:00'], ['能不能挪到周二？周三真去不了', '周二 18:00'], ['周三我人在外地嘞，周六回来，周六晚上搞？', '周六 18:00'],
+    ...[['周三我不行诶，周四晚上六点行不行', '周四 18:00'], ['哎呀周三要加班😭 周六下午可以不', '周六 15:00'], ['那天有事，改周日晚上呗', '周日 18:00'], ['周三不得行，礼拜天中午咋样', '周日 12:00'], ['能不能挪到周二？周三真去不了', '周二 18:00'], ['周三我人在外地嘞，周六回来，周六晚上搞？', '周六 18:00'],
       ['完蛋 那天约了牙医🦷 周四行吧', '周四 18:00'], ['可以晚一天嘛 周四同一时间', '周四 18:00'], ['周日上午十点行吗🤣', '周日 10:00'], ['周三六点我可能刚下班，晚半小时行不', '周三 18:30'], ['周四不行嘛？周三有点悬', '周四 18:00'], ['周四晚上晚一点', '周四 18:00'],
-      ['6号不行，7号晚上七点吧', '周四 19:00'], ['1月8号可以吗', '周五 18:00']].map(([v, time]) => [v, null, time]),
+      ['6号不行，7号晚上七点吧', '周四 19:00'], ['1月8号可以吗', '周五 15:00']].map(([v, time]) => [v, null, time]),
     // Neither: it is not settled yet, or a yes with something to it, or a question. A day on which something else happens is no wish.
     ...['等我看下排班哈，晚上回你', '先别算我死的，明天给你准信', '我问下我对象，她那天好像也约了我', '周四再说', '明天再定吧', '晚点说', '我得再想想', '让我想想', '你们先摆，我晚点到', "I'll think about it", "I'll let you know tomorrow"].map((v) => [v, LATER]),
     ...['可以是可以，但我九点前得走🥲', '行啊 不过阿乐你家猫得关起来，我过敏😂', '我没问题，就是得有人来地铁站捞我一下', '可以但别指望我搬重的，腰还没好', '算我一个', '我都可以', '随便哪天'].map((v) => [v, TAP]),
@@ -793,36 +793,39 @@ test('where a line names one day and says that she can, but not plainly, Leo ask
   };
   try {
     await Promise.all([
-      ['周三晚上七点后我有空嗷', '周三你行吗？', '行', '周三六点以后可以', '周三 19:00'], ['我周五晚上有空鸭🦆', '周五你行吗？', '可以', '我也可以', '周五 18:00'], ['emmm我只有下周四晚上得空', '下周四你行吗？', '嗯', '我也可以', '周四 18:00'],
+      ['周三晚上七点后我有空嗷', '周三你行吗？', '行', '周三六点以后可以', '周三 19:00'], ['我周日晚上有空鸭🦆', '周日你行吗？', '可以', '我也可以', '周日 18:00'], ['emmm我只有下周四晚上得空', '下周四你行吗？', '嗯', '我也可以', '周四 18:00'],
       ['下周四下午我早下班，四点能到', '下周四你行吗？', '嗯嗯', '我也可以', '周四 16:00'], ['我下周一白天休息，白天来呗', '下周一你行吗？', '行啊', '我也可以', '周一 15:00'], ['下周五我请假了，随便挑时间', '下周五你行吗？', '可以的', '我也可以', '周五 18:00'],
       ['下周三中午能抽一小时，够了吧', '下周三你行吗？', '行', '周三六点以后可以', '周三 18:00'], ['下周末之前的话，就下周三吧我轮休', '下周三你行吗？', '对', '周三六点以后可以', '周三 18:00'], ['这周末两天都行，看苏苏', '这周六你行吗？', '行', '我也可以', '周六 18:00'],
-      ['明晚吧明晚，顺便蹭个饭嘿嘿', '明晚你行吗？', '行', '我也可以', '周五 18:00'], ['明天中午吧，午休溜过去一趟hhh', '明天你行吗？', '行，几点？', '我也可以', '周五 12:00'], ['周日休息', '周日你行吗？', '好呀', '我也可以', '周日 18:00'], ['周末吧', '周六你行吗？', '行', '我也可以', '周六 18:00'],
+      ['明晚吧明晚，顺便蹭个饭嘿嘿', '明晚娜娜生日呀 换一天？', '行', '那你哪天行', undefined], ['明天中午吧，午休溜过去一趟hhh', '明天你行吗？', '行，几点？', '我也可以', '周五 12:00'], ['周日休息', '周日你行吗？', '好呀', '我也可以', '周日 18:00'], ['周末吧', '周六你行吗？', '行', '我也可以', '周六 18:00'],
       // A no is for the day it stands with, and any day but one is another one.
-      ['下周末之前除了周三我都可以', '周四你行吗？', '行', '我也可以', '周四 18:00'], ['周六周日选一个，我都空着呢', '周六你行吗？', '行', '我也可以', '周六 18:00'], ['can do sat this week, not sunday pls', 'Saturday works for you?', 'yes', 'works for me too', 'Saturday 18:00'],
+      ['下周末之前除了周三我都可以', '周四你行吗？', '行', '我也可以', '周四 18:00'], ['周六周日选一个，我都空着呢', '周六你行吗？', '行', '我也可以', '周六 18:00'],
       // Noon stays noon, a day named at the end of a longer line is no question, and one can be free in many words.
-      ['thursday lunchtime could work', 'Thursday works for you?', 'yes', 'works for me too', 'Thursday 12:00'], ['fri the day before the stall is my only one tbh', 'Friday works for you?', 'yes', 'works for me too', 'Friday 18:00'], ['周四午休可以', '周四你行吗？', '行', '我也可以', '周四 12:00'],
+      ['thursday lunchtime could work', 'Thursday works for you?', 'yes', 'works for me too', 'Thursday 12:00'], ['fri the day before the stall is my only one tbh', 'Friday works for you?', 'yes', 'works for me too', 'Friday 15:00'], ['周四午休可以', '周四你行吗？', '行', '我也可以', '周四 12:00'],
       ['我都可以，就下周四不行。。哦那我直接说下周三吧', '下周三你行吗？', '行', '周三六点以后可以', '周三 18:00'], ['俺周六全天待命🫡', '周六你行吗？', '行', '我也可以', '周六 18:00'],
+      // The other half of the day, an hour named as a limit, and of two days the one without the dinner.
+      ['周日上午不行 下午随叫随到', '周日你行吗？', '行', '我也可以', '周日 15:00'], ['明儿个中午能抽一小时', '明天你行吗？', '行', '我也可以', '周五 12:00'], ['im good mon or wed, after 7 both days', 'Monday works for you?', 'yes', 'works for me too', 'Monday 19:00'],
+      ['tmrw night or sunday, both fine by me', 'Sunday works for you?', 'yes', 'works for me too', 'Sunday 18:00'], ['any day but tues and thurs next week works for me', 'Wednesday works for you?', 'yes', 'Wednesday from six works', 'Wednesday 18:00'],
       // Sora cannot on Tuesday, and says so as she does to a plain yes.
       ...['下周二上午没课，可以可以', '下周二下班我可以，七点左右到', '我下周二调休，那天都行'].map((v) => [v, '下周二你行吗？', '行', '周二不行 周三六点以后可以', '周三 18:00']),
       ['sry only just saw this. sunday arvo works', 'Sunday works for you?', 'yes', 'works for me too', 'Sunday 18:00'], ["wed's the only one i can manage this side of new year", 'Wednesday works for you?', 'yep', 'Wednesday from six works', 'Wednesday 18:00'],
       // Anything else is heard as what it is.
-      ['我周五晚上有空鸭🦆', '周五你行吗？', '七点以后', '我也可以', '周五 19:00'], ['我周五晚上有空鸭🦆', '周五你行吗？', '嗯 不过得早点走', '我也可以', '周五 18:00'], ['我周五晚上有空鸭🦆', '周五你行吗？', '周日吧', '我也可以', '周日 18:00'],
-      ['我周五晚上有空鸭🦆', '周五你行吗？', '不行', '那你哪天行', undefined], ['我周五晚上有空鸭🦆', '周五你行吗？', '晚点说', '不急', undefined],
+      ['我周日晚上有空鸭🦆', '周日你行吗？', '七点以后', '我也可以', '周日 19:00'], ['我周日晚上有空鸭🦆', '周日你行吗？', '嗯 不过得早点走', '我也可以', '周日 18:00'], ['我周日晚上有空鸭🦆', '周日你行吗？', '周一吧', '我也可以', '周一 18:00'],
+      ['我周日晚上有空鸭🦆', '周日你行吗？', '不行', '那你哪天行', undefined], ['我周日晚上有空鸭🦆', '周日你行吗？', '晚点说', '不急', undefined],
     ].map(async ([line, ask, yes, also, time]) => assert.deepEqual(await answered(line, yes), [ask, also, time], line)));
     // Nothing in these says that she can; and with a no, two days or none he asks which.
     await Promise.all([...['周一我要去拔牙，想想就怕😭', '我妈周日要来，我得大扫除了', '周二开会开到九点，人都傻了', '小雅周三生日！别忘了哈', '周日那家夜市听说人超多', '小雅说她周五要回老家', '周日我表姐结婚，份子钱又没了💸', '周日不太行', '周五可能不行', '我有空', '周六我不在家', '周日我不在'].map((v) => [v, '那你哪天行']),
       ['明天终于发工资啦🎉', '好呀'], ['周五那个快递到底谁签收的？', '我想想'], ['周五看电影吧', '好呀'], ['周日店开门吗', '我想想'], ...["friday i've got the dentist at 4, pray for me", 'monday nearly broke me i swear', 'I work on Thursday', "tuesday's my driving test, i'm not ok"].map((v) => [v, 'so which day works for you?']),
     ].map(async ([line, reply]) => assert.deepEqual(await answered(line), [reply, undefined], line)));
     // And these are plain enough, in short as well.
-    await Promise.all([['i can do weds after 7', 'Wednesday from six works', 'Wednesday 19:00'], ["anything but friday for me.. so let's say sat?", 'works for me too', 'Saturday 18:00'], ['明早我没事，十点能到不', '我也可以', '周五 10:00'], ['除了周六哪天都成，最好周日', '我也可以', '周日 18:00'],
-      ['emmm下周二晚上吧', '周二不行 周三六点以后可以', '周三 18:00'], ['大后天可以，就周日那天', '我也可以', '周日 18:00'], ['明天不行，后天可以！', '我也可以', '周六 18:00'], ['周五吧，也就是明天，八点左右到', '我也可以', '周五 20:00'], ['hmm mon or tue, not fussed which', 'works for me too', 'Monday 18:00'], ["honestly sunday. sat i'll be dead", 'works for me too', 'Sunday 18:00'], ['saturdayyy (this one not market one lol)', 'works for me too', 'Saturday 18:00'],
+    await Promise.all([['i can do weds after 7', 'Wednesday from six works', 'Wednesday 19:00'], ['could do weds evening, not before 7 tho', 'Wednesday from six works', 'Wednesday 19:00'], ['周四晚上可以，七点前不行', '我也可以', '周四 19:00'], ["next fri evening? i've got the whole night", 'works for me too', 'Friday 18:00'], ['can do sat this week, not sunday pls', 'works for me too', 'Saturday 18:00'], ["anything but friday for me.. so let's say sat?", 'works for me too', 'Saturday 18:00'], ['明早我没事，十点能到不', '我也可以', '周五 10:00'], ['除了周六哪天都成，最好周日', '我也可以', '周日 18:00'],
+      ['emmm下周二晚上吧', '周二不行 周三六点以后可以', '周三 18:00'], ['大后天可以，就周日那天', '我也可以', '周日 18:00'], ['明天不行，后天可以！', '我也可以', '周六 18:00'], ['周六吧，也就是后天，八点左右到', '我也可以', '周六 20:00'], ['hmm mon or tue, not fussed which', 'works for me too', 'Monday 18:00'], ["honestly sunday. sat i'll be dead", 'works for me too', 'Sunday 18:00'], ['saturdayyy (this one not market one lol)', 'works for me too', 'Saturday 18:00'],
     ].map(async ([line, ...out]) => assert.deepEqual(await answered(line), out, line)));
   } finally { itIs('2027-01-04T10:00'); }
 });
 
 test('a day around the new year is the day it is, however it is named: by its weekday, its date or its holiday', async () => {
   try {
-    for (const [now, lines] of [['2026-12-25', [['周五可以', '2027-01-01'], ['下周五可以', '2027-01-01'], ['元旦可以', '2027-01-01'], ['1号行吗', '2027-01-01'], ['1月1号晚上有空', '2027-01-01'], ['31号可以', '2026-12-31'], ['跨年那天可以', '2026-12-31'], ["new year's day works", '2027-01-01'], ['the 30th works', '2026-12-30']]],
+    for (const [now, lines] of [['2026-12-25', [['周五可以', '2027-01-01'], ['下周五可以', '2027-01-01'], ['元旦可以', '2027-01-01'], ['1号行吗', '2027-01-01'], ['1月1号中午有空', '2027-01-01'], ['31号可以', '2026-12-31'], ['跨年那天可以', '2026-12-31'], ["new year's day works", '2027-01-01'], ['the 30th works', '2026-12-30']]],
       ['2026-12-31', [['明天可以', '2027-01-01'], ['元旦可以', '2027-01-01'], ['周一可以', '2027-01-04'], ['31号晚上可以', '2026-12-31']]]]) {
       itIs(`${now}T10:00`);
       await Promise.all(lines.map(async ([text, day]) => {
@@ -863,6 +866,37 @@ test('the moment of a card is the hour that stands on it, in the morning too, wh
     if (due) assert.deepEqual([card.text, card.due.slice(0, 16)], [`${hour} 在阿乐家试摆一次`, due], `${text} ${typed}`);
     else assert.match(card.due, /^2027-01-06/); // Sora comes from six on Wednesday
   }
+});
+
+test('on the evening of Nina\'s dinner nobody comes to anything else: a friend says so, and the afternoon of that day is free', async () => {
+  const PARTY = '周五晚上娜娜生日呀 换一天？', talk = async (chinese = true) => { const world = await demo({ chinese }), say = async (text, id = 'chat-stall') => { const at = world.said(id).length; await world.as('mia', () => world.store.sendMessage(id, { text })); return world.until(`an answer to ${text}`, () => world.said(id)[at + 1]?.[1]); }, card = () => world.until('a card', () => world.chat('chat-stall').outcomes?.findLast((o) => o.status === 'proposed')?.text); return { ...world, say, card }; };
+  // Typed, and what may follow: another hour of that day, another day, or just a yes to that.
+  for (const [then, says, time] of [['那下午三点呢', '我也可以', '周五 15:00'], ['那周四吧', '我也可以', '周四 18:00'], ['七点行吗', PARTY], ['好呀', '那你哪天行']]) {
+    const { say, card, chat } = await talk();
+    assert.deepEqual([await say('周五晚上可以'), await say(then)], [PARTY, says]);
+    if (time) assert.equal(await card(), `${time} 在阿乐家试摆一次`); else assert.equal(chat('chat-stall').outcomes, undefined);
+  }
+  assert.equal(await (await talk(false)).say('Friday evening works'), "that's Nina's birthday. another day?");
+  // Without an hour it is the afternoon. Under a card that waits the evening changes nothing, the day does.
+  const { say, as, store, waiting } = await talk();
+  await say('周四可以');
+  const thursday = await waiting('chat-stall');
+  assert.equal(await say('改周五晚上呗'), PARTY);
+  assert.deepEqual([thursday.text, thursday.status], ['周四 18:00 在阿乐家试摆一次', 'proposed']);
+  await as('mia', () => store.sendMessage('chat-stall', { text: '改到周五吧' }));
+  assert.equal((await waiting('chat-stall', 1)).text, '周五 15:00 在阿乐家试摆一次');
+  // Told to dots it asks for another day, for Mia alone; and Ava, asked by it, says the same as a friend.
+  const dots = await demo({ chinese: true });
+  await dots.goal('chat-stall', 's8', '周五晚上可以');
+  await dots.until('dots', () => dots.s.messages.some((m) => m.senderId === 'mia/dots' && m.privateTo === 'mia' && m.text === '那晚是娜娜生日。你还有哪天有空？'));
+  assert.equal(dots.chat('chat-stall').outcomes, undefined);
+  await dots.goal('chat-ava', 'a5', '周五晚上');
+  await dots.until('Ava', () => dots.said('chat-ava').at(-1).join() === `ava,${PARTY}`);
+  // Once the dinner is called off, the evening is free.
+  const off = await talk();
+  await off.as('mia', () => off.store.respondOutcome('chat-birthday', 'o-birthday', { action: 'cancel' }));
+  await off.say('周五晚上可以');
+  assert.equal(await off.card(), '周五 18:00 在阿乐家试摆一次');
 });
 
 test('tonight, said in the evening, is two hours from now, and later than eight a friend asks about tomorrow', async () => {
