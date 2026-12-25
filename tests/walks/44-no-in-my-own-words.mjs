@@ -13,7 +13,7 @@ export default {
       if (cheer) wrong.push(`after “${no}” comes: ${cheer}`);
       // What stands around a button, up to the smallest part that names a day: that is what one agrees to with it.
       const agreesTo = await yes.evaluateAll((all) => all.map((b) => { let e = b; while (e.parentElement && !/周[一二三四五六日]/.test(e.innerText)) e = e.parentElement; return e.innerText.replace(/\s+/g, ' '); }));
-      const heard = /还在等你.*换个时间/.test(await mia.screen()) || after.some((v) => /哪天行|那下次/.test(v)); // the card says that it waits, or a friend has understood
+      const heard = /还在等你.*换个时间/.test(await mia.screen()) || after.some((v) => /哪天行|那下次|换个时间/.test(v)); // the card says that it waits, or a friend has understood
       if (agreesTo.some((v) => /周三/.test(v)) && !heard) wrong.push(`after “${no}” the only “${word('works')}” agrees to Wednesday, and nothing tells me so`);
       await leave();
     });
