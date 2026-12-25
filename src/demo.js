@@ -722,7 +722,7 @@ const isText = (text, en) => !!text && [text, text.replace(WHOSE_WEEK, '')].some
 function tidy(text, me) {
   return text.trim().replace(/^(帮我)?([问跟和约]|告诉)(问|一下)?(大家|他们|[他她])[说约]?[，,：:\s]*|^(please )?(ask|tell) (everyone|them|her|him)( if| whether| about| that)?\s+/i, '')
     .replace(/^(帮我)?(问问|问一下)[，,：:\s]*|^(how|what) about\s+|^(can|could) we (do|meet|say)\s+|^would\s+(?=.*\bwork\b)|^(let's (do|say)|make it|maybe)\s+/i, '').replace(/^(能不能|可不可以|要不|不如)?(改到|改成|换到|换成)?/, '')
-    .replace(/[\s，,]*(行不行|[也都]行|行吗|[也都]?可以吗?|可不可以|好不好|好吗|怎么样|(?<!酒)吧|[呢啊呀嘛]|((would|does) (that|it) work|works?|is that ok(ay)?|is (ok(ay)?|fine)|instead)( for (you|them|her|him))?)?[\s。.!！?？]*$/i, '')
+    .replace(/[\s。.!！?？]+$/, '').replace(/(行不行|[也都]行|行吗|[也都]?可以吗?|可不可以|好不好|好吗|怎么样|(?<!酒)吧|[呢啊呀嘛]|((would|does) (that|it) work|works?|is that ok(ay)?|is (ok(ay)?|fine)|instead)( for (you|them|her|him))?)$/i, '').replace(/[\s，,]+$/, '')
     .replace(/我们|咱们/g, '大家').replaceAll('我', me).replace(/\bI('m| am)\b/g, `${me} is`).replace(/\b(I|me)\b/g, me).replace(/\bmy\b/gi, `${me}'s`) || text.trim();
 }
 const LATER = /^再?晚([一半]个?小时|一?点儿?)$|^((half )?an hour|a bit|a little) later$/i;
