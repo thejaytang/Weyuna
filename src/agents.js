@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong } from '../public/chat-view.js';
-import { isLine, isZone, momentIn, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { isLine, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameTime, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -64,7 +64,7 @@ export function mayDo(s, c, o, uid) {
     return ['proposed', 'expired'].includes(o.status) ? ['cancel'] : [];
   }
   const waits = mine && o.status === 'proposed' && o.confirmedBy.some((who) => who !== uid) && o.required.some((who) => who !== uid && !o.confirmedBy.includes(who));
-  if (o.unsaid?.includes(uid)) return live && o.status === 'proposed' ? ['say'] : [];
+  if (o.unsaid?.includes(uid)) return live && o.status === 'proposed' ? ['say', ...(mine ? [waits && 'without', 'cancel'] : [])].filter(Boolean) : [];
   return live ? [!yes && 'confirm', 'decline', 'leave', waits && 'without', (yes || mine) && 'cancel'].filter(Boolean) : [];
 }
 // What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
@@ -153,12 +153,11 @@ export function typedOtherwise(s, c, o, uid) {
   return (asked < 0 ? since : since.slice(0, asked)).filter((m) => m.senderId === uid && m.text.length <= 200 && !m.forwardedFrom && [null, undefined, o.sourceId].includes(m.replyToId)).slice(-20)
     .some((m) => otherwise(o.text, m.text, { names, asked: o.at, typed: m.createdAt, zone: settingOf(s, uid, 'timeZone'), due: o.due, settled }));
 }
-// Of those its owner asked, whom a list quotes, where it does nothing else (ownLines): nobody taps for their own words.
-// What they typed is all they have sent here since they were asked; if somebody else asked something before they did, each line of it is a
-// reply to the question.
-export function inOwnWords(s, c, goal, { text, due }, any) {
-  const q = !due && goal?.assist.asked && questionBehind(s, goal), owner = goal?.privateTo;
-  if (!q) return [];
+// The question of a goal, whom it asks, and what each here typed since: all they have sent. `sure`: all of it is an answer to this; if somebody else asked something before they
+// wrote, each line of it is a reply to the question. Null for a goal that asks nobody.
+function wroteFor(s, c, goal) {
+  const q = goal?.assist.asked && questionBehind(s, goal), owner = goal?.privateTo;
+  if (!q) return null;
   const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), since = all.slice(all.findIndex((m) => m.id === q.lines.at(-1).id) + 1);
   const asks = new Set([...q.lines, ...askedOn(s, goal)].map((m) => m.id)), plain = (m) => !m.senderId.includes('/') && !m.call && !m.forwardedFrom && !m.attachments?.length;
   const wrote = Object.fromEntries(c.memberIds.map((uid) => {
@@ -166,7 +165,17 @@ export function inOwnWords(s, c, goal, { text, due }, any) {
     const told = uid === owner ? s.messages.filter((m) => m.assist?.agentUid === goal.assist.agentUid && m.conversationId === c.id && !m.deleted) : []; // she sends the list, and may have told only her agent
     return [uid, { lines: [...mine.filter(plain), ...told].map((m) => m.text), sure: mine.every((m) => plain(m) && (!apart || asks.has(m.replyToId))) }];
   }));
-  return ownLines(text, q.lines.map((m) => m.text).join('\n'), wrote, namesIn(s, c), any).filter((uid) => q.asked.includes(uid));
+  return { question: q.lines.map((m) => m.text).join('\n'), asked: q.asked, wrote };
+}
+// Of those its owner asked, whose own words in a list are their yes to it (ownLines): nobody taps for what they typed.
+export function inOwnWords(s, c, goal, { text, due }) {
+  const w = due ? null : wroteFor(s, c, goal);
+  return w ? ownLines(text, w.question, w.wrote, namesIn(s, c)).filter((uid) => w.asked.includes(uid)) : [];
+}
+// Whom a list asks for a yes, null for everybody (nodders).
+export function asksToNod(s, c, goal, o) {
+  const w = wroteFor(s, c, goal), written = Object.keys(o.lines ?? {}).filter((uid) => o.lines[uid].length);
+  return nodders(o.text, w?.question ?? s.messages.find((m) => m.id === o.sourceId)?.text ?? '', w?.wrote ?? {}, namesIn(s, c), written);
 }
 const sharedIn = (s, c) => sharedFirst(c.memberIds.map((uid) => actor(s, uid).displayName));
 // Of these names, those that tell who is meant: not the first name of two people there.

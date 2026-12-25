@@ -7,8 +7,8 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
-import { bindsOthers, isZone, onlyRows, unsaidIn, withLine } from './typed-yes.js';
+import { DAY, accessible, actor, answersList, askedOf, asksToNod, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
+import { isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1492,13 +1492,15 @@ export class Store {
     // Whose own words a list holds have said yes to it by typing them here, after they were asked (`own`); anyone else it names is asked.
     const said = agent && this.saidYes ? input.said ?? {} : {}, theirs = (uid, id) => s.messages.some((m) => m.id === id && mayRead(s, c, m, agent.uid) && m.senderId === uid && m.conversationId === c.id && m.seq > source.seq && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted && !m.forwardedFrom);
     if (typeof said !== 'object' || Object.entries(said).some(([uid, id]) => !humans.includes(uid) || uid === proposer || !theirs(uid, id))) throw new HttpError(400, 'said names for each person a message they typed themselves in this chat, after they were asked. Nothing was proposed');
-    const own = this.ownWords(c, handed, { text, ...due }, said), tapped = Object.keys(said).filter((uid) => !own[uid]);
+    const own = this.ownWords(c, handed, { text, ...due }, said, agent ? people.filter((uid) => uid !== proposer) : []), tapped = Object.keys(said).filter((uid) => !own[uid]);
     // Whoever has said nothing for a list is asked for their line, and for no yes to a row that is not there: also where the agent names them in it
     // and not among those it asks.
     const asked = handed?.assist?.asked?.filter((uid) => humans.includes(uid) && !keptAway(s, uid, agent.uid)) ?? [], silent = asked.length ? questionBehind(s, handed).missing.filter((uid) => people.includes(uid)) : [];
-    const unsaid = text.includes('\n') ? unsaidIn(text, namesIn(s, c), silent).filter((uid) => uid !== proposer && [...people, ...asked].includes(uid) && !own[uid]) : [];
+    const unsaid = text.includes('\n') ? unsaidIn(text, namesIn(s, c), silent).filter((uid) => (agent ? [proposer, ...people, ...asked] : [...people, ...asked].filter((v) => v !== proposer)).includes(uid) && !own[uid]) : [];
+    // Whoever such a list names in other words than their own says yes to it, also where the agent did not say so.
+    const named = agent && text.includes('\n') ? [...(asksToNod(s, c, handed, { text, sourceId: source.id }) ?? [])] : [];
     // Whoever wrote the message a goal is about confirms what the agent proposes on it, whoever else it names.
-    const required = [...new Set([proposer, ...people, ...Object.keys(said), ...unsaid, handed?.assist.with].filter(Boolean))];
+    const required = [...new Set([proposer, ...people, ...Object.keys(said), ...unsaid, ...named, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, uid, agent);
@@ -1530,9 +1532,10 @@ export class Store {
   }
 
   // Whom a list quotes, of those it names (`said`, a message of theirs each): what they typed is their yes to it.
-  ownWords(c, goal, list, said) {
-    const own = inOwnWords(this.state, c, goal, list);
-    return Object.fromEntries(Object.entries(said).filter(([uid]) => own.includes(uid)));
+  ownWords(c, goal, list, said, people = []) {
+    // Also of those of `people` whom the agent did not name so: their last line is in the row with all others.
+    const own = inOwnWords(this.state, c, goal, list), last = (uid) => this.state.messages.findLast((m) => m.senderId === uid && saidIn(c)(m))?.id;
+    return Object.fromEntries([...(this.saidYes ? people.filter((uid) => !said[uid]).map((uid) => [uid, last(uid)]) : []), ...Object.entries(said)].filter(([uid, id]) => id && own.includes(uid)));
   }
 
   // Inside commitAll: somebody changed or took back what they typed, and it stood for their yes. They are asked like anyone else, and what was
@@ -1614,9 +1617,9 @@ export class Store {
         const goal = this.state.messages.findLast((m) => m.assist?.outcomeId === o.id), q = o.unsaid && goal && questionBehind(this.state, goal);
         const late = q ? o.unsaid.map((uid) => this.state.messages.filter(saidIn(c)).filter((m) => m.senderId === uid && m.seq > q.lines.at(-1).seq && lineIn(this.state, o, m, q.lines.map((v) => v.text).join('\n')))).filter((lines) => lines.length) : [];
         // Whoever has typed something else since, or changed it, is asked.
-        if (o.typed) {
-          const own = this.ownWords(c, goal, { ...o, text: late.reduce((text, lines) => withLine(text, namesIn(this.state, c), lines[0].senderId, this.lineOf(lines)), o.text) }, o.typed);
-          Object.assign(o, { confirmedBy: Object.keys(own), typed: own, confirmedAt: Object.fromEntries(Object.entries(own).map(([uid, id]) => [uid, this.state.messages.find((m) => m.id === id).createdAt])) });
+        if (o.typed || (this.saidYes && goal && o.text.includes('\n'))) {
+          const own = this.ownWords(c, goal, { ...o, text: late.reduce((text, lines) => withLine(text, namesIn(this.state, c), lines[0].senderId, this.lineOf(lines)), o.text) }, o.typed ?? {}, o.required.filter((uid) => uid !== me));
+          if (o.typed || Object.keys(own).length) Object.assign(o, { confirmedBy: Object.keys(own), typed: own, confirmedAt: Object.fromEntries(Object.entries(own).map(([uid, id]) => [uid, this.state.messages.find((m) => m.id === id).createdAt])) });
         }
         for (const lines of late) this.takeLines(c, o, lines[0].senderId, lines);
         this.takeTyped(c, o);
@@ -1625,7 +1628,7 @@ export class Store {
         Object.assign(o, { at: now, seq: c.lastSeq || 0, releasedBy: me });
         for (const uid of o.required) if (uid !== me && !o.confirmedBy.includes(uid)) this.bump(c, uid);
       }
-      if (action === 'confirm') this.confirm(c, o, [me], now);
+      if (action === 'confirm') this.confirm(c, o, o.unsaid?.includes(me) ? [] : [me], now, [me]); // my own row may still be open as I send it: then I am asked for my line as well
       if (action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
       if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
       if (['leave', 'without'].includes(action)) {
@@ -1652,24 +1655,14 @@ export class Store {
   }
   // Inside a commit: who had said nothing for a list has answered its question, once or more (`lines`). Their words go into their row as they wrote them, and
   // are their yes to it. With none of them left they have said nothing. Whether there are any.
-  // Not where the list says more than what each of them typed, that everybody pays or a second thing of theirs: that waits for their tap. What an agent put
-  // down for one of the others is that one's to say yes to, if whoever writes their line has the list before them. And what they write there of somebody
-  // else, of everybody or of money, nobody else has said yes to: they are asked again.
+  // Not where the list asks them for a yes besides (asksToNod): somebody put a second thing down for them, or that everybody pays. That waits for their tap.
   takeLines(c, o, uid, more = []) {
     const s = this.state, lines = [...(o.lines?.[uid] ?? []).map((id) => s.messages.find((m) => m.id === id)), ...more].filter((m) => m && !m.deleted && lineIn(s, o, m, s.messages.find((v) => v.id === o.sourceId)?.text ?? '')), last = lines.at(-1);
     const rest = (uids = []) => uids.filter((v) => v !== uid);
     Object.assign(o, { text: withLine(o.text, namesIn(s, c), uid, last && this.lineOf(lines)), unsaid: last ? rest(o.unsaid) : [...rest(o.unsaid), uid], lines: { ...o.lines, [uid]: lines.map((m) => m.id) } });
     if (!last) return false;
-    const goal = s.messages.findLast((v) => v.assist?.outcomeId === o.id), asked = (goal && questionBehind(s, goal)?.lines.map((v) => v.text).join('\n')) ?? s.messages.find((v) => v.id === o.sourceId)?.text ?? '';
-    if (bindsOthers(this.lineOf(lines), uid, namesIn(s, c))) for (const who of rest(o.confirmedBy)) {
-      o.confirmedBy = o.confirmedBy.filter((v) => v !== who);
-      delete o.typed?.[who];
-      delete o.confirmedAt?.[who];
-      delete o.agreedAt;
-      o.status = 'proposed';
-      this.bump(c, who);
-    }
-    if (!inOwnWords(s, c, goal, o, true).includes(uid) && (o.heldFor || lines.some((v) => v.seq <= o.seq) || !onlyRows(o.text, asked, uid, namesIn(s, c)))) return true;
+    const nods = asksToNod(s, c, s.messages.findLast((v) => v.assist?.outcomeId === o.id), o);
+    if (!nods || nods.has(uid)) return true;
     if (!o.confirmedBy.includes(uid)) o.confirmedBy.push(uid);
     Object.assign(o, { typed: { ...o.typed, [uid]: last.id }, confirmedAt: { ...o.confirmedAt, [uid]: last.createdAt } });
     return true;
