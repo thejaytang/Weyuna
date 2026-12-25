@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { answersTo, asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
+import { DAY, accessible, actor, answersList, askedOf, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner, willSettle } from './agents.js';
 import { bindsOthers, isZone, onlyRows, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -588,6 +588,7 @@ export class Store {
     collect(change);
     // What waits for somebody's setting waits no longer than its question does.
     for (const c of this.state.conversations) for (const n of c.negotiations ?? []) if (waitsUnbegun(n) && (this.goalOf(n) === null || this.state.messages.find((m) => m.id === n.topicId)?.deleted)) this.leaveTalk(change, c, n, n.startedBy);
+    for (const { type, payload } of [...changes]) if (type === 'outcome.changed' && payload.status === 'agreed') this.settledMeanwhile(change, payload);
     if (!changes.length) return;
     const to = concerns.includes(null) ? null
       : { people: new Set(concerns.flatMap((v) => [...v.people])), rows: [...new Set(concerns.flatMap((v) => v.rows))] };
@@ -1047,6 +1048,30 @@ export class Store {
     change('message.updated', () => this.endGoal(request, 'returned'));
     change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId,
       text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想听你自己说。`.replace(/(?<=\p{sc=Han}) /u, '') : `${asker} would rather hear it from you.` }));
+  }
+
+  // All have agreed to a card while somebody's agent was still to bring another time for that matter: its goal is over, what it had brought them goes, and they alone
+  // are told. Called inside commitAll.
+  settledMeanwhile(change, { id, conversationId }) {
+    const s = this.state, c = s.conversations.find((v) => v.id === conversationId), o = c.outcomes.find((v) => v.id === id);
+    for (const goal of s.messages.filter((m) => m.conversationId === c.id && m.assist?.replaces && !m.assist.negotiationId && !m.deleted)) {
+      const { replaces, ended, outcomeId, agentUid, targetId } = goal.assist, owner = goal.privateTo, was = c.outcomes.find((v) => v.id === replaces), held = c.outcomes.find((v) => v.id === outcomeId && v.heldFor && v.status === 'proposed');
+      if (!was || (ended && !held) || !onMatter(c, was, o) || !outcomesFor(s, c, owner).includes(o)) continue;
+      change('message.updated', () => this.endGoal(goal, 'settled'));
+      if (held) change('outcome.changed', () => ({ ...Object.assign(held, { status: 'cancelled', cancelledBy: owner, endedAt: new Date().toISOString() }), conversationId: c.id }));
+      change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId ?? null, text: `${this.setting(owner, 'language') === 'zh-CN' ? '已经说好了：' : 'Already agreed: '}${o.text.split('\n')[0]}` }));
+    }
+  }
+
+  // What my agent brought in place of a card goes out, and somebody has put up another on that matter meanwhile, which still waits: this one is the newer and takes its
+  // place, whoever put it up, and asks everybody whom that one asked. Not where one of those keeps my agent away. Called inside commitAll.
+  takeOver(change, c, o, me) {
+    const was = c.outcomes.find((v) => v.id === o.replaces), waits = (v) => v.status === 'proposed' && onMatter(c, was, v) && !v.required.some((uid) => keptAway(this.state, uid, o.proposedBy));
+    for (const other of was ? c.outcomes.filter(waits) : []) change('outcome.changed', () => {
+      Object.assign(other, { status: 'declined', declinedBy: me, endedAt: new Date().toISOString(), replaces: other.replaces && other.replaces !== was.id ? other.replaces : o.replaces });
+      Object.assign(o, { replaces: other.id, required: [...new Set([...o.required, ...other.required.filter((uid) => c.memberIds.includes(uid))])] });
+      return { ...other, conversationId: c.id };
+    });
   }
 
   // The owners who stepped out of a talk that went on without them, or never joined one that was settled (`absent`). A talk saved before the list was kept names only the
@@ -1592,6 +1617,7 @@ export class Store {
     await this.commitAll((change) => {
       // My answer to a list ends what still runs for it.
       for (const m of this.state.messages.filter((v) => v.assist?.outcomeId === o.id && !v.assist.ended)) change('message.updated', () => this.endGoal(m, 'proposed'));
+      if (action === 'confirm' && o.heldFor) this.takeOver(change, c, o, me);
       result = this.answer(change, c, o, action, me, action === 'without' ? people : [me]);
       if (words) this.goOn(change, c, o, words, by);
       else if (action === 'decline') this.resumeGoal(change, c, o);

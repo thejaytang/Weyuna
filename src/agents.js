@@ -50,6 +50,13 @@ function firstAnswers(said, { lines, asked }) {
   const all = answersTo(said, lines.at(-1).id, asked), first = (m) => all.find((v) => v.senderId.split('/')[0] === m.senderId.split('/')[0]);
   return all.filter((m) => lines.some((v) => v.id === m.replyToId) || Date.parse(m.createdAt) - Date.parse(first(m).createdAt) <= 600_000);
 }
+// Whether a card that is out is about the matter of one that somebody wanted otherwise (`was`), and newer: it came in its place, or it is about the same message and like it,
+// with a time where that had one and a list where that was one. shortcut: two such cards on one message are taken for one matter.
+export function onMatter(c, was, o) {
+  if (o === was || o.heldFor || o.at < (was.endedAt ?? was.at)) return false;
+  for (let v = o, steps = 0; v?.replaces && steps < 100; v = c.outcomes.find((w) => w.id === v.replaces), steps += 1) if (v.replaces === was.id) return true;
+  return o.sourceId === was.sourceId && !o.negotiationId && Boolean(o.due) === Boolean(was.due) && o.text.includes('\n') === was.text.includes('\n');
+}
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
 // it off for everyone, which takes a yes of theirs, or having put it up. Who put it up may also go ahead without those who have not

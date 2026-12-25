@@ -604,6 +604,38 @@ test('what I tell my own agent while a card waits for my yes changes that card, 
   assert.equal((await tell(last.id)).status, 409);
 });
 
+test('somebody puts up a new card on the matter while my agent still looks for another time: once all have agreed to that one, mine is over and I alone am told; one that still waits gives way to mine', async (t) => {
+  const day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), chat = '/conversations/chat-studio';
+  // Leo asks for one day, Ava says yes, and I tell dots another. `brings`: dots has brought it already.
+  const begin = async (brings) => {
+    const f = await fixture(t), dots = await f.agent('mia/dots');
+    await f.mia('/settings', 'PATCH', { timeZone: 'UTC' });
+    const ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' }), put = async (n, people) => (await f.leo(`${chat}/outcomes`, 'POST', { text: `${name(n)} 15:00 at the stall`, due: day(n), sourceId: ask.id, people })).outcome, yes = (who, o) => f[who](`${chat}/outcomes/${o.id}`, 'PATCH', { action: 'confirm' });
+    const first = await put(2, ['mia', 'ava']), bring = (more) => dots(`${chat}/outcomes`, 'POST', { text: `${name(3)} 15:00 at the stall`, due: day(3), sourceId: ask.id, ...more });
+    await yes('ava', first);
+    await f.mia(`${chat}/outcomes/${first.id}`, 'PATCH', { action: 'decline', text: name(3), agentUid: 'mia/dots' });
+    const cards = async (who) => (await f.view(who)).conversations.find((c) => c.id === 'chat-studio').outcomes.filter((o) => o.sourceId === ask.id).map((o) => [o.text, o.status, o.confirmedBy.toSorted(), o.required.toSorted()]);
+    const told = async (who) => (await f.view(who)).messages.filter((m) => m.senderId === 'mia/dots' && /^(Already agreed|已经说好了)/.test(m.text)).map((m) => [m.text, m.privateTo]), goal = () => f.store.state.messages.findLast((m) => m.assist?.replaces === first.id);
+    return { f, put, yes, first, bring, cards, told, goal, held: brings && (await bring()).outcome };
+  };
+  for (const brings of [false, true]) {
+    const { f, put, yes, bring, cards, told, goal } = await begin(brings), next = await put(4, ['ava']);
+    assert.deepEqual([await told('mia'), goal().assist.ended], [[], brings ? 'proposed' : undefined]);
+    await yes('ava', next);
+    const agreed = [[`${name(4)} 15:00 at the stall`, 'agreed', ['ava', 'leo'], ['ava', 'leo']]];
+    for (const who of ['mia', 'leo', 'ava']) assert.deepEqual([await cards(who), await told(who)], [agreed, who === 'mia' ? [[`Already agreed: ${name(4)} 15:00 at the stall`, 'mia']] : []], `${who}, ${brings}`);
+    assert.deepEqual([goal().assist.ended, (await bring()).status, (await bring({ goalId: goal().id })).status, f.store.state.messages.filter((m) => m.privateTo === 'mia' && m.senderId === 'mia/dots').length], ['settled', 403, 400, 1]);
+  }
+  // One that still waits: what dots brings is newer, takes its place once I send it, and asks everybody whom that one had asked.
+  const { put, yes, bring, cards, f } = await begin(), next = await put(4, ['ava', 'noah']);
+  await yes('ava', next);
+  const { outcome: mine } = await bring();
+  assert.deepEqual((await cards('ava')).map(([text]) => text), [`${name(4)} 15:00 at the stall`]);
+  await yes('mia', mine);
+  for (const who of ['mia', 'leo', 'ava']) assert.deepEqual(await cards(who), [[`${name(3)} 15:00 at the stall`, 'proposed', ['mia'], ['ava', 'leo', 'mia', 'noah']]], who);
+  assert.equal((await yes('ava', next)).status, 409);
+});
+
 test('a card that my agent showed me first, or that came of a talk, stays with the agent that has it; and nobody who keeps mine away is asked by it', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), duvet = await f.agent('mia/duvet'), chat = '/conversations/chat-studio';
   const tell = async (id, agentUid) => (await f.mia(`${chat}/outcomes/${id}`, 'PATCH', { action: 'decline', text: 'Sunday', agentUid })).status, mine = await f.say('mia', 'chat-studio', { text: 'Who brings what?' });
