@@ -492,6 +492,7 @@ const PERSON_ROUTES = routes([
   ['POST', '/api/messages/:id/self', 200, 0, ({ store, id }) => store.doMyself(id)],
   ['POST', '/api/conversations/:id/goals', 201, 4096, ({ store, id, body }) => said(store, store.giveGoal(id, body))],
   ['POST', '/api/conversations/:id/outcomes', 201, 4096, async ({ store, id, body }) => ({ outcome: await store.proposeOutcome(id, body) })],
+  ['POST', '/api/conversations/:id/outcomes/:oid/about', 200, 4096, ({ store, id, oid, body }) => ({ about: store.isAbout(id, oid, body) })],
   ['PATCH', '/api/conversations/:id/outcomes/:oid', 200, 4096, async ({ store, id, oid, body }) => ({ outcome: await store.respondOutcome(id, oid, body) })],
 
   ['POST', '/api/calls', 201, MAX_BODY, async ({ store, body, page }) => ({ call: await store.startCall(body.conversationId, body.type, page) })],

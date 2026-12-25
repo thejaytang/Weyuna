@@ -1575,7 +1575,7 @@ function syncComposerHint() {
   for (const named of [box, elements.composer]) named.setAttribute('aria-label', to);
   if (goal) {
     const about = messageById(goal.messageId), agent = agentLabel(goal.agentUid), example = (goal.messageId ? about : c)?.demoHint; // what the demo has to do there
-    return void (box.placeholder = goal.leaving ? t('Sending…') : example ? example
+    return void (box.placeholder = goal.leaving ? t('Sending…') : boxCard() ? t(wishFor(boxCard()).asks) : example ? example
       : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
       : boxAsks() ? t('Anything else to ask? (optional)') : goal.messageId ? t('What should it say? (optional)')
       : c.type === 'direct' ? t('What should it do? Such as: find an evening for dinner with {name}', { name: calledBy(decides(c)) }) : t("What should it do? Such as: I'm off to bed, ask who brings what"));
@@ -1881,6 +1881,32 @@ function comesAlong(c) {
   if (!found || c.outcomes.some((o) => o.sourceId === found.asks.id && o.confirmedBy.includes(me))) return myQuestion(c)?.lines.at(-1).id ?? null;
   return found.confided ? null : found.asks.id;
 }
+// While a card waits for my yes, what I tell my agent is another time, or a change, on that card: one matter has never two. The newest comes along to the box, whoever put it
+// up; one that an agent of mine showed me first, or that came of a talk, only for the agent that has it.
+const takesCard = (o, uid) => o.status === 'proposed' && o.may.includes('confirm') && o.may.includes('decline') && (!(o.heldFor || o.negotiationId) || o.goesTo === uid);
+const cardOf = (goal) => (goal?.outcomeId && activeConversation()?.outcomes.find((o) => o.id === goal.outcomeId && takesCard(o, goal.agentUid))) || null;
+const boxCard = (goal = app.goal) => (goal?.off ? null : cardOf(goal));
+// As I write, the server says whether it is about the card. At other words the card goes from the box by itself (`off`), and they are a new goal; it comes back with
+// words that are. Where the server cannot be asked nothing changes.
+const isAbout = (c, goal, text) => api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes/${encodeURIComponent(goal.outcomeId)}/about`, { method: 'POST', body: { text } }).then((r) => r.about, () => !goal.off);
+function cardGoes(goal, off) {
+  if (app.goal !== goal || Boolean(goal.off) === off) return;
+  goal.off = off;
+  boxChanged();
+  say(element('goal-note').textContent);
+}
+function checkCard() {
+  const { goal } = app, c = activeConversation(), text = elements.messageInput.value.trim();
+  clearTimeout(app.aboutTimer);
+  if (!goal?.outcomeId || goal.leaving) return;
+  if (!text) return cardGoes(goal, false);
+  app.aboutTimer = setTimeout(async () => { const about = await isAbout(c, goal, text); if (elements.messageInput.value.trim() === text) cardGoes(goal, !about); }, 400);
+}
+// What comes along may have changed since: a message is gone, a card is settled, or another has taken its place.
+function keepBrought(goal) {
+  goal.messageId = stillThere(goal.messageId);
+  if (goal.outcomeId && !goal.leaving && !cardOf(goal)) goal.outcomeId = activeConversation()?.outcomes.find((o) => o.replaces === goal.outcomeId && takesCard(o, goal.agentUid))?.id ?? null;
+}
 // The one that stands on top of the box now, if one does.
 const boxAsks = () => (app.goal?.messageId ? myQuestion(activeConversation(), app.goal.messageId) : null);
 // When it tells me what has come: the next two of noon and ten at night, by my clock. Tonight begins at seven, and lasts until five.
@@ -1897,7 +1923,7 @@ const untilThen = (until, asked = 0) => ({ until, asksAt: remindAt(new Date(aske
 const foreign = (text) => (language === 'zh-CN' ? /\p{L}/u.test(text) && !/\p{sc=Han}/u.test(text) : /(?!\p{sc=Latin})\p{L}/u.test(text));
 function readyGoals() {
   const about = messageById(app.goal.messageId);
-  return !about ? (catchesUp(activeConversation(), app.goal.agentUid) ? ['Catch me up'] : []) : about.privateTo ? [] : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
+  return boxCard() ? [] : !about ? (catchesUp(activeConversation(), app.goal.agentUid) ? ['Catch me up'] : []) : about.privateTo ? [] : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
 }
 
 // One of my agents is wanted: something has to be connected as it, then it has to be let into this chat, then the box is its.
@@ -1913,7 +1939,8 @@ function wake(uid, about, asked) {
   if (was?.leaving) delete was.aside;
   else {
     const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? (asksOthers(asked ?? called ?? draft.text) ? null : comesAlong(c)));
-    draft.goal = { agentUid: uid, messageId, text: [was?.text, asked ?? called ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') };
+    const brought = about ?? draft.from?.id ?? draft.replyToId, card = was ? cardOf({ ...was, agentUid: uid }) : !asksOthers(asked ?? called ?? draft.text) && c.outcomes.findLast((o) => takesCard(o, uid) && [null, undefined, o.sourceId].includes(brought));
+    draft.goal = { agentUid: uid, ...(card ? { messageId: null, outcomeId: card.id, ...(was?.off && { off: true }) } : { messageId }), text: [was?.text, asked ?? called ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') };
     if (called !== undefined) draft.text = '';
   }
   draftsFor().set(c.id, draft);
@@ -1964,7 +1991,7 @@ function askToLetIn(c, uid) {
 
 // In a chat of two my words for it end in one of two buttons under the field: it writes something for me to see and send, or it goes and asks. In a
 // group they end in Start, and what I say to something that stands between the two of us in Tell it.
-const twoWays = () => Boolean(app.goal) && activeConversation().type === 'direct' && !messageById(app.goal.messageId)?.privateTo;
+const twoWays = () => Boolean(app.goal) && activeConversation().type === 'direct' && !boxCard() && !messageById(app.goal.messageId)?.privateTo;
 
 // What becomes of what I write, before it goes: who reads it, and whom it goes to ask.
 
@@ -1989,14 +2016,21 @@ const metMine = () => app.data.messages.some((m) => m.assist);
 const seesIt = (agent) => t(metMine() ? 'Only {agent} sees this.' : 'Only {agent}, your AI assistant, sees this.', { agent });
 const sentences = (...parts) => parts.join(language === 'zh-CN' ? '' : ' ');
 
+// What the others learn when my words are about a card that waits for my yes.
+function cardSays(card) {
+  const others = card.required.filter((uid) => uid !== app.data.currentUserId && !card.unsaid?.includes(uid)), names = peopleIn(others), many = others.length > 1;
+  return isTime(card) ? t(many ? '{names} see that you want another time, and are asked again.' : '{name} sees that you want another time, and is asked again.', { name: names, names })
+    : t(many ? '{names} see that you want a change, and are asked again.' : '{name} sees that you want a change, and is asked again.', { name: names, names });
+}
 function goalNote(text) {
   const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
-  const asks = boxAsks();
+  const and = (then) => sentences(seesIt(agent), then);
+  const asks = boxAsks(), card = boxCard();
+  if (card) return card.heldFor ? seesIt(agent) : and(cardSays(card));
   if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${seesIt(agent)}`;
   const c = activeConversation(), two = twoWays(), others = c.memberIds.filter((uid) => uid !== app.data.currentUserId);
   const some = two || app.goal.messageId || readyMade(text) ? [] : goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
   if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
-  const and = (then) => sentences(seesIt(agent), then);
   // What a friend asks me in a chat of two I answer myself: without a word of mine it only thinks of a sentence for me. With one the two buttons say
   // whom it asks. In a group this row does.
   if (two) return !text && by === decides(c) ? and(t('It writes, you send.')) : t(metMine() ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
@@ -2014,6 +2048,14 @@ async function giveGoal(c, body) {
   if (c.id === app.activeConversationId) requestAnimationFrame(asked ? () => element(`message-${asked.id}`)?.scrollIntoView({ block: 'nearest' }) : scrollToLatest);
   return true;
 }
+
+// My words are for my agent alone, which comes back with the same card changed; the others read that I want it otherwise.
+const changeCard = async (c, id, agentUid, text) => Boolean(await safely(async () => {
+  await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes/${encodeURIComponent(id)}`, { method: 'PATCH', body: { action: 'decline', text, agentUid } });
+  await refresh();
+  if (c.id === app.activeConversationId) requestAnimationFrame(scrollToLatest);
+  return true;
+}, 'Could not ask your agent'));
 
 // Whether this agent of mine can tell me what is new here: nothing that was written before it came does it ever read.
 const catchesUp = (c, uid) => Boolean(uid) && app.catchup?.conversationId === c?.id && !conversationMessages(c.id).some((m) => m.system?.kind === 'reads' && m.system.uid === uid && m.seq > app.catchup.from);
@@ -2039,13 +2081,21 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
     closeGoal();
     return showToast(t('{agent} can no longer read this chat, so it did not get this. Your words are kept.', { agent: agentLabel(agentUid) }));
   }
+  const card = boxCard();
+  if (card) { // pressed before the server had said so: the card goes, and I see what my words will be
+    if (goal.asking) return;
+    goal.asking = true;
+    const about = await isAbout(c, goal, text);
+    delete goal.asking;
+    if (!about || app.goal !== goal) return cardGoes(goal, !about);
+  }
   const draft = draftsFor().get(c.id);
   if (madeFrom(forAgent(draft.text), text)) Object.assign(draft, { text: '', replyToId: null });
   goal.leaving = true;
   restoreBox(draft);
   boxChanged();
   // `alone` unsaid, it stays as it was between the two.
-  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: mine || (!two && readyMade(text)) || undefined, ...(mine && [undefined, 'Help me reply'].includes(ready) && { ownerSends: true }),
+  const given = await (card ? changeCard(c, card.id, agentUid, text) : ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: mine || (!two && readyMade(text)) || undefined, ...(mine && [undefined, 'Help me reply'].includes(ready) && { ownerSends: true }),
     ...(until && !mine && untilThen(until, asks?.lines.at(-1).createdAt ?? serverNow())), ...(until && asks && goal.silent && { reminds: false }) }));
   delete goal.leaving;
   const now = draftsFor().get(c.id); // I may have turned the box back meanwhile, or be in another chat
@@ -2076,13 +2126,13 @@ function togglePlus(open = elements.plusPanel.hidden) {
 }
 
 function renderComposerBanner() {
-  const { goal } = app, about = messageById(goal ? goal.messageId : app.replyToId ?? app.editingMessageId);
+  const { goal } = app, card = boxCard(), about = messageById(goal ? goal.messageId : app.replyToId ?? app.editingMessageId);
   // Under the field, the message my words belong to: the one I reply to, that I am editing, or that comes along with a goal.
-  elements.replyBanner.hidden = !about;
+  elements.replyBanner.hidden = !about && !card;
   const asks = boxAsks();
-  elements.replyText.textContent = !about ? '' : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
+  elements.replyText.textContent = card ? headOf(card) : !about ? '' : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
     : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: previewForMessage(about) });
-  element('cancel-reply').setAttribute('aria-label', t(goal ? 'Leave this message out' : 'Cancel reply'));
+  element('cancel-reply').setAttribute('aria-label', t(card ? 'Leave this card out' : goal ? 'Leave this message out' : 'Cancel reply'));
   elements.messageForm.classList.toggle('is-private', Boolean(goal));
   const button = element('agent-button'), to = element('goal-to');
   draw(button.firstElementChild, icon(goal ? 'keyboard' : 'agent'));
@@ -2127,7 +2177,7 @@ function syncSendSlot() {
   // To my agent nothing can go before it has my words or a message to answer: until then no grey button takes room from the field.
   elements.sendButton.hidden = !sends || two || Boolean(goal && !typed && !goal.leaving && (asks || !wordless(goal)));
   elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
-  elements.sendButton.textContent = t(!goal ? 'Send' : messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
+  elements.sendButton.textContent = t(!goal ? 'Send' : boxCard() || messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
   element('plus-button').hidden = sends;
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
   // Under the field: my words' two ways in a chat of two; a time for my own question, which what I add to it goes along with; or what is ready-made.
@@ -3475,7 +3525,7 @@ function stillThere(id) {
 // The message I answer, edit or forward was edited or deleted meanwhile. What I wrote in an edit outlives the message.
 function followMessages() {
   const deleted = messageById(app.replyToId ?? app.editingMessageId)?.deleted, words = app.editingMessageId ? elements.messageInput.value : '';
-  if (app.goal) app.goal.messageId = stillThere(app.goal.messageId);
+  if (app.goal) keepBrought(app.goal);
   if (deleted) {
     cancelComposerContext();
     addToBox(words);
@@ -4062,7 +4112,7 @@ function syncDraft() {
 function restoreBox(draft) {
   const goal = draft?.goal && !draft.goal.aside ? draft.goal : null, held = goal ? { text: goal.leaving ? '' : goal.text } : draft ?? {};
   const to = `${app.activeConversationId} ${goal?.agentUid ?? ''}`;
-  if (goal) goal.messageId = stillThere(goal.messageId);
+  if (goal) keepBrought(goal);
   app.goal = goal;
   elements.messageInput.value = held.text || '';
   elements.messageInput.readOnly = Boolean(goal?.leaving);
@@ -4766,6 +4816,7 @@ function bindStaticEvents() {
   new ResizeObserver(() => { elements.messageForm.style.setProperty('--named', `${named.offsetWidth}px`); if (app.goal) resizeComposer(); }).observe(named);
   elements.messageInput.addEventListener('scroll', ({ target: { scrollTop: up } }) => { named.style.translate = `0 ${-up}px`; named.style.clipPath = up ? `inset(${Math.max(0, up - 7)}px 0 0)` : ''; });
   elements.messageInput.addEventListener('input', resizeComposer);
+  elements.messageInput.addEventListener('input', checkCard);
   elements.messageInput.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
     if (!element('mention-picker').hidden && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key) && !event.shiftKey) {
@@ -4790,7 +4841,7 @@ function bindStaticEvents() {
   });
   element('cancel-reply').addEventListener('click', () => {
     if (!app.goal) return cancelComposerContext();
-    app.goal.messageId = false; // which the server is told: it is not about that
+    Object.assign(app.goal, { messageId: false, outcomeId: null }); // which the server is told: it is not about that
     app.turnedAt = performance.now();
     boxChanged();
     elements.messageInput.focus();
