@@ -1069,7 +1069,10 @@ function drawCard(v, first) {
   const { state } = v;
   announceCard(v.id, [v.body, state].filter(Boolean).join(' · '), [v.body, state, v.title].filter(Boolean).join(' · '));
   const found = v.turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
-  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
+  // At work it stands right under the message I brought along, which it does not say again: its title is what I told my agent. 你说 stays before that,
+  // or it looks like something the others have read.
+  const { goal } = v, told = v.working && goal?.text && !goal.assist.asked && !readyMade(goal.text) && lineBefore(goal) === v.source && youSaid(goal.text);
+  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(told ? { ...v, title: told, lines: v.lines.filter((line) => line !== told) } : v, v.goal?.text || v.turns.length || v.seen || v.face?.length < v.rows?.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
 
 function resultCard(c, o) {
@@ -1154,7 +1157,7 @@ function talkCard(n) {
     : come ? come.state
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
-  return { c, id: n.id, own: true, invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
+  return { c, id: n.id, own: true, invited, working: isLive(n) && !held && !invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
     lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), last && lineOf(last)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : come?.words ?? '', come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
@@ -1178,7 +1181,7 @@ function goalCard(m) {
   const wrote = since.some((v) => v.senderId === agentUid), come = !held && reachable(mine) && !waits && notCome(m.id, agentUid, turn);
   const state = held ? held.state : ended && !asked ? person && nobodyCame({ ...m.assist, at: m.createdAt }, [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? t('{agent} asked {names} and waits for an answer', { agent, names })
     : come ? come.state : t('{agent} is on it…', { agent });
-  const card = { c, id: m.id, own: true, by: agentUid, title, lines: [was && outcomeState(was), youSaid(m.text, title), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, after: held?.after, turns: [], goal: m, source, state,
+  const card = { c, id: m.id, own: true, working: !held && !ended, by: agentUid, title, lines: [was && outcomeState(was), youSaid(m.text, title), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, after: held?.after, turns: [], goal: m, source, state,
     // Under the question it answers: nothing once the chat shows what it wrote, or a slip of its own what it holds back.
     brief: held || waits ? '' : reachable(mine) && !come && person && !wrote ? t('about to write') : state,
     words: held ? held.words : ended ? (canAsk(c, agentUid) ? askAgain(m.id, agent) : '') : reachable(mine) ? come?.words ?? '' : `<button type="button" data-connect>${t('Connect again')}</button>`, come: !ended && come, again: goOn(m, agentUid, source),
@@ -3396,7 +3399,8 @@ function switchPerson(uid, step) {
   location.href = `/api/demo-login?as=${encodeURIComponent(uid)}&lang=${language}`;
 }
 
-async function openDemoGuide() {
+// `here`: from that very page, which then need not say where it is.
+async function openDemoGuide(here) {
   const { done = [] } = await api('/api/demo').catch(() => ({})), me = app.data.currentUserId, people = Object.fromEntries(app.data.users.map((u) => [u.id, u.name]));
   openDialog(`<h2>${t('Demo guide')}</h2>
     <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. Your AI assistant, called an agent here, is dots from ChatGPT. {leo} uses muse from Meta, {sora} uses duet from Claude, {ava} has none yet. Everybody here is a stand-in and follows a script.', people)
@@ -3405,7 +3409,7 @@ async function openDemoGuide() {
       <span class="setting-copy"><strong>${t(step.title)}</strong><small>${wholeWords(left ? t('You have left the chat for this. Reset the demo to get it back.') : done[i] ? t('This is done already. To do it once more, reset the demo.') : t(step.body, { ...people, chat: conversationById(step.chat).title, yes: t('Works for me') }))}</small></span>
       <button class="${!over && step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" ${over ? 'data-demo-reset' : `data-demo-step="${i}"`}>${escapeHtml(over ? t('Reset demo data') : step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
     </li>`; }).join('')}</ol>
-    <p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`);
+    ${here ? '' : `<p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`}`);
 }
 
 function runDemoStep(step) {
@@ -5067,7 +5071,7 @@ function bindStaticEvents() {
     if (out) return void safely(() => api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}/members/${encodeURIComponent(out)}`, { method: 'DELETE' }), 'Could not take them out of the group').then((done) => done && closeDialog());
     const left = event.target.closest('[data-leave-group]')?.dataset.leaveGroup;
     if (left) return void leaveGroup(left);
-    if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
+    if (event.target.closest('[data-demo-guide]')) return openDemoGuide(true);
     if (event.target.closest('[data-install]')) return void install();
     if (event.target.closest('[data-other-device]')) return void openOtherDevice();
     const device = event.target.closest('[data-end-device]')?.dataset.endDevice;
