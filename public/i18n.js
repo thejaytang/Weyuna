@@ -66,7 +66,7 @@ export const zh = {
   'Forward message': '转发消息', 'Message forwarded': '消息已转发',
   '{count} of {total} · Keep typing to narrow the list': '显示 {count}/{total} 项，继续输入可缩小范围',
   'No matches in this chat': '本聊天没有匹配的账号',
-  'Agents here': '这里的 Agent', '{agent} (my agent)': '{agent}（我的 Agent）', "{agent} ({name}'s agent)": '{agent}（{name} 的 Agent）',
+  'Agents here': '这里的 Agent', mine: '我的', "{name}'s": '{name} 的', '{agent} (my agent)': '{agent}（我的 Agent）', "{agent} ({name}'s agent)": '{agent}（{name} 的 Agent）',
   "People's own AI assistants. Each sees every message here since it came in.": '各人自己的 AI 助手，进来以后的消息都看得到。',
   'Stop it': '不让它看了',
   'Not connected': '还没接上', 'Lowercase letters a to z, digits, - and _': '小写字母 a 到 z、数字、- 和 _',
