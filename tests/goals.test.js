@@ -142,6 +142,15 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   assert.deepEqual(await asks('ava'), []);
 });
 
+test('what somebody writes at a friend\'s card is not said to the agent on whose line that card stands', async (t) => {
+  const f = await fixture(t), muse = await f.agent('leo/muse'), chat = 'chat-studio', { message: goal } = await f.goal({ text: 'Ask when we rehearse', agentUid: 'leo/muse' }, chat, 'leo');
+  const { message: q } = await muse.write(chat, { text: 'Asking for Leo: when do we rehearse?', goalId: goal.id });
+  const { outcome } = await f.ava(`/conversations/${chat}/outcomes`, 'POST', { text: 'We rehearse on Saturday', sourceId: q.id, people: ['mia'] });
+  await muse.news();
+  assert.equal((await f.mia(`/conversations/${chat}/outcomes/${outcome.id}`, 'PATCH', { action: 'decline', text: 'Sunday instead' })).status, 200);
+  assert.deepEqual((await muse.news()).filter((e) => e.message?.content.text === 'Sunday instead').map((e) => [e.delivery, e.message.replyToId === q.id]), [['context', true]]);
+});
+
 test('what I say on what stands between the two of us goes to my agent alone, and the goal goes on from there', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots');
   const ask = await f.say('ava', 'chat-mia', { text: 'Lunch on Wednesday?' });

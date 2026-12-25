@@ -665,8 +665,8 @@ export function validateMentions(store, c, input) {
   return [...new Set(input)];
 }
 
-// What an agent wrote that a line replies to. One that names somebody else as well is said to them; and what sounds like a confidence reaches it only where they replied by hand.
-const repliesTo = (s, m, a) => (m.replyToId && !(m.linked && confides(m.text)) && !m.mentions?.some((uid) => ![a.uid, a.ownerUid].includes(uid)) && s.messages.find((x) => x.id === m.replyToId && x.senderId === a.uid)) || null;
+// What an agent wrote that a line replies to. One that names somebody else as well is said to them, one written at a card (`declines`) to whoever has that; and what sounds like a confidence reaches it only where they replied by hand.
+const repliesTo = (s, m, a) => (m.replyToId && !m.declines && !(m.linked && confides(m.text)) && !m.mentions?.some((uid) => ![a.uid, a.ownerUid].includes(uid)) && s.messages.find((x) => x.id === m.replyToId && x.senderId === a.uid)) || null;
 
 // Whether it replies to what an agent wrote for this goal: to its own question nothing else is an answer.
 const answersGoal = (s, goal, m) => { const to = repliesTo(s, m, { uid: goal.assist.agentUid, ownerUid: goal.privateTo }); return Boolean(to) && (to.goalId === goal.id || [to.id, to.replyToId].includes(goal.assist.targetId)); };
