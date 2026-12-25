@@ -70,6 +70,13 @@ export function onMatter(s, c, was, o) {
   for (let v = o, steps = 0; v?.replaces && steps < 100; v = c.outcomes.find((w) => w.id === v.replaces), steps += 1) if (v.replaces === was.id) return true;
   return o.sourceId === was.sourceId && !o.negotiationId && Boolean(o.due) === Boolean(was.due) && list === was.text.includes('\n');
 }
+// The cards that go once I send what my agent brought, besides the one it was to replace: those on that matter that ask me too. And one of which it was told nothing, for my
+// words were not heard as a wish about it: another time for the same thing, under the same message. One matter never has two cards that wait.
+export function givesWay(s, c, o, me) {
+  const was = c.outcomes.find((v) => v.id === o.replaces), asks = c.outcomes.filter((v) => v.status === 'proposed' && !v.heldFor && v.required.includes(me) && !v.required.some((uid) => keptAway(s, uid, o.proposedBy)));
+  if (was) return asks.filter((v) => onMatter(s, c, was, v));
+  return o.due && !o.text.includes('\n') ? asks.filter((v) => onMatter(s, c, v, { ...o, heldFor: undefined })) : [];
+}
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
 // it off for everyone, which takes a yes of theirs, or having put it up. Who put it up may also go ahead without those who have not
