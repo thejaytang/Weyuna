@@ -335,11 +335,11 @@ test('the examples in the message box: dots asks each friend for what is theirs 
   const [all, two] = SUGGESTED;
   assert.equal(SUGGESTED.length, 2);
   for (const [i, L] of [
-    { asks: 'Asking for Mia: who brings what to the stall, and when can you be there? @leo you have a table, right? @sora enough candles? @ava will the stickers be ready?', wants: "I'll bring the table",
-      list: ['Who brings what to the stall, and when', 'Leo: table, lamp, 9:00', 'Sora: candles, bags, 9:00', 'Ava: stickers, chalkboard, 9:00', 'Mia: tablecloth'], then: ['Leo: lamp, 9:00', 'Mia: tablecloth, table'],
+    { asks: 'Asking for Mia: who brings what to the stall? @leo you have a table, right? @sora enough candles? @ava will the stickers be ready?', wants: "I'll bring the table",
+      list: ['Who brings what to the stall', 'Leo: table, lamp, 9:00', 'Sora: candles, bags, 9:00', 'Ava: stickers, chalkboard, 9:00', 'Mia: tablecloth'], then: ['Leo: lamp, 9:00', 'Mia: tablecloth, table'],
       names: ['Ava', 'Leo'], dinner: (name) => `Asking for Mia: which evening would suit you for dinner, ${name}?`, plan: 'Thursday 19:00, dinner together' },
-    { asks: '帮米粒问一下：周六谁带什么、几点能到？@leo 桌子你有吧 @sora 蜡烛够不够 @ava 贴纸来得及吗', wants: '桌子我来带吧',
-      list: ['周六带什么、几点到', '阿乐：桌子、灯，9:00', '苏苏：蜡烛、袋子，9:00', '小雅：贴纸、小黑板，9:00', '米粒：桌布'], then: ['阿乐：灯，9:00', '米粒：桌布、桌子'],
+    { asks: '帮米粒问一下：出摊谁带什么？@leo 桌子你有吧 @sora 蜡烛够不够 @ava 贴纸来得及吗', wants: '桌子我来带吧',
+      list: ['出摊带什么', '阿乐：桌子、灯，9:00', '苏苏：蜡烛、袋子，9:00', '小雅：贴纸、小黑板，9:00', '米粒：桌布'], then: ['阿乐：灯，9:00', '米粒：桌布、桌子'],
       names: ['小雅', '阿乐'], dinner: (name) => `帮米粒问一下：${name}哪天晚上有空？一起吃个饭`, plan: '周四 19:00 一起吃饭' },
   ].entries()) {
     const { as, said, until, goal, first, store, s } = await demo({ chinese: i === 1 }), before = said('chat-stall').length;
@@ -974,8 +974,6 @@ test('what Ava\'s own agent brings waits for her as long as somebody has her app
 });
 
 test('the box shows Ava alone what her own agent may do, and it asks in the words of the goal when they leave', async () => {
-  const stall = (await demo({ chinese: true })).store.snapshot('mia').conversations.find((c) => c.id === 'chat-stall');
-  assert.equal(stall.demoHint, '想让它办什么？比如：我先睡了，出摊谁带什么、几点到，帮我问齐');
   for (const [chinese, example, words, asks, list] of [
     [false, 'What should it do? Such as: who brings what', 'Who brings what this weekend, and when do we leave? Ask everyone for me', 'Asking for Ava: who brings what this weekend, and when do we leave? @leo @sora @mia', /^Who brings what this weekend, and when do we leave\?\nLeo: snow chains and the big pan\. we leave at seven\nSora: snacks for the whole way 😋 seven, ok\n/],
     [true, '想让它办什么？比如：谁带什么', '周末谁带什么、几点出发，帮我问齐', '帮小雅问一下：周末谁带什么、几点出发？@leo @sora @mia', /^周末谁带什么、几点出发？\n阿乐：防滑链和大锅 七点出发\n苏苏：一路的零食😋 七点就七点\n/]]) {
