@@ -662,6 +662,20 @@ test('what my agent brings leaves an older card alone that only shares a word wi
   assert.ok((await card(paint.id, 'mia')).confirmedBy.includes('leo'));
 });
 
+test('two of us want a card of Leo\'s agent otherwise: what Ava says in the chat is told as hers and is with that agent, and nothing of it touches the wish I told my own', async (t) => {
+  const f = await fixture(t), muse = await f.agent('leo/muse'), chat = '/conversations/chat-studio', day = (n) => new Date(Date.now() + n * 864e5), ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' });
+  await f.leo(`${chat}/goals`, 'POST', { agentUid: 'leo/muse', text: 'Find a time', messageId: ask.id });
+  const { outcome: card } = await muse(`${chat}/outcomes`, 'POST', { text: 'Trying the stall at 15:00', due: day(2).toISOString(), sourceId: ask.id, people: ['mia', 'ava'] }), act = (who, action, more) => f[who](`${chat}/outcomes/${card.id}`, 'PATCH', { action, ...more });
+  const wishes = () => Promise.all(['mia', 'leo', 'ava'].map(async (who) => { const { wish } = (await f.view(who)).conversations.find((c) => c.id === 'chat-studio').outcomes.find((o) => o.id === card.id); return wish && [wish.by, wish.agent]; })), mine = [['mia', 'mia/dots'], undefined, undefined];
+  await act('leo', 'confirm');
+  assert.equal((await act('mia', 'decline', { text: day(4).toLocaleDateString('en-US', { weekday: 'long' }), agentUid: 'mia/dots' })).status, 200);
+  assert.deepEqual(await wishes(), mine);
+  assert.equal((await act('ava', 'decline', { text: 'Not at three' })).status, 200);
+  assert.deepEqual(await wishes(), Array(3).fill(['ava', 'leo/muse']));
+  assert.equal((await act('ava', 'keep')).status, 200);
+  assert.deepEqual([await wishes(), f.store.state.messages.findLast((m) => m.privateTo === 'mia' && m.assist?.replaces === card.id).assist.ended], [mine, undefined]);
+});
+
 test('while my agent looks for another time the others answer the card as before: a yes counts, they may settle it without me, which ends my wish, or want it otherwise', async (t) => {
   const chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), text = (n) => `${name(n)} 15:00 at the stall`;
   // Leo asks Ava and me; I want another day. `first`: what happens before that.
