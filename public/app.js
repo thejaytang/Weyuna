@@ -1686,19 +1686,19 @@ function sayElsewhere(before) {
 }
 
 // The buttons that settle something for good, or for others too.
-const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device]';
+const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-keep-away], [data-answer], [data-message-action="self"], [data-end-device], [data-change], [data-call-accept], [data-call-decline], [data-join-call]';
 
-// Those that send what is in the box, to the chat or to my agent, which may then go and ask; and that ask a friend to let it in.
-const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in]';
+// Those that send what is in the box, to the chat or to my agent, which may then go and ask; that ask a friend to let it in; and that ring somebody.
+const SENDS = '#send-button, [data-goes], [data-until], [data-ready], [data-let-in], [data-plus], [data-call-again]';
 
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => JSON.stringify(el.dataset);
 const decisionsShown = () => new Map([...document.querySelectorAll(DECIDES)].map((el) => [decisionOf(el), el.getBoundingClientRect()]));
 
 // The chat, what it asks above it or a window over it is drawn anew by itself: `before` is what whoever presses now may still have seen.
-function decisionsMoved(before) {
+function decisionsMoved(before, ago = 0) {
   const now = performance.now();
-  app.moved = [...(app.moved ?? []).filter((m) => now - m.at < IN_PASSING), { at: now, before }];
+  app.moved = [...(app.moved ?? []).filter((m) => now - m.at < IN_PASSING), { at: now - ago, before }];
 }
 
 // Meant for something else: the button came, or took another one's place, sooner before than anyone sees it, decides and presses.
@@ -1768,6 +1768,9 @@ function syncTab(looked) {
 
 function scrollToLatest(atOnce = false) {
   app.atLatest = app.atEnd = true;
+  // On the way there the cards still move: what lay under the finger is what lay there before (pressedInPassing).
+  const last = app.moved?.at(-1);
+  app.glideFrom = atOnce === true ? null : last && performance.now() - last.at < 100 ? last.before : decisionsShown();
   app.glideTo = elements.messageScroller.scrollHeight - elements.messageScroller.clientHeight;
   elements.messageScroller.scrollTo({ top: elements.messageScroller.scrollHeight, behavior: atOnce === true ? 'instant' : 'auto' });
   element('jump-latest').hidden = true;
@@ -2051,6 +2054,7 @@ function stays(goalOrEdit) {
 function togglePlus(open = elements.plusPanel.hidden) {
   if (open !== elements.plusPanel.hidden) return;
   elements.plusPanel.hidden = !open;
+  if (open) app.turnedAt = performance.now(); // on a phone the video call lies where + was
   element('plus-button').setAttribute('aria-expanded', String(open));
   if (!open) return closedLayer('plus');
   if (phoneLayout()) openLayer('plus');
@@ -4392,6 +4396,7 @@ function joinableCall(conversationId) {
 function renderIncomingCall() {
   const sheet = element('incoming-call');
   const call = !app.call && app.data?.calls.find(ringsMe), left = !call && sheet.contains(document.activeElement);
+  if (sheet.hidden !== !call || (call && sheet.dataset.callId !== call.id)) decisionsMoved(decisionsShown());
   sheet.hidden = !call;
   if (left) keepFocus(app.beforeIncoming); // the caller hung up
   // Under an open dialog the sheet could be neither seen nor answered, so it rings inside it.
@@ -4702,6 +4707,8 @@ function bindStaticEvents() {
     // chat opens starts near the top too.
     while (moved < 0 && app.drawn?.from && scroller.scrollTop < scroller.clientHeight) if (!drawEarlier()) break;
     const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+    if (app.glideFrom) decisionsMoved(app.glideFrom, 150); // I saw it set out: a fifth of a second once it lies still is enough
+    if (distance < 2) app.glideFrom = null; // there
     element('jump-latest').hidden = distance < 120;
     if (distance < 120 && app.newBelow) newBelow(0);
     const fromEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight; // the button, gone, gave its room to the messages
@@ -4927,7 +4934,7 @@ function bindStaticEvents() {
     event.preventDefault();
     event.stopPropagation();
   }, true);
-  for (const moves of ['wheel', 'touchmove']) elements.messageScroller.addEventListener(moves, () => { if (!held && !elements.menu.hidden) closePopover(); }, { passive: true });
+  for (const moves of ['wheel', 'touchmove']) elements.messageScroller.addEventListener(moves, () => { app.glideFrom = null; if (!held && !elements.menu.hidden) closePopover(); }, { passive: true });
 
   elements.details.addEventListener('click', (event) => {
     const photo = event.target.closest('[data-photo]');
