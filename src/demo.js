@@ -732,11 +732,14 @@ function hourIn(text) {
   if (n) return `${n < 12 && (!early || (n < 6 && !/凌晨|\bam\b/i.test(text))) && (n < 9 || /晚|evening|night|pm\b/i.test(text)) ? n + 12 : n}:${half}`;
   return early ? '10:00' : /中午|noon\b/i.test(text) && !/afternoon/i.test(text) ? '12:00' : /下午|白天|afternoon/i.test(text) ? '15:00' : '18:00';
 }
-// The cards show dates, so people write them: "31号" is that day of the week, which is what the script reads. Only within seven days.
+// The cards show dates, so people write them: "31号" is that day of the week, which is what the script reads, and a week later "下周六". Not further off.
 const DATES = /(?:(\d{1,2})月)?(\d{1,2})[号日]|\b(?:the )?(\d{1,2})(?:st|nd|rd|th)\b/gi;
-const inWeekdays = (text, today = dayAt()) => text.replace(DATES, (all, month, date, th) => {
-  const day = [1, 2, 3, 4, 5, 6, 7].map((n) => new Date((today + n) * DAY)).find((d) => d.getUTCDate() === Number(date ?? th) && (!month || d.getUTCMonth() + 1 === Number(month)));
-  return !day ? all : th ? WEEKDAYS[day.getUTCDay()] : `周${'日一二三四五六'[day.getUTCDay()]}`;
+const HOLIDAYS = [[/元旦(节|当天|那天)?/g, '1月1号'], [/跨年(夜|当天|那天)?/g, '12月31号'], [/圣诞节?(?!树|礼物|老人|帽|快乐)/g, '12月25号'], [/\bnew year'?s eve\b/gi, 'the 31st'], [/\bnew year'?s day\b/gi, 'the 1st'], [/\bboxing day\b/gi, 'the 26th'], [/\bchristmas day\b/gi, 'the 25th']];
+const inWeekdays = (text, today = dayAt()) => HOLIDAYS.reduce((v, [day, date]) => v.replace(day, date), text).replace(DATES, (all, month, date, th) => {
+  const n = Array.from({ length: 14 }, (_, i) => i).find((v) => { const d = new Date((today + v) * DAY); return d.getUTCDate() === Number(date ?? th) && (!month || d.getUTCMonth() + 1 === Number(month)); }), at = new Date((today + n) * DAY).getUTCDay();
+  if (n === undefined || (n > 7 && weekOf(today + n) > weekOf(today) + 1)) return all;
+  if (!n) return th ? 'today' : '今天';
+  return th ? `${n > 7 ? 'next ' : ''}${WEEKDAYS[at]}` : `${n > 7 ? '下' : ''}周${'日一二三四五六'[at]}`;
 });
 // "17:30" as people say it, "五点半" or "half past five" (`lang` 0 or 1).
 const spoken = (at, lang) => { const [hour, minute] = at.split(':'), n = NUMBERS[(hour % 12 || 12) - 1], half = minute === '30'; return lang ? `${half ? 'half past ' : ''}${n.at(-1)}` : `${n.at(-2)}点${half ? '半' : ''}`; };
