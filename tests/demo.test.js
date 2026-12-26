@@ -832,7 +832,7 @@ test('where a line names one day and says that she can, but not plainly, Leo ask
       ['我周日晚上有空鸭🦆', '周日你行吗？', '不行', '那你哪天行', undefined], ['我周日晚上有空鸭🦆', '周日你行吗？', '晚点说', '不急', undefined],
     ].map(async ([line, ask, yes, also, time]) => assert.deepEqual(await answered(line, yes), [ask, also, time], line)));
     // Nothing in these says that she can; and with a no, two days or none he asks which.
-    await Promise.all([...['周一我要去拔牙，想想就怕😭', '我妈周日要来，我得大扫除了', '周二开会开到九点，人都傻了', '小雅周三生日！别忘了哈', '周日那家夜市听说人超多', '小雅说她周五要回老家', '周日我表姐结婚，份子钱又没了💸', '周日不太行', '周五可能不行', '我有空', '周六我不在家', '周日我不在'].map((v) => [v, '那你哪天行']),
+    await Promise.all([...['周一我要去拔牙，想想就怕😭', '我妈周日要来，我得大扫除了', '周二开会开到九点，人都傻了', '周日那家夜市听说人超多', '周日我表姐结婚，份子钱又没了💸', '周日不太行', '周五可能不行', '我有空', '周六我不在家', '周日我不在'].map((v) => [v, '那你哪天行']),
       ['明天终于发工资啦🎉', '好呀'], ['周五那个快递到底谁签收的？', '我想想'], ['周五看电影吧', '好呀'], ['周日店开门吗', '我想想'], ...["friday i've got the dentist at 4, pray for me", 'monday nearly broke me i swear', 'I work on Thursday', 'leo is ur dog ok? you said vet on tuesday', "tuesday's my driving test, i'm not ok"].map((v) => [v, 'so which day works for you?']),
     ].map(async ([line, reply]) => assert.deepEqual(await answered(line), [reply, undefined], line)));
     // And these are plain enough, in short as well.
@@ -840,6 +840,19 @@ test('where a line names one day and says that she can, but not plainly, Leo ask
       ['emmm下周二晚上吧', '周二不行 周三六点以后可以', '周三 18:00'], ['大后天可以，就周日那天', '我也可以', '周日 18:00'], ['明天不行，后天可以！', '我也可以', '周六 18:00'], ['周日下午吧～周六要睡懒觉😂', '我也可以', '周日 15:00'], ['我只有下周五晚上了呜呜', '我也可以', '周五 18:00'], ["ooh friday yes. i'll bring the cash box", 'works for me too', 'Friday 15:00'], ['sunday morning if ur not sleeping till noon lol', 'works for me too', 'Sunday 10:00'], ['周六吧，也就是后天，八点左右到', '我也可以', '周六 20:00'], ['hmm mon or tue, not fussed which', 'works for me too', 'Monday 18:00'], ["honestly sunday. sat i'll be dead", 'works for me too', 'Sunday 18:00'], ['saturdayyy (this one not market one lol)', 'works for me too', 'Saturday 18:00'],
     ].map(async ([line, ...out]) => assert.deepEqual(await answered(line), out, line)));
   } finally { itIs('2027-01-04T10:00'); }
+});
+
+test('what Mia says to one friend by name that friend answers and nobody else, and what is somebody\'s own they answer for', async () => {
+  for (const [line, uid, words, id] of [['苏苏，蜡烛做了多少根了？', 'sora', '30 个 应该够了'], ['蜡烛卖多少钱呀', 'sora', '25 还是 30 我还在纠结😂'], ['贴纸画好了吗', 'ava', '都画好啦'], ['摊位在哪呀', 'leo', '靠门口 一进去就看到'], ['小雅你周末干嘛', 'ava', '不知道诶'], ['周三可以吗，苏苏？', 'sora', '行呀'],
+    ['小雅周三生日！别忘了哈', 'ava'], ['小雅说她周五要回老家', 'ava'], ['Sora, how many candles are there?', 'sora', '30 of them, that has to do'], ['are you coming, Ava?', 'ava', "yes, I'll be a bit late though"], ['anything available on that street?', 'leo'],
+    ['小雅 蛋糕订了吗', 'ava', '订好啦 栗子的', 'chat-birthday'], ['位子订好了没', 'leo', '订好了 周五七点', 'chat-birthday'], ['木屋贵不贵', 'leo', '不贵 回头再算', 'chat-ski'], ['小雅，周末有空吗', 'ava', '应该有', 'chat-ski']].map(([line, uid, words, id = 'chat-stall']) => [line, uid, words, id])) {
+    const { store, as, chat, said, until } = await demo({ chinese: /\p{Script=Han}/u.test(line) }), at = said(id).length, cards = chat(id).outcomes?.length;
+    await as('mia', () => store.sendMessage(id, { text: line }));
+    await until(`an answer to ${line}`, () => said(id)[at + 1]);
+    await wait(40);
+    const [[who, text], ...others] = said(id).slice(at + 1);
+    assert.deepEqual([who, words ? text : words, others, chat(id).outcomes?.length], [uid, words, [], cards], line); // and it is no answer about the stall
+  }
 });
 
 test('a day around the new year is the day it is, however it is named: by its weekday, its date or its holiday', async () => {
@@ -937,7 +950,7 @@ test('tonight, said in the evening, is two hours from now, and later than eight 
 
 test('once the plan is agreed no friend cheers a change that nobody makes: they say where to tap for it, and that is there', async () => {
   const TAP = '那你点开卡片“换个时间”呀😂';
-  await Promise.all([['改到周五吧', TAP], ['周四我去不了了', TAP], ['周四不行了', TAP], ['那天不行', TAP], ['周五不行', '没事'], ['改天一起吃饭', '好呀'], ['改天吧', TAP], ['周五可以', TAP], ['周四四点吧', TAP], ['周五更好', TAP], ['早点行吗', TAP], ['太晚了吧', TAP], ['不行了，我生病了', TAP], ['周四临时有事', '啊 没事吧'], ['周五有空吗', '可以'], ['晚点说', '不急'], ['三点见', '好呀'],
+  await Promise.all([['改到周五吧', TAP], ['周四我去不了了', TAP], ['周四不行了', TAP], ['那天不行', TAP], ['周五不行', '没事'], ['改天一起吃饭', '好呀'], ['改天吧', TAP], ['周五可以', TAP], ['周四四点吧', TAP], ['周五更好', TAP], ['早点行吗', TAP], ['太晚了吧', TAP], ['不行了，我生病了', TAP], ['周四临时有事', '啊 没事吧'], ['周五有空吗', '有 怎么了'], ['晚点说', '不急'], ['三点见', '好呀'],
     ['我去不了了', TAP], ['不去了', TAP], ['要不晚一小时？', TAP], ['周四见', '好呀'], ['好的', '👌'], ['我晚一点到', '不急'], ['桌布换成蓝的吧', '好呀'], ['周五去爬山吗', '行 几点'],
     ['几点集合呀', '三点'], ['周四几点到？', '三点'], ['要带什么吗', '我家 人来就行'], ['出摊几点到', '九点到']].map(async ([text, reply]) => {
     const { store, as, chat, said, until, goal, waiting } = await demo({ chinese: true });
