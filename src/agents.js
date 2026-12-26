@@ -532,9 +532,9 @@ const wroteSince = (s, c, q, uid, since) => theirsSince(s, c, q, uid, since).fil
 function answersOf(s, c, { lines: asks }, uid, since, goal) {
   const [first] = asks, owner = ownerOf(s, first.senderId), itsOwn = first.senderId !== owner, text = asks.map((m) => m.text).join('\n'), whenIn = (v) => (asksWhen(v) ? v.split(/(?<=[?？!！。\n])/).filter(asksWhen).join('') || v : ''), theirs = since.filter((m) => ownerOf(s, m.senderId) === uid && !m.declines && !m.forwardedFrom); // the one is about a card, the other was said elsewhere
   const when = !itsOwn && !goal && asks.map((m) => whenIn(m.text)).join(''); // of 谁带什么？几点到？ the second, and of two lines the one that asks for it by itself
-  // An agent may go on asking, also on its owner's own question: then each has yet to answer what it asked them last, everybody, by name, or in answer to them.
-  const asker = itsOwn ? first.senderId : goal?.assist.agentUid, again = since.filter((m) => m.senderId === asker && !m.reminds && asksSomething(m.text) && (asks.some((v) => v.id === m.replyToId) || !m.goalId || m.goalId === (itsOwn ? first.goalId : goal.id)) &&
-    (m.mentions?.length ? m.mentions.includes(uid) : c.type === 'direct' || asks.some((v) => v.id === m.replyToId) || theirs.some((v) => v.id === m.replyToId))), last = again.at(-1);
+  // An agent may go on asking, also on its owner's own question, or once its card is wanted otherwise, which is another goal: then each has yet to answer what it asked them last, everybody, by name, or in answer to them.
+  const asker = itsOwn ? first.senderId : goal?.assist.agentUid, again = since.filter((m) => m.senderId === asker && !m.reminds && asksSomething(m.text) && (asks.some((v) => v.id === m.replyToId) || !m.goalId || [first.goalId, goal?.id].includes(m.goalId)) &&
+    (m.mentions?.length ? m.mentions.includes(uid) : c.type === 'direct' || (goal && m.goalId === goal.id) || asks.some((v) => v.id === m.replyToId) || theirs.some((v) => v.id === m.replyToId))), last = again.at(-1);
   let answer;
   const lines = theirs.filter((m) => {
     const under = (question) => placed(s, c, question, m), counts = () => { if (!(last && m.seq < last.seq)) answer ??= m; return true; };
