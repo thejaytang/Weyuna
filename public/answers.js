@@ -128,7 +128,7 @@ const read = (question, line, soon = false) => words(`${question}\0${line}\0${so
     return by || (NEW_TOPIC.test(v) && !v.replace(NEW_TOPIC, '') ? 'topic' : aboutIt(v) ? 'about' : NOT_KNOWN.test(v) || STILL_THINKS.test(v) ? 'off' : asksSomething(v) ? 'asks' : 'other');
   };
   if (kind === 'things' && !aboutIt(said) && bringsIt(said.trim())) return [{ v: said, is: 'says' }]; // 贴纸 胶带 剪刀
-  const all = (said.match(CLAUSES) ?? []).map((v) => v.trim()).filter((v) => SAID.test(v) && !HELLO.test(v.replace(/[!！?？.。…]+$/, '')) && !ARRIVES.test(v)).flatMap((v) => {
+  const all = (said.match(CLAUSES) ?? []).map((v) => v.trim()).map((v) => (kind === 'things' ? v.replace(/^(?:and|plus|also|还有|另外|再加)[\s,，]*/iu, '') : v)).filter((v) => SAID.test(v) && !HELLO.test(v.replace(/[!！?？.。…]+$/, '')) && !ARRIVES.test(v)).flatMap((v) => {
     const whole = { v, is: of(v) }, split = parts(v).map((w) => ({ v: w, is: of(w) }));
     return FIRST_EN.test(v) && (['yes', 'says'].includes(whole.is) || (split.at(-1).is === 'other' && !/^but\b/i.test(split.at(-1).v))) ? [whole] : split; // "yeah that was wild" is no yes
   }).filter(({ v, is }) => !['other', 'asks'].includes(is) || SAID.test(without(v, PAD, BITS))); // maybe, "I guess?"
@@ -159,7 +159,7 @@ export function goes(question, line, { since = [], others = [], soon = false } =
   const is = answer(question, line, soon);
   if (!is || asksThem(line, others) || callsThem(line, others)) return false;
   const open = since.filter((m) => m.attachments?.length || (/[\p{L}\p{N}]/u.test(m.text.replace(LAUGH, '')) && !answer(question, m.text) && (!m.own || read(question, m.text).some((v) => ['asks', 'topic'].includes(v.is)))));
-  return is === 'yes' ? !open.length : !open.some((m) => asksSomething(m.text) && answer(m.text, line));
+  return is === 'yes' ? !open.length : !open.some((m) => !m.own && asksSomething(m.text) && answer(m.text, line));
 }
 // Whether the card of whoever sent the agent asks about a line that did not go: one with a trace of an answer in it, or a question about the matter; to a question whose answers no words tell, `first`, the first one they write. Never a hello, a laugh or a
 // put-off, nor what only asks or speaks of something else.

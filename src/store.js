@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes, openGoals, isLook } from './agents.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, isPlain, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes, openGoals, isLook } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine, movesIt, onceMore, speaksOf } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -323,8 +323,8 @@ export class Store {
   // A stored file is fetched by URL, which is computed here and never saved: the route checks access on every use.
   // What each agent made of a message (`delivery`) is not for the chat: "context" on one that mentions an agent would tell
   // everyone that its sender keeps that agent away. Only an answer they can read says that it was given for an absent owner.
-  // The name its sender gave it is theirs: so their app knows that what it waits to send has arrived.
-  humanMessage({ signature, clientMessageId, delivery, goalId, ...m }, uid = this.viewer, answeredBy = [], shown) {
+  // The name its sender gave it is theirs: so their app knows that what it waits to send has arrived. That they took an agent's question away for it (`passed`) nobody is told: the card of whoever sent the agent says that it got nothing.
+  humanMessage({ signature, clientMessageId, delivery, goalId, passed: _passed, ...m }, uid = this.viewer, answeredBy = [], shown) {
     const away = answeredBy.filter((a) => delivery?.[a] === 'delegation_candidate');
     const wants = m.held && !m.negotiationId && !m.deleted && wantsOwner(this.state, this.state.conversations.find((c) => c.id === m.conversationId), m);
     const goal = m.assist && askedOf(m.assist) && hears(this.state, m); // as long as an answer to it still counts, my page says who has given one
@@ -479,8 +479,8 @@ export class Store {
     const results = here.map((o) => { const may = mayDo(this.state, c, o, uid), wish = wishOn(this.state, c, o, uid), a = may.includes('decline') && this.writesTo(c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o), offer = may.includes('say') && offeredLine(this.state, c, o, uid); return { ...o, wish: wish ? { by: wish.uid, agent: wish.agent, ...(wish.uid === uid && wish.own && { goal: wish.goal }) } : undefined, may, ...beside(o, may), ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(offer && { offer: offer.id }), ...(!o.heldFor && (o.status === 'agreed' ? may.includes('leave') : o.status === 'proposed' && may.includes('confirm')) && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
-    // `myQuestion`: what I asked this group last, for the box of my agent. `awayFirst`: whose agent has the line that asks them while they are away, which stands under the field of whoever writes it.
-    const myQuestion = askedGroup(this.state, c, uid), awayFirst = c.memberIds.filter((who) => who !== uid && this.answersFirst(c, who, uid));
+    // `myQuestion`: what I asked this group last, for the box of my agent. `awayFirst`: whose agent has the line that asks them while they are away, which stands under the field of whoever writes it, unless the question of an agent waits for them there.
+    const myQuestion = askedGroup(this.state, c, uid), awayFirst = asks.length ? [] : c.memberIds.filter((who) => who !== uid && this.answersFirst(c, who, uid));
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
       ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(myQuestion && { myQuestion }), ...(awayFirst.length && { awayFirst }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
   }
@@ -672,15 +672,9 @@ export class Store {
       delete a.bytes;
     }
 
-    // `linked`: the question of somebody's agent stood under my field as I wrote this (asksMe). What is not for that agent goes out without the link.
-    const linked = Boolean(input.linked && target), goes = !linked || linksTo(this.state, conversation, target, this.viewer, { text, mentions });
-    return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: (goes && input.replyToId) || null, ...(linked && goes && { linked }), clientMessageId }, list?.id);
-  }
-
-  // Whether what I am writing under the question of somebody's agent is for that agent: the box asks as I write, and nothing is kept of it.
-  isFor(id, { text, mentions }) {
-    const m = this.getMessage(id), c = this.getConversation(m.conversationId);
-    return Boolean(linksTo(this.state, c, m, this.viewer, { text: assertText(text, 'text', 4000), mentions: validateMentions(this, c, mentions) }));
+    // `linked`: the question of somebody's agent stood under my field as I wrote this (asksMe). What is not plainly an answer to it goes out without the link. `passed`: I had taken that question away for this line.
+    const linked = Boolean(input.linked && target), goes = !linked || linksTo(this.state, conversation, target, this.viewer, { text, mentions, attachments: cleanAttachments }), passed = !input.replyToId && this.state.messages.find((m) => m.id === input.passed && m.conversationId === conversationId && m.senderId.includes('/') && !m.privateTo)?.id;
+    return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: (goes && input.replyToId) || null, ...(linked && goes && { linked }), ...(passed && { passed }), clientMessageId }, list?.id);
   }
 
   async editMessage(messageId, textInput, mentions) {
@@ -711,6 +705,9 @@ export class Store {
         message.text = text;
         if (mentions) message.mentions = [...new Set(mentions)];
         message.editedAt = new Date().toISOString();
+        // What went to an agent by itself is judged anew.
+        const c = this.getConversation(message.conversationId), asks = message.linked && this.state.messages.find((m) => m.id === message.replyToId);
+        if (asks && !isPlain(this.state, c, asks, this.viewer, message)) { delete message.linked; message.replyToId = null; }
         return message;
       });
       this.takeBackTyped(change, message);

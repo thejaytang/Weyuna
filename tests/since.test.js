@@ -226,9 +226,11 @@ test('with a question of its owner to the group it is given the lines that ask a
   const goal = await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/pal', messageId: last }));
   assert.deepEqual([goal.assist.asked, goal.assist.lines], [['leo', 'sora'], [first, last]]);
   assert.deepEqual(reads(), [first, last, tent, answer, added, reply, sora]);
-  // The goal brings the same with it, and what they answer from now on.
+  // The goal brings the same with it, and of what they answer from now on what its owner gives it.
   await say('leo', 0, 'My knee is better');
-  const now = await say('sora', 0, 'The small one', { replyToId: first }), brought = () => delta(store, pal, 0).events.find((e) => e.message?.id === goal.id).message.answered.map((m) => m.id);
+  const now = await say('sora', 0, 'I bring the small tent', { replyToId: first }), brought = () => delta(store, pal, 0).events.find((e) => e.message?.id === goal.id).message.answered.map((m) => m.id);
+  assert.deepEqual(brought(), [tent, answer, added, reply, sora]); // that waits for her tap
+  await as('mia', () => store.show(goal.id, [now]));
   assert.deepEqual(brought(), [tent, answer, added, reply, sora, now]);
   const note = (cites) => agentSend(store, pal, c, { text: 'Leo has none', private: true, cites, clientMessageId: cites[0] });
   assert.deepEqual((await note([reply])).message.cites, [reply]);
@@ -280,13 +282,15 @@ test('my question is what stood there as I handed it over: a line that goes from
   await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/pal', messageId: asks.id }));
   // With his line gone the two of mine stand together, and are still two.
   await as('leo', () => store.deleteMessage(between.id));
-  await say('sora', 'Friday is fine');
+  const fine = await say('sora', 'Friday is fine'), show = (...ids) => as('mia', () => store.show(s.messages.findLast((m) => m.assist?.agentUid === 'mia/pal').id, ids));
   assert.deepEqual([goalOf().lines, reads()], [[asks.id], ['Who brings the lamps?']]);
   // What I ask otherwise now is what they answer.
   await as('mia', () => store.editMessage(asks.id, 'Which day suits you?'));
+  await show(fine.id);
   assert.deepEqual(reads(), ['Which day suits you?', 'Friday is fine']);
   // What becomes a confidence is held back from then on, and does not come with harmless words either.
   const late = await say('leo', 'Sunday');
+  await show(late.id);
   assert.deepEqual(reads(), ['Which day suits you?', 'Friday is fine', 'Sunday']);
   for (const text of ['I lost my job, not on Sunday', 'Sunday then']) {
     await as('leo', () => store.editMessage(late.id, text));

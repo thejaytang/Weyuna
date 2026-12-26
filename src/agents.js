@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, asksOthers, asksSomething, asksWhen, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withNames, withoutForWhom } from '../public/chat-view.js';
 import { aboutCard, answersUnder, costsThem, isLine, isRight, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
-import { brings, isThing } from '../public/answers.js';
+import { asksFor, asksThem, brings, calling as callingBy, callsThem, goes, isThing, mayAnswer, once } from '../public/answers.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -102,13 +102,15 @@ function bringsAlong(s, c, goal) {
 }
 // What this person had not read between these two numbers, of what others there wrote.
 export const newTo = (s, c, uid, m, since, upTo) => m.seq > since && m.seq <= upTo && ownerOf(s, m.senderId) !== uid && mayRead(s, c, m, uid);
-// Of the questions their owners put to this group themselves, all that asks, and what those asked have answered until the goal is over.
+// Of a question their owner put to this group themselves, all that asks. What those asked have answered goes by its owner's tap alone (`shown`), with the question or later, for nobody there sees that an agent collects; of what an agent
+// asks itself the plain answers go by themselves (`linked`), and the others by such a tap.
 function passOn(s, c) {
-  for (const goal of s.messages.filter((m) => m.assist?.asked && m.conversationId === c.id && hears(s, m))) {
-    const q = isNow(s.agents.find((a) => a.uid === goal.assist.agentUid), goal) && questionBehind(s, goal);
-    if (!q || q.lines[0].senderId !== goal.privateTo) continue; // to what it asks itself it is answered by a reply
-    for (const m of q.lines) give(s, goal.assist.agentUid, m, 'question');
-    for (const { lines, told } of Object.values(q.answers)) for (const m of [...lines, ...told]) give(s, goal.assist.agentUid, m, 'answer'); // what confides something is held back
+  for (const goal of s.messages.filter((m) => (m.assist?.asked || m.assist?.shown) && m.conversationId === c.id && hears(s, m))) {
+    const { agentUid, shown = {} } = goal.assist, q = isNow(s.agents.find((a) => a.uid === agentUid), goal) && behind(s, goal), own = q?.lines[0].senderId === goal.privateTo;
+    if (!q) continue;
+    if (own) for (const m of q.lines) give(s, agentUid, m, 'question');
+    for (const m of own ? Object.values(q.answers).flatMap((v) => v.told) : []) give(s, agentUid, m, 'answer'); // held back, for good
+    for (const m of s.messages) if (shown[m.id]) give(s, agentUid, m, 'answer');
   }
 }
 // Every change to a message passes here before any agent is told of it. `away`: whether this agent answers for its owner now, who is not there.
@@ -119,7 +121,7 @@ function handOver(s, c, m, type, away) {
     if (type === 'message.updated') afterEdit(s, c, m, a);
     else if (!m.deleted) {
       saidTo(s, c, m, a);
-      if (away(a) && asksOwner(s, c, m, a)) give(s, a.uid, m, 'away');
+      if (asksOwner(s, c, m, a) && away(a) && !asksMe(s, c, m.senderId, c.preferences?.[m.senderId]?.passed).length) give(s, a.uid, m, 'away');
     }
   }
   passOn(s, c);
@@ -141,7 +143,7 @@ function afterEdit(s, c, m, a) {
   else if (!on) delete s.given[a.uid][m.id];
 }
 // What a person asks this agent's owner: in a group with their name, in a chat of two with what asks something. Under the field it said before they sent it who answers first (`awayFirst`); where a quote or a
-// picture stood there, or for what was forwarded, it did not.
+// picture stood there, or for what was forwarded, it did not, nor while the question of an agent waited for them there: then an empty place says that the line goes to nobody's.
 const asksOwner = (s, c, m, a) => m.senderId !== a.ownerUid && !m.senderId.includes('/') && !m.replyToId && !m.attachments?.length && !m.forwardedFrom && (c.type === 'direct' ? asksSomething(m.text) : Boolean(m.mentions?.includes(a.ownerUid)));
 // Who wants a card otherwise while an agent is still to bring another for it: { uid, agent, goal?, own?, told? }. Until that one comes the card stays as it is, and is asked about as before: nobody but that
 // person (`uid`, whoever looks) knows of it, for their words may have been about something else. All of them do (`told`, by `wish` on the card) where they had relied on that person's yes, where a talk is open
@@ -411,7 +413,7 @@ function stillAsks(s, c, m, uid, heard = (a) => hearing(s, c, a), wrote = (who) 
 }
 // The questions of others' agents that wait for this person here, the newest first; the first of them stands under their field. Of each goal it is the last one:
 // what asks something, or begins as an agent does that asks for its owner. Once they have sent it a line that answers it stays for two minutes more (`until`), unless they are spoken to (`turnedTo`): people write in pieces, 可以呀 and then 不过四点以后.
-// It has three tries: each time they tap it away for a line (`passed`, one number for each), and each line under it that nobody can place, takes one. Nobody but them is told, and nothing of the goal. No goal is open for longer than eight days.
+// It has three tries: each time they tap it away for a line (`passed`, one number for each) takes one. Nobody but them is told, and nothing of the goal. No goal is open for longer than eight days. One to which nothing goes by itself (asksFor) is none of them.
 export function asksMe(s, c, uid, passed = []) {
   if (!s.agents.some((a) => a.ownerUid !== uid && accessible(c, a))) return [];
   const goals = new Map(), heard = (a) => goals.get(a) ?? goals.set(a, hearing(s, c, a)).get(a), since = new Set();
@@ -421,10 +423,9 @@ export function asksMe(s, c, uid, passed = []) {
     const asks = (asksSomething(m.text) || withoutForWhom(m.text) !== m.text) && stillAsks(s, c, m, uid, heard, (who) => since.has(who)), key = asks?.goal?.id ?? m.senderId;
     if (asks && !last.has(key)) last.set(key, m);
   }
-  return [...last.values()].sort((x, y) => y.seq - x.seq).flatMap((m) => {
-    const mine = said.filter((v) => v.replyToId === m.id && v.senderId === uid), answer = mine.find((v) => answersUnder(m.text, v.text)), until = answer && Date.parse(answer.createdAt) + 120_000;
-    const tries = passed.filter((id) => id === m.id).length + mine.filter((v) => v.linked && answersUnder(m.text, v.text) === null).length;
-    const over = tries > 2 || (answer && (until <= Date.now() || said.some((v) => v.seq > answer.seq && turnedTo(s, c, ownerOf(s, m.senderId), uid, v))));
+  return [...last.values()].filter((m) => asksFor(m.text)).sort((x, y) => y.seq - x.seq).flatMap((m) => {
+    const answer = said.find((v) => v.replyToId === m.id && v.senderId === uid && (v.linked || answersUnder(m.text, v.text))), until = answer && Date.parse(answer.createdAt) + 120_000;
+    const over = passed.filter((id) => id === m.id).length > 2 || (answer && (until <= Date.now() || said.some((v) => v.seq > answer.seq && turnedTo(s, c, ownerOf(s, m.senderId), uid, v))));
     return over ? [] : [{ id: m.id, ...(until && { until: new Date(until).toISOString() }) }];
   });
 }
@@ -434,29 +435,22 @@ function everIn(s, c) {
   if (heardIn.get(c)?.seq !== c.lastSeq) heardIn.set(c, { seq: c.lastSeq, uids: [...new Set(s.messages.filter((m) => m.conversationId === c.id).map((m) => ownerOf(s, m.senderId)))] });
   return [...new Set([...c.memberIds, ...heardIn.get(c).uids])];
 }
-// With each new line every line since a question is judged again, for each question and each whom it asks: what comes of the words alone is worked out once. It forgets all at ten thousand.
-const once = () => { const had = new Map(); return (key, work) => { if (!had.has(key)) { if (had.size > 9999) had.clear(); had.set(key, work()); } return had.get(key); }; };
+// With each new line every line since a question is judged again, for each question and each whom it asks: what comes of the words alone is worked out once.
 const patterns = once(), judged = once();
-// How these people are called in what somebody says to them: 苏苏你还好吗？ at its beginning, 你呢苏苏 at its end; `first`: at the beginning, and then a pause, 阿乐 开车慢点.
 // One pattern a person, whoever else is there: in a big group a changed name would else make everybody's anew, and keep them all.
-const calling = (s, uids) => uids.map((uid) => {
-  const { displayName } = actor(s, uid);
-  return patterns(`${uid}\0${displayName}`, () => {
-    const names = [...new Set([displayName, firstName(displayName), uid])].map((v) => `${v.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}${/^(?:will|may)$/i.test(v) ? '(?=\\s*[,，])' : ''}`).join('|'), hey = '^(?:hey|hi|hello|哎|诶|欸|喂|嗨|哈喽)?[\\s,，]*'; // "Will four do?" is asked of nobody called that
-    return { asked: new RegExp(`${hey}(?:${names})(?![a-z])|(?:[,，、?？!！吗呢吧啊呀]\\s*|(?<=\\p{sc=Han})\\s+)(?:${names})[^\\p{L}\\p{N}]*$`, 'iu'), first: new RegExp(`${hey}(?:${names})[\\s,，]`, 'iu') };
-  });
-});
-const asksThem = (text, called) => text.split(/(?<=[?？!！。\n])/).some((v) => asksSomething(v) && called.some(({ asked }) => asked.test(v.trim())));
+const calling = (s, uids) => uids.map((uid) => { const { displayName } = actor(s, uid); return patterns(`${uid}\0${displayName}`, () => callingBy([displayName, firstName(displayName), uid])); });
 const others = (s, c, owner, uid) => everIn(s, c).filter((who) => ![uid, owner].includes(who));
 // Whether somebody says a line to another here than to this one: it names them with @, or asks them something by name.
 const toAnother = (s, c, owner, uid, { text, mentions }) => Boolean(mentions?.some((who) => who !== owner)) || asksThem(text, calling(s, others(s, c, owner, uid)));
 // What this person adds to an answer of theirs is said to somebody else where it begins with a name (`calls`), and once whoever asked has written again or anybody has asked this person something (`turnedTo`): 好嘞 is said to them.
-const calls = (s, c, owner, uid, { text }) => calling(s, others(s, c, owner, uid)).some(({ first }) => first.test(text));
+const calls = (s, c, owner, uid, { text }) => callsThem(text, calling(s, others(s, c, owner, uid)));
 const turnedTo = (s, c, owner, uid, v) => ownerOf(s, v.senderId) === owner || (v.senderId !== uid && asksSomething(v.text) && (c.type === 'direct' || v.mentions?.includes(uid) || (v.replyToId && s.messages.find((m) => m.id === v.replyToId)?.senderId === uid) || asksThem(v.text, calling(s, [uid]))));
-// Whether a line that this person sends with such a question under their field is for its agent. Not what they say to somebody else there, nor what they ask everybody and that answers nothing: 出摊谁带什么？
-const TO_ALL = /谁|大家|有(?:没有)?人|你们|各位|\b(?:who|anyone|anybody|everyone|everybody|you guys)\b/i;
-export const linksTo = (s, c, asks, uid, m) => m.text !== '' && stillAsks(s, c, asks, uid) && !toAnother(s, c, ownerOf(s, asks.senderId), uid, m) &&
-  !((calls(s, c, ownerOf(s, asks.senderId), uid, m) || (c.type !== 'direct' && asksSomething(m.text) && TO_ALL.test(m.text))) && !answersUnder(asks.text, m.text));
+// Whether a line that this person sends with such a question under their field is for its agent: only what is plainly an answer to it (`goes` in public/answers.js), as the chat stood when it was written, and said to nobody else.
+export function isPlain(s, c, asks, uid, m) {
+  const at = Date.parse(m.createdAt ?? new Date()), owner = ownerOf(s, asks.senderId), since = s.messages.filter((v) => v.seq > asks.seq && !(v.seq >= m.seq) && saidIn(c)(v)), went = since.findLast((v) => v.linked && v.replyToId === asks.id && v.senderId === uid);
+  return !m.attachments?.length && !m.forwardedFrom && !m.mentions?.some((who) => who !== owner) && goes(asks.text, m.text, { since: since.filter((v) => v.senderId !== asks.senderId && v.replyToId !== asks.id).map(({ text, attachments, senderId }) => ({ text, attachments, own: senderId === uid })), others: calling(s, others(s, c, owner, uid)), soon: at - Date.parse(went?.createdAt) <= 120_000 });
+}
+export const linksTo = (s, c, asks, uid, m) => Boolean(stillAsks(s, c, asks, uid)) && isPlain(s, c, asks, uid, m);
 // The question this person put to a group last, or the one that this line of theirs belongs to: its lines, whom it asks, and what those have answered.
 export function questionOf(s, c, id, owner, said = s.messages, agentUid) {
   const q = openQuestion(said.filter(saidIn(c)), owner, c.memberIds.filter((uid) => uid !== owner), { id, since: c.since, alone: c.alone });
@@ -473,17 +467,23 @@ export function askedGroup(s, c, uid, id, a) {
   return q && { lines: q.lines.map((m) => m.id), asked: there(q.asked), missing: there(q.missing).filter((who) => ['wrote', 'told', 'sent'].every((v) => !q.answers[who][v].length)), silent: there(q.silent), open: there(q.missing).length > 0,
     along: goesWith(s, q, a?.uid).map((m) => m.id) };
 }
-// Who has answered a goal, and when; who with nothing but a confidence (`confided`), which its agent did not get; the lines of the others that nobody gave it (`unseen`), just those that `show` gives; and who has sent nothing but what has no words, which no agent opens (`wordless`). For the owner's page, which calls none of them silent.
+// Who has answered a goal, and when; who with nothing but a confidence, or a line for which they took its question away (`confided`): its agent did not get these; the lines that its owner is asked about (`unseen`), just those that `show` gives; and who has
+// written nothing but what nobody can place, or sent a photo (`wrote`). For the owner's page, which calls none of them silent.
 export function heardFrom(s, goal) {
-  const { agentUid, with: person } = goal.assist, c = s.conversations.find((v) => v.id === goal.conversationId), given = (m) => s.given[agentUid]?.[m.id];
-  const { answers } = questionBehind(s, goal) ?? { answers: person ? { [person]: { lines: s.messages.filter((m) => given(m) && ownerOf(s, m.senderId) === person && saidIn(c)(m) && answersGoal(s, goal, m)) } } : {} };
-  const of = Object.entries(answers), who = (is) => of.filter(([, v]) => is(v)).map(([uid]) => uid), unseen = unseenIn(answers).map((m) => m.id), wordless = who((v) => !v.at && v.sent?.length && !v.wrote.length && !v.told.length);
-  const confided = who((v) => (v.lines.some((m) => given(m) === 'held') && !v.lines.some((m) => has(s, agentUid, m.id))) || (!v.at && v.told?.length && !v.wrote.length));
-  return { answeredAt: Object.fromEntries(of.filter(([, v]) => v.at).map(([uid, v]) => [uid, v.at])), ...(confided.length && { confided }), ...(unseen.length && { unseen }), ...(wordless.length && { wordless }) };
+  const { answers = {} } = behind(s, goal) ?? {}, of = Object.entries(answers), who = (is) => of.filter(([, v]) => is(v)).map(([uid]) => uid), unseen = unseenIn(answers).map((m) => m.id);
+  const confided = who((v) => !v.at && v.told.length && !v.wrote.length), wrote = who((v) => !v.at && v.unclear && !v.told.length && !v.wrote.length);
+  return { answeredAt: Object.fromEntries(of.filter(([, v]) => v.at).map(([uid, v]) => [uid, v.at])), ...(confided.length && { confided }), ...(unseen.length && { unseen }), ...(wrote.length && { wrote }) };
 }
-// What of these answers its owner may give an agent with a tap: of each of whom it has nothing.
-const unseenIn = (answers = {}) => Object.values(answers).flatMap((v) => (v.at ? [] : v.wrote ?? [])).sort((x, y) => x.seq - y.seq);
-export const unseenBy = (s, goal) => unseenIn(questionBehind(s, goal)?.answers);
+// What of these answers its owner may give an agent with a tap.
+const unseenIn = (answers = {}) => Object.values(answers).flatMap((v) => v.wrote).sort((x, y) => x.seq - y.seq);
+export const unseenBy = (s, goal) => unseenIn(behind(s, goal)?.answers);
+// The question a goal is about, also where its agent asks one person alone (`with`): then what it asked them first.
+function behind(s, goal) {
+  const { asked, with: person } = goal.assist, c = s.conversations.find((v) => v.id === goal.conversationId);
+  if (asked || !person) return questionBehind(s, goal);
+  const first = linesFor(s, goal).find((m) => asksSomething(m.text) || withoutForWhom(m.text) !== m.text);
+  return first ? withAnswers(s, c, { lines: [first], asked: [person] }, goal) : null;
+}
 // The question a goal is about, its owner's or what its agent asked for it. It asks those whom it asked as it was given (`asked`), with the lines that stood there then (`lines`), as far as they still ask.
 export function questionBehind(s, goal) {
   const { asked, targetId, lines: ids = [targetId], agentUid } = goal.assist, c = s.conversations.find((v) => v.id === goal.conversationId), lines = asked ? s.messages.filter((m) => ids.includes(m.id) && saidIn(c)(m) && (m.id === targetId || asksSomething(m.text))) : [];
@@ -491,10 +491,17 @@ export function questionBehind(s, goal) {
 }
 // `answers`: { uid: { at, lines, wrote, told, sent } }. `lines`: what they have answered, and what of theirs its owner has given the agent, by a tap for this question (`shown`, with the time of it) or otherwise. `wrote`: the first three lines
 // besides that it could be given; `told`: those that confide something; `sent`: a photo, a voice message or a file by itself. `missing`: who has given no answer yet; `silent`: who of them has written nothing at all here since, for only they are reminded.
+// Once an agent is on it (`goal`), its owner is asked about a line with a trace of an answer in it (`mayAnswer`) that did not go; of whoever has answered about what they wrote within two minutes of that, and later about a plain answer alone.
+// `told` are then also the lines for which they took its question away (`passed`), and `unclear` says that they wrote what nobody can place.
 function withAnswers(s, c, q, goal, agentUid = goal?.assist.agentUid) {
   const since = s.messages.filter((m) => m.seq > q.lines.at(-1).seq && saidIn(c)(m)), shown = goal?.assist.shown ?? {}, had = (m) => goal && has(s, agentUid, m.id);
   const answers = Object.fromEntries(q.asked.map((uid) => {
-    const { at, lines } = answersOf(s, c, q, uid, since, goal), more = wroteSince(s, c, q, uid, since), given = more.filter((m) => shown[m.id] || (had(m) && s.given[agentUid][m.id] !== 'answer')); // that answered another question
+    const { at, lines, last } = answersOf(s, c, q, uid, since, goal), more = goal ? theirsSince(s, c, q, uid, since) : wroteSince(s, c, q, uid, since), given = more.filter((m) => shown[m.id] || (had(m) && (s.given[agentUid][m.id] !== 'answer' || !s.messages.some((g) => g.assist?.shown?.[m.id] && g !== goal)))); // that answered another question
+    if (goal) {
+      const text = (last ? [last] : q.lines).map((m) => m.text).join('\n'), open = more.filter((m) => !lines.includes(m) && !given.includes(m)), crossed = (m) => Boolean(m.passed) && s.messages.some((v) => v.id === m.passed && v.senderId === agentUid), told = open.filter((m) => m.text && (forMe(s, m, agentUid) || crossed(m)));
+      const answered = [...lines, ...given], near = (m) => !answered.length || answered.some((v) => Math.abs(Date.parse(v.createdAt) - Date.parse(m.createdAt)) <= 120_000), free = open.filter((m) => m.text && !m.attachments?.length && !told.includes(m) && !keptBack(s, m, agentUid)), start = more.find((m) => mayAnswer(text, m.text, true) !== false), traces = (m) => mayAnswer(text, m.text, m === start);
+      return [uid, { at: [at, ...given.map((m) => shown[m.id] ?? m.createdAt)].filter(Boolean).sort()[0], lines: since.filter((m) => answered.includes(m)), wrote: free.filter((m) => (near(m) ? traces(m) : goes(text, m.text))).slice(0, 3), told, sent: [], unclear: open.some((m) => (m.attachments?.length ? true : free.includes(m) && traces(m) === null)) }];
+    }
     return [uid, { at: [at, ...given.map((m) => shown[m.id] ?? m.createdAt)].filter(Boolean).sort()[0], lines: since.filter((m) => lines.includes(m) || given.includes(m)),
       wrote: more.filter((m) => m.text && !had(m) && !keptBack(s, m, agentUid)).slice(0, 3), told: more.filter((m) => forMe(s, m, agentUid)), sent: more.filter((m) => !m.text) }];
   })), missing = q.asked.filter((uid) => !answers[uid].at);
@@ -507,28 +514,30 @@ function placed(s, c, question, m) {
   const words = says !== m.text && !/[\p{L}\p{N}]/u.test(says.replace(calling(s, c.memberIds).find(({ first }) => first.test(says))?.first ?? '', '')) ? '' : says;
   return m.attachments?.length ? null : judged(`${question}\0${words}`, () => answersUnder(question, words));
 }
-// What this person has written since that may be meant for whoever asked: not what says nothing, what they say to somebody else, nor what they only passed on. In the open chat no words tell more than that.
-function wroteSince(s, c, { lines: asks }, uid, since) {
-  const owner = ownerOf(s, asks[0].senderId), text = asks.map((m) => m.text).join('\n');
-  return since.filter((m) => m.senderId === uid && !m.declines && !m.forwardedFrom && (!m.replyToId || asks.some((v) => v.id === m.replyToId)) && !toAnother(s, c, owner, uid, m) && !calls(s, c, owner, uid, m) && placed(s, c, text, m) !== false);
+// What this person has written since that may be meant for whoever asked: not what they say to somebody else, nor what they only passed on; and in the open chat not what says nothing. No words tell more than that.
+function theirsSince(s, c, { lines: asks }, uid, since) {
+  const owner = ownerOf(s, asks[0].senderId);
+  return since.filter((m) => m.senderId === uid && !m.declines && !m.forwardedFrom && (!m.replyToId || asks.some((v) => v.id === m.replyToId)) && !toAnother(s, c, owner, uid, m) && !calls(s, c, owner, uid, m));
 }
+const wroteSince = (s, c, q, uid, since) => theirsSince(s, c, q, uid, since).filter((m) => placed(s, c, q.lines.map((v) => v.text).join('\n'), m) !== false);
 // What this person has answered to it, themselves or through an agent, by the words as they stand now. Every reply to one of its lines, or to what its agent wrote for it (`goal`); and where a person asked for a
 // day, an hour or a yes (`when`), the first line that gives one, with what they add to it (`turnedTo`) in the two minutes after it, as people write in pieces. `at` is when: a greeting, a laugh, 我看看 and what only asks back is no answer.
+// Once an agent is on it (`goal`) only what replies to that agent counts by itself. `last`: what the agent asked them last.
 function answersOf(s, c, { lines: asks }, uid, since, goal) {
   const [first] = asks, owner = ownerOf(s, first.senderId), itsOwn = first.senderId !== owner, text = asks.map((m) => m.text).join('\n'), whenIn = (v) => (asksWhen(v) ? v.split(/(?<=[?？!！。\n])/).filter(asksWhen).join('') || v : ''), theirs = since.filter((m) => ownerOf(s, m.senderId) === uid && !m.declines && !m.forwardedFrom); // the one is about a card, the other was said elsewhere
-  const when = !itsOwn && asks.map((m) => whenIn(m.text)).join(''); // of 谁带什么？几点到？ the second, and of two lines the one that asks for it by itself
+  const when = !itsOwn && !goal && asks.map((m) => whenIn(m.text)).join(''); // of 谁带什么？几点到？ the second, and of two lines the one that asks for it by itself
   // An agent may go on asking: then each has yet to answer what it asked them last, everybody, by name, or in answer to them.
   const last = itsOwn && since.findLast((m) => m.senderId === first.senderId && asksSomething(m.text) && (m.replyToId === first.id || !m.goalId || m.goalId === first.goalId) &&
     (m.mentions?.length ? m.mentions.includes(uid) : m.replyToId === first.id || theirs.some((v) => v.id === m.replyToId)));
   let answer;
   const lines = theirs.filter((m) => {
     const under = (question) => placed(s, c, question, m), counts = () => { if (!(last && m.seq < last.seq)) answer ??= m; return true; };
-    if ((!itsOwn && asks.some((v) => v.id === m.replyToId) && !toAnother(s, c, owner, uid, m)) || (goal && answersGoal(s, goal, m))) return under(last ? last.text : text) === false || counts();
+    if ((!itsOwn && !goal && asks.some((v) => v.id === m.replyToId) && !toAnother(s, c, owner, uid, m)) || (goal && answersGoal(s, goal, m))) return under(last ? last.text : text) === false || counts();
     if (!when || m.senderId !== uid || m.replyToId || toAnother(s, c, owner, uid, m)) return false;
     if (!answer) return under(when) === true && !confides(m.text) && counts();
     return Date.parse(m.createdAt) - Date.parse(answer.createdAt) <= 120_000 && (under(when) ?? !calls(s, c, owner, uid, m)) && !since.some((v) => v.seq > answer.seq && v.seq < m.seq && turnedTo(s, c, owner, uid, v));
   });
-  return { at: answer?.createdAt, lines };
+  return { at: answer?.createdAt, lines, last };
 }
 // The goals of its owner for which an agent may ask people in a chat, and among them those that came without a message and have no question yet.
 const mayAsk = (assist) => Boolean(askedOf(assist)) || (!assist.targetId && !assist.alone);
@@ -876,7 +885,7 @@ const answersGoal = (s, goal, m) => { const to = repliesTo(s, m, { uid: goal.ass
 function answersIt(s, c, m, a) {
   if (m.declines) return s.messages.find((g) => askedOf(g.assist) && !g.assist.ended && g.assist.agentUid === a.uid && g.conversationId === c.id && g.assist.replaces === m.declines);
   const by = ownerOf(s, m.senderId), goals = hearing(s, c, a).filter((g) => heardOf(s, g).includes(by) && !isWaiting(s, g));
-  return goals.find((g) => answersGoal(s, g, m)) ?? goals.find((g) => g.assist.asked && questionBehind(s, g)?.answers[by]?.lines.includes(m)) ?? null;
+  return goals.find((g) => answersGoal(s, g, m)) ?? goals.find((g) => behind(s, g)?.answers[by]?.lines.includes(m)) ?? null;
 }
 const isWaiting = (s, goal) => !goal.assist.ended && collects(s, goal) && questionBehind(s, goal)?.missing.length > 0; // after its time each answer still goes into its list
 
@@ -937,10 +946,11 @@ export function gave(store, a) {
   if (first) store.commit('agent.looked', () => ({ uid: a.uid })).catch((error) => console.error('Could not save that an agent looked in:', error));
 }
 // Which agents have this line of a person's, for the sheet behind its tick, and no more than those there can know anyway: their own; one of a friend's that they answered with it, at its card too (`answer`); and one that wrote about it in the chat, or
-// brought a list that everybody has with it in a row (`shown`). What a friend showed their agent for themselves nobody is told.
+// brought a list that everybody has with it in a row (`shown`); and one whose own question it answers, and that has it from its owner. What else a friend showed their agent for themselves nobody is told.
 export const whoHas = (s, c, m, uid, shown = []) => Object.fromEntries(s.agents.filter((a) => a.uid !== m.senderId && has(s, a.uid, m.id) && mayRead(s, c, m, a.uid)).flatMap((a) => {
   const answer = a.ownerUid !== uid && ['reply', 'box', 'card'].includes(s.given[a.uid][m.id]);
-  return answer || a.ownerUid === uid || shown.includes(a.uid) ? [[a.uid, answer ? 'answer' : 'given']] : [];
+  const tapped = !answer && s.messages.some((g) => g.assist?.shown?.[m.id] && g.assist.agentUid === a.uid && !g.deleted && behind(s, g)?.lines[0].senderId === a.uid);
+  return answer || tapped || a.ownerUid === uid || shown.includes(a.uid) ? [[a.uid, answer ? 'answer' : 'given']] : [];
 }));
 
 export function summary(state, c, a) {

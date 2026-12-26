@@ -428,6 +428,7 @@ async function missing({ list = (Q) => `${Q}\nLeo: the table\nAva: not said yet`
   const ask = await f.say('mia', question);
   await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id }));
   const table = await f.say('leo', 'the table', { replyToId: ask.id });
+  await f.as('mia', () => f.store.show(f.s.messages.findLast((m) => m.assist?.targetId === ask.id).id, [table.id])); // to her own question nothing goes by itself
   if (reminds) await f.store.remind(f.s.messages.find((m) => m.assist && m.assist.targetId === ask.id));
   const reminded = f.s.messages.findLast((m) => m.reminds), { outcome } = await f.propose({ text: list(question), sourceId: ask.id, people, ...(quote && { said: { leo: table.id } }) });
   await before?.(f);
@@ -662,6 +663,7 @@ test('a line that came between the list and its sending is in it; a row that the
   const q = await wrong.say('mia', 'Who brings what on Saturday?');
   await wrong.as('mia', () => wrong.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: q.id }));
   const [leo] = [await wrong.say('leo', 'the table', { replyToId: q.id }), await wrong.say('ava', 'stickers', { replyToId: q.id })];
+  await wrong.as('mia', () => wrong.store.show(wrong.s.messages.findLast((m) => m.assist).id, [leo.id]));
   await wrong.yes('mia', (await wrong.propose({ text: `${q.text}\nLeo: the table\nAva: not said yet`, sourceId: q.id, said: { leo: leo.id } })).outcome);
   assert.deepEqual([wrong.card('leo').text.split('\n')[2], wrong.card('leo').confirmedBy.toSorted(), wrong.card('leo').may[0], wrong.card('ava').unsaid], ['Ava: stickers', ['ava', 'leo', 'mia'], 'decline', ['sora']]); // Sora was asked too, and nothing speaks of her
   const g = await missing({ list: (Q) => `${Q}\nLeo: the table` });
@@ -734,6 +736,7 @@ test('what each typed for a list is their yes to it, if they typed it themselves
   const early = await f.say('leo', 'I have a table'), ask = await f.say('mia', 'Who brings what on Saturday?', { mentions: [] });
   await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id }));
   const [table, stickers] = [await f.say('leo', 'the table', { replyToId: ask.id }), await f.say('ava', 'stickers', { replyToId: ask.id })], list = (said) => f.propose({ text: 'Who brings what on Saturday?\nLeo: The table\nAva: stickers', sourceId: ask.id, people: ['ava', 'leo'], said });
+  await f.as('mia', () => f.store.show(f.s.messages.findLast((m) => m.assist).id, [table.id, stickers.id]));
   for (const wrong of [{ leo: early.id }, { leo: stickers.id }, { mia: ask.id }, { nobody: table.id }]) await assert.rejects(list(wrong), { status: 400 });
   const { outcome } = await list({ leo: table.id, ava: stickers.id });
   await f.yes('mia', outcome);

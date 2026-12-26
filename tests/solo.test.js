@@ -147,7 +147,7 @@ test('the grant lifts no other limit: three replies to the request at most', asy
     // What she only writes in the chat is not told to it, and so opens nothing.
     await f.say('ava', 'The train is late.');
     assert.match(await error(await post(dots, 'chat-mia', { text: 'Well?', replyToId: ask.id, clientMessageId: `well${i}` })), /have no answer yet/);
-    await f.say('ava', `Answer ${i}.`, [], 'chat-mia', { replyToId: (await asks.json()).message.id, linked: true });
+    await f.say('ava', `Answer ${i}.`, [], 'chat-mia', { replyToId: (await asks.json()).message.id });
   }
   const fourth = await post(dots, 'chat-mia', { text: 'Question 4?', replyToId: ask.id, clientMessageId: 'q4' });
   assert.equal(fourth.status, 429);
