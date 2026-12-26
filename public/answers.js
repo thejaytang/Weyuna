@@ -52,7 +52,7 @@ const NUMBER = new RegExp(`(?<![\\d.:+])\\b(?:half )?(?:${EN_HOUR}|1[0-2]|[1-9])
 const timed = (v, soon) => { const w = marked(v), n = w.replace(NUMBER, T); return n !== w && (soon || DAYS.test(w) || has(w, PICKS)) ? n : w; };
 
 // What is asked: who brings what, when it suits (also 周六来吃饭吗, for 周日可以 answers it), or a yes or a no to something. Null for anything else, 蛋糕要什么口味？ or 你家还是我家？: to that nothing goes by itself.
-const YES_OR_NO = /吗|(.)[不没]\1|\b(?:can|could|do|does|is|are|will|would|shall) /i, ELSE = /还是|\b(?:or|what|which|who|whose|where|why|how)\b/i;
+const YES_OR_NO = /吗|(.)[不没]\1|\b(?:can|could|may|do|does|is|are|will|would|shall) /i, ELSE = /还是|\b(?:or|what|which|who|whose|where|why|how)\b/i;
 export const asksFor = (question) => (BRINGS.test(question) ? 'things' : asksWhen(question) ? 'when' : !(asksSomething(question) && YES_OR_NO.test(question)) || ELSE.test(question) ? null : DAYS.test(marked(question)) ? 'when' : 'yes');
 
 // A yes and a no, and leaving it to whoever asks: 你定, 你们定好跟我说一声. `FREE`: free and not free. The words of `BESIDE` say so only beside a day: 周日没事 is free, 没事 alone is not. A reason without
