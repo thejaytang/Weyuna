@@ -201,7 +201,20 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 
 **With the practice run on a card**, waiting or agreed, 几点集合呀 is answered with its hour (三点) and 要带什么吗 with 我家 人来就行. Where the stall is named, 出摊要带什么, it is the stall's answer.
 
-**Your answer to dots**, when it asks whether it may tell Ava why: a tap, or a plain yes or no. To more than that, 可以说，但别说太细, it says 我没听懂，点“可以说”或“别说”就行。 / I did not get that. Just tap one of the two., and nothing goes out before. To 这周末 it asks 周六还是周日？ / Saturday or Sunday?, and 下午 stays. What Ava answers in her own words, 周日吧 周六我想补觉, comes back as a card with that day and an hour, hers or else yours, and quotes nothing.
+**Your answer to dots**, when it asks whether it may tell Ava why: a tap, or a plain yes or no. To more than that, 可以说，但别说太细, it says 我没听懂，点“可以说”或“别说”就行。 / I did not get that. Just tap one of the two., and nothing goes out before. To 这周末 it asks 周六还是周日？ / Saturday or Sunday?, and 下午 stays. Two days that you name, 周六下午或者周日都行, go out both: 帮米粒问一下：周六下午还是周日，哪天行？ / Asking for Mia: Saturday afternoon or Sunday, which one suits you?
+
+**What 小雅 answers dots in words of her own,** about her stickers or about a plan of yours (约她周日喝咖啡: 周日一起喝咖啡，行吗？), comes to you, and no card quotes her back at herself. All that she writes since the question is one answer, a later line before an earlier one:
+
+| She writes | 中文 | English |
+|---|---|---|
+| a day and an hour, or an hour to your day: 三点可以吗, 周日不行 周六四点可以 | the card with it, for you first; as long as you have not sent it, a later line of hers changes it | the same |
+| a yes without an hour: 可以呀, 好呀 几点, 可以 来我家吧, 好 我带蛋糕 | 小雅周日可以。几点好？ Your 三点 makes the card, and so does 你定. | Ava can do Sunday. What time? |
+| a no: 不行诶, 周日我得搬家 | 小雅周日不行。换哪天问她？ Your 周六 goes to her as a new question. | Ava can't do Sunday. Which other day? |
+| a put-off, or what is no answer: 我看看哈, 你吃饭了吗 | nothing, dots goes on waiting | the same |
+| 几点呀, once you have shown it | 小雅问几点。你想几点？ | Ava asks what time. What suits you? |
+| an answer that the script cannot follow: 可以啊 等我发工资 | 小雅回了。演示里的 dots 接不下去，你来回吧。 | Ava has answered. The demo's dots cannot go on from here, it is your turn. |
+
+Whether a line is an answer at all the app says, as for the strip in her box, and never the script. An hour that nobody named stands on no card: of friends who are played the first who can names it, 可以 十点吧 / fine with me, at ten?
 
 **A friend's yes** to what you have agreed to comes by itself: at once on a server, on the shared page after 15 seconds while nobody has that friend's phone.
 
@@ -209,13 +222,13 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 
 **A line that names one friend is for that friend,** and so is a question about what is theirs: 蜡烛做了多少根了 is answered by 苏苏 (30 个 应该够了 / 30 of them, that has to do), 贴纸画好了吗 by 小雅 (都画好啦 / all done!), 摊位在哪 by 阿乐 (靠门口 一进去就看到 / right by the entrance, you cannot miss it). 苏苏 周三你行吗？ is no answer of yours about the stall. Else whoever wrote last says something.
 
-**While you have 小雅's phone in hand** nothing is written in her name: the one that is on the screen, or of two the one you touched last. Put it down, and she answers what is still open, unless you have. Her side says so until a chat is opened there: 演示：你是小雅，朋友都是替身。你不拿着时，她也是。
+**While you have 小雅's phone in hand** nothing is written in her name: the one that is on the screen, or of two the one you touched last. What you have looked at there waits for you, also once you have put it down: no word and no tap comes for her, and her tab keeps its dot. What came meanwhile and you have not opened she answers by herself. Her side says so until a chat is opened there: 演示：你是小雅，朋友都是替身。你没看过的，替身会回。 For 米粒 nobody ever answers.
 
 **What you add to a question, or want changed on a list,** dots takes only where it can do it as you wrote it: a time that you want (七点出发吧, not 今天天气怎么样), quoted words to take out (把“好嘞”去掉), a row to write in (再加上 米粒：桌布和零钱盒), what you bring yourself. For anything else it says for you alone which part it did not ask or write in. The days that you name for a dinner go along: 约阿乐这周末吃个饭 asks 阿乐这周末哪天晚上有空？一起吃个饭.
 
 **A question of your own with a day in it,** 周日晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 
-**dots, on a message that has no scene,** asks: 帮米粒问一下：{name}什么时候方便？ / Asking for Mia: when would suit you, {name}? They answer 周五上午可以 / Friday morning works.
+**dots, on a message that has no scene,** asks: 帮米粒问一下：{name}什么时候方便？ / Asking for Mia: when would suit you, {name}? They answer 周五上午十点可以 / Friday at ten works.
 
 **dots, only for you:**
 
