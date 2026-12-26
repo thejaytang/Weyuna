@@ -2136,7 +2136,7 @@ function cardSays(card) {
     : t(many ? 'Once it has changed, {names} are asked again.' : 'Once it has changed, {name} is asked again.', { name: names, names });
 }
 // The first time a line of a chat goes to one of mine it says as well that the rest does not. My own question says that already, with its answers beside it.
-const goalNote = (text) => sentences(noteOf(text), !boxAsks() && !app.data.agents.some((a) => a.handed) && t('It sees nothing else of this chat.'));
+const goalNote = (text) => sentences(noteOf(text), !boxAsks() && !app.goal.bare && !app.data.agents.some((a) => a.handed) && t('It sees nothing else of this chat.'));
 function noteOf(text) {
   const about = brought(), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
   const and = (then) => sentences(seesIt(agent), then);
@@ -2153,7 +2153,7 @@ function noteOf(text) {
   // What a friend asks me in a chat of two I answer myself: without a word of mine it only thinks of a sentence for me. With one the two buttons say
   // whom it asks. In a group this row does.
   if (two) return along().away || (!text && by === otherOf(c)) ? and(t('It writes, you send.')) : t(metMine() ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
-  if (readyMade(text) || !others.length) return seesIt(agent);
+  if (readyMade(text) || !others.length || (by === app.data.currentUserId && !isMine(about))) return seesIt(agent); // what my own agent asks me I answer to it alone
   const theirs = by && !isMine(about), one = { name: calledBy(theirs ? by : others[0]) }; // whoever wrote what I bring along has asked me, and is answered; a line of mine only belongs to my wish
   return and(theirs ? t('It answers {name} for you, and asks you before anything is settled.', one) : others.length > 1 ? t('It asks the others, and asks you before anything is settled.') : t('It asks {name}, and asks you before anything is settled.', one));
 }
@@ -4964,6 +4964,8 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('scroll', ({ target: { scrollTop: up } }) => { named.style.translate = `0 ${-up}px`; named.style.clipPath = up ? `inset(${Math.max(0, up - 7)}px 0 0)` : ''; });
   elements.messageInput.addEventListener('input', () => { if (app.goal) delete app.goal.bare; });
   elements.messageInput.addEventListener('input', resizeComposer);
+  let wide = innerWidth; // the phone is turned: the same words need more rows, or fewer. A keyboard changes the height alone.
+  addEventListener('resize', () => { if (wide !== innerWidth) { wide = innerWidth; resizeComposer(); } });
   elements.messageInput.addEventListener('input', checkCard);
   elements.messageInput.addEventListener('input', () => {
     const typed = Boolean(elements.messageInput.value.trim());
