@@ -1113,6 +1113,8 @@ function matter(s, c, goal) {
   if (A_WEEKEND.test(dayWord(when))) return { question: { text: L.say(WHICH_OF_TWO), answers: TWO_DAYS.map(L.say) } };
   // More than a yes or a no to whether it may say why: it cannot tell what of it.
   if (leave && !MAY_I.some((v) => isText(given, v)) && !/^(可以|行|好|说吧|别说|不要说|不用说?|不行|yes|ok|sure|no|don't)[^\p{L}\p{N}]*$/iu.test(given)) return { question: { text: L.say(UNCLEAR), answers: MAY_I.map(L.say) } };
+  // At the sheet of a card she wrote no time: "我去不了了" it asks her for one, "换个地方" it cannot do, and either way it asks nobody else.
+  if (card && given && !meets && !when && before?.declinedBy !== person && !anyDay(given)) return { question: { text: clauses(given).length === 1 && !SOME_DAY.test(given) && (refuses(given) || GOES_NOT.test(given)) ? L.say(WHICH_DAY) : L.notChanged(actor(s, agentUid).displayName, clip(given)) } };
   if (given && !meets && !when && (before?.status === 'proposed' ? person : before?.declinedBy) !== person) return { question: { text: L.script(actor(s, agentUid).displayName) } };
   // One time that she says yes to: the card has its day and hour, so that her typed yes can count, and what it is about. Where I named none, she does: "行 三点吧".
   const spare = dayWord(when) ? freeAsTold(s, agentUid, dayWord(when), hourIn(when), when) : '';

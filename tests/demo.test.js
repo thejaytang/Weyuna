@@ -567,6 +567,19 @@ test('handed over before the first friend has written, dots asks him as well, an
   }
 });
 
+test('what Mia writes at the sheet of a card that a friend has put up goes to dots alone: a time it asks him for, and where she names none nobody hears of it', async () => {
+  const ASK = '帮米粒问一下：', CARD = '老地方火锅，阿乐订位，小雅带蛋糕';
+  for (const [text, says, card] of [['改到周日晚上七点', `${ASK}周日晚上七点，行吗？`, `周日 19:00 ${CARD}`], ['晚一小时', `${ASK}周五晚上八点，行吗？`, `周五 20:00 ${CARD}`], ['我去不了了', '你哪天有空？'], ['那天不行', '你哪天有空？'], ['换个地方', '演示里的 dots 照着稿子说话，这句没写进去：“换个地方”']]) {
+    const { store, s, as, chat, until } = await demo({ chinese: true }), at = s.messages.length, c = chat('chat-birthday'), wrote = () => s.messages.slice(at).filter((m) => m.senderId === 'mia/dots');
+    store.connections.set('mia', 1);
+    await as('mia', () => store.respondOutcome(c.id, 'o-birthday', { action: 'decline', text, goesTo: 'mia/dots' }));
+    await until(`an answer to ${text}`, () => wrote().length);
+    if (card) await until(`the card for ${text}`, () => c.outcomes.some((o) => o.heldFor === 'mia' && o.text === card));
+    await wait(30);
+    assert.deepEqual([wrote().map((m) => [m.text, m.privateTo ?? null]), c.outcomes.length], [[[says, card ? null : 'mia']], card ? 2 : 1], text);
+  }
+});
+
 test('of a list dots takes out and writes in what Mia says, word for word, and names whatever it can do nothing with', async () => {
   const LIST = ['出摊谁带什么？', '阿乐：桌子有 灯也拿上 九点到', '苏苏：蜡烛够了😂 袋子也带 九点到', '小雅：贴纸来得及 小黑板也带 九点到'], [Q, leo, sora, ava] = LIST;
   for (const [wish, rows, refused] of [['把“灯也拿上”和“袋子也带”去掉，再加上 米粒：桌布和零钱盒', [Q, '阿乐：桌子有 九点到', '苏苏：蜡烛够了😂 九点到', ava, '米粒：桌布和零钱盒']], ['加一条 记得带充电宝', [...LIST, '另外：记得带充电宝']], ['加上 小雅：饮料，谢谢', [Q, leo, sora, `${ava}、饮料`]],
