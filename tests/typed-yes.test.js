@@ -96,6 +96,8 @@ test('what I tell my agent is about the card that waits for me only where it nam
   // Once more, or besides that one, which stays: with a wish for another time it would go, and everybody's yes with it.
   assert.deepEqual(['周日也试摆一次', '周六照旧，周日再来一次', '周六可以 再约个周日的', '周日加一场，周六这场不变', '周六周日都试摆', '再来一场，周日晚上', '除了周六，周日也约一次',
     'Saturday stays, and once more on Sunday', 'sat yes, then the stall again on Sunday', 'can we do this Saturday and next Sunday', 'keep Saturday, and Sunday too', 'another one on Sunday'].filter(is), []);
+  assert.deepEqual(['周六我还要加班', '周六又要加班了', '周六我也没空，换一天', '每周六我都要上课，周日吧', '周六不行，也别太早', 'I have another thing on Saturday, Sunday?', 'busy again on Saturday, Sunday instead', "can't keep Saturday free, Sunday"].filter((said) => !is(said)), []); // why that day will not do
+  assert.deepEqual(['周六我去不了，你们先试，周日再说', '周六不去 你们仨正常去，周日我行', '别等我，帮我另约周日', '周六我去，周日也行', '周六后面帮我约个下次的时间', "can't on Saturday, go ahead without me, and find us Sunday", "I'm out Saturday, they should still do it, how about Sunday", 'Saturday I\'m in. a date after that?'].filter(is), []); // they go on without me, or it is the time after
   assert.deepEqual(['再晚一小时', '周六改到周日', '还是周日吧', '改到周日，别的不变', '还在阿乐家，改到周日', 'move it from Saturday to Sunday', 'Saturday is too early, Sunday', 'keep the place, but on Sunday'].filter((said) => !is(said)), []);
 });
 
