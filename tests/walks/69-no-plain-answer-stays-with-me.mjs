@@ -16,7 +16,7 @@ export default {
       await asks('ava', zh ? '问问小雅周日行不行' : 'Ask Ava whether Sunday works', zh ? '帮米粒问一下：周日下午，行吗？' : 'Asking for Mia: Sunday afternoon, all right?'); const bakery = zh ? '上次那家面包店周末开门吗' : 'Is that bakery open at weekends?'; await friend('ava').say('ava', bakery, { replyToId: null }); await me.sees(bakery); await hasNot(bakery); await waits('ava');
     });
     await step('they answer me alone, with a tap on the ×: my card says that they have, and that dots was not given it', async () => {
-      const ava = await also('ava'), hers = zh ? '周日可以' : 'Sunday works'; await ava.open('mia'); await ava.write(hers); await ava.sees(word('alsoToAI', { name: word('mia') })); await ava.tap('notToIt', { name: word('mia') }); await ava.tap('send'); await me.sees(hers); await me.sees(filled('keptAnswer', 'ava')); must(!await offers(), 'My card offers a line they kept from dots'); await hasNot(hers);
+      const ava = await also('ava'), hers = zh ? '周日可以' : 'Sunday is fine'; await ava.open('mia'); await ava.write(hers); await ava.sees(word('alsoToAI', { name: word('mia') })); await ava.tap('notToIt', { name: word('mia') }); await ava.tap('send'); await me.sees(hers); await me.sees(filled('keptAnswer', 'ava')); must(!await offers(), 'My card offers a line they kept from dots'); await hasNot(hers);
     });
     const maybe = zh ? '周日我妈要来' : 'Mum is coming on Sunday';
     await step('Leo writes a line with a day in it that is no answer as it stands: my card shows it to me and asks, and dots has it only once I tap, that one line and no other', async () => {
@@ -25,7 +25,7 @@ export default {
     });
     await step("behind the tick at that line Leo reads that I gave it to my AI", async () => { const leo = await also('leo'); await leo.open('mia'); const said = await leo.behind(maybe), gave = word('gaveIt', { name: word('mia') }); must(said.replace(/[\s\u2060]/g, '').includes(gave.replace(/\s/g, '')), `Behind the tick stands "${said}"`); });
     await step('Sora writes what nobody can place: my card never says that they have not answered, it says that dots has not seen it, and dots has nothing', async () => {
-      await asks('sora', zh ? '问问苏苏周日在哪见' : 'Ask Sora where to meet on Sunday', zh ? '帮米粒问一下：周日下午三点见，行吗？' : 'Asking for Mia: Sunday at three, all right?'); const [hello, place] = zh ? ['哈哈哈', '老地方'] : ['haha', 'The old place']; await friend('sora').say('sora', hello, { replyToId: null }); await me.sees(hello); await me.page.waitForTimeout(400); await waits('sora');
+      await asks('sora', zh ? '问问苏苏周日在哪见' : 'Ask Sora where to meet on Sunday', zh ? '帮米粒问一下：周日下午三点见，行吗？' : 'Asking for Mia: Sunday at three, all right?'); const [hello, place] = zh ? ['哈哈哈', '那棵大树底下'] : ['haha', 'Under that big tree']; await friend('sora').say('sora', hello, { replyToId: null }); await me.sees(hello); await me.page.waitForTimeout(400); await waits('sora');
       await friend('sora').say('sora', place, { replyToId: null }); await me.sees(filled('notSeen', 'sora')); await hasNot(place, hello);
     });
   },

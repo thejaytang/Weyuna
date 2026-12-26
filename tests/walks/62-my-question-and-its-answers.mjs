@@ -32,6 +32,8 @@ export default {
       await sora.say('stall', sunday, { replyToId: null }); await leo.say('stall', later2, { replyToId: null }); await ava.say('stall', told, { replyToId: id }); await me.sees(told); await me.tap('agent'); await me.sees(word('youAsked', { text: day })); await me.sees(word('lineAfter'));
       await starts(zh ? '几点也问一下' : 'and at what time'); const goal = await dots.gets('my second question', (w) => w.message?.fromOwner && w.message.question === day); must((goal.answered ?? []).map((m) => m.content.text).join() === sunday, `With it came: ${(goal.answered ?? []).map((m) => m.content.text).join(' | ')}`); await gets(sunday); await getsNone(later2, zh ? '住院' : 'hospital');
     });
-    await step('Leo names a day after that, simply typed: it goes by itself, since I had asked for one; and my card says of Ava that they have answered, and that this one is better coming from me', async () => { const both = zh ? '周六也行' : 'Saturday is fine too'; await leo.say('stall', both, { replyToId: null }); await me.sees(both); await me.page.waitForTimeout(400); await gets(both); await me.sees(word('keptAnswer', { name: word('ava'), agent: 'dots' })); });
+    await step('Leo names a day after that: nobody there sees that my agent collects, so even a plain answer stays with me until I tap; and my card says of Ava that they have answered, and that this one is better coming from me', async () => {
+      const both = zh ? '周六也行' : 'Saturday is fine too'; await leo.say('stall', both, { replyToId: null }); await me.sees(both); await getsNone(both); await me.sees(word('wroteUnseen', { name: word('leo'), text: both })); await me.tap('showIt'); await me.page.waitForTimeout(500); await gets(both); await getsNone(zh ? '我看看' : 'Let me check'); await me.sees(word('keptAnswer', { name: word('ava'), agent: 'dots' }));
+    });
   },
 };
