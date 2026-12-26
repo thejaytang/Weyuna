@@ -698,12 +698,16 @@ test('what I tell my own agent while a card waits for my yes changes that card, 
   // What it brings is mine first; then it stands in that card's place, for the same people, who say yes anew. There is never a second one.
   const { outcome: next } = await dots(`${chat}/outcomes`, 'POST', { text: `${two} 15:00 at the stall`, due: day(3), sourceId: ask.id, people: ['leo'] }); // it may not leave Ava out
   assert.deepEqual([next.heldFor, next.replaces, next.required.toSorted(), (await cards('ava')).map(([id]) => id), (await cards('mia')).map(([id]) => id)], ['mia', card.id, ['ava', 'leo', 'mia'], [card.id], [next.id]]);
+  // Until I send it I read which card goes for it, and I alone do; no sheet asks me about that one.
+  const says = async (who, id) => { const o = (await f.view(who)).conversations.find((c) => c.id === 'chat-studio').outcomes.find((v) => v.id === id); return [o?.instead, o?.besides]; };
+  assert.deepEqual([await says('mia', next.id), await says('ava', card.id)], [[[`${one} 15:00 at the stall`], undefined], [undefined, undefined]]);
   // Told once more before I have sent it, it takes the place of the same card still.
   assert.equal((await tell(next.id, { text: 'at 4 pm' })).status, 200);
   const { outcome: last } = await dots(`${chat}/outcomes`, 'POST', { text: `${two} 16:00 at the stall`, due: day(3), sourceId: ask.id, people: ['leo'] });
   assert.deepEqual(last.required.toSorted(), ['ava', 'leo', 'mia']);
+  assert.deepEqual(await says('mia', last.id), [[`${one} 15:00 at the stall`], undefined]);
   await f.mia(`${chat}/outcomes/${last.id}`, 'PATCH', { action: 'confirm' });
-  for (const who of ['mia', 'leo', 'ava']) assert.deepEqual([last.replaces, await cards(who)], [card.id, [[last.id, 'proposed', ['mia'], undefined]]], who);
+  for (const who of ['mia', 'leo', 'ava']) assert.deepEqual([last.replaces, await cards(who), (await says(who, last.id))[0]], [card.id, [[last.id, 'proposed', ['mia'], undefined]], undefined], who);
   // Not once I have said yes to it.
   assert.equal((await tell(last.id)).status, 409);
 });

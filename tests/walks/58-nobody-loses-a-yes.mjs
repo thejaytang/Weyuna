@@ -27,7 +27,7 @@ export default {
       await me.tap('takeWishBack'); await me.sees(word('works')); await only('Once I took my wish back', `${thursday(stall)} (proposed: ava leo sora)`); await me.tap('works'); await only('Once I say yes', `${thursday(stall)} (agreed: ava leo mia sora)`); await me.sees(word('agreed')); await sora.sees(word('agreed'));
     });
     await step('the next matter, and dots brings Sunday: I have it first, and Sora the old one with both yeses; as I send it, the old one goes, and one is left', async () => {
-      await put(zh ? '那哪天去进货？' : 'And when do we buy the things?', buying); const { goal } = await tell(zh ? '周日吧' : 'Sunday instead'); await brings(buying, goal); await me.sees(sunday(buying)); await only('Before I send it', `${thursday(buying)} (proposed: leo sora)`); await sora.seesNot(sunday(buying));
+      await put(zh ? '那哪天去进货？' : 'And when do we buy the things?', buying); const { goal } = await tell(zh ? '周日吧' : 'Sunday instead'); await brings(buying, goal); await me.sees(sunday(buying)); await me.sees(word('replaces', { text: thursday(buying) })); await only('Before I send it', `${thursday(buying)} (proposed: leo sora)`); await sora.seesNot(sunday(buying));
       await me.tap('works'); await sora.sees(sunday(buying)); await sora.seesNot(thursday(buying)); await only('Once I sent it', `${sunday(buying)} (proposed: mia)`);
     });
     const yes = async (what) => { await me.look(); await page.locator('.slip', { hasText: what }).getByRole('button', { name: word('works'), exact: true }).click(); }; // of two cards that wait, this one
