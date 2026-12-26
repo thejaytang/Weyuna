@@ -795,9 +795,11 @@ const MOMENT = new RegExp(`(?:[这下]?(?:周|星期|礼拜)[一二三四五六�
   `${DAY_EN}(?: ${HALF_EN})?(?: ${AT_EN})?|${AT_EN}(?: (?:on )?${DAY_EN}(?: ${HALF_EN})?)?|\\b${HALF_EN}|\\b(?:(?:half )?an hour|a (?:bit|little)) later\\b`, 'gi');
 const MOMENT_ALONE = new RegExp(`^(?:${MOMENT.source})$`, 'i'), HOUR_IN = new RegExp(`${CLOCK}|${AT_EN}`, 'i');
 const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|so)\b|或者?|还是|(?<!\w) +(?=[㐀-鿿])/i;
-const KEPT_FROM = /(?<![不帮])忙|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|够呛|悬|外地|[要得]去|要陪|请假|医院|看病|手术|考试|(?<!特)别|除了|不[太大得]?(要|是|行|可以|方便|能|在|成)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment)\b|\b(i'm|am|is) out\b/i;
+const KEPT_FROM = /(?<![不帮])忙|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|够呛|悬|外地|[要得]去|要陪|请假|医院|看病|手术|考试|面试|(?<!特)别|除了|不[太大得]?(要|是|行|可以|方便|能|在|成)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment|interview|exam)\b|\b(i'm|am|is) out\b/i;
 const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|(?<!可)能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧吗么呢啊呀哦嘛啦了的也都再还]|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
 const ELSE = /什么(?!时候)|(几点|什么时候)(到|来|走|出发|集合)|谁|哪(?!天)|怎么(?!样)|多少|提醒|通知|^(写|买|订|查|翻译|整理|画)|帮我(?![约问跟和定改回告把换找看说答确安])|\b(who|where|why|what(?! (day|time|about)\b)|how(?! (about|is)\b|'s\b)|remind)\b|^(please )?(write|draft|buy|book|order|look up|translate|list|send)\b/i;
+// What people do together at a time, and how they move one: "周四下午三点喝咖啡", "改到周六", "七点出发". A day beside anything else, "今天天气怎么样" or "我今天有点累", is told of, and asked of nobody.
+const PLANS = /约|见(?!过|底)|碰|聚|[吃喝](?!不|药|亏|力)|[看逛唱滑爬](?!起来|来|看|不|见|情况|病)|(?<![出起过回越])来(?!不|着|自|说|的)|(?<![过出回])去(?!不|世|年)|到(?!货|账|底|处|了|时)|走(?!了|神)|出发|集合|开始|试摆|改|换|挪|推[到迟后]|定(?!了)|提前|延后|\b(meet|see|come|go(?!ing to|es|t)|leave|start|dinner|lunch|breakfast|brunch|drinks?|coffee|eat|watch|show|move|change|shift|make it|book|try|call)\b/i;
 const aNotA = (text) => text.replaceAll('’', "'").replace(/([行好能成要去来])不\1|可不可以|方不方便|不(行|可以|方便)(?=[吗嘛么])/g, '行'); // whether it will do
 export function whenTold(said) {
   const text = inWeekdays(said);
@@ -808,7 +810,7 @@ export function whenTold(said) {
     if (!all.length && found.length && KEPT_FROM.test(part) && bare(part.replace(KEPT_FROM, ''))) found.at(-1).no = true; // "Wednesday, no"
     all.forEach((m, i) => {
       const rest = `${i ? '' : part.slice(0, m.index)} ${part.slice(m.index + m[0].length, all[i + 1]?.index)}`, can = CAN.test(rest);
-      found.push({ when: m[0].trim(), day: dayWord(m[0]), can: can || bare(rest), no: KEPT_FROM.test(rest) || (!can && KEPT_FROM.test(part)) }); // "Thursday, not Wednesday"
+      found.push({ when: m[0].trim(), day: dayWord(m[0]), can: can || bare(rest), plans: !besides(part) || (!LATER.test(m[0]) && PLANS.test(rest)), no: KEPT_FROM.test(rest) || (!can && KEPT_FROM.test(part)) }); // "Thursday, not Wednesday"
     });
   }
   // An hour that stands alone belongs to the day before it, where that has none.
@@ -820,7 +822,7 @@ export function whenTold(said) {
     else if (v.day || !last?.day || LATER.test(v.when)) times.push(v);
     else if (v.can && MOMENT_ALONE.test(both)) last.when = both;
   }
-  const good = times.filter((v) => v.day || HOUR_IN.test(v.when) || LATER.test(v.when)), one = good.findLast((v) => v.can && !LATER.test(v.when)) ?? good.findLast((v) => v.can) ?? good.at(-1);
+  const good = times.filter((v) => v.day || HOUR_IN.test(v.when) || LATER.test(v.when)), one = good.findLast((v) => v.can && !LATER.test(v.when)) ?? good.findLast((v) => v.can) ?? good.findLast((v) => v.plans);
   return { when: (one?.when ?? '').toLowerCase().replace(/\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/g, (v) => v[0].toUpperCase() + v.slice(1)), no: found.filter((v) => v.no).flatMap((v) => daysIn(v.when, weekday())) };
 }
 const dayNamed = (when) => dayWord(when).replace('周末', '周日').replace(/this weekend/i, 'Sunday');

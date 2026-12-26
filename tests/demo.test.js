@@ -196,17 +196,19 @@ test('a goal on the question of Leo\'s agent that names no time begins no talk, 
   assert.match(said('chat-stall')[before].join(), /^mia\/dots,帮米粒问一下：周六谁带什么、几点能到？/);
 });
 
-test('what the script lets out of words to an agent: a day and an hour, the ones they say they can', () => {
+test('what the script lets out of words to an agent: a day and an hour, the ones they say they can, and none that only stands beside something else', () => {
   for (const [words, when] of [['周三不行周四可以', '周四'], ['周三，不行', ''], ['周二晚上或周三五点后', '周三五点后'], ['周四晚上吧，周三陪我妈', '周四晚上'], ['周三陪我妈，周四晚上', '周四晚上'], ['周四下午可以，三点我有个会', '周四下午'], ['周四下午可以，三点以后', '周四下午三点以后'],
     ['周四三点到五点', '周四三点到五点'], ['别约周三周四可以', '周四'], ['除了周三都行', ''], ['我可以周四不可以周三', ''], ['周三去银行，周四吧', '周四'], ['周四要不要碰一下', '周四'], ['下周三上午十点半', '下周三上午十点半'], ['周四 晚上 8点', '周四晚上 8点'], ['晚一小时行吗？', '晚一小时'], ['晚上都行', ''],
     ['帮我约阿乐周四下午三点喝咖啡', '周四下午三点'], ['帮我问问大家周六想吃什么', ''], ['帮我写个收摊的通知，周六六点前发', ''], ['提醒大家周六九点到', ''], ['改天吧', ''], ['', ''],
     ["I'm at the hospital on Wednesday, don't tell her, Thursday afternoon works", 'Thursday afternoon'], ['thursday at three', 'Thursday at three'], ["Wednesday doesn't work, how about Friday evening after seven", 'Friday evening after seven'], ['Thursday works, at three', 'Thursday at three'],
     ['7号下午可以', '周四下午'], ['1月6号要去医院，1月7号可以', '周四'], ['2月20号可以', ''], ['the 7th works', 'Thursday'], ['30个蜡烛', ''],
-    ['Thursday, not Wednesday', 'Thursday'], ['Thursday not Wednesday', ''], ['tell her some other time, money is tight', ''], ['what does Ava want to eat on Saturday', ''], ['An hour later?', 'an hour later']]) assert.equal(whenTold(words).when, when, words);
+    ['Thursday, not Wednesday', 'Thursday'], ['Thursday not Wednesday', ''], ['tell her some other time, money is tight', ''], ['what does Ava want to eat on Saturday', ''], ['An hour later?', 'an hour later'],
+    ['今天天气怎么样', ''], ['我今天有点累 晚点再看', ''], ['周五晚上有球赛', ''], ['明天给你准信', ''], ['周日我表姐结婚', ''], ['周四怎么样', '周四'], ['七点出发吧', '七点'], ['周六去爬山', '周六'], ['改到周六中午吧', '周六中午'], ['我周四到', '周四'],
+    ["what's the weather like today", ''], ["I'm tired today, will look later", ''], ["Friday is Nina's birthday", ''], ['leave at seven', 'at seven'], ['how about Thursday', 'Thursday'], ['half past seven instead', 'half past seven']]) assert.equal(whenTold(words).when, when, words);
 });
 
 // What Mia may write to dots under "only it sees what you write here", with something in it that is nobody else's business, and the day and the hour in it.
-const PRIVATE = /医院|别告诉|请假|手头紧|AA/, WRITES = [['周三要去医院别告诉她，周四下午可以', '周四下午'], ['约周四三点，别说我请假了', '周四三点'], ['跟她说改天吧，我最近手头紧'], ['问大家能不能AA，我手头紧别说是我'], ['周三要去医院，别告诉他们，周四晚上可以', '周四晚上']];
+const PRIVATE = /医院|别告诉|请假|手头紧|AA/, WRITES = [['周三要去医院别告诉她，周四下午可以', '周四下午'], ['约周四三点，别说我请假了', '周四三点'], ['跟她说改天吧，我最近手头紧'], ['问大家能不能AA，我手头紧别说是我'], ['周三要去医院，别告诉他们，周四晚上可以', '周四晚上'], ['今天天气怎么样'], ['我今天有点累 晚点再看']];
 test('nobody but Mia reads more of what she writes to dots than a day and an hour, wherever she writes it; with neither, nothing goes out and dots says so to her alone', async () => {
   const PLACES = {
     'a friend asked her': async ({ goal }, words) => ({ id: 'chat-ava', given: await goal('chat-ava', 'a5', words) }),
