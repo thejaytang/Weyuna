@@ -369,6 +369,7 @@ const EVERYBODY = /大家|每(?:个人|人|位)|人均|所有|全[体员部]|各
 // Word for word, but for signs and laughs: a question stays one, and a doubtful face too.
 const sameWords = (said, text) => wordsIn(said) === wordsIn(text) && /[?？]/.test(said) === /[?？]/.test(text) && unhappy(said) === unhappy(text);
 const quotes = (lines = [], text) => Boolean(wordsIn(text)) && [lines.join('\n'), ...lines].some((v) => sameWords(v, text));
+const CHANGE = /零钱|钱[包盒箱袋]|\bcash ?(?:box|tin|float)\b/gi; // what one brings to a stall, and no sum
 // Whom a list asks for a yes, by its rows: whoever's row is not a quotation of what they typed, and everybody whom such a row names; nobody else. Null is everybody: where such a row
 // speaks of all, of money or of a home, unless it says whose, or where the line on top is not the question as it was asked. Somebody's own words ask nobody, whatever they say, and nor does a row that
 // says that they have said nothing yet. `written`: whose first row is what they wrote for it themselves (withLine).
@@ -380,7 +381,7 @@ export function nodders(list, question, wrote, names, written = []) {
     had.add(uid);
     if (own) continue;
     const rest = row.replace(homes, ' '); // 阿乐家 asks Leo alone, whom the row speaks of, where nothing beside it costs: 阿乐家吃火锅，AA
-    if (PRIVATE.test(rest) || NIGHTS.test(rest) || TO_EACH.test(row) || EVERYBODY.test(text || row) || (rest !== row && waitsForTap(row, { names: all }))) return null;
+    if (PRIVATE.test(rest.replace(CHANGE, ' ')) || NIGHTS.test(rest) || TO_EACH.test(row) || EVERYBODY.test(text || row) || (rest !== row && waitsForTap(row, { names: all }))) return null;
     for (const who of Object.keys(names)) if (who === uid || speaksOf(row, who, names)) nods.add(who);
   }
   return nods;
