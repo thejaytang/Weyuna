@@ -193,6 +193,8 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 
 **On the evening of Nina's dinner**, Friday from six on, nobody comes to anything else while it is agreed: 周五晚上娜娜生日呀 换一天？ / that's Nina's birthday. another day?, in the group, under a waiting card, which stays as it is, and from Ava, when you write to her. dots, told of that evening for the group or for Ava, asks neither and says to you alone: 那晚你有约。你还有哪天有空？ / You have something on that evening. Which other day are you free? An hour before that is free, and 周五 without an hour is three o'clock, with Ava ten in the morning.
 
+**A card that came of a talk** only those in it can see. So that whoever else reads along in the group knows what is spoken of, the three lines name it there: 试摆的时间 你点下“可以”呀😂 · 试摆想换时间 就点下“换个时间”呀😂 · 试摆想改 就点开卡片“换个时间”呀😂 / for the practice run, tap “Works for me” 😂 · for another practice time, tap “Another time” 😂 · to change the practice run, open the card and tap “Another time” 😂.
+
 **After the plan is agreed** no typed word moves it. To 改到周日吧, 我去不了了 or 周六不行了 a friend says 那你点开卡片“换个时间”呀😂 / then open the card and tap “Another time” 😂.
 
 **With the practice run on a card**, waiting or agreed, 几点集合呀 is answered with its hour (三点) and 要带什么吗 with 我家 人来就行. Where the stall is named, 出摊要带什么, it is the stall's answer.
@@ -204,6 +206,10 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 **Your answer to 阿乐's agent is what you send under its question,** or as a reply to it: 苏苏 tells it that she can as well, and it puts up the time, AI · muse. After the × the same words are for your friends, and no agent hears them: 苏苏 says 我也可以 to you, and 阿乐, who has read it, puts the time up himself. Another time for his card goes into the chat, and he puts up another.
 
 **A line that names one friend is for that friend,** and so is a question about what is theirs: 蜡烛做了多少根了 is answered by 苏苏 (30 个 应该够了 / 30 of them, that has to do), 贴纸画好了吗 by 小雅 (都画好啦 / all done!), 摊位在哪 by 阿乐 (靠门口 一进去就看到 / right by the entrance, you cannot miss it). 苏苏 周三你行吗？ is no answer of yours about the stall. Else whoever wrote last says something.
+
+**While you have 小雅's phone in hand** nothing is written in her name: the one that is on the screen, or of two the one you touched last. Put it down, and she answers what is still open, unless you have. Her side says so until a chat is opened there: 演示：你是小雅，朋友都是替身。你不拿着时，她也是。
+
+**What you add to a question, or want changed on a list,** dots takes only where it can do it as you wrote it: a time that you want (七点出发吧, not 今天天气怎么样), quoted words to take out (把“好嘞”去掉), a row to write in (再加上 米粒：桌布和零钱盒), what you bring yourself. For anything else it says for you alone which part it did not ask or write in. The days that you name for a dinner go along: 约阿乐这周末吃个饭 asks 阿乐这周末哪天晚上有空？一起吃个饭.
 
 **A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 
@@ -218,6 +224,8 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 | 大家都说了什么, 怎么回, 什么意思, with no line brought along | 你们聊的我看不到，只看得到你交给我的。想让我看哪句，先回复那句，再点 AI。 | I cannot see what you write to each other, only what you give me. To show me a line, tap Reply on it and then AI. |
 | 说好了什么 | the cards that came of its own goals and talks; with none of those 经我手的还没有说好的，别的卡片我看不到。 | the same; with none of those: Nothing has been agreed through me yet. Other cards I cannot see. |
 | 帮我想想怎么回, a5 or s8 | as in scene 2: 好呀 我周三五点有空 六点得走, 好呀 我周三五点以后有空 or 好呀 我（哪天？）有空 | yes! free Wednesday at five, have to go at six; sure! I'm free Wednesday after five; or (which day?) |
+| 这是什么意思, s8 | 正式出摊前，阿乐想请你和苏苏先去他家把摊子摆一遍，练练手，一小时就够。他在问你们哪天有空。 | Before the stall itself Leo would like you and Sora to set it up once at his place, to see that it works. An hour is enough. He asks which day you are free. |
+| 这是什么意思, a5 | 小雅有样东西想当面给你看，半小时就够，在问你最近哪天有空。 | Ava has something that she would like to show you in person. Half an hour is enough, and she asks which day you are free. |
 | 这是什么意思, s7 | 苏苏在开玩笑：要是卖不完，剩下的都得“你”买。这个“你”是谁，我看不到。 | Sora is joking: otherwise “you” get to keep them all. What they are, and who she means, I cannot see. |
 | 翻译, any line of the demo | the same line in the other language; the file has both | |
 
