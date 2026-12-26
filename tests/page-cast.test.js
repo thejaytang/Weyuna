@@ -141,7 +141,8 @@ test('a question Mia asked the group herself: dots reads it, asks only whoever h
     prompts.push(prompt);
     await new Promise((r) => setTimeout(r, 10));
     const who = prompt.match(/^You play (\S+),/)?.[1];
-    if (who) return { text: prompt.includes('几点到？') ? '九点到' : LINES[who] };
+    const last = prompt.match(/wrote last to \S+: "(.*?)"/s)?.[1];
+    if (who) return { text: last.includes('几点到？') ? '九点到' : last.includes('相机') ? '相机我带' : LINES[who] };
     if (prompt.includes('Nothing yet from') && !prompt.includes('What they answered:')) return { do: 'ask', text: '帮米粒问一下：@阿乐 @小雅 周六带什么？有没有车？' };
     return { do: 'list', text: `周六带什么\n${prompt.includes('桌子我来带吧') ? '阿乐：灯\n米粒：桌布、桌子' : '阿乐：桌子、灯\n米粒：桌布'}\n苏苏：蜡烛、袋子\n小雅：贴纸` };
   } }, { known: (uid) => KNOWN[uid], tell() {} }));
