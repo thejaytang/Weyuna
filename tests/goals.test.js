@@ -257,6 +257,28 @@ test('a line for which somebody took the question of an agent away reaches it by
   assert.deepEqual([f.store.state.given['mia/dots'][line.id], await dots.news(), await card(goal.id), await card(own.id)], [undefined, [], [undefined, ['ava']], [undefined, ['ava']]]);
 });
 
+test('disconnected and connected again while a goal of before is still open, my agent keeps nobody in that chat from writing', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-trip', ask = await f.say('mia', chat, { text: 'Who brings what on Saturday?' }), { message: goal } = await f.goal({ messageId: ask.id }, chat);
+  await f.say('ava', chat, { text: 'I bring candles', replyToId: ask.id });
+  await f.give(goal);
+  await f.mia('/agents', 'POST', { action: 'revoke', uid: 'mia/dots' });
+  await f.agent('mia/dots');
+  assert.equal((await f.leo(`/conversations/${chat}/messages`, 'POST', { text: 'The table' })).status, 201);
+  assert.ok(dots);
+});
+
+test('a line that I gave my agent with a tap is mine to give anew once it has other words, unless they are plainly an answer', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-mia', { message: goal } = await f.goal({ text: 'Find a day for the stickers' });
+  await dots.write(chat, { text: 'Asking for Mia: Sunday, does that work?', goalId: goal.id });
+  const mum = (await f.ava(`/conversations/${chat}/messages`, 'POST', { text: 'Mum is coming on Sunday' })).message, reads = async () => (await dots(`/conversations/${chat}/messages`)).messages.filter((m) => m.sender.uid === 'ava').map((m) => m.content.text), offers = async () => (await f.view('mia')).messages.find((m) => m.id === goal.id).assist.unseen, edit = (text) => f.ava(`/messages/${mum.id}`, 'PATCH', { text });
+  await f.give(goal);
+  assert.deepEqual([await reads(), await offers()], [['Mum is coming on Sunday'], undefined]);
+  await edit('Sunday works, Mum comes on Monday');
+  assert.deepEqual([await reads(), await offers()], [['Sunday works, Mum comes on Monday'], undefined]);
+  await edit('Mum says on Sunday you never help');
+  assert.deepEqual([await reads(), await offers()], [[], [mum.id]]);
+});
+
 test('once my agent has asked on, what they write belongs to that question: a line that may answer it stands on my card, whatever they have answered before', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-mia', { message: goal } = await f.goal({ text: 'Find a day for the stickers' }), ask = async (text) => (await dots.write(chat, { text, goalId: goal.id })).message;
   const q = await ask('Asking for Mia: Sunday, does that work?'), send = async (text, body) => (await f.ava(`/conversations/${chat}/messages`, 'POST', { text, ...body })).message, card = async () => { const { answeredAt, unseen, wrote } = (await f.view('mia')).messages.find((m) => m.id === goal.id).assist; return [Object.keys(answeredAt), unseen, wrote]; };

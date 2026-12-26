@@ -106,7 +106,7 @@ export const newTo = (s, c, uid, m, since, upTo) => m.seq > since && m.seq <= up
 // asks itself the plain answers go by themselves (`linked`), and the others by such a tap.
 function passOn(s, c) {
   for (const goal of s.messages.filter((m) => (m.assist?.asked || m.assist?.shown) && m.conversationId === c.id && hears(s, m))) {
-    const { agentUid, shown = {} } = goal.assist, q = isNow(s.agents.find((a) => a.uid === agentUid), goal) && behind(s, goal), own = q?.lines[0].senderId === goal.privateTo;
+    const { agentUid, shown = {} } = goal.assist, q = isNow(s.agents.find((a) => a.uid === agentUid), goal) ? behind(s, goal) : null, own = q?.lines[0].senderId === goal.privateTo;
     if (!q) continue;
     if (own) for (const m of q.lines) give(s, agentUid, m, 'question');
     for (const m of own ? Object.values(q.answers).flatMap((v) => v.told) : []) if (confides(m.text)) give(s, agentUid, m, 'answer'); // which holds it back, for good; what they had tapped its question away for goes nowhere
@@ -138,9 +138,14 @@ function afterChange(s, c, o, a) {
 function afterEdit(s, c, m, a) {
   const by = s.given[a.uid]?.[m.id];
   if (!by || by === 'held') return;
+  if (by === 'answer') shownAnew(s, m, a);
   const on = s.messages.some((g) => g.assist?.agentUid === a.uid && g.conversationId === c.id && !g.deleted && !g.assist.ended && ([g.assist.targetId, g.assist.about].includes(m.id) || answersGoal(s, g, m) || (by === 'catchup' && g.assist.since != null)));
   if (!BY_HAND.includes(by) && confides(m.text)) s.given[a.uid][m.id] = 'held';
-  else if (!on) delete s.given[a.uid][m.id];
+  else if (!on) delete s.given[a.uid][m.id]; // what its owner gave with a tap for a goal that goes on comes back with passOn
+}
+// Its owner tapped for the words that stood there: other words are theirs to give anew, unless they are plainly an answer.
+function shownAnew(s, m, a) {
+  for (const g of s.messages) if (g.assist?.shown?.[m.id] && g.assist.agentUid === a.uid && !goes(behind(s, g)?.lines.map((v) => v.text).join('\n') ?? '', m.text)) delete g.assist.shown[m.id];
 }
 // What a person asks this agent's owner: in a group with their name, in a chat of two with what asks something. Under the field it said before they sent it who answers first (`awayFirst`); where a quote or a
 // picture stood there, or for what was forwarded, it did not, nor while the question of an agent waited for them there: then an empty place says that the line goes to nobody's.
