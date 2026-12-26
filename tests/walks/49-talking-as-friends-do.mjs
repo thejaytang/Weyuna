@@ -45,7 +45,7 @@ export default {
     });
     // The × says that a line is not for his agent. Then no agent takes it up, and my friends have read it: he makes the plan himself.
     await step('I tap the × at the question and say when I can: the plan that comes is his own, with no AI on it', async () => {
-      const { who: one, leave: close, yes: works, until: soon, wait: pass } = await group(), mine = zh ? '周日可以' : 'Sunday works'; await one.field().click(); await one.field().fill(mine); await one.tap('notToIt'); await one.tap('send'); await soon('No plan comes', async () => await works.count() > 0, 30); await pass(2);
+      const { who: one, leave: close, yes: works, until: soon, wait: pass } = await group(), mine = zh ? '周日可以' : 'Sunday works'; await one.field().click(); await one.field().fill(mine); await one.tap('notToIt', { name: word('leo') }); await one.tap('send'); await soon('No plan comes', async () => await works.count() > 0, 30); await pass(2);
       const plan = (await one.page.getByRole('article').allInnerTexts()).map((v) => v.replace(/\s+/g, ' ').trim()).findLast((v) => /\d{1,2}:\d{2}/.test(v)) ?? ''; if (!plan.includes(`${at(0)} `)) wrong.push(`“${mine}” brings ${plan}`); if (/AI ·/.test(plan)) wrong.push(`after the × an agent has taken it up: ${plan}`);
       await close();
     });

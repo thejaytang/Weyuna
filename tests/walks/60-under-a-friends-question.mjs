@@ -1,62 +1,54 @@
 import { must } from './walk.mjs';
 
-// A friend's agent asks me something, and I answer as one answers anybody: I write and send. Its question stands under my field meanwhile, and says so who gets my line. The
-// measure is that what stands there and what is told to the agent are the same for every line: it gets each answer, also the one I add, and never a line I wrote for my friends.
+// A friend's agent asks me something, and I answer as one answers anybody: I write and send. Only what is plainly an answer goes to it, and under my field stands that it does, before I send. The measure is
+// that what stands there and what is told to the agent are the same for every line: where nothing stands my line is for my friends, whatever the agent has asked.
 export default {
-  n: 60, title: "A friend's agent asks me: its question stands under my field, and what I send there goes to it; what I write for my friends does not, nor what I had begun before it asked", home: ['zh', 'phone'], clock: 15,
-  evening: (lang) => ({ agents: { mia: ['dots'], leo: ['muse'], ava: ['kit'] }, said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60], ['leo', 'leo', lang === 'zh' ? '在吗' : 'You there?', 50], ['sora', 'sora', lang === 'zh' ? '睡了吗' : 'Asleep?', 40]] }),
+  n: 60, title: "A friend's agent asks me: what is plainly an answer goes to it, and under my field stands so before I send; anything else I write stays with my friends, and there nothing stands", home: ['zh', 'phone'], clock: 15,
+  evening: (lang) => ({ agents: { mia: ['dots'], leo: ['muse'], ava: ['kit'] }, said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60], ['leo', 'leo', lang === 'zh' ? '在吗' : 'You there?', 50]] }),
   async run({ me, friend, agent, step, zh, word, later }) {
-    const { page } = me, muse = agent('leo/muse'), kit = agent('ava/kit'), sora = friend('sora'), whose = { 'leo/muse': 'leo', 'ava/kit': 'ava' }, asked = {}, goals = {}, field = me.field();
-    // Its question with whose AI asks, as it stands at my field; or `quoted` over it, in the chat, and there with our names. A computer's list at the left has the same words, and so has what is only said aloud, which has no size.
-    const stands = async (who, quoted = false) => {
-      if (!asked[who.uid]) return false; const at = await field.boundingBox(), text = word('asksUnder', { name: word(whose[who.uid]), text: `|${asked[who.uid]}` }).split('|').map((v) => v.replace(/[?.]/g, '\\$&'));
-      for (const one of await page.getByText(new RegExp(`^${text.join(quoted ? '.*' : '')}$`)).all()) { const box = await one.isVisible() && await one.boundingBox(); if (box?.width > 9 && box.x > at.x - 60 && (box.y < at.y) === quoted) return true; } return false;
-    };
-    const told = async (who) => (await who.inbox()).waiting.filter((e) => e.message && !e.message.fromOwner).map((e) => e.message.content.text).filter((v) => v !== hers), hers = zh ? '周四我可以' : 'Thursday is fine for me';
-    // It asks for its person, in the group Sora and me. The words before the question and our names are not what I have to read again at the field.
+    const { page } = me, muse = agent('leo/muse'), kit = agent('ava/kit'), sora = friend('sora'), whose = { 'leo/muse': 'leo', 'ava/kit': 'ava' }, asked = {}, goals = {}, field = me.field(), of = (who) => ({ name: word(whose[who.uid]) });
+    const stands = async (who) => { for (const one of await page.getByText(word('alsoToAI', of(who)), { exact: true }).all()) if (await one.isVisible() && (await one.boundingBox())?.width > 9) return true; return false; };
+    const told = async (who) => (await who.inbox()).waiting.filter((e) => e.message && !e.message.fromOwner).map((e) => e.message.content.text), low = async () => { const box = await field.boundingBox(); return Math.round(box.y + box.height); };
+    // It asks for its person, in the group Sora and me.
     const asks = async (who, chat, text) => {
       const key = `${who.uid} ${chat}`; if (!goals[key]) { await friend(whose[who.uid]).ask('POST', `/api/conversations/${chat}/goals`, { text: zh ? '帮我问一下' : 'Ask them for me', agentUid: who.uid }); goals[key] = await who.goal(); }
       asked[who.uid] = text; await who.asks(chat, goals[key], chat === 'stall' ? `@mia @sora ${text}` : text, chat === 'stall' ? { mentions: ['mia', 'sora'] } : {}); await me.sees(text); await page.waitForTimeout(300);
     };
-    const type = async (words) => { await page.keyboard.press('End'); await page.keyboard.type(words); await page.waitForTimeout(200); }, goIn = () => (me.phone ? field.tap() : field.click());
-    // I send what I have written: `to` is the agent it is for, or null. Where my words are to somebody else its question has gone from under my field.
-    const send = async (to) => {
+    const type = async (words) => { await page.keyboard.press('End'); await page.keyboard.type(words); await page.waitForTimeout(150); }, goIn = async () => { await (me.phone ? field.tap() : field.click()); await page.waitForTimeout(250); };
+    const cross = async (who) => { await page.getByRole('button', { name: word('notToIt', of(who)), exact: true }).last()[me.phone ? 'tap' : 'click'](); await page.waitForTimeout(150); };
+    // I send what stands in my field. `to`: the agent that gets it, or null; what stood under the field has said so. A reply by hand has its quote there instead.
+    const send = async (to, said = to) => {
       const words = await field.inputValue(), there = []; for (const who of [muse, kit]) if (await stands(who)) there.push(who.uid);
       if (me.phone) { await me.look(); await page.getByRole('button', { name: word('send'), exact: true }).last().tap(); } else await page.keyboard.press('Enter');
-      await me.sees(words); await page.waitForTimeout(400); for (const who of [muse, kit]) { const got = (await told(who)).join(' | '); must(got === (who === to ? words : ''), who === to ? `"${words}" was for ${who.uid}, and it has "${got}"` : `${who.uid} was told "${got}", which was not for it`); }
-      must(there.join() === (to?.uid ?? ''), `As I sent "${words}", the question of ${there.join(' and ') || 'nobody'} stood under my field`);
+      await me.sees(words); await page.waitForTimeout(400); for (const who of [muse, kit]) { const got = (await told(who)).join(' | '); must(got === (who === to ? words : ''), who === to ? `"${words}" is plainly an answer for ${who.uid}, and it has "${got}"` : `${who.uid} was told "${got}", which was not for it`); }
+      must(there.join() === (said?.uid ?? ''), `As I sent "${words}", it stood under my field that it goes to the AI of ${there.join(' and ') || 'nobody'}`);
     };
-    await step("Leo's agent asks Sora and me in the group; as I go to answer, its question stands under my field, and what I write goes to it, and so does what I add", async () => {
-      await me.open('stall'); await asks(muse, 'stall', zh ? '周四下午三点，半小时，行吗？' : 'Thursday at three, half an hour, all right?'); must(!await stands(muse), 'Its question stands at my field before I have touched it'); await goIn(); await page.waitForTimeout(300); must(await stands(muse) === me.phone, 'On a phone it comes with the keyboard, at a computer with the first letter');
-      await type(zh ? '可以呀' : 'Sure'); await send(muse); await type(zh ? '不过四点以后' : 'but after four'); await send(muse);
+    const line = async (words, to, said) => { await type(words); await send(to, said); };
+    await step("Leo's agent asks Sora and me in the group. I tap the field, and nothing stands there; with the letter that makes my line an answer it does, with a word about something else it is gone, and my field does not move for it", async () => {
+      await me.open('stall'); await asks(muse, 'stall', zh ? '周四下午三点，半小时，行吗？' : 'Thursday at three, half an hour, all right?'); must(!await stands(muse), 'It stands there before I have touched the field'); await goIn(); must(!await stands(muse), 'It stands under an empty field'); const edge = await low();
+      const [first, more, other] = zh ? ['我', '可以呀', ' 对了我妈又催我相亲了'] : ['Sur', 'e', '. My mum called again today']; await type(first); must(!await stands(muse), `It stands there with "${first}"`); await type(more); must(await stands(muse), `It does not stand there with "${first}${more}"`); if (me.phone) must(Math.abs(await low() - edge) < 2, `My field moved by ${await low() - edge} px`);
+      await type(other); must(!await stands(muse), `It still stands there with "${first}${more}${other}"`); for (let i = 0; i < other.length; i += 1) await page.keyboard.press('Backspace'); await page.waitForTimeout(150); must(await stands(muse), 'It is not back once my line is an answer again');
     });
-    await step('then I write to Sora and tap the × beside it, twice, as one does: nothing goes out half written, and my line is for the group alone; with the next its question is back, and what I add there still goes to it', async () => {
-      await type(zh ? '苏苏蜡烛' : 'the can'); const x = await page.getByRole('button', { name: word('notToIt'), exact: true }).last().boundingBox(), begun = await field.inputValue(); for (let i = 0; i < 2; i += 1) { await (me.phone ? page.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2) : page.mouse.click(x.x + x.width / 2, x.y + x.height / 2)); await page.waitForTimeout(160); }
-      must(await field.inputValue() === begun, 'A second tap on the × sent half a line, or lost it'); await type(zh ? '多少根了' : 'dles, how many?'); await send(null); await type(zh ? '四点半也行' : 'Half past four works too'); await send(muse); await sora.say('stall', zh ? '六十根' : 'Sixty', { replyToId: null }); await me.sees(zh ? '六十根' : 'Sixty');
+    await step('I send, and its agent has my yes; what I add a moment later goes as well, and what I say about anything else does not', async () => { await send(muse); await line(zh ? '不过四点以后' : 'but after four', muse); await line(zh ? '你们看今晚的月亮' : 'Look at the moon tonight', null); });
+    await step('I want this one for my friends alone and tap the ×, twice, as one does: nothing goes out half written, and my line stays with them; under the next answer it stands again', async () => {
+      await type(zh ? '四点半也' : 'Half past four'); if (!zh) await type(' works'); else await type('行'); const x = await page.getByRole('button', { name: word('notToIt', of(muse)), exact: true }).last().boundingBox(), begun = await field.inputValue(); for (let i = 0; i < 2; i += 1) { await (me.phone ? page.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2) : page.mouse.click(x.x + x.width / 2, x.y + x.height / 2)); await page.waitForTimeout(160); }
+      must(await field.inputValue() === begun, 'A second tap on the × sent half a line, or lost it'); must(!await stands(muse), 'It still stands there after the ×'); await line(zh ? '吧' : ' too', null); await line(zh ? '五点也行' : 'five works too', muse);
     });
-    await step('it asks again: a word to Sora by name goes past it, a reply to her as well, and the next line is my answer, without a quote in the chat', async () => {
-      await asks(muse, 'stall', zh ? '那周四四点，在阿乐家？' : 'Thursday at four then, at home?'); await goIn(); await type(zh ? '苏苏你还好吗？' : 'Sora, are you all right?'); await page.waitForTimeout(400); await send(null);
-      const candles = zh ? '蜡烛做好了' : 'The candles are done'; await page.getByText(candles, { exact: true }).last().scrollIntoViewIfNeeded(); await me.menu(candles, 'reply'); await type(zh ? '好看吗' : 'Are they pretty?'); await send(null); await type(zh ? '四点行' : 'Four is fine'); await send(muse); must(!await stands(muse, true), 'My answer stands in the chat with a quote');
+    await step('Sora writes something in between: a bare "okay" can be meant for Sora now, and stays there; an hour is still an answer', async () => { await sora.say('stall', zh ? '我先去洗澡了' : 'Off to the shower', { replyToId: null }); await me.sees(zh ? '我先去洗澡了' : 'Off to the shower'); await line(zh ? '好的' : 'okay', null); await line(zh ? '五点半也行' : 'half past five is fine', muse); });
+    await step('it asks again: what I say to Sora by name stays with Sora, and so does a reply to Sora, though both have a day in them; my answer goes, and has no quote in the chat', async () => {
+      const text = zh ? '那周四四点，行吗？' : 'Thursday at four then, all right?', often = () => page.getByText(text).filter({ visible: true }).count(); await asks(muse, 'stall', text); await goIn(); await line(zh ? '苏苏周四你来吗？' : 'Sora, will you be there on Thursday?', null);
+      const candles = zh ? '蜡烛做好了' : 'The candles are done'; await page.getByText(candles, { exact: true }).last().scrollIntoViewIfNeeded(); await me.menu(candles, 'reply'); await line(zh ? '周四给我吧' : 'Give them to me on Thursday', null); const was = await often(); await line(zh ? '四点行' : 'Four is fine', muse); must(await often() <= was, 'My answer stands in the chat with a quote');
     });
-    await step('three minutes later it no longer waits for more: what I write then is for the group', async () => { await sora.say('stall', hers); await later(3); await goIn(); await type(zh ? '我去洗澡了' : 'Off to the shower'); await send(null); });
-    await step('I am writing to the group when it asks; I look up at the chat, and go on: my line stays for the group, and the next is the answer', async () => {
-      await type(zh ? '灯我' : 'I bring'); await asks(muse, 'stall', zh ? '周四要带什么吗？' : 'Anything to bring on Thursday?'); await me.press(zh ? '我去洗澡了' : 'Off to the shower'); await page.waitForTimeout(600); await goIn(); await type(zh ? '来带' : ' the lamps'); await send(null); await type(zh ? '带桌布吧' : 'The cloth, please'); await send(muse); await later(3);
+    await step('three minutes later it no longer waits for more: nothing stands there, whatever I write', async () => { await later(3); await goIn(); await line(zh ? '周四也行' : 'Thursday works', null); });
+    await step('it asks which stickers: of such a question no word shows what answers it, so nothing goes by itself, and a reply by hand does', async () => { const text = zh ? '贴纸要圆的还是方的？' : 'Round stickers or square ones?'; await asks(muse, 'stall', text); await goIn(); await line(zh ? '圆的' : 'Round', null); await me.menu(text, 'reply'); await line(zh ? '圆的吧' : 'Round, I think', muse, null); });
+    await step('it asks who brings what: what I bring goes, a bare word does not', async () => { await asks(muse, 'stall', zh ? '周四谁带什么？' : 'Who brings what on Thursday?'); await goIn(); await line(zh ? '桌布' : 'The cloth', null); await line(zh ? '我带桌布' : 'I bring the cloth', muse); await later(3); });
+    await step("Ava's agent asks as well: I tap the × for one answer, and it goes to neither of the two; then I answer both, one after the other", async () => {
+      await asks(muse, 'stall', zh ? '周五行吗？' : 'Does Friday work?'); await asks(kit, 'stall', zh ? '周六来拿贴纸行吗？' : 'Can you pick the stickers up on Saturday?'); await goIn(); await type(zh ? '周六可以' : 'Saturday works'); must(await stands(kit) && !await stands(muse), 'It does not say that the newest question gets it'); await cross(kit); await send(null); await line(zh ? '周日可以' : 'Sunday works', kit); await later(3); await goIn(); await line(zh ? '周五不行' : 'Friday does not work', muse); await later(3);
     });
-    await step('a line I had left half written before it asked is still for the group when I come back to it', async () => {
-      await goIn(); await type(zh ? '明天我' : 'Tomorrow I'); await me.open('sora'); const text = zh ? '周四谁先到？' : 'Who comes first on Thursday?'; await muse.asks('stall', goals[`${muse.uid} stall`], `@mia @sora ${text}`, { mentions: ['mia', 'sora'] }); asked[muse.uid] = text; await me.open('stall'); await me.sees(text); await goIn(); await type(zh ? '要加班' : ' have to work late'); await send(null);
+    await step('three times I tap the ×: after the third nothing stands there for this question any more, and a reply by hand still goes; when it asks anew it is back', async () => {
+      const text = zh ? '周五几点？' : 'What time on Friday?'; await asks(kit, 'stall', text); for (const words of zh ? ['六点', '七点', '八点'] : ['6 pm', '7 pm', '8 pm']) { await goIn(); await type(words); must(await stands(kit), `It is not back with "${words}"`); await cross(kit); await send(null); }
+      await line(zh ? '九点' : '9 pm', null); await me.menu(text, 'reply'); await line(zh ? '九点半' : 'half past nine', kit, null); await later(3); await asks(kit, 'stall', zh ? '那周六几点？' : 'And what time on Saturday?'); await goIn(); await line(zh ? '十点' : 'at ten', kit);
     });
-    await step("Ava's agent asks as well: I tap its question away as I write to Sora, and my line goes to neither of the two; then I answer both, one after the other", async () => {
-      await asks(kit, 'stall', zh ? '贴纸要几张？' : 'How many stickers?'); await type(zh ? '蜡烛别忘' : 'Mind the can'); must(await stands(kit), 'The newest question does not stand under my field'); await me.tap('notToIt'); await type(zh ? '了' : 'dles'); await send(null); await type(zh ? '二十张' : 'Twenty'); await send(kit); await later(3); await goIn(); await type(zh ? '阿乐先到吧' : 'Leo, I guess'); await send(muse); await later(3);
-    });
-    await step('three times I have something else to say when it asks: after the third × its question is gone, my next line is for the group, and a reply by hand still goes to it; when it asks anew it is back', async () => {
-      await asks(kit, 'stall', zh ? '要圆的吗？' : 'Round ones?'); for (const [begun, rest] of zh ? [['蜡烛装', '盒了'], ['一共五', '盒'], ['放在我', '家门口']] : [['The candles are', ' packed'], ['Five box', 'es'], ['They are at my', ' door']]) { await goIn(); await type(begun); must(await stands(kit), `Its question is not back with "${begun}"`); await me.tap('notToIt'); await type(rest); await send(null); }
-      await type(zh ? '辛苦苏苏了' : 'Thank you, Sora'); await send(null); await me.menu(asked[kit.uid], 'reply'); await type(zh ? '圆的吧' : 'Round, please'); await send(kit); await later(3); await asks(kit, 'stall', zh ? '那要防水的吗？' : 'Waterproof ones, then?'); await goIn(); await type(zh ? '要' : 'Yes'); await send(kit);
-    });
-    await step("Ava's agent asks, I tap that away and wipe my line; what Leo's agent asks only then I have not tapped away: it stands under the next line, and gets it", async () => {
-      await later(3); await asks(kit, 'stall', zh ? '贴纸贴哪儿？' : 'Where do the stickers go?'); await goIn(); await type(zh ? '我' : 'I'); await me.tap('notToIt'); await field.fill(''); delete goals[`${muse.uid} stall`]; await asks(muse, 'stall', zh ? '周四几点结束？' : 'When does Thursday end?'); await type(zh ? '九点' : 'At nine'); await send(muse);
-    });
-    await step('in the chat with Leo it is the same, also where I tap it away before I have written a letter, and then wipe my line and begin it anew', async () => {
-      await me.open('leo'); await asks(muse, 'leo', zh ? '周六借你的梯子行吗？' : 'May they borrow your ladder on Saturday?'); await goIn(); if (me.phone) await me.tap('notToIt'); else { await type(zh ? '等' : 'L'); await me.tap('notToIt'); } await type(zh ? '我' : 'I'); await field.fill(''); await type(zh ? '等我问下我爸' : 'Let me ask my dad'); await send(null); await type(zh ? '行 十点来拿' : 'Yes, come at ten'); await send(muse);
-    });
+    await step('in the chat with Leo it is the same: a yes with something else behind it stays with Leo, and a yes goes', async () => { await me.open('leo'); await asks(muse, 'leo', zh ? '周六借你的梯子行吗？' : 'May they borrow your ladder on Saturday?'); await goIn(); await line(zh ? '行 对了我妈又催我相亲了' : 'Yes. My mum called again today', null); await line(zh ? '周六行' : 'Saturday is fine', muse); });
   },
 };
