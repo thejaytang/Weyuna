@@ -105,7 +105,7 @@ const NOTHING = /(?<!别|不要|不能)空[着]?手|两手空空|(?:什么|啥)[
 const TWO_THINGS = /[和、+＋&]|[\d一二两三四五六七八九十]\s*[个把张条盏瓶箱袋包盒根副台桶]|\b(?:and|two|three|four|five|some|a few|\d+)\b/i; // 灯和桌布, 折叠椅两把; one bare word may be how somebody feels: 困
 const bringsIt = (v) => {
   const w = counted(marked(v).replace(/[\ue000-\ue003]/gu, '').replace(/,? (?:ok|okay|all right|if .*|on the way|too|as well|again|this time|(?:that )?i can bring)(?=[?.!]*$)/iu, '').replace(/[?.!]+$/, '')).trim(), all = w.split(/[，,\s]+/u);
-  return !/^[你您]/u.test(w) && (NOTHING.test(w) || ANY_THING.some((re) => { const m = re.exec(w); return Boolean(m) && !AWAY.test(m[1]) && !NOT_BROUGHT.test(m[1].trim()); }) || (TWO_THINGS.test(w) && isThing(w) && !NOT_BROUGHT.test(w)) || (/\p{sc=Han}/u.test(w) && new Set(all).size > 2 && all.every(isObject)) || BROUGHT.some((re) => { const m = re.exec(w); return Boolean(m) && isObject(m[1]); }));
+  return !/^[^我]{0,4}[你您](?!们[缺要])/u.test(w) && (NOTHING.test(w) || ANY_THING.some((re) => { const m = re.exec(w); return Boolean(m) && !AWAY.test(m[1]) && !NOT_BROUGHT.test(m[1].trim()); }) || (TWO_THINGS.test(w) && isThing(w) && !NOT_BROUGHT.test(w)) || (/\p{sc=Han}/u.test(w) && new Set(all).size > 2 && all.every(isObject)) || BROUGHT.some((re) => { const m = re.exec(w); return Boolean(m) && isObject(m[1]); }));
 };
 
 // Asked back, and about the matter: 可以呀 几点, 要带什么吗. Not 你在哪, nor 你吃什么了.
@@ -163,10 +163,10 @@ export function goes(question, line, { since = [], others = [], soon = false } =
 }
 // Whether the card of whoever sent the agent asks about a line that did not go: one with a trace of an answer in it, or a question about the matter; to a question whose answers no words tell, `first`, the first one they write. Never a hello, a laugh or a
 // put-off, nor what only asks or speaks of something else.
-const TRACE = any(`(?:可以|不?行|不能|没问题|好|[有没])${END}`, '[有没][空事课约]|[有没]时间|[去来赶到]不[了及]|方便|加班|上班|上课|出差|没有|[拿借]', en("yes+|yeah|no|sure|ok|okay|free|busy|can'?t|works?")), COMES = /[去来]不[了成]|不[去来]|\b(?:can'?t|won'?t) (?:make it|come|be there)\b/iu, LACKS = /[缺差没带拿买搬拉]|\b(?:bring|have|need|got|get)\b/iu;
+const TRACE = any(`(?:可以|不?行|不能|没问题|好|[有没])${END}`, '[有没][空事课约]|[有没]时间|[去来赶到]不[了及]|方便|加班|上班|上课|出差|没有|[拿借]', en("yes+|yeah|no|sure|ok|okay|free|busy|can'?t|works?")), PASSES = /\b(?:after|before|in|on|at|for|from|by|about|has|had|went|goes?)\b/i, COMES = /[去来]不[了成]|不[去来]|\b(?:can'?t|won'?t) (?:make it|come|be there)\b/iu, LACKS = /[缺差没带拿买搬拉]|\b(?:bring|have|need|got|get)\b/iu;
 // Null: nobody can place it. False: it says nothing here.
 export function mayAnswer(question, line, first = false) {
   const kind = asksFor(question), all = read(question, line), topic = all.findIndex((v) => v.is === 'topic'), till = topic < 0 ? all : all.slice(0, topic);
-  const traces = till.some(({ v, is }) => ['says', 'alone', 'yes', 'about'].includes(is) || (is === 'other' && (kind === 'things' ? brings(v) || isThing(v) || isObject(v) || LACKS.test(v) || COMES.test(v) : kind ? !NO_YES.test(v) && (has(v, TRACE) || (kind === 'when' && (/[\ue000\ue002\ue003]/.test(marked(v)) || timely(v, true)))) : first)));
+  const traces = till.some(({ v, is }) => ['says', 'alone', 'yes', 'about'].includes(is) || (is === 'other' && (kind === 'things' ? brings(v) || ((isThing(v) || isObject(v)) && !PASSES.test(v)) || LACKS.test(v) || COMES.test(v) : kind ? !NO_YES.test(v) && (has(v, TRACE) || (kind === 'when' && (/[\ue000\ue002\ue003]/.test(marked(v)) || timely(v, true)))) : first)));
   return traces || (till.some(({ is }) => is === 'other') ? null : false);
 }

@@ -735,7 +735,11 @@ function giveAnew(s) {
     const c = chats.get(m.conversationId), to = byId.get(m.replyToId), agent = s.agents.find((a) => a.uid === m.senderId);
     if (m.deleted || m.negotiationId || m.system || m.call) continue;
     if (m.privateTo) {
-      if (m.assist?.asked) m.assist.lines ??= questionOf(s, c, m.assist.targetId, m.privateTo)?.lines.map((v) => v.id);
+      if (m.assist?.asked) {
+        const q = questionOf(s, c, m.assist.targetId, m.privateTo);
+        m.assist.lines ??= q?.lines.map((v) => v.id);
+        if (q && !m.assist.ended) m.assist.shown ??= Object.fromEntries(Object.values(q.answers).flatMap((v) => v.lines).map((v) => [v.id, v.createdAt])); // that went to it by itself then
+      }
       if (m.assist) bringsAlong(s, c, m);
       continue;
     }
