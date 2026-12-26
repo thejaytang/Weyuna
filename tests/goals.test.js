@@ -1699,6 +1699,8 @@ test('at my time my agent is asked for what there is; an answer that comes later
   await timeIsUp(goal.id);
   const [over] = await dots.news();
   assert.deepEqual([over.type, over.delivery, over.message.assist.ended, over.message.missing, over.request.id], ['message.updated', 'assist', 'expired', ['ava', 'sora'], ask.id]);
+  // Nobody is left to be asked, so it cannot look up who is there: whoever wrote nothing has their name with the goal.
+  assert.deepEqual([over.message.names, (await dots('/conversations/chat-trip/participants')).status], [{ ava: 'Ava', leo: 'Leo', sora: 'Sora' }, 403]);
   assert.deepEqual(await duty(), [[goal.id, 'assist']]);
   assert.equal((await f.view('mia')).messages.at(-1).expired, goal.id);
   assert.equal((await dots.write('chat-trip', { text: 'Ava, Sora?', replyToId: ask.id })).status, 403);

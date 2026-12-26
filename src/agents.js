@@ -581,8 +581,11 @@ function goalView(s, goal, a) {
   const later = targetId ? s.messages.slice(s.messages.indexOf(goal) + 1).filter((m) => m.assist?.agentUid === a.uid && m.assist.targetId === targetId && m.text && had(m)) : [];
   const q = questionBehind(s, goal), list = card(assist.outcomeId), was = card(replaces), lost = was && lostTo(s, a.uid, was);
   const unread = since == null ? [] : s.messages.filter((m) => saidIn(c)(m) && newTo(s, c, goal.privateTo, m, since, upTo) && had(m));
+  // Whom it asks it has to name, also whoever has written nothing: in its list, once the time has come and nobody is left to be asked.
+  const people = hears(s, goal) && (q?.asked ?? assist.among);
   return { ...seen(s, goal, a),
     ...(q && { question: q.lines.filter(had).map((m) => messageView(s, m, a).content.text).join('\n'), answered: views(Object.values(q.answers).flatMap((v) => v.lines).filter(had).sort((x, y) => x.seq - y.seq), 20), missing: q.missing }),
+    ...(people && { names: Object.fromEntries(people.map((uid) => [uid, calledIn(s, c, uid)])) }),
     ...(!assist.ended && mayAsk(assist) && { mayAsk: true }), ...(assist.calledAt && { remindedAt: assist.calledAt }), ...(list && { list: hush(s, c, list, a.uid) }),
     ...(was && { refused: { ...(!lost && { text: hush(s, c, was, a.uid), ...(was.due && { due: was.due }) }), by: was.declinedBy ?? was.wish ?? goal.privateTo, required: was.required, confirmedBy: was.confirmedBy } }),
     ...(unread.length && { unread: views(unread, 100) }), ...(earlier.length && { earlier: views(earlier, 20) }), ...(later.length && { later: views(later, 20) }) };
