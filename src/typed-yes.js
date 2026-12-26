@@ -33,7 +33,7 @@
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
 import { UNSAID, asksSomething, asksWhen, firstName, isAnswer } from '../public/chat-view.js';
-import { BRINGS, CLAUSES, DAY, EN_HOUR, HANDS, HELLO, HOURS, LAUGH, NOT_KNOWN, NUM, PARTS, PICTURE, SAID, SOME_DAY, TIME, ZH_HOUR, brings, isThing, spoken } from '../public/answers.js';
+import { BRINGS, CLAUSES, DAY, EN_HOUR, HANDS, HELLO, HOURS, LAUGH, NOT_KNOWN, NUM, PARTS, PICTURE, SAID, SOME_DAY, TIME, ZH_HOUR, brings, spoken } from '../public/answers.js';
 
 const T = '\ue000';
 const number = (w) => { if (/^\d+$/.test(w)) return Number(w); if (HOURS.includes(w.toLowerCase())) return HOURS.indexOf(w.toLowerCase()) + 1; if (w === '两') return 2; const [tens, ones] = w.split('十'); return w.includes('十') ? (tens ? NUM.indexOf(tens) : 1) * 10 + (ones ? NUM.indexOf(ones) : 0) : NUM.indexOf(w); };

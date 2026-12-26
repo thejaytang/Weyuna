@@ -278,6 +278,15 @@ test('a line that I gave my agent with a tap is mine to give anew once it has ot
   assert.deepEqual([await reads(), await offers()], [[], [mum.id]]);
 });
 
+test('chat that went along with my question makes nobody one who has answered, and holds back no answer of theirs from my card', async (t) => {
+  const f = await fixture(t), chat = 'chat-trip', ask = await f.say('mia', chat, { text: 'Which day suits you?' }), late = await f.say('leo', chat, { text: 'the train was late again' });
+  const { along } = (await f.view('mia')).conversations.find((c) => c.id === chat).myQuestion, { message: goal } = await f.goal({ messageId: ask.id, along }, chat), card = async () => { const { answeredAt, unseen } = (await f.view('mia')).messages.find((m) => m.id === goal.id).assist; return [Object.keys(answeredAt), unseen]; };
+  assert.deepEqual([along, await card()], [[late.id], [[], undefined]]);
+  for (const m of [ask, late]) f.live(m.id).createdAt = new Date(Date.now() - 36e5).toISOString();
+  const day = await f.say('leo', chat, { text: 'Saturday works, did you see the match yesterday?' });
+  assert.deepEqual(await card(), [[], [day.id]]);
+});
+
 test('once my agent has asked on, what they write belongs to that question: a line that may answer it stands on my card, whatever they have answered before', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-mia', { message: goal } = await f.goal({ text: 'Find a day for the stickers' }), ask = async (text) => (await dots.write(chat, { text, goalId: goal.id })).message;
   const q = await ask('Asking for Mia: Sunday, does that work?'), send = async (text, body) => (await f.ava(`/conversations/${chat}/messages`, 'POST', { text, ...body })).message, card = async () => { const { answeredAt, unseen, wrote } = (await f.view('mia')).messages.find((m) => m.id === goal.id).assist; return [Object.keys(answeredAt), unseen, wrote]; };

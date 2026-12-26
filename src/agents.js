@@ -484,10 +484,11 @@ const unseenIn = (answers = {}) => Object.values(answers).flatMap((v) => v.wrote
 export const unseenBy = (s, goal) => unseenIn(behind(s, goal)?.answers);
 // The question a goal is about, also where its agent asks the one person whose message that is (`with`), or in a group whomever it names: then what it asked first.
 function behind(s, goal) {
-  const { asked, with: person } = goal.assist, c = s.conversations.find((v) => v.id === goal.conversationId);
-  if (asked || !person) return questionBehind(s, goal);
+  const { asked, with: person } = goal.assist, c = s.conversations.find((v) => v.id === goal.conversationId), q = questionBehind(s, goal);
+  if (!asked && !person) return q;
   const said = linesFor(s, goal).filter((m) => asksSomething(m.text) || withoutForWhom(m.text) !== m.text), named = new Set([person, ...said.flatMap((m) => m.mentions ?? []).map((uid) => ownerOf(s, uid))]);
-  return said.length ? withAnswers(s, c, { lines: [said[0]], asked: [...named].filter((uid) => uid !== goal.privateTo && c.memberIds.includes(uid) && !keptAway(s, uid, goal.assist.agentUid)) }, goal) : null;
+  const all = [...new Set([...q?.asked ?? [], ...named])].filter((uid) => uid && uid !== goal.privateTo && c.memberIds.includes(uid) && !keptAway(s, uid, goal.assist.agentUid)), lines = q?.lines ?? said.slice(0, 1);
+  return q && all.length === q.asked.length ? q : lines.length ? withAnswers(s, c, { lines, asked: all }, goal) : null;
 }
 // The question a goal is about, its owner's or what its agent asked for it. It asks those whom it asked as it was given (`asked`), with the lines that stood there then (`lines`), as far as they still ask.
 export function questionBehind(s, goal) {
@@ -505,7 +506,7 @@ function withAnswers(s, c, q, goal, agentUid = goal?.assist.agentUid) {
     if (goal) {
       // Each line belongs to what they were asked last before it; and once an agent has asked on, everybody has yet to answer that.
       const last = asked.at(-1), round = (m) => asked.findLast((v) => v.seq < m.seq), text = (m) => (round(m) ? [round(m)] : q.lines).map((v) => v.text).join('\n'), open = more.filter((m) => !lines.includes(m) && !given.includes(m)), crossed = (m) => Boolean(m.passed) && s.messages.some((v) => v.id === m.passed && v.senderId === agentUid), told = open.filter((m) => m.text && (forMe(s, m, agentUid) || crossed(m)));
-      const answered = [...lines, ...given], close = (v, m) => round(v) === round(m) && Math.abs(Date.parse(v.createdAt) - Date.parse(m.createdAt)) <= 120_000, near = (m) => !answered.some((v) => round(v) === round(m)) || answered.some((v) => close(v, m)), free = open.filter((m) => m.text && !m.attachments?.length && !told.includes(m) && !keptBack(s, m, agentUid)), start = (m) => more.find((v) => round(v) === round(m) && mayAnswer(text(v), v.text, true) !== false), traces = (m) => mayAnswer(text(m), m.text, m === start(m));
+      const answered = [...lines, ...given], close = (v, m) => round(v) === round(m) && Math.abs(Date.parse(v.createdAt) - Date.parse(m.createdAt)) <= 120_000, free = open.filter((m) => m.text && !m.attachments?.length && !told.includes(m) && !keptBack(s, m, agentUid)), start = (m) => more.find((v) => round(v) === round(m) && mayAnswer(text(v), v.text, true) !== false), traces = (m) => mayAnswer(text(m), m.text, m === start(m)), plainly = answered.filter(traces), near = (m) => !plainly.some((v) => round(v) === round(m)) || plainly.some((v) => close(v, m)); // chat that went along is no answer
       return [uid, { at: [at, ...given.filter((m) => (!last || m.seq > last.seq) && traces(m)).map((m) => shown[m.id] ?? m.createdAt)].filter(Boolean).sort()[0], lines: since.filter((m) => answered.includes(m)), wrote: free.filter((m) => (near(m) ? traces(m) : goes(text(m), m.text))).slice(0, 3), told, sent: [], unclear: open.some((m) => (m.attachments?.length ? true : free.includes(m) && traces(m) === null)) }];
     }
     return [uid, { at: [at, ...given.map((m) => shown[m.id] ?? m.createdAt)].filter(Boolean).sort()[0], lines: since.filter((m) => lines.includes(m) || given.includes(m)),
