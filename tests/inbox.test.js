@@ -138,3 +138,17 @@ test('behind the tick: my own agent, one that I answered, one that wrote about m
   const agents = async () => Object.fromEntries((await json(ava('/bootstrap'))).agents.map((a) => [a.uid, a.comes ?? false]));
   assert.deepEqual(await agents(), { 'mia/dots': true, 'mia/duvet': true, 'leo/muse': true, 'ava/pip': false });
 });
+
+test('a question of my own is news for my agent at once where everybody had answered before I handed it over, and else once the last of them has', async (t) => {
+  const store = new Store({ demoReplies: false }), { inbox } = await serve(t, store), c = store.state.conversations.find((v) => v.id === 'chat-studio'), as = (uid, work) => store.requestUser.run(uid, work);
+  const { token } = await manageAgent(store, 'mia', { action: 'rotate', uid: 'mia/dots' }), friends = c.memberIds.filter((uid) => uid !== 'mia'), news = async () => (await inbox(token)).waiting.map((e) => [e.delivery, e.message.missing]);
+  await news();
+  for (const late of [[], friends.slice(-1)]) {
+    const q = await as('mia', () => store.sendMessage(c.id, { text: 'Who brings what on Saturday?' })), says = (uid) => as(uid, () => store.sendMessage(c.id, { text: "I'll bring a lamp" }));
+    for (const uid of friends) if (!late.includes(uid)) await says(uid);
+    const goal = await as('mia', () => store.giveGoal(c.id, { agentUid: 'mia/dots', messageId: q.id, text: '', along: store.goesAlong(c.id, 'mia/dots', q.id).question.along }));
+    assert.deepEqual(await news(), late.length ? [] : [['assist', []]]);
+    for (const uid of late) { const line = await says(uid); await as('mia', () => store.show(goal.id, [line.id])); }
+    if (late.length) assert.equal((await news()).length, 1);
+  }
+});

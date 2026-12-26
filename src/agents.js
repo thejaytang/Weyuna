@@ -1464,7 +1464,7 @@ export function onOwnersWord(s, m, a) {
 function waitsForAnswer(s, c, topic, a) {
   const handed = s.messages.filter((m) => askedOf(m.assist) && m.assist.targetId === topic.id && m.assist.agentUid === a.uid), last = handed.at(-1), people = askedOf(last?.assist);
   // On what its owner asked the group themselves it says only what they add to it, once, whoever writes in between.
-  if (last?.assist.asked) return collects(s, last) || (askedOn(s, last).length > 0 && !goesOn(s, c, last));
+  if (last?.assist.asked) return collects(s, last) ? isWaiting(s, last) : askedOn(s, last).length > 0 && !goesOn(s, c, last);
   const since = s.messages.indexOf(handed[Math.max(0, handed.findLastIndex((m, i) => m.assist.replaces || ['unsettled', 'expired'].includes(handed[i - 1]?.assist.ended)))]);
   const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call);
   const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);

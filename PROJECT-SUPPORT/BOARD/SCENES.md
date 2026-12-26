@@ -125,9 +125,9 @@ both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐�
 ['mia/dots', both('Asking for Mia: who brings what to the stall, and when can you be there? @Leo @Sora @Ava', '帮米粒问一下：出摊谁带什么、几点能到？@阿乐 @苏苏 @小雅')],
 ['leo', both("table yes, I'll bring the lamp too. there at nine", '桌子有 灯也拿上 九点到')], // typed in the chat
 ['sora', both('30 candles, plenty 😂 and some bags. there at nine', '蜡烛够了😂 袋子也带 九点到')],
-['ava', both('the stickers will be ready! chalkboard too. there at nine', '贴纸来得及 小黑板也带 九点到')],
+['ava', both("I'll bring the stickers, chalkboard too. there at nine", '贴纸来得及 小黑板也带 九点到')],
 // The list, for you alone first: the question on top, and under it what each of them typed.
-both("Who brings what to the stall, and when can you be there?\nLeo: table yes, I'll bring the lamp too. there at nine\nSora: 30 candles, plenty 😂 and some bags. there at nine\nAva: the stickers will be ready! chalkboard too. there at nine", '出摊谁带什么、几点能到？\n阿乐：桌子有 灯也拿上 九点到\n苏苏：蜡烛够了😂 袋子也带 九点到\n小雅：贴纸来得及 小黑板也带 九点到')
+both("Who brings what to the stall, and when can you be there?\nLeo: table yes, I'll bring the lamp too. there at nine\nSora: 30 candles, plenty 😂 and some bags. there at nine\nAva: I'll bring the stickers, chalkboard too. there at nine", '出摊谁带什么、几点能到？\n阿乐：桌子有 灯也拿上 九点到\n苏苏：蜡烛够了😂 袋子也带 九点到\n小雅：贴纸来得及 小黑板也带 九点到')
 // Under it: 先给你看 [改一下] [发给大家]. What they typed is their yes: after 发给大家 it says 大家自己说的 / In their own words, and nobody taps.
 // After 改一下 and 桌子我来带吧 / I'll bring the table dots puts it in order, 出摊带什么、几点到 with 阿乐：灯，9:00 and 米粒：桌子, asks nobody again, and the three say yes one after the other.
 ```

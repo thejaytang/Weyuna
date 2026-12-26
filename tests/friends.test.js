@@ -191,7 +191,7 @@ test('once a day, at an hour of the day that nobody announces, one of them start
 test('what an agent of the owner asks the whole chat each of them answers once, for that agent to hear, and nothing it only says', async () => {
   for (const [language, ask, each, day, no] of [
     ['zh-CN', '帮米粒问一下：大家哪天有空？', ['周三晚上或者周五', '周三六点以后 周五也行', '我只有周五上午 十点吧'], '帮米粒问一下：周二晚上七点大家行吗？', ['周二我不行 周三晚上呢', '周二不行 周三六点以后呢', '那天不行 周五上午十点可以吗']],
-    ['en', 'Asking for Mia: when are you all free?', ['Wednesday evening or Friday', 'Wednesday after six, or Friday', 'only Friday morning for me, say ten'], 'Asking for Mia: would Friday at ten suit you?', ['fine with me', 'sure!', 'no objections']],
+    ['en', 'Asking for Mia: when are you all free?', ['Wednesday evening or Friday', 'Wednesday after six, or Friday', 'only Friday morning works for me, at ten'], 'Asking for Mia: would Friday at ten suit you?', ['fine with me', 'sure!', 'works for me']],
   ]) {
     const { store, said, speak, duet } = await friends(language);
     for (const [text, answers, mentions] of [[ask, each], [day, no], [`${ask} @sora`, [each[1]], ['sora']], [language === 'en' ? 'Mia will be late on Saturday.' : '米粒周六晚点到。', []]]) {

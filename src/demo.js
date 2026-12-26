@@ -261,7 +261,7 @@ const refuses = (text) => /不(行|可以|方便|去了|来了)|[去来]不了|�
 const SURE = both('sure!', '行呀'), FRIDAY = both('Friday at ten works', '周五上午十点可以'), DECIDE = both('up to you, fine with me', '你定 我都行');
 // The goal the message box suggests, a time that suits everybody: the agent asks them all, each says when they can, and what suits all goes up.
 const TIME = /约.{0,12}(时间|吃)|约一下|找个?时间|[聚碰](一?[下次]|[聚碰]|一[聚碰]|个?[头面])|(哪天|周几|什么时候).{0,4}(有空|方便|可以|行)|\bfind (an?|some) (time|day|evening)\b|\bwhen\b.{0,30}\b(free|suits?|works?)\b/i, WHEN = /哪天|周几|什么时候|\b(which|what) (day|evening)\b|\bwhen\b/i;
-const FREE = { leo: both('Wednesday evening or Friday', '周三晚上或者周五'), sora: both('Wednesday after six, or Friday', '周三六点以后 周五也行'), ava: both('only Friday morning for me, say ten', '我只有周五上午 十点吧'), noah: both('any day', '都行') };
+const FREE = { leo: both('Wednesday evening or Friday', '周三晚上或者周五'), sora: both('Wednesday after six, or Friday', '周三六点以后 周五也行'), ava: both('only Friday morning works for me, at ten', '我只有周五上午 十点吧'), noah: both('any day', '都行') };
 const MEET = both('Friday 10:00, meeting up', '周五 10:00 碰个面'), MEETING = both('meeting up', '碰个面');
 // In a chat of two the box suggests dinner: which evening each of them can, and what that comes to.
 const DINNER = both('Thursday 19:00, dinner together', '周四 19:00 一起吃饭'), DINING = both('dinner together', '一起吃饭');
@@ -279,7 +279,7 @@ const doing = (text) => DOING.find(({ words }) => words.test(text));
 // The hour for that at a time that names none, "周日下午一起打球", and a yes with it.
 const hourFor = (when, it) => (/[早午]|noon|morning|lunch/i.test(when) ? hourIn(when) : /晚|evening|night/i.test(when) && !it.evening ? '19:00' : it.hour);
 const withHour = (yes, hour) => both(`${yes.replace(/!$/, '')}, at ${spoken(hour, 1)}${parseInt(hour) > 19 ? ' in the evening' : ''}?`, `${ZH[yes]} ${parseInt(hour) > 19 ? '晚上' : ''}${spoken(hour, 0)}吧`);
-const EVENING = { leo: both('Thursday evening works, say seven', '周四晚上行 七点吧'), sora: both('Thursday evening, yes please', '周四晚上可以呀'), ava: both('Thursday works, at seven', '周四可以 七点吧'), noah: both('Thursday', '周四行'), nina: both('Thursday at seven!! hungry already', '周四晚上七点！现在就饿了') };
+const EVENING = { leo: both('Thursday evening works, say seven', '周四晚上行 七点吧'), sora: both('Thursday evening, yes please', '周四晚上可以呀'), ava: both('Thursday works, at seven', '周四可以 七点吧'), noah: both('Thursday', '周四行'), nina: both('Thursday at seven works!! hungry already', '周四晚上七点！好耶') };
 // In a stretch of days that somebody names, "这周末", each says one day, and it is one of those (inStretch).
 const THEN = { leo: both('Friday works for me', '周五行'), sora: both('Friday, sure', '周五可以呀'), ava: FRIDAY, noah: both('any day', '都行') };
 const AHEAD = new Set([FRIDAY, ...Object.values(FREE), ...Object.values(THEN), ...Object.values(EVENING)]); // said of the days to come, and not of those before the stall
@@ -292,12 +292,12 @@ const BRINGS = /谁.{0,3}带|带(点|些)?(什么|啥)|(什么|啥).{0,3}带|\b(
 const BRING = {
   'chat-stall': { leo: [both("table yes, I'll bring the lamp too. there at nine", '桌子有 灯也拿上 九点到'), both('table, lamp, 9:00', '桌子、灯，9:00')],
     sora: [both('30 candles, plenty 😂 and some bags. there at nine', '蜡烛够了😂 袋子也带 九点到'), both('candles, bags, 9:00', '蜡烛、袋子，9:00')],
-    ava: [both('the stickers will be ready! chalkboard too. there at nine', '贴纸来得及 小黑板也带 九点到'), both('stickers, chalkboard, 9:00', '贴纸、小黑板，9:00')] },
-  'chat-birthday': { leo: [both("the place is booked. I'll get flowers too, there at half past six", '位子订好了 花也我买 六点半到'), both('flowers, 18:30', '花，18:30')],
-    sora: [both('candles, obviously. there at seven', '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both('the cake, and a card you all have to sign. there at half past six', '蛋糕 还有卡片 你们都要签名 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
-    noah: [both('a speaker. there at half past six', '音箱 六点半'), both('speaker, 18:30', '音箱，18:30')] },
+    ava: [both("I'll bring the stickers, chalkboard too. there at nine", '贴纸来得及 小黑板也带 九点到'), both('stickers, chalkboard, 9:00', '贴纸、小黑板，9:00')] },
+  'chat-birthday': { leo: [both("the place is booked. I'll get flowers too, there at half past six", '位子订好了 我再买束花 六点半到'), both('flowers, 18:30', '花，18:30')],
+    sora: [both("I'll bring candles, obviously. there at seven", '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both("I'll bring the cake, and a card you all have to sign. there at half past six", '蛋糕我带 还有卡片 你们都要签名 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
+    noah: [both("I'll bring a speaker. there at half past six", '音箱我带 六点半'), both('speaker, 18:30', '音箱，18:30')] },
   'chat-ski': { leo: [both('snow chains and the big pan. we leave at seven', '防滑链和大锅 七点出发'), both('snow chains, big pan, 7:00', '防滑链、大锅，7:00')],
-    sora: [both('snacks for the whole way 😋 seven is fine', '一路的零食😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both('first-aid kit and cards. wake me at half past six', '药箱和扑克 六点半叫醒我'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },
+    sora: [both("I'll bring snacks for the whole way 😋 seven is fine", '零食我包了😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both("I'll bring a first-aid kit and cards. wake me at half past six", '药箱和扑克 六点半叫醒我'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },
 };
 // What it is for, in the words of whoever asks: the day, or the stall. Of the chat around them their agent knows nothing.
 const TO_THE_STALL = both('to the stall', '出摊'), occasion = (text, L) => dayWord(text) || (/出摊|摆摊|\bstall\b/i.test(text) ? L.say(TO_THE_STALL) : '');
@@ -331,8 +331,8 @@ const unnamed = (s, c, uid, text) => namesIn(s, c)[uid].map(plainName).reduce((v
 
 // Anything else they are asked, by its words, the first that fits: what each of them says. When they come is in what they bring, and what
 // no line fits they do not know.
-const HOURS = { '7:00': both('seven', '七点到'), '9:00': both('nine', '九点到'), '18:30': both('half past six', '六点半到'), '19:00': both('seven', '七点到') };
-const AGREE = { leo: both('fine with me', '可以'), sora: both('sure!', '行呀'), ava: both('no objections', '没意见'), noah: both('ok', '好') };
+const HOURS = { '7:00': both('at seven', '七点到'), '9:00': both('at nine', '九点到'), '18:30': both('at half past six', '六点半到'), '19:00': both('at seven', '七点到') };
+const AGREE = { leo: both('fine with me', '可以'), sora: both('sure!', '行呀'), ava: both('works for me', '没意见'), noah: both('ok', '好') };
 const TRYOUT = { leo: both('at my place, just bring yourself', '我家 人来就行'), sora: both("at Leo's. I'll bring a few candles", '阿乐家 我带几个蜡烛去'), ava: both('Leo knows', '这个得问阿乐') };
 const WHAT_TIME = /几点(?!结束|完|散|收)|什么时候(到|出发|集合|碰头|见面|走)|what time|\bwhen (do|does|shall|should|will|are) \w+ (meet|leave|arrive|start|get|be there|going)/i;
 const QUESTIONS = [
@@ -531,7 +531,7 @@ export function simulate(store) {
       const whom = friends.filter((uid) => uid !== ownerOf(s, m.senderId) && (!m.mentions.length || m.mentions.includes(uid)) && uid !== quiet(c, m)), says = whom.map((uid) => saysTo(c, uid, m.text));
       // Where all can and it named no hour, the first of them does: nobody's hour stands on no card.
       const said = offered(m.text), it = said && !HOUR_IN.test(said) && doing(said), names = it && says.every((v, i) => [SURE, AGREE[whom[i]]].includes(v)) ? whom.findIndex((uid) => !held(uid)) : -1;
-      whom.forEach((uid, i) => answer(c, uid, m, i === names ? withHour(says[i], hourFor(said, it)) : says[i], { seconds: 3 + 3 * i }));
+      whom.forEach((uid, i) => answer(c, uid, m, i === names ? withHour(says[i], hourFor(said, it)) : says[i], { seconds: 3 + 2 * i })); // soon after each other: what waits for 给它看 is one tap
       return;
     }
     if (!friends.length) return; // Ava writes to Mia, and for her nobody answers
