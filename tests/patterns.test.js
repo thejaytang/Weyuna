@@ -13,7 +13,7 @@ const about = { names: ['米粒', 'Leo'], hers: ['米粒'], asker: ['Leo'], aske
 const reads = {
   answersUnder: (v) => typed.answersUnder(day, v), answersThings: (v) => typed.answersUnder(things, v), isLine: (v) => typed.isLine(v, things), brings: typed.brings, isThing: typed.isThing, otherwise: (v) => typed.otherwise(card, v, about),
   aboutCard: (v) => typed.aboutCard(v, card, about), onceMore: typed.onceMore, yesTo: (v) => typed.yesTo(day, v, about), yesUnder: (v) => typed.yesUnder(card, v, about), asQuestion: (v) => typed.yesTo(v, '可以', about), momentIn: (v) => typed.momentIn(v, about), notAsSaid: (v) => typed.notAsSaid(v, card, about),
-  nodders: (v) => typed.nodders(`${things}\n阿乐：${v}`, things, {}, names), isAnswer: (v) => view.isAnswer({ text: v }, day), asksSomething: view.asksSomething, asksOthers: view.asksOthers, asksWhen: view.asksWhen, asksTheSame: (v) => view.asksTheSame(v, v), confides: view.confides, withoutForWhom: view.withoutForWhom, withoutNames: (v) => view.withoutNames(`hello ${v}`), sensitive,
+  nodders: (v) => typed.nodders(`${things}\n阿乐：${v}`, things, {}, names), isAnswer: (v) => view.isAnswer({ text: v }, day), justYes: view.justYes, asksSomething: view.asksSomething, asksOthers: view.asksOthers, asksWhen: view.asksWhen, asksTheSame: (v) => view.asksTheSame(v, v), confides: view.confides, withoutForWhom: view.withoutForWhom, withoutNames: (v) => view.withoutNames(`hello ${v}`), sensitive,
 };
 
 test('no line made of one piece over and over keeps anybody waiting', () => {
