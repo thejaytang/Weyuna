@@ -196,16 +196,16 @@ test('agents: managing one reaches the chats its owner is in, a link nobody', as
   const kitCode = await code('sora', 'sora/kit');
   const exchange = (body) => token(store, new URLSearchParams({ client_id: client.client_id, ...body }).toString(), undefined, origin);
   const { result: grant } = await step('the app connects', () => exchange({ grant_type: 'authorization_code', code: kitCode, code_verifier: verifier }), { exactly: ['sora'] });
-  await step('it looks in for the first time', async () => gave(store, store.state.agents.find((a) => a.uid === 'sora/kit')), { exactly: ['sora'] });
+  await step('it looks in for the first time', async () => gave(store, store.state.agents.find((a) => a.uid === 'sora/kit')), { exactly: aroundSora }); // now people know that Sora has one
   await step('and again', async () => gave(store, store.state.agents.find((a) => a.uid === 'sora/kit')), { exactly: [], nothing: true });
   await step('and renews', () => exchange({ grant_type: 'refresh_token', refresh_token: grant.refresh_token }), { exactly: [], nothing: true });
   // Mia shares a chat with everyone: Product Studio holds all but Sora, and Alpine Weekend holds Sora.
   const { result: duvetCode } = await step('connecting a scripted agent ends its script', () => code('mia', 'mia/duvet'), { exactly: PEOPLE });
-  // A refresh token that comes back after it was replaced ends its connection: only its owner lists that, and whoever shares a chat with them learns that they have none any more.
+  // A refresh token that comes back after it was replaced ends its connection, which only its owner lists: this one had never looked in, so nobody else knew of it.
   const first = await exchange({ grant_type: 'authorization_code', code: duvetCode, code_verifier: verifier });
   authenticate(store, `Bearer ${(await exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token })).access_token}`);
   for (const v of store.state.oauth.tokens) if (v.replacedAt) v.replacedAt = new Date(Date.now() - 61_000).toISOString();
-  await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: PEOPLE });
+  await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: ['mia'] });
 
   // What an agent put up stays in the chat after it is gone, also for those who meet it nowhere else.
   const { id: sourceId } = await as('ava', () => store.sendMessage('chat-trip', { text: 'When do we leave?' }));

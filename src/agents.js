@@ -913,10 +913,10 @@ function messageView(s, m, a) {
 }
 
 // Called with every answer that goes out to an agent: the moment it looked in (`lookedAt`), for its app renews a connection and asks what tools there are without it. Kept as a token's last use is (authenticate): in memory, and saved with
-// the next change. The first look since an app came in is a change of its own: only now does its owner know that it works (`looked`, see connectionsOf).
+// the next change. The first look since an app came in is a change of its own: only now does its owner know that it works (`looked`, see connectionsOf), and do their friends know that they have one (`comes`).
 export const notSeen = (t, a) => t.grantedAt > (a.lookedAt ?? '');
 export function gave(store, a) {
-  const first = store.state.oauth?.tokens.some((t) => t.agentUid === a.uid && notSeen(t, a));
+  const first = !a.lookedAt || store.state.oauth?.tokens.some((t) => t.agentUid === a.uid && notSeen(t, a));
   a.lookedAt = new Date().toISOString();
   if (first) store.commit('agent.looked', () => ({ uid: a.uid })).catch((error) => console.error('Could not save that an agent looked in:', error));
 }
@@ -1218,7 +1218,7 @@ export function participants(store, c, params, a) {
   const s = store.state, offset = integer(params.get('cursor') ?? '0', 0, Number.MAX_SAFE_INTEGER, 'cursor'), limit = pageSize(params);
   if (!openGoals(s, c, a).length) throw new HttpError(403, 'You see who is in a chat while your owner has given you a goal there with mayAsk. Of a message you were given you know who wrote it');
   const q = (params.get('q') || '').toLowerCase();
-  const rows = [...c.memberIds, ...s.agents.filter((v) => accessible(c, v) && store.canCome(v)).map((v) => v.uid)]
+  const rows = [...c.memberIds, ...s.agents.filter((v) => accessible(c, v) && store.comes(v)).map((v) => v.uid)]
     .map((uid) => actor(s, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
   return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, mentionable: v.type === 'human' })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }

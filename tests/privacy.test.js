@@ -122,6 +122,7 @@ test('a live talk reaches only the people taking part: its turns over live updat
   const f = await fixture(t);
   const nid = f.open();
   const dots = f.agent(await f.token('mia', 'mia/dots'));
+  await dots('/sync'); // that Mia has one, people may know
   // Sora and Ava are in the chat and outside the talk. None of them hears that another came.
   const toSora = await listen(t, f, f.sora), toAva = await listen(t, f, f.ava), toMia = await listen(t, f, f.mia);
   assert.deepEqual([toSora.heard, toAva.heard], [[], []]);
@@ -343,7 +344,7 @@ test('someone who declines or never joins gets nothing further, and their agent 
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Leo takes Friday', 'Leo brings', 'declinedBy']) assert.ok(!text.includes(trace), trace);
   // Only that the talk she was asked into, and did not decline, is over.
   assert.deepEqual((await f.trip(f.sora)).missed.map((v) => [v.subject, v.settled]), [['Firewood', false]]);
-  assert.equal(s.agents.find((a) => a.uid === 'mia/quill').online, undefined); // no more than that Mia has it
+  assert.equal(s.agents.find((a) => a.uid === 'mia/quill')?.online, undefined); // no more than that Mia has it
   // Her agent is told nothing: she had let it into neither.
   const sent = JSON.stringify(await told(f, kit, kitToken, cursor, []));
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood']) assert.ok(!sent.includes(trace), trace);

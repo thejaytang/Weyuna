@@ -60,7 +60,7 @@ const RULES = {
       return only(moved && store.sharesReads(me) ? [me, ...c.memberIds.filter((uid) => store.sharesReads(uid))] : [me]);
     };
   },
-  'agent.looked': () => ({ uid }) => only([uid.split('/')[0]]),
+  'agent.looked': (store) => ({ uid }) => only(around(store.state, uid.split('/')[0])),
   'message.given': () => ({ uid }) => only([uid.split('/')[0]]),
   // A talk drops whoever declines, stops their side or never joined when it concludes: they lose it and its turns, so the
   // parties before the change count as well as those after. Whoever asked for it hears of a decline as unread.
@@ -89,7 +89,7 @@ const RULES = {
   'agent.changed': (store) => (result) => only(around(store.state, store.state.agents.find((a) => a.uid === result.uid).ownerUid)),
   // Connected apps show only to an agent's owner, in the agent's row; whether there is any, so that the agent can come, to whoever shares a chat with them.
   'oauth.changed'(store) {
-    const s = store.state, look = () => new Map(s.agents.map((a) => [a, [store.canCome(a), JSON.stringify(connectionsOf(s, a.uid))]])), was = look();
+    const s = store.state, look = () => new Map(s.agents.map((a) => [a, [store.comes(a), JSON.stringify(connectionsOf(s, a.uid))]])), was = look();
     return () => only([...look()].flatMap(([a, [comes, apps]]) => { const [came, had] = was.get(a) ?? []; return comes !== Boolean(came) ? around(s, a.ownerUid) : apps !== had ? [a.ownerUid] : []; }));
   },
 };
