@@ -53,7 +53,10 @@ const timed = (v, soon) => { const w = marked(v), n = w.replace(NUMBER, T); retu
 
 // What is asked: who brings what, when it suits (also 周六来吃饭吗, for 周日可以 answers it), or a yes or a no to something. Null for anything else, 蛋糕要什么口味？ or 你家还是我家？: to that nothing goes by itself.
 const YES_OR_NO = /吗|(.)[不没]\1|\b(?:can|could|may|do|does|is|are|will|would|shall) /i, ELSE = /还是|\b(?:or|what|which|who|whose|where|why|how)\b/i;
-export const asksFor = (question) => (BRINGS.test(question) ? 'things' : asksWhen(question) ? 'when' : !(asksSomething(question) && YES_OR_NO.test(question)) || ELSE.test(question) ? null : DAYS.test(marked(question)) ? 'when' : 'yes');
+// Nobody's line keeps the others waiting: of a longer one only so much is read, and by itself it goes nowhere.
+const LONG = 300, kinds = once();
+export const asksFor = (whole) => kinds(whole.slice(0, LONG), () => kindOf(whole.slice(0, LONG)));
+const kindOf = (question) => (BRINGS.test(question) ? 'things' : asksWhen(question) ? 'when' : !(asksSomething(question) && YES_OR_NO.test(question)) || ELSE.test(question) ? null : DAYS.test(marked(question)) ? 'when' : 'yes');
 
 // A yes and a no, and leaving it to whoever asks: 你定, 你们定好跟我说一声. `FREE`: free and not free. The words of `BESIDE` say so only beside a day: 周日没事 is free, 没事 alone is not. A reason without
 // a no, 十点我要开会, is no plain answer. `HOW_THEY_ARE`: asked of somebody, these are none either, 周末在家吗.
@@ -136,7 +139,8 @@ const parts = (v) => { const [topic] = NEW_TOPIC.exec(v) ?? [], rest = v.slice(t
 
 // What each piece of a line is to such a question. `is`: it `says` a day, an hour or a thing, or is a day `alone`; a bare `yes` or no; it asks `about` the matter, or `asks` something else; begins a new `topic`, puts it `off`; stands `beside` an answer (besideIt); and what nobody can place, `other`.
 const words = once();
-const read = (question, line, soon = false) => words(`${question}\0${line}\0${soon}`, () => {
+const read = (asks, whole, soon = false) => words(`${asks.slice(0, LONG)}\0${whole.slice(0, LONG)}\0${soon}`, () => {
+  const question = asks.slice(0, LONG), line = whole.slice(0, LONG);
   const kind = asksFor(question), [, asker] = /帮\s*(\S{1,12}?)\s*问一下|asking for ([^:：]{1,24})/iu.exec(question)?.filter((v, i) => !i || v) ?? [], said = spoken((asker ? line.replaceAll(asker, /\p{sc=Han}/u.test(line) ? '你' : 'you') : line).replace(OPENS, '').replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' ').replace(PICTURE, ' ').replace(/\bgood (?:night|morning|evening|afternoon)\b/gi, ' ').replace(/(?<![ap]\.?m)\.(?=\s|$)/gi, '。');
   let after = soon; // Thursday works, say seven
   const of = (v) => {
@@ -171,10 +175,10 @@ export const callsThem = (text, called) => called.some(({ first }) => first.test
 // that, 我先去洗澡了 or a photo, unless it answers the question too, as the owner's own words never do, or is a laugh, and of their own for what they have asked; a day or a thing only for what somebody has asked that it would answer as well,
 // 周六去爬山吗？ `others`: how those are called (`calling`) to whom it would not be for the agent. `soon`: within two minutes of a line of theirs that went.
 export function goes(question, line, { since = [], others = [], soon = false } = {}) {
-  const is = answer(question, line, soon);
+  const is = line.length <= LONG && answer(question, line, soon);
   if (!is || asksThem(line, others) || callsThem(line, others)) return false;
-  const open = since.filter((m) => m.attachments?.length || (/[\p{L}\p{N}]/u.test(m.text.replace(LAUGH, '')) && (m.owner || !answer(question, m.text)) && (!m.own || read(question, m.text).some((v) => ['asks', 'topic'].includes(v.is)))));
-  return is === 'yes' ? !open.length : !open.some((m) => !m.own && asksSomething(m.text) && answer(m.text, line));
+  const open = since.filter((m) => m.attachments?.length || m.text.length > LONG || (/[\p{L}\p{N}]/u.test(m.text.replace(LAUGH, '')) && (m.owner || !answer(question, m.text)) && (!m.own || read(question, m.text).some((v) => ['asks', 'topic'].includes(v.is)))));
+  return is === 'yes' ? !open.length : !open.some((m) => !m.own && asksSomething(m.text.slice(0, LONG)) && answer(m.text, line));
 }
 // Whether the card of whoever sent the agent asks about a line that did not go: one with a trace of an answer in it, or a question about the matter; to a question whose answers no words tell, `first`, the first one they write. Never a hello, a laugh or a
 // put-off, nor what only asks or speaks of something else.

@@ -28,6 +28,16 @@ test('no line made of one piece over and over keeps anybody waiting', () => {
   }
 });
 
+test('a line of four thousand letters keeps nobody waiting under the question of an agent, nor as one that stood there before, and goes nowhere by itself', () => {
+  for (const question of [day, things, '帮米粒问一下：能借我推车吗？', '蛋糕要什么口味？', '嗯'.repeat(4000)]) for (const piece of ['嗯', '好', '周日', 'a', 'I bring a ', '9']) {
+    const line = `${piece.repeat(4000).slice(0, 3990)}周`, at = performance.now();
+    assert.equal(answers.goes(question, line), false);
+    answers.mayAnswer(question, line, true);
+    answers.goes(question, '可以', { since: [{ text: line }, { text: line, own: true }] });
+    assert.ok(performance.now() - at < 150, `${piece} under ${question.slice(0, 12)}: ${performance.now() - at} ms`);
+  }
+});
+
 test('somebody changes their name in a group of forty: their name is looked for anew, once, and not with the names of all the others for each of them', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = { id: 'crowd', type: 'group', memberIds: [], outcomes: [], lastSeq: 40 }, whole = globalThis.RegExp;
   for (let i = 0; i < 40; i++) { s.users.push({ id: `guest-${i}`, name: `Friend${i} Somebody`, username: `guest-${i}` }); c.memberIds.push(`guest-${i}`); }

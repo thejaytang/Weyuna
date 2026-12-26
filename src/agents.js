@@ -106,11 +106,12 @@ export const newTo = (s, c, uid, m, since, upTo) => m.seq > since && m.seq <= up
 // asks itself the plain answers go by themselves (`linked`), and the others by such a tap.
 function passOn(s, c) {
   for (const goal of s.messages.filter((m) => (m.assist?.asked || m.assist?.shown) && m.conversationId === c.id && hears(s, m))) {
-    const { agentUid, shown = {} } = goal.assist, q = isNow(s.agents.find((a) => a.uid === agentUid), goal) ? behind(s, goal) : null, own = q?.lines[0].senderId === goal.privateTo;
-    if (!q) continue;
-    if (own) for (const m of q.lines) give(s, agentUid, m, 'question');
-    for (const m of own ? Object.values(q.answers).flatMap((v) => v.told) : []) if (confides(m.text)) give(s, agentUid, m, 'answer'); // which holds it back, for good; what they had tapped its question away for goes nowhere
-    for (const m of s.messages) if (shown[m.id]) give(s, agentUid, m, 'answer');
+    const { agentUid, shown = {}, asked, targetId } = goal.assist, fresh = Object.keys(shown).filter((id) => !Object.hasOwn(s.given[agentUid] ?? {}, id));
+    if (!isNow(s.agents.find((a) => a.uid === agentUid), goal)) continue;
+    const q = asked && s.messages.find((m) => m.id === targetId)?.senderId === goal.privateTo ? questionBehind(s, goal) : null;
+    for (const m of q?.lines ?? []) give(s, agentUid, m, 'question');
+    for (const m of Object.values(q?.answers ?? {}).flatMap((v) => v.told)) if (confides(m.text)) give(s, agentUid, m, 'answer'); // which holds it back, for good; what they had tapped its question away for goes nowhere
+    if (fresh.length) for (const m of s.messages) if (fresh.includes(m.id)) give(s, agentUid, m, 'answer');
   }
 }
 // Every change to a message passes here before any agent is told of it. `away`: whether this agent answers for its owner now, who is not there.
