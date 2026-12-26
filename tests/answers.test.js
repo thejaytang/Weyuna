@@ -14,11 +14,12 @@ test('only what is plainly an answer goes to the agent that asked; what may be o
 
 test('which questions of an agent ask for a day or an hour, for who brings what, or for a yes or a no; to any other nothing goes by itself', () => {
   for (const [kind, ...questions] of [
-    ['when', '周四晚上六点以后试摆，哪个点行？', '什么时间方便？', '周四和周五哪个更合适？', '周四还是周五？', '周四下午三点可以？', '周日见面方便？', '周六大家能来吗？', '周五晚上聚餐，能来的说一声', 'what time suits you?', 'which works better, Thursday or Friday?', 'Sunday at three at the usual place?', 'can you make it on Sunday?'],
-    ['things', '出摊谁带什么？', '桌子谁带？', 'who can bring lamps?'], ['yes', '能借推车吗？', '蛋糕订好了没？', 'may Mia use your ladder?'],
+    ['when', '周四晚上六点以后试摆，哪个点行？', '出摊前先来阿乐家试摆一次？一小时就够，@米粒 @苏苏 哪天有空', '什么时间方便？', '周四和周五哪个更合适？', '周四还是周五？', '周四下午三点可以？', '周日见面方便？', '周六大家能来吗？', '周五晚上聚餐，能来的说一声', 'what time suits you?', 'which works better, Thursday or Friday?', 'Sunday at three at the usual place?', 'can you make it on Sunday?', '米粒周日下午都有空，想约你见面看贴纸～你那天方便不？', '时间你定，你啥时候方便呀？📞', 'I would love dinner sometime this week. Any day work for you?', "I'm free any time Sunday afternoon. Want to come over?"],
+    ['things', '出摊谁带什么？', '桌子谁带？', 'who can bring lamps?', '露营还缺灯和桌子，你们谁有呀？', '周六摆摊，大家有没有能带的东西？', 'we still need lamps and a table. Anyone got one to spare?'], ['yes', '能借推车吗？', '蛋糕订好了没？', 'may Mia use your ladder?', '你带伞不？', '今天要不要带伞呀？', '方便的话能顺路接一下米粒不？', 'should she bring an umbrella?', 'any chance you could give Mia a lift?'],
     [null, '蛋糕要什么口味？', '贴纸要圆的还是方的？', '在哪里见？', '周六吃火锅还是烤肉？', '周六谁来？', 'where shall we meet on Sunday?', 'how many are you?'],
   ]) for (const question of questions) assert.equal(asksFor(`${/[a-z]{3}/i.test(question) ? 'Asking for Mia: ' : '帮米粒问一下：'}${question}`), kind, question);
   assert.equal(goes('帮米粒问一下：周四晚上六点以后试摆，哪个点行？', '七点吧'), true);
+  for (const [question, yes, no] of [['帮米粒问一下：谁有折叠桌？', ['我有', '我家有', '有一个', '我有折叠桌'], ['我有肝炎', '没有吧']], ['Asking for Mia: does anyone have a tent?', ['I do', "I've got one"], ['I have a date']]]) assert.deepEqual([yes.filter((v) => !goes(question, v)), no.filter((v) => goes(question, v))], [[], []], question);
 });
 
 test('what others have written since decides too: a bare yes may be for any of it, a day only for a question that it would answer as well; and what is said to somebody else goes to no agent', () => {
