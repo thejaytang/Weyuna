@@ -279,7 +279,7 @@ const doing = (text) => DOING.find(({ words }) => words.test(text));
 // The hour for that at a time that names none, "周日下午一起打球", and a yes with it.
 const hourFor = (when, it) => (/[早午]|noon|morning|lunch/i.test(when) ? hourIn(when) : /晚|evening|night/i.test(when) && !it.evening ? '19:00' : it.hour);
 const withHour = (yes, hour) => both(`${yes.replace(/!$/, '')}, at ${spoken(hour, 1)}${parseInt(hour) > 19 ? ' in the evening' : ''}?`, `${ZH[yes]} ${parseInt(hour) > 19 ? '晚上' : ''}${spoken(hour, 0)}吧`);
-const EVENING = { leo: both('Thursday evening works, say seven', '周四晚上行 七点吧'), sora: both('Thursday evening, yes please', '周四晚上可以呀'), ava: both('Thursday works, at seven', '周四可以 七点吧'), noah: both('Thursday', '周四行'), nina: both('Thursday at seven works!! hungry already', '周四晚上七点！好耶') };
+const EVENING = { leo: both('Thursday evening at seven works', '周四晚上行 七点吧'), sora: both('Thursday evening, yes please', '周四晚上可以呀'), ava: both('Thursday works, at seven', '周四可以 七点吧'), noah: both('Thursday', '周四行'), nina: both('Thursday at seven works!!', '周四晚上七点！好耶') };
 // In a stretch of days that somebody names, "这周末", each says one day, and it is one of those (inStretch).
 const THEN = { leo: both('Friday works for me', '周五行'), sora: both('Friday, sure', '周五可以呀'), ava: FRIDAY, noah: both('any day', '都行') };
 const AHEAD = new Set([FRIDAY, ...Object.values(FREE), ...Object.values(THEN), ...Object.values(EVENING)]); // said of the days to come, and not of those before the stall
@@ -290,14 +290,14 @@ const whenAsked = (c, text) => (doing(text)?.evening ? { says: (uid) => EVENING[
 const HOUR_ASKED = /几点|什么时候|\bwhen\b|what time/i, LEAVES = /出发|走|\bleave\b|\bset off\b/i, hourAsked = (text) => HOUR_ASKED.test(text) && (LEAVES.test(text) ? 'leave' : 'there');
 const BRINGS = /谁.{0,3}带|带(点|些)?(什么|啥)|(什么|啥).{0,3}带|\b(who|what)\b.{0,24}\bbring/i;
 const BRING = {
-  'chat-stall': { leo: [both("table yes, I'll bring the lamp too. there at nine", '桌子有 灯也拿上 九点到'), both('table, lamp, 9:00', '桌子、灯，9:00')],
+  'chat-stall': { leo: [both("I'll bring the table and the lamp. there at nine", '桌子有 灯也拿上 九点到'), both('table, lamp, 9:00', '桌子、灯，9:00')],
     sora: [both('30 candles, plenty 😂 and some bags. there at nine', '蜡烛够了😂 袋子也带 九点到'), both('candles, bags, 9:00', '蜡烛、袋子，9:00')],
-    ava: [both("I'll bring the stickers, chalkboard too. there at nine", '贴纸来得及 小黑板也带 九点到'), both('stickers, chalkboard, 9:00', '贴纸、小黑板，9:00')] },
-  'chat-birthday': { leo: [both("the place is booked. I'll get flowers too, there at half past six", '位子订好了 我再买束花 六点半到'), both('flowers, 18:30', '花，18:30')],
-    sora: [both("I'll bring candles, obviously. there at seven", '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both("I'll bring the cake, and a card you all have to sign. there at half past six", '蛋糕我带 还有卡片 你们都要签名 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
+    ava: [both("I'll bring the stickers and a chalkboard. there at nine", '贴纸我带 小黑板也带 九点到'), both('stickers, chalkboard, 9:00', '贴纸、小黑板，9:00')] },
+  'chat-birthday': { leo: [both("I'll get flowers, there at half past six", '我再买束花 六点半到'), both('flowers, 18:30', '花，18:30')],
+    sora: [both("I'll bring the candles, there at seven", '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both("I'll bring the cake and a card. there at half past six", '蛋糕和卡片我带 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
     noah: [both("I'll bring a speaker. there at half past six", '音箱我带 六点半'), both('speaker, 18:30', '音箱，18:30')] },
   'chat-ski': { leo: [both('snow chains and the big pan. we leave at seven', '防滑链和大锅 七点出发'), both('snow chains, big pan, 7:00', '防滑链、大锅，7:00')],
-    sora: [both("I'll bring snacks for the whole way 😋 seven is fine", '零食我包了😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both("I'll bring a first-aid kit and cards. wake me at half past six", '药箱和扑克 六点半叫醒我'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },
+    sora: [both("I'll bring snacks for the whole way 😋 seven is fine", '零食我包了😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both("I'll bring a first-aid kit and cards. at seven", '药箱和扑克我带 七点行'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },
 };
 // What it is for, in the words of whoever asks: the day, or the stall. Of the chat around them their agent knows nothing.
 const TO_THE_STALL = both('to the stall', '出摊'), occasion = (text, L) => dayWord(text) || (/出摊|摆摊|\bstall\b/i.test(text) ? L.say(TO_THE_STALL) : '');

@@ -357,11 +357,11 @@ test('the examples in the message box: dots asks everybody in the words of its g
   assert.equal(SUGGESTED.length, 2);
   for (const [i, L] of [
     { asks: 'Asking for Mia: who brings what? @leo @sora @ava', wants: "I'll bring the table",
-      list: ['Who brings what?', "Leo: table yes, I'll bring the lamp too. there at nine", 'Sora: 30 candles, plenty 😂 and some bags. there at nine', "Ava: I'll bring the stickers, chalkboard too. there at nine"],
+      list: ['Who brings what?', "Leo: I'll bring the table and the lamp. there at nine", 'Sora: 30 candles, plenty 😂 and some bags. there at nine', "Ava: I'll bring the stickers and a chalkboard. there at nine"],
       then: ['Who brings what', 'Leo: lamp, 9:00', 'Sora: candles, bags, 9:00', 'Ava: stickers, chalkboard, 9:00', 'Mia: table'],
       names: ['Ava', 'Leo'], dinner: (name) => `Asking for Mia: which evening would suit you for dinner, ${name}?`, plan: 'Thursday 19:00, dinner together' },
     { asks: '帮米粒问一下：谁带什么？@leo @sora @ava', wants: '桌子我来带吧',
-      list: ['谁带什么？', '阿乐：桌子有 灯也拿上 九点到', '苏苏：蜡烛够了😂 袋子也带 九点到', '小雅：贴纸来得及 小黑板也带 九点到'], then: ['谁带什么', '阿乐：灯，9:00', '苏苏：蜡烛、袋子，9:00', '小雅：贴纸、小黑板，9:00', '米粒：桌子'],
+      list: ['谁带什么？', '阿乐：桌子有 灯也拿上 九点到', '苏苏：蜡烛够了😂 袋子也带 九点到', '小雅：贴纸我带 小黑板也带 九点到'], then: ['谁带什么', '阿乐：灯，9:00', '苏苏：蜡烛、袋子，9:00', '小雅：贴纸、小黑板，9:00', '米粒：桌子'],
       names: ['小雅', '阿乐'], dinner: (name) => `帮米粒问一下：${name}哪天晚上有空？一起吃个饭`, plan: '周四 19:00 一起吃饭' },
   ].entries()) {
     const { as, said, until, goal, first, store, s } = await demo({ chinese: i === 1 }), before = said('chat-stall').length;
@@ -391,8 +391,8 @@ test('the days that Mia names for a dinner or a meeting are in the question, in 
       ['2026-12-23T10:00', 'chat-leo', '约阿乐这周末吃个饭', '帮米粒问一下：阿乐这周末哪天晚上有空？一起吃个饭', '周六晚上行 七点吧', '周六 19:00 一起吃饭', '12,26,19'], ['2026-12-26T09:00', 'chat-leo', '约阿乐这周末吃个饭', '帮米粒问一下：阿乐这周末哪天晚上有空？一起吃个饭', '周日晚上行 七点吧', '周日 19:00 一起吃饭', '12,27,19'],
       ['2026-12-23T10:00', 'chat-leo', '约阿乐下周吃个饭', '帮米粒问一下：阿乐下周哪天晚上有空？一起吃个饭', '下周四晚上行 七点吧', '周四 19:00 一起吃饭', '12,31,19'], ['2026-12-23T10:00', 'chat-ava', '约小雅下周末吃个饭', '帮米粒问一下：小雅下周末哪天晚上有空？一起吃个饭', '下周六可以 七点吧', '周六 19:00 一起吃饭', '1,2,19'],
       ['2026-12-26T09:00', 'chat-stall', '约大家这周末吃火锅', '帮米粒问一下：大家这周末哪天晚上有空？一起吃火锅 @leo @sora @ava', '周日晚上行 七点吧', '周日 19:00 一起吃火锅', '12,27,19'], ['2026-12-23T10:00', 'chat-leo', '约阿乐周六晚上吃饭', '帮米粒问一下：周六晚上一起吃饭，行吗？', '行呀 七点吧', '周六 19:00 一起吃饭', '12,26,19'],
-      ['2026-12-23T10:00', 'chat-stall', '约个时间，这周末大家碰一下', '帮米粒问一下：大家这周末哪天有空？@leo @sora @ava', '周六行', '周六 10:00 碰个面', '12,26,10'], ['2026-12-23T10:00', 'chat-leo', 'find an evening for dinner with Leo this weekend', 'Asking for Mia: which evening this weekend would suit you for dinner, Leo?', 'Saturday evening works, say seven', 'Saturday 19:00, dinner together', '12,26,19'],
-      ['2026-12-23T10:00', 'chat-leo', 'find an evening for dinner with Leo next week', 'Asking for Mia: which evening next week would suit you for dinner, Leo?', 'next Thursday evening works, say seven', 'Thursday 19:00, dinner together', '12,31,19']]) {
+      ['2026-12-23T10:00', 'chat-stall', '约个时间，这周末大家碰一下', '帮米粒问一下：大家这周末哪天有空？@leo @sora @ava', '周六行', '周六 10:00 碰个面', '12,26,10'], ['2026-12-23T10:00', 'chat-leo', 'find an evening for dinner with Leo this weekend', 'Asking for Mia: which evening this weekend would suit you for dinner, Leo?', 'Saturday evening at seven works', 'Saturday 19:00, dinner together', '12,26,19'],
+      ['2026-12-23T10:00', 'chat-leo', 'find an evening for dinner with Leo next week', 'Asking for Mia: which evening next week would suit you for dinner, Leo?', 'next Thursday evening at seven works', 'Thursday 19:00, dinner together', '12,31,19']]) {
       itIs(today);
       const { said, goal, first } = await demo({ chinese: /\p{Script=Han}/u.test(words) }), had = said(chat).length;
       await goal(chat, undefined, words);
@@ -526,8 +526,8 @@ const own = async ({ store, as, chat, until, give }, text, hours, more = '', id 
 };
 test('a question Mia asked the group herself: dots asks whoever has yet to write, and a list with a row for each is hers first', async () => {
   for (const [chinese, text, asks, list, change, changed] of [
-    [true, '出摊谁带什么？', '帮米粒问一下：@sora @ava 出摊谁带什么？', '出摊谁带什么？\n阿乐：桌子有 灯也拿上 九点到\n苏苏：蜡烛够了😂 袋子也带 九点到\n小雅：贴纸来得及 小黑板也带 九点到', '桌子我来带吧', '出摊带什么\n阿乐：灯，9:00\n苏苏：蜡烛、袋子，9:00\n小雅：贴纸、小黑板，9:00\n米粒：桌子'],
-    [false, 'Who brings what to the stall?', 'Asking for Mia: @sora @ava, who brings what to the stall?', "Who brings what to the stall?\nLeo: table yes, I'll bring the lamp too. there at nine\nSora: 30 candles, plenty 😂 and some bags. there at nine\nAva: I'll bring the stickers, chalkboard too. there at nine", "I'll bring the table.", 'Who brings what to the stall\nLeo: lamp, 9:00\nSora: candles, bags, 9:00\nAva: stickers, chalkboard, 9:00\nMia: table'],
+    [true, '出摊谁带什么？', '帮米粒问一下：@sora @ava 出摊谁带什么？', '出摊谁带什么？\n阿乐：桌子有 灯也拿上 九点到\n苏苏：蜡烛够了😂 袋子也带 九点到\n小雅：贴纸我带 小黑板也带 九点到', '桌子我来带吧', '出摊带什么\n阿乐：灯，9:00\n苏苏：蜡烛、袋子，9:00\n小雅：贴纸、小黑板，9:00\n米粒：桌子'],
+    [false, 'Who brings what to the stall?', 'Asking for Mia: @sora @ava, who brings what to the stall?', "Who brings what to the stall?\nLeo: I'll bring the table and the lamp. there at nine\nSora: 30 candles, plenty 😂 and some bags. there at nine\nAva: I'll bring the stickers and a chalkboard. there at nine", "I'll bring the table.", 'Who brings what to the stall\nLeo: lamp, 9:00\nSora: candles, bags, 9:00\nAva: stickers, chalkboard, 9:00\nMia: table'],
   ]) {
     const d = await demo({ chinese, replyDelay: UNHURRIED }), { store, as, said, until } = d, before = said('chat-stall').length, made = await own(d, text, 5);
     assert.deepEqual([made.first.senderId, made.asks.text, made.asks.mentions, made.plan.text, made.plan.heldFor], ['leo', asks, ['sora', 'ava'], list, 'mia']);
@@ -546,7 +546,7 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
   await d.as('mia', () => d.store.respondOutcome('chat-stall', late.plan.id, { action: 'decline', text: '九点半集合吧' }));
   assert.equal((await d.until('the row', () => late.c.outcomes.find((o) => o.text.includes('另外')))).text.split('\n').at(-1), '另外：九点半');
   // In the other groups, once dots reads them; and an hour she adds is asked at once.
-  assert.equal((await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '周五谁带啥？', 5, '', 'chat-birthday')).plan.text, '周五谁带啥？\n方舟：音箱我带 六点半\n阿乐：位子订好了 我再买束花 六点半到\n苏苏：蜡烛当然归我 七点到\n小雅：蛋糕我带 还有卡片 你们都要签名 六点半');
+  assert.equal((await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '周五谁带啥？', 5, '', 'chat-birthday')).plan.text, '周五谁带啥？\n方舟：音箱我带 六点半\n阿乐：我再买束花 六点半到\n苏苏：蜡烛当然归我 七点到\n小雅：蛋糕和卡片我带 六点半');
   for (const [adds, asked] of [['七点出发吧', '帮米粒问一下：@ava @leo 带什么？七点行吗？'], ['有没有车', '帮米粒问一下：@ava @leo 带什么？']]) {
     const more = await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '都带什么呀？', 5, adds, 'chat-ski');
     assert.deepEqual([more.asks.text, more.plan.text.split('\n')[0]], [asked, '都带什么呀？']);
@@ -554,7 +554,7 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
 });
 
 test('handed over before the first friend has written, dots asks him as well, and he answers under that; what somebody types on Ava\'s phone it does not see until Mia shows it that, before the list or after', async () => {
-  const FULL = '出摊谁带什么？\n阿乐：桌子有 灯也拿上 九点到\n苏苏：蜡烛够了😂 袋子也带 九点到\n小雅：贴纸来得及 小黑板也带 九点到';
+  const FULL = '出摊谁带什么？\n阿乐：桌子有 灯也拿上 九点到\n苏苏：蜡烛够了😂 袋子也带 九点到\n小雅：贴纸我带 小黑板也带 九点到';
   for (const shows of [null, 'before', 'after']) {
     const { store, s, as, chat, said, until } = await demo({ chinese: true, replyDelay: UNHURRIED }), c = chat('chat-stall'), list = (text) => () => c.outcomes?.find((o) => o.sourceId === q.id && o.status === 'proposed' && o.text === text);
     const q = await as('mia', () => store.sendMessage('chat-stall', { text: '出摊谁带什么？' })), full = shows ? FULL.replace(/小雅：.*/, '小雅：贴纸我带') : FULL;
@@ -611,7 +611,7 @@ test('what whoever runs the demo has looked at on a friend\'s phone is theirs to
   assert.deepEqual([not.s.messages.filter((m) => m.conversationId === 'chat-ava' && m.seq > at).map((m) => m.senderId), card.status], [['ava'], 'proposed']);
 });
 
-// What 小雅 answers in words of her own while whoever runs the demo has her phone in hand, to dots who asks for Mia: about her own message (`a5`), or about a plan with nothing brought along. Several lines have a | between them.
+// What 小雅 answers in words of her own while whoever runs the demo has her phone in hand, to dots who asks for Mia: about her own message (`a5`), or about a plan with nothing brought along. Several lines have a | between them. She replies by hand, so that it goes whatever it says, or writes under the strip (`by`).
 const answered = async (goal, says, { about = 'a5', by } = {}) => {
   const { store, s, as, chat, until } = await demo({ chinese: /\p{sc=Han}/u.test(goal) }), c = chat('chat-ava'), at = c.lastSeq, dots = (alone) => s.messages.filter((m) => m.conversationId === 'chat-ava' && m.senderId === 'mia/dots' && m.seq > at && !m.privateTo === !alone);
   store.connections.set('mia', 1);
@@ -621,27 +621,27 @@ const answered = async (goal, says, { about = 'a5', by } = {}) => {
   const asks = await until('the question', () => dots().at(-1)), was = () => c.outcomes?.map((o) => o.text).join() ?? '', now = () => [was(), dots(true).length, dots().length].join();
   for (const text of says.split('|')) {
     const before = now();
-    await say(text, { replyToId: asks.id, ...(by !== 'hand' && { linked: true }) });
+    await say(text, { replyToId: asks.id, ...(by === 'strip' && { linked: true }) });
     for (let i = 0; i < 40 && now() === before; i += 1) await new Promise((r) => setTimeout(r, 5));
   }
   return { store, s, as, c, until, mine, say, dots, card: was(), tells: dots(true).at(-1)?.text };
 };
-const PLAN = { about: null };
+const PLAN = { about: null }, STRIP = { by: 'strip' };
 test('what 小雅 answers on her own phone to dots comes to Mia as a card, or as a word for her alone; no card quotes her back at herself, and an hour that nobody named stands on none', async () => {
   const DAY = '周四下午可以', EN = 'Thursday afternoon works', COFFEE = '约她周日喝咖啡', CUP = 'coffee with Ava on Sunday', hour = '小雅周四下午可以。几点好？', no = '小雅周四下午不行。换哪天问她？', yours = '小雅回了。演示里的 dots 接不下去，你来回吧。';
   await Promise.all([[DAY, '可以呀', null, hour], [DAY, '好呀 几点', null, hour], [DAY, '行 在哪见', null, hour], [DAY, '可以 来我家吧', null, hour], [DAY, '好 我带蛋糕', null, hour], [EN, "ok, I'll bring cake", null, 'Ava can do Thursday afternoon. What time?'], [DAY, '周四没问题', null, hour], [DAY, '四点半可以吗', '周四下午四点半，看贴纸'], [DAY, '五点行不', '周四下午五点，看贴纸'],
     [DAY, '周四不行 周五下午三点吧', '周五下午三点，看贴纸'], [DAY, '周四不行 周五下午吧', null, '小雅周五下午可以。几点好？'], [EN, 'ok, at five?', 'Thursday at 5 pm, seeing the stickers'], [EN, 'yes please', null, 'Ava can do Thursday afternoon. What time?'],
-    [DAY, '周四没空 我要开会', null, no], [DAY, '不太行诶', null, no], [EN, "sorry, can't", null, "Ava can't do Thursday afternoon. Which other day?"], [DAY, '好 但别带阿乐', null], [DAY, '可以 我请假试试', null, yours], [DAY, '我再看看', null],
+    [DAY, '周四没空 我要开会', null, no], [DAY, '不太行诶', null, no], [EN, "sorry, can't", null, "Ava can't do Thursday afternoon. Which other day?"], [DAY, '好 但别带阿乐', null, yours], [DAY, '可以 我请假试试', null, yours], [DAY, '我再看看', null],
     // One answer in pieces, and one that is taken back.
     [DAY, '可以呀|四点吧 老地方', '周四下午四点，看贴纸', hour], [DAY, '四点可以|啊不对 五点吧', '周四下午五点，看贴纸'], [DAY, '可以呀|啊不行 我有事', null, no],
     // What the app takes for no answer is left alone, as it stands or with a day in it.
-    [DAY, '你吃饭了吗', null], [DAY, '对了 上次那家面包店周末开门吗', null], [DAY, '你猜', null], [EN, 'the cat is sick', null],
+    [DAY, '你吃饭了吗', null, undefined, STRIP], [DAY, '对了 上次那家面包店周末开门吗', null, undefined, STRIP], [DAY, '你猜', null, undefined, STRIP], [EN, 'the cat is sick', null, undefined, STRIP],
     // Of two days she picks one.
     ['周六下午或者周日都行', '周日吧', null, '小雅周日可以。几点好？'], ['周六下午或者周日都行', '周六下午四点', '周六下午四点，看贴纸'], ['周六下午或者周日都行', '不行诶', null, '小雅周六下午和周日不行。换哪天问她？'],
     // The same for a plan with nothing brought along.
     [COFFEE, '可以呀', null, '小雅周日可以。几点好？', PLAN], [COFFEE, '可以呀 三点行吗', '周日 15:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以呀|六点吧', '周日 18:00 一起喝咖啡', '小雅周日可以。几点好？', PLAN], [COFFEE, '不行诶', null, '小雅周日不行。换哪天问她？', PLAN],
-    [COFFEE, '周日不行 我得搬家', null, '小雅周日不行。换哪天问她？', PLAN], [COFFEE, '周日不行 周六四点可以', '周六 16:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以啊 等我发工资', null, undefined, PLAN], [COFFEE, '可以 我请假试试', null, yours, PLAN], [COFFEE, '你吃饭了吗', null, undefined, PLAN], [COFFEE, '看情况吧', null, undefined, PLAN],
-    [CUP, 'sure, at three?', 'Sunday 15:00, coffee together', undefined, PLAN], [CUP, "yes, can't wait!", null, 'Ava can do Sunday. What time?', PLAN], [CUP, 'yes I saw your message', null, undefined, PLAN], [CUP, "sure, if it doesn't rain", null, undefined, PLAN], // an if waits for Mia's tap
+    [COFFEE, '周日不行 我得搬家', null, '小雅周日不行。换哪天问她？', PLAN], [COFFEE, '周日不行 周六四点可以', '周六 16:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以啊 等我发工资', null, yours, PLAN], [COFFEE, '可以 我请假试试', null, yours, PLAN], [COFFEE, '你吃饭了吗', null, undefined, { ...PLAN, ...STRIP }], [COFFEE, '看情况吧', null, undefined, PLAN],
+    [CUP, 'sure, at three?', 'Sunday 15:00, coffee together', undefined, PLAN], [CUP, "yes, can't wait!", null, 'Ava can do Sunday. What time?', PLAN], [CUP, 'yes I saw your message', null, undefined, { ...PLAN, ...STRIP }], [CUP, "sure, if it doesn't rain", null, "Ava has answered. The demo's dots cannot go on from here, it is your turn.", PLAN], // an if waits for Mia's tap
   ].map(async ([goal, says, card, tells, more]) => { const v = await answered(goal, says, more); assert.deepEqual([v.card || null, v.tells], [card, tells], `${goal}: ${says}`); }));
 });
 
@@ -663,8 +663,8 @@ test('to 几点好？ Mia names the hour and has the card, or leaves it to dots;
   }
   // 几点呀 is no answer; shown by Mia, or sent as a reply by hand, it asks her for the hour.
   const asked = '小雅问几点。你想几点？';
-  assert.deepEqual([(await answered('周四下午可以', '几点呀')).tells, (await answered('周四下午可以', '几点呀', { by: 'hand' })).tells], [undefined, asked]);
-  const v = await answered('周四下午可以', '几点呀'), line = v.s.messages.at(-1), goal = v.s.messages.find((m) => m.assist?.with === 'ava' && !m.assist.ended);
+  assert.deepEqual([(await answered('周四下午可以', '几点呀', STRIP)).tells, (await answered('周四下午可以', '几点呀')).tells], [undefined, asked]);
+  const v = await answered('周四下午可以', '几点呀', STRIP), line = v.s.messages.at(-1), goal = v.s.messages.find((m) => m.assist?.with === 'ava' && !m.assist.ended);
   await v.store.commit('message.given', () => { goal.assist.shown = { [line.id]: new Date().toISOString() }; return { id: line.id, uid: 'mia/dots' }; });
   assert.equal((await v.until('dots', () => v.dots(true)[0])).text, asked);
   await v.mine('四点', v.dots(true)[0].id);
@@ -718,9 +718,9 @@ test('in a group a plan has the hour that the first friend who can names with th
 });
 
 test('of a list dots takes out and writes in what Mia says, word for word, and names whatever it can do nothing with', async () => {
-  const LIST = ['出摊谁带什么？', '阿乐：桌子有 灯也拿上 九点到', '苏苏：蜡烛够了😂 袋子也带 九点到', '小雅：贴纸来得及 小黑板也带 九点到'], [Q, leo, sora, ava] = LIST;
+  const LIST = ['出摊谁带什么？', '阿乐：桌子有 灯也拿上 九点到', '苏苏：蜡烛够了😂 袋子也带 九点到', '小雅：贴纸我带 小黑板也带 九点到'], [Q, leo, sora, ava] = LIST;
   for (const [wish, rows, refused] of [['把“灯也拿上”和“袋子也带”去掉，再加上 米粒：桌布和零钱盒', [Q, '阿乐：桌子有 九点到', '苏苏：蜡烛够了😂 九点到', ava, '米粒：桌布和零钱盒']], ['加一条 记得带充电宝', [...LIST, '另外：记得带充电宝']], ['加上 小雅：饮料，谢谢', [Q, leo, sora, `${ava}、饮料`]],
-    ['标题改成出摊清单，去掉“九点到”', [Q, '阿乐：桌子有 灯也拿上', '苏苏：蜡烛够了😂 袋子也带', '小雅：贴纸来得及 小黑板也带'], '标题改成出摊清单'], ['把“好嘞”去掉', null, '把“好嘞”去掉'], ['把苏苏那一行删掉', null, '把苏苏那一行删掉'], ['桌子我来带吧，九点半集合', /\n阿乐：灯，9:00\n[^]*桌子\n另外：九点半$/]]) {
+    ['标题改成出摊清单，去掉“九点到”', [Q, '阿乐：桌子有 灯也拿上', '苏苏：蜡烛够了😂 袋子也带', '小雅：贴纸我带 小黑板也带'], '标题改成出摊清单'], ['把“好嘞”去掉', null, '把“好嘞”去掉'], ['把苏苏那一行删掉', null, '把苏苏那一行删掉'], ['桌子我来带吧，九点半集合', /\n阿乐：灯，9:00\n[^]*桌子\n另外：九点半$/]]) {
     const d = await demo({ chinese: true, replyDelay: UNHURRIED }), { store, as, until, s } = d, { plan, c } = await own(d, Q, 5), at = s.messages.length;
     await as('mia', () => store.respondOutcome('chat-stall', plan.id, { action: 'decline', text: wish }));
     const next = await until(wish, () => c.outcomes.find((o) => o.sourceId === plan.sourceId && o.status === 'proposed' && o.id !== plan.id)), note = s.messages.slice(at).find((m) => m.senderId === 'mia/dots' && m.privateTo === 'mia');
@@ -832,10 +832,10 @@ test('nothing is written in the name of a friend whose phone somebody has in han
 
 test('whoever stayed silent and is asked alone says so there and answers in the group, and the list Mia has yet to send takes it in', async () => {
   for (const [chinese, text, alone, forgot, says, unsaid, row, change, kept] of [
-    [true, '出摊谁带什么？', '出摊带什么？', '忘了回😂 群里说', '贴纸来得及 小黑板也带 九点到', '小雅：还没说', '小雅：贴纸、小黑板，9:00', '桌子我来带吧', '米粒：桌子'],
-    [true, '出摊谁带什么？', '出摊带什么？', '忘了回😂 群里说', '贴纸来得及 小黑板也带 九点到', '小雅：还没说', '小雅：贴纸来得及 小黑板也带 九点到'],
+    [true, '出摊谁带什么？', '出摊带什么？', '忘了回😂 群里说', '贴纸我带 小黑板也带 九点到', '小雅：还没说', '小雅：贴纸、小黑板，9:00', '桌子我来带吧', '米粒：桌子'],
+    [true, '出摊谁带什么？', '出摊带什么？', '忘了回😂 群里说', '贴纸我带 小黑板也带 九点到', '小雅：还没说', '小雅：贴纸我带 小黑板也带 九点到'],
     [true, '大家几点到啊？', '几点到？', '忘了回😂 群里说', '九点到', '小雅：还没说', '小雅：九点到'],
-    [false, 'Who brings what to the stall?', 'what are you bringing to the stall?', "oh, forgot! I'll say it in the group", "I'll bring the stickers, chalkboard too. there at nine", 'Ava: not said yet', 'Ava: stickers, chalkboard, 9:00', "I'll bring the table", 'Mia: table'],
+    [false, 'Who brings what to the stall?', 'what are you bringing to the stall?', "oh, forgot! I'll say it in the group", "I'll bring the stickers and a chalkboard. there at nine", 'Ava: not said yet', 'Ava: stickers, chalkboard, 9:00', "I'll bring the table", 'Mia: table'],
   ]) {
     const d = await demo({ chinese }), { store, as, said, until } = d, { plan, c } = await own(d, text, 20), open = () => c.outcomes.find((o) => o.status === 'proposed'), before = plan.text;
     assert.ok(before.includes(unsaid));
@@ -852,7 +852,7 @@ test('whoever stayed silent and is asked alone says so there and answers in the 
   await as('mia', () => store.sendMessage('chat-ava', { text: '周四下午三点行吗' }));
   await until('her answer', () => said('chat-ava').at(-1)[1] === '周四三点吧 我带过去');
   await as('mia', () => store.sendMessage('chat-ava', { text: '出摊带什么？' }));
-  await until('her answer in the group', () => said('chat-stall').at(-1)[1] === '贴纸来得及 小黑板也带 九点到');
+  await until('her answer in the group', () => said('chat-stall').at(-1)[1] === '贴纸我带 小黑板也带 九点到');
   await wait(40);
   assert.deepEqual(c.outcomes.map((o) => [o.id, o.status]), [[plan.id, 'agreed']]);
 });
@@ -1441,7 +1441,7 @@ test('the guide knows which of its steps are done, in whatever way, and a demo t
     await (await avasOwn(world))(say('Who brings what?', '谁带什么'));
     await until('Ava\'s list', () => chat('chat-ski').outcomes?.length);
     assert.equal(done(), '1110');
-    await as('mia', () => store.sendMessage('chat-ski', { text: say("I'll bring snacks, leaving at seven", '我带零食 七点出发'), ...world.strip('chat-ski') }));
+    await as('mia', () => store.sendMessage('chat-ski', { text: say("I'll bring snacks, at seven", '我带零食 七点出发'), ...world.strip('chat-ski') }));
     await until('Mia in it', () => done() === '1111');
     await store.reset();
     assert.equal(done(), '0000');
