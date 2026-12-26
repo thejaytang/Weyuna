@@ -3,8 +3,8 @@
 // lets a talk between agents start at once (requestTalk in store.js). The same friends live on a server of one's own that was begun with
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
-import { accessible, actor, agentSend, concludeNegotiation, hearing, keptAway, mayRead, namesIn, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, saidIn, takesOn, turnIn, wishOn } from './agents.js';
-import { answersUnder, oneOffer, yesUnder } from './typed-yes.js';
+import { accessible, actor, agentSend, concludeNegotiation, hearing, keptAway, linksTo, mayRead, namesIn, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, saidIn, takesOn, turnIn, wishOn } from './agents.js';
+import { oneOffer, yesUnder } from './typed-yes.js';
 import { asksSomething, bareName, firstName, onClock, remindAt, withNames } from '../public/chat-view.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -422,8 +422,9 @@ export function simulate(store) {
   // opens as Ava too), nor when its writer has written more: that gets the answer.
   const byHand = new Map(); // person and chat: when somebody last typed there as them
   let typing = false, turns = 0, typed = new Set(); // person and chat: an answer that is on its way
-  // What an agent has asked stands in the box of whom it asked, and what they send under it is linked to it (`to`): only that reaches the agent, or a reply by hand, as they send what is no plain answer. So it does where the agent of
+  // What an agent has asked stands in the box of whom it asked, and what they send under it is linked to it (`to`): only what is plainly an answer reaches the agent so (`linksTo`); anything else they send as a reply by hand, which always does. So it does where the agent of
   // whoever wrote `m` has asked them the same in the meantime.
+  const toAgent = (c, uid, id, text) => ({ replyToId: id, ...(linksTo(store.state, c, store.state.messages.find((v) => v.id === id), uid, { text }) && { linked: true }) });
   const answer = (c, uid, m, text, { seconds = 3 + m.text.length % 6, to = m.senderId.includes('/') && m.id } = {}) => {
     const s = store.state;
     const free = () => !m.deleted && !seen(uid, c, m.createdAt) && !(m.senderId.includes('/') && keptAway(s, uid, m.senderId)) && Date.now() - (byHand.get(`${uid} ${c.id}`) ?? 0) > 5_000 &&
@@ -438,7 +439,7 @@ export function simulate(store) {
       const line = (typeof text === 'function' ? text() : text) ?? saysBack(m, turns++), said = voice(s, uid, m.text).say(line);
       const under = s.messages.findLast((v) => v.conversationId === c.id && v.seq > m.seq && v.senderId.includes('/') && ownerOf(s, v.senderId) === m.senderId && v.mentions?.includes(uid))?.id ?? to;
       const says = AHEAD.has(line) ? inStretch(said, m.text, s.friends?.offset) ?? ahead(said, s.friends?.offset) : said;
-      if (free()) await as(uid, () => store.sendMessage(c.id, { text: says, clientMessageId: `demo:${m.id}`, ...(under && { replyToId: under, ...(plain(s.messages.find((v) => v.id === under).text, says) && { linked: true }) }) }));
+      if (free()) await as(uid, () => store.sendMessage(c.id, { text: says, clientMessageId: `demo:${m.id}`, ...(under && toAgent(c, uid, under, says)) }));
     };
     const mine = typed, key = `${uid} ${c.id}`;
     mine.add(key);
@@ -545,8 +546,9 @@ export function simulate(store) {
     if (owed) {
       answer(c, one, m, FORGOT, { seconds: 3 });
       const asks = s.messages.findLast((v) => v.conversationId === owed.g.id && v.senderId.includes('/') && v.mentions?.includes(one) && v.seq > owed.q.lines.at(-1).seq); // an agent, since
+      const says = voice(s, one, m.text).say(saysTo(owed.g, one, owed.q.lines.map((v) => v.text).join('\n')));
       return unheld(one, () => later(5, () => questionOf(s, owed.g, undefined, m.senderId)?.missing.includes(one) &&
-        as(one, () => store.sendMessage(owed.g.id, { text: voice(s, one, m.text).say(saysTo(owed.g, one, owed.q.lines.map((v) => v.text).join('\n'))), clientMessageId: `demo:${m.id}`, ...(asks ? { replyToId: asks.id, linked: true } : { replyToId: owed.q.lines.at(-1).id }) }))));
+        as(one, () => store.sendMessage(owed.g.id, { text: says, clientMessageId: `demo:${m.id}`, ...(asks ? toAgent(owed.g, one, asks.id, says) : { replyToId: owed.q.lines.at(-1).id }) }))));
     }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), open = q?.missing?.includes(one), about = open ? q.lines.map((v) => v.text).join('\n') : m.text;
@@ -645,13 +647,13 @@ export function simulate(store) {
     if (a) later(2, () => take(c, a, m.senderId), `${id} is given`);
   };
   // What somebody has written since an agent asked them something for its owner, as far as it has that, is one answer, also in pieces: "周日可以", and then "六点 老地方". Its owner gets the card, in its new form
-  // for as long as they have not sent it, or a line for them alone. What is no answer (`counts`) is left alone.
+  // for as long as they have not sent it, or a line for them alone. What is no answer the agent does not get (goes in public/answers.js), unless its owner shows it.
   const take = (c, a, uid) => {
     const s = store.state, mine = (v) => c.outcomes?.find((o) => o.id === v.assist.outcomeId && o.heldFor), asks = (v) => s.messages.findLast((m) => m.conversationId === c.id && m.senderId === a.uid && !m.privateTo && m.replyToId === v.assist.targetId && m.mentions.includes(uid));
     // The goal whose question that was, or one that goes on from what its agent has asked its owner since ("几点好？").
     const goal = hearing(s, c, a).findLast((v) => v.assist.with === uid && (!v.assist.ended || mine(v)) && asks(v) && (asks(v).goalId === v.id || s.messages.find((m) => m.id === v.replyToId)?.senderId === a.uid)), q = goal && asks(goal), { targetId } = goal?.assist ?? {};
     if (!goal || !scripted(a.uid)) return undefined;
-    const lines = s.messages.filter((v) => v.conversationId === c.id && v.senderId === uid && v.seq > q.seq && v.text && !v.deleted && mayRead(s, c, v, a.uid) && counts(goal, q.text, v));
+    const lines = s.messages.filter((v) => v.conversationId === c.id && v.senderId === uid && v.seq > q.seq && v.text && !v.deleted && mayRead(s, c, v, a.uid) && (v.declines || goal.assist.shown?.[v.id] || s.messages.find((m) => m.id === v.replyToId)?.senderId === a.uid)); // `declines`: written at its card
     const v = lines.length ? matter(s, c, goal).comes(lines.map((m) => m.text)) : null, id = `demo:${lines.at(-1)?.id}`;
     if (!v) return undefined;
     if (v.card) return mine(goal)?.text === v.card.text ? undefined : store.proposeOutcome(c.id, { sourceId: targetId, goalId: goal.id, ...v.card }, a);
@@ -1180,9 +1182,6 @@ const PUTS_OFF = /想(一|了)?想|考虑|看(情况|看)|再(说|看|议|定|�
 // That a day will not do, and nothing on why.
 const PLAIN_NO = /没(空|时间|办?法)|不(太|大)?(行|可以|方便|能|在)|[来去]不了|有事|忙|\b(no|not|can't|cannot|won't work|doesn't work|busy)\b/gi;
 
-// Whether a line under an agent's question is plainly an answer to it: as the app judges it for the strip in their box, never otherwise. A reply by hand counts whatever it says, and so does what its owner has shown it.
-const plain = (question, line) => answersUnder(question, line) === true, counts = (goal, question, m) => !m.linked || Boolean(goal.assist.shown?.[m.id]) || plain(question, m.text);
-
 // What somebody has answered to a question (`q`, questionBehind in agents.js), as far as the agent that collects it has that.
 const answersBy = (s, c, q, uid, agentUid) => (q.answers[uid]?.lines ?? []).filter((m) => mayRead(s, c, m, agentUid));
 // What everybody said to a question, in their own words: on top the question as it was asked, then a line for each, with all of their
@@ -1286,7 +1285,7 @@ function gathering(s, c, goal, q) {
       const allSaid = (says) => !goal.assist.replaces && people.every((uid) => saidBy(uid).some((m) => says(uid).some((v) => isText(m.text, v) || m.text === then(v))));
       if (asked && allSaid((uid) => [asked.says(uid)])) return then(asked.plan).replace(L.say(DINING), L.say(what)).replace(L.say(MEETING), L.say(what));
       if (one) {
-        const v = comesTo(L, { them: first(s, one), he: ['leo', 'noah'].includes(one), name: actor(s, agentUid).displayName, when: put, mine: myHour }, saidBy(one).filter((m) => m.seq > (again?.seq ?? 0) && counts(goal, again?.text ?? text, m)).map((m) => inWeekdays(m.text)));
+        const v = comesTo(L, { them: first(s, one), he: ['leo', 'noah'].includes(one), name: actor(s, agentUid).displayName, when: put, mine: myHour }, saidBy(one).filter((m) => m.seq > (again?.seq ?? 0)).map((m) => inWeekdays(m.text)));
         return !v || v.tells ? v : L.tryOut(v.day, v.hour, what);
       }
       // What they wrote since is one answer: the script's yes, or words of their own.
