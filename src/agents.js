@@ -409,7 +409,7 @@ function stillAsks(s, c, m, uid, heard = (a) => hearing(s, c, a), wrote = (who) 
   return goal || (!m.goalId && Date.now() - Date.parse(m.createdAt) < DAY && !wrote(a.ownerUid)) ? { goal } : null;
 }
 // The questions of others' agents that wait for this person here, the newest first; the first of them stands under their field. Of each goal it is the last one:
-// what asks something, or begins as an agent does that asks for its owner. Once they have sent it a line that answers it stays for two minutes more (`until`), unless somebody asks them something else: people write in pieces, 可以呀 and then 不过四点以后.
+// what asks something, or begins as an agent does that asks for its owner. Once they have sent it a line that answers it stays for two minutes more (`until`), unless they are spoken to (`turnedTo`): people write in pieces, 可以呀 and then 不过四点以后.
 // It has three tries: each time they tap it away for a line (`passed`, one number for each), and each line under it that nobody can place, takes one. Nobody but them is told, and nothing of the goal. No goal is open for longer than eight days.
 export function asksMe(s, c, uid, passed = []) {
   if (!s.agents.some((a) => a.ownerUid !== uid && accessible(c, a))) return [];
@@ -423,19 +423,26 @@ export function asksMe(s, c, uid, passed = []) {
   return [...last.values()].sort((x, y) => y.seq - x.seq).flatMap((m) => {
     const mine = said.filter((v) => v.replyToId === m.id && v.senderId === uid), answer = mine.find((v) => answersUnder(m.text, v.text)), until = answer && Date.parse(answer.createdAt) + 120_000;
     const tries = passed.filter((id) => id === m.id).length + mine.filter((v) => v.linked && answersUnder(m.text, v.text) === null).length;
-    const over = tries > 2 || (answer && (until <= Date.now() || said.some((v) => v.seq > answer.seq && v.senderId !== uid && (c.type === 'direct' || v.mentions?.includes(uid)) && asksSomething(v.text))));
+    const over = tries > 2 || (answer && (until <= Date.now() || said.some((v) => v.seq > answer.seq && turnedTo(s, c, ownerOf(s, m.senderId), uid, v))));
     return over ? [] : [{ id: m.id, ...(until && { until: new Date(until).toISOString() }) }];
   });
 }
-// Whether somebody says a line to another here than to this one: it names them with @, or asks them something by name, 苏苏你还好吗？
-function toAnother(s, c, owner, uid, { text, mentions }) {
-  const others = Object.entries(namesIn(s, c)).filter(([who]) => ![uid, owner].includes(who)).flatMap(([, names]) => names.map((v) => `${v.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}${/^(?:will|may)$/i.test(v) ? '(?=\\s*[,，])' : ''}`)); // "Will four do?" is asked of nobody called that
-  const called = others.length > 0 && new RegExp(`^(?:hey|hi|hello|哎|诶|欸|喂|嗨|哈喽)?[\\s,，]*(?:${others.join('|')})(?![a-z])|(?:[,，、?？!！吗呢吧啊呀]\\s*|(?<=\\p{sc=Han})\\s+)(?:${others.join('|')})[^\\p{L}\\p{N}]*$`, 'iu');
-  return Boolean(mentions?.some((who) => who !== owner)) || (called && text.split(/(?<=[?？!！。\n])/).some((v) => asksSomething(v) && called.test(v.trim())));
+// How these people are called in what somebody says to them: 苏苏你还好吗？ at its beginning, 你呢苏苏 at its end; `first`: at the beginning, and then a pause, 阿乐 开车慢点.
+function calling(s, c, uids) {
+  const names = Object.entries(namesIn(s, c)).filter(([uid]) => uids.includes(uid)).flatMap(([, all]) => all.map((v) => `${v.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}${/^(?:will|may)$/i.test(v) ? '(?=\\s*[,，])' : ''}`)).join('|'), hey = '^(?:hey|hi|hello|哎|诶|欸|喂|嗨|哈喽)?[\\s,，]*'; // "Will four do?" is asked of nobody called that
+  return !names ? null : { asked: new RegExp(`${hey}(?:${names})(?![a-z])|(?:[,，、?？!！吗呢吧啊呀]\\s*|(?<=\\p{sc=Han})\\s+)(?:${names})[^\\p{L}\\p{N}]*$`, 'iu'), first: new RegExp(`${hey}(?:${names})[\\s,，]`, 'iu') };
 }
+const asksThem = (text, called) => called !== null && text.split(/(?<=[?？!！。\n])/).some((v) => asksSomething(v) && called.asked.test(v.trim()));
+const others = (c, owner, uid) => c.memberIds.filter((who) => ![uid, owner].includes(who));
+// Whether somebody says a line to another here than to this one: it names them with @, or asks them something by name.
+const toAnother = (s, c, owner, uid, { text, mentions }) => Boolean(mentions?.some((who) => who !== owner)) || asksThem(text, calling(s, c, others(c, owner, uid)));
+// What this person adds to an answer of theirs is said to somebody else where it begins with a name (`calls`), and once whoever asked has written again or anybody has asked this person something (`turnedTo`): 好嘞 is said to them.
+const calls = (s, c, owner, uid, { text }) => Boolean(calling(s, c, others(c, owner, uid))?.first.test(text));
+const turnedTo = (s, c, owner, uid, v) => ownerOf(s, v.senderId) === owner || (v.senderId !== uid && asksSomething(v.text) && (c.type === 'direct' || v.mentions?.includes(uid) || s.messages.find((m) => m.id === v.replyToId)?.senderId === uid || asksThem(v.text, calling(s, c, [uid]))));
 // Whether a line that this person sends with such a question under their field is for its agent. Not what they say to somebody else there, nor what they ask everybody and that answers nothing: 出摊谁带什么？
 const TO_ALL = /谁|大家|有(?:没有)?人|你们|各位|\b(?:who|anyone|anybody|everyone|everybody|you guys)\b/i;
-export const linksTo = (s, c, asks, uid, m) => m.text !== '' && stillAsks(s, c, asks, uid) && !toAnother(s, c, ownerOf(s, asks.senderId), uid, m) && !(c.type !== 'direct' && asksSomething(m.text) && TO_ALL.test(m.text) && !answersUnder(asks.text, m.text));
+export const linksTo = (s, c, asks, uid, m) => m.text !== '' && stillAsks(s, c, asks, uid) && !toAnother(s, c, ownerOf(s, asks.senderId), uid, m) &&
+  !((calls(s, c, ownerOf(s, asks.senderId), uid, m) || (c.type !== 'direct' && asksSomething(m.text) && TO_ALL.test(m.text))) && !answersUnder(asks.text, m.text));
 // The question this person put to a group last, or the one that this line of theirs belongs to: its lines, whom it asks, and what those have answered.
 export function questionOf(s, c, id, owner) {
   const q = openQuestion(s.messages.filter(saidIn(c)), owner, c.memberIds.filter((uid) => uid !== owner), { id, since: c.since, alone: c.alone });
@@ -452,22 +459,23 @@ function withAnswers(s, c, q, goal) {
   return { ...q, answers, missing, silent: missing.filter((uid) => !since.some((m) => m.senderId === uid)) };
 }
 // What this person has answered to it, themselves or through an agent, by the words as they stand now. Every reply to one of its lines, or to what its agent wrote for it (`goal`); and where a person asked for a
-// day, an hour or a yes (`when`), the first line that gives one, with what they add in the two minutes after it, as people write in pieces. `at` is when: a greeting, a laugh, 我看看 and what only asks back is no answer.
+// day, an hour or a yes (`when`), the first line that gives one, with what they add to it (`turnedTo`) in the two minutes after it, as people write in pieces. `at` is when: a greeting, a laugh, 我看看 and what only asks back is no answer.
 function answersOf(s, c, { lines: asks }, uid, since, goal) {
-  const [first] = asks, owner = ownerOf(s, first.senderId), itsOwn = first.senderId !== owner, text = asks.map((m) => m.text).join('\n'), whenIn = (v) => (asksWhen(v) ? v.split(/(?<=[?？!！。\n])/).filter(asksWhen).join('') || v : ''), theirs = since.filter((m) => ownerOf(s, m.senderId) === uid && !m.declines); // that is about a card
+  const [first] = asks, owner = ownerOf(s, first.senderId), itsOwn = first.senderId !== owner, text = asks.map((m) => m.text).join('\n'), whenIn = (v) => (asksWhen(v) ? v.split(/(?<=[?？!！。\n])/).filter(asksWhen).join('') || v : ''), theirs = since.filter((m) => ownerOf(s, m.senderId) === uid && !m.declines && !m.forwardedFrom); // the one is about a card, the other was said elsewhere
   const when = !itsOwn && asks.map((m) => whenIn(m.text)).join(''); // of 谁带什么？几点到？ the second, and of two lines the one that asks for it by itself
   // An agent may go on asking: then each has yet to answer what it asked them last, everybody, by name, or in answer to them.
   const last = itsOwn && since.findLast((m) => m.senderId === first.senderId && asksSomething(m.text) && (m.replyToId === first.id || !m.goalId || m.goalId === first.goalId) &&
     (m.mentions?.length ? m.mentions.includes(uid) : m.replyToId === first.id || theirs.some((v) => v.id === m.replyToId)));
-  let at;
+  let answer;
   const lines = theirs.filter((m) => {
     const says = m.text.split(/(?<=[?？!！。.;；，,\n])/).filter((v) => !asksSomething(v)).join(''), under = (question) => (m.attachments?.length ? null : answersUnder(question, says)); // 我可以，你们呢？ answers; 周六行吗？ only asks
-    const counts = () => { if (!(last && m.seq < last.seq)) at ??= m.createdAt; return true; };
+    const counts = () => { if (!(last && m.seq < last.seq)) answer ??= m; return true; };
     if ((!itsOwn && asks.some((v) => v.id === m.replyToId) && !toAnother(s, c, owner, uid, m)) || (goal && answersGoal(s, goal, m))) return under(last ? last.text : text) === false || counts();
     if (!when || m.senderId !== uid || m.replyToId || toAnother(s, c, owner, uid, m)) return false;
-    return at ? under(when) !== false && Date.parse(m.createdAt) - Date.parse(at) <= 120_000 : under(when) === true && !confides(m.text) && counts();
+    if (!answer) return under(when) === true && !confides(m.text) && counts();
+    return Date.parse(m.createdAt) - Date.parse(answer.createdAt) <= 120_000 && (under(when) ?? !calls(s, c, owner, uid, m)) && !since.some((v) => v.seq > answer.seq && v.seq < m.seq && turnedTo(s, c, owner, uid, v));
   });
-  return { at, lines };
+  return { at: answer?.createdAt, lines };
 }
 // The goals of its owner for which an agent may ask people in a chat, and among them those that came without a message and have no question yet.
 const mayAsk = (assist) => Boolean(askedOf(assist)) || (!assist.targetId && !assist.alone);

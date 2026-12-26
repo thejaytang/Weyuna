@@ -111,11 +111,15 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   await send('ava', { text: 'My knee hurts again' });
   const { waiting } = await dots('/sync?duty=test'), answered = (await dots.tool('check_inbox')).waiting.findLast((e) => e.goal)?.goal.answered.map((m) => m.content.text);
   assert.deepEqual([waiting.length > 0, answered], [true, ['good morning', 'let me check, @Mia', 'Works for me', 'but not before three']]);
-  // Asked something else by somebody meanwhile, or two minutes later, she writes to the chat again.
-  await send('leo', { text: '@ava are you hungry?', mentions: ['ava'] });
-  assert.deepEqual(await asks('ava'), []);
-  f.live(f.store.state.messages.at(-1).id).deleted = true;
-  assert.equal((await asks('ava')).length, 1);
+  // Begun with somebody's name, a line is said to them, unless it answers as well.
+  assert.deepEqual([await link('ava', { text: 'Leo drive safely' }), await link('ava', { text: 'Leo, Friday works too' })], [none, [q.id, true]]);
+  // Asked something else by somebody meanwhile, or once whoever asked has written again, or two minutes later, she writes to the chat again.
+  for (const [who, text, mentions] of [['leo', '@ava are you hungry?', ['ava']], ['leo', 'Ava, are you hungry?'], ['mia', 'Great, thank you']]) {
+    await send(who, { text, mentions });
+    assert.deepEqual(await asks('ava'), [], text);
+    f.live(f.store.state.messages.at(-1).id).deleted = true;
+    assert.equal((await asks('ava')).length, 1);
+  }
   old(yes, 3);
   assert.deepEqual(await asks('ava'), []);
   // Asked once more, it stands there once more. The × is for the line she writes, and takes one of three tries; so does a line that nobody can place.

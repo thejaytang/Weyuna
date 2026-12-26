@@ -2,7 +2,7 @@
 // And an agent, whoever it speaks for, has what it was given, and no more than its person reads there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agentSend, chatsOf, concludeNegotiation, delta, forOwner, give, history, manageAgent, outcomesOf, readNegotiation, sync } from '../src/agents.js';
+import { agentSend, chatsOf, concludeNegotiation, delta, forOwner, give, history, manageAgent, outcomesOf, questionOf, readNegotiation, sync } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
 import { openQuestion, thereAt } from '../public/chat-view.js';
 import { Store, hand, talkOn, woken } from './world.js';
@@ -243,6 +243,25 @@ test('with a question of its owner to the group it is given the lines that ask a
   await as('mia', () => store.deleteMessage(goal.id));
   await say('leo', 0, 'And a lamp', { replyToId: last });
   assert.deepEqual(reads(), [first, last, answer, added, reply, sora, now]);
+});
+
+test('what somebody adds within two minutes of their answer is part of it, until they are spoken to: whoever asked writes again, or anybody asks them something; and what begins with another\'s name is said to that one', async () => {
+  const { store, s, c, as } = await world(), all = structuredClone(s.messages);
+  for (const [uid, name] of [['mia', '米粒'], ['leo', '阿乐'], ['sora', '苏苏']]) await as(uid, () => store.updateProfile({ name }));
+  const adds = async (...lines) => {
+    s.messages = structuredClone(all);
+    const { id } = await as('mia', () => store.sendMessage(CHAT, { text: '周六几点到？' }));
+    await as('sora', () => store.sendMessage(CHAT, { text: '六点' }));
+    for (const [uid, text, more] of lines) await as(uid, () => (more?.from ? store.forwardMessage(more.from, CHAT) : store.sendMessage(CHAT, { text, ...more })));
+    return questionOf(s, c, id, 'mia').answers.sora.lines.slice(1).map((m) => m.text);
+  };
+  assert.deepEqual(await adds(['sora', '不过要晚点走']), ['不过要晚点走']);
+  assert.deepEqual(await adds(['leo', '小雅你开车吗？'], ['leo', '好冷'], ['sora', '不过要晚点走']), ['不过要晚点走'], 'said to others, or to nobody');
+  const { id: from } = await as('sora', () => store.sendMessage('chat-sora', { text: '行，没问题' }));
+  all.push(s.messages.find((m) => m.id === from));
+  assert.deepEqual(await adds(['sora', '', { from }]), [], 'said to somebody else, elsewhere');
+  for (const spoken of [['mia', '太好了'], ['leo', '苏苏你开车吗？'], ['leo', '@sora 你开车吗？', { mentions: ['sora'] }]]) assert.deepEqual(await adds(spoken, ['sora', '好嘞']), [], spoken[1]);
+  assert.deepEqual(await adds(['sora', '阿乐 开车慢点'], ['sora', '阿乐，我六点半到'], ['sora', '米粒 带上伞']), ['阿乐，我六点半到', '米粒 带上伞']);
 });
 
 test('my question is what stood there as I handed it over: a line that goes from between makes it no longer; the words as they stand now decide what answers it', async () => {
