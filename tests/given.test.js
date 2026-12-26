@@ -35,9 +35,9 @@ async function evening(t, seed) {
   const goalsOf = (uid, id) => s.messages.filter((m) => m.assist?.agentUid === uid && m.conversationId === id && !m.deleted), open = (uid, id, may) => goalsOf(uid, id).some(({ assist: v }) => !v.ended && (!may || v.asked || v.with || (!v.targetId && !v.alone)));
 
   // --- What was given, to whom, and by what ------------------------------------------------------------------------
-  const note = (l) => { const one = { order: lines.length, given: new Map(), maybe: new Map(), held: new Set(), lost: new Set(), tap: new Set(), reasons: new Set(), mentions: [], at: Date.now(), ...l }; one.secret = confides(one.text ?? ''); one.to = byId.get(one.replyTo); lines.push(one); marks.set(one.mark, [...(marks.get(one.mark) ?? []), one]); if (one.id) byId.set(one.id, one); return one; };
+  const note = (l) => { const one = { order: lines.length, given: new Map(), maybe: new Map(), held: new Set(), open: new Set(), lost: new Set(), tap: new Set(), reasons: new Set(), mentions: [], at: Date.now(), ...l }; one.secret = confides(one.text ?? ''); one.to = byId.get(one.replyTo); lines.push(one); marks.set(one.mark, [...(marks.get(one.mark) ?? []), one]); if (one.id) byId.set(one.id, one); return one; };
   // `maybe`: it may have it and need not, where the rule leaves it open. A confidence held back once stays so, also when it is edited to harmless words.
-  const give = (l, uid, number, sure = true) => { if (l.secret && WEAK.includes(number)) l.held.add(uid); const to = sure ? l.given : l.maybe; l.reasons.add(`${uid} ${number}`); if (['handed over', 'a card handed over', 'my own question', 'catch up'].includes(number)) l.lost.delete(uid); if (!to.has(uid) || !WEAK.includes(number)) to.set(uid, number); };
+  const give = (l, uid, number, sure = true) => { if (l.secret && WEAK.includes(number)) l.held.add(uid); const to = sure && !(WEAK.includes(number) && l.open.has(uid)) ? l.given : l.maybe; l.reasons.add(`${uid} ${number}`); if (['handed over', 'a card handed over', 'my own question', 'catch up'].includes(number)) l.lost.delete(uid); if (!to.has(uid) || !WEAK.includes(number)) to.set(uid, number); };
   const writers = (l) => [l.of ?? l.by, l.first].filter(Boolean).map(personOf), keptAway = (a, l) => writers(l).some((by) => by !== a.owner && (l.lost.has(by) || l.lost.has(`${by} ${a.uid}`) || Boolean(keeps.get(by)?.has(a.uid)))); // `first`: who wrote what somebody forwarded. // all they had written when they kept it away stays lost
   // Why this agent may have this line now; null where it may not. `sure`: and where it has to have it.
   function why(a, l, sure = false) {
@@ -62,17 +62,19 @@ async function evening(t, seed) {
   // neither I write again nor anybody asks them something: then it is said to them. Whoever has answered what my agent wrote for it has answered.
   function toQuestion(l, q) {
     const person = personOf(l.by), now = q.over(), first = q.first[person]; if (l.kind !== 'line' || !q.asked.includes(person) || l.order <= q.from || l.talk || l.copy || l.atCard) return; // what somebody forwards they did not say to it
+    if (l.secret) l.open.add(q.agent); // held back from it, it may stay so, also with harmless words
     if (now === 'over') { q.meanwhile.push(l); q.late.add(l); return; }
     const sure = l.order >= q.tap && !q.late.has(l) && now === 'live' && !q.vague && !q.left.has(person) && !l.by.includes('/');
     const answered = (unsure) => { if (first === undefined || (unsure === false && q.unsure[person])) { q.first[person] = l.at; q.since[person] = l.order; q.unsure[person] = unsure; } }, under = byId.get(l.replyTo);
     if (q.lines.includes(l.replyTo)) { if (toOthers(l, q.owner)) return; give(l, q.agent, 'my own question', sure); if (['fits', 'talk', 'secret'].includes(l.is)) answered(l.is !== 'fits'); return; }
     if (under?.by === q.agent && q.lines.includes(under.replyTo)) return void answered(true);
     if (l.replyTo || toOthers(l, q.owner) || q.is !== 'day') return;
-    const doubt = q.unsure[person] || q.vague, toThem = (v) => v.mentions.includes(person) || calledIn(v).includes(person) || byId.get(v.replyTo)?.by === person; if (l.is === 'fits' && (first === undefined || doubt)) { answered(false); return give(l, q.agent, 'my own question', sure && !doubt && !lines.some((v) => v.chat === q.chat && v.kind === 'line' && !v.talk && v.order > q.from && v.order < l.order && v.by !== q.owner && toThem(v))); } // asked by another in between, it may be meant for that one
+    const doubt = q.unsure[person] || q.vague, toThem = (v) => v.mentions.includes(person) || calledIn(v).includes(person) || byId.get(v.replyTo)?.by === person; if (l.is === 'fits' && (first === undefined || doubt)) { const asked = lines.some((v) => v.chat === q.chat && v.kind === 'line' && !v.talk && v.order > q.from && v.order < l.order && v.by !== q.owner && toThem(v)); const fits = answersUnder(q.lines.map((id) => byId.get(id)?.text ?? '').join('\n'), l.text) === true; answered(asked || !fits); return give(l, q.agent, 'my own question', sure && !doubt && !asked && fits); } // asked by another in between, it may be meant for that one; and 都行 is no hour
     if (!(l.at - first <= 2 * MINUTE)) return;
     const between = lines.filter((v) => v.chat === q.chat && v.kind === 'line' && !v.talk && v.order > q.since[person] && v.order < l.order);
     if (between.some((v) => v.by === q.owner || (toThem(v) && ['day', 'open', 'calls'].includes(v.is)))) return;
-    give(l, q.agent, 'my own question', sure && !doubt && l.is === 'fits' && !between.some((v) => personOf(v.by) === q.owner || toThem(v)));
+    const reminded = s.messages.some((m) => m.reminds && m.conversationId === q.chat && m.seq < l.seq && Date.parse(m.createdAt) >= first); // the app has asked the others once more meanwhile, in the name of whoever asked
+    give(l, q.agent, 'my own question', sure && !doubt && !reminded && l.is === 'fits' && !between.some((v) => personOf(v.by) === q.owner || toThem(v)));
   }
   // A line that has just come into a chat: whom does it answer?
   function answers(l) {
