@@ -146,7 +146,7 @@ test('a question Mia asked the group herself: dots reads it, asks only whoever h
     return { do: 'list', text: `周六带什么\n${prompt.includes('桌子我来带吧') ? '阿乐：灯\n米粒：桌布、桌子' : '阿乐：桌子、灯\n米粒：桌布'}\n苏苏：蜡烛、袋子\n小雅：贴纸` };
   } }, { known: (uid) => KNOWN[uid], tell() {} }));
   const c = s.conversations.find((v) => v.id === 'chat-stall'), start = c.lastSeq, said = () => s.messages.filter((m) => m.conversationId === c.id && m.seq > start && !m.privateTo && !m.negotiationId);
-  const list = (but) => until('a list for Mia first', () => c.outcomes?.find((o) => o.heldFor === 'mia' && o.status === 'proposed' && o.id !== but)), give = (messageId, text = '') => as('mia', () => store.giveGoal(c.id, { agentUid: 'mia/dots', messageId, text, until: new Date(Date.now() + 5 * 36e5).toISOString() }));
+  const list = (but) => until('a list for Mia first', () => c.outcomes?.find((o) => o.heldFor === 'mia' && o.status === 'proposed' && o.id !== but)), give = (messageId, text = '') => as('mia', () => store.giveGoal(c.id, { agentUid: 'mia/dots', messageId, along: store.goesAlong(c.id, 'mia/dots', messageId).question.along, text, until: new Date(Date.now() + 5 * 36e5).toISOString() }));
   const question = await as('mia', () => store.sendMessage(c.id, { text: '周六谁带什么？' }));
   await until('one friend to answer by themselves', () => said().length === 2);
   await give(question.id, '有没有车');

@@ -24,7 +24,9 @@ async function demo({ chinese = false, replyDelay = 2, ...more } = {}) {
   const chat = (id) => store.state.conversations.find((c) => c.id === id);
   const said = (id) => store.state.messages.filter((m) => m.conversationId === id && !m.privateTo && !m.negotiationId).map((m) => [m.senderId, m.text]);
   const until = async (what, done) => { for (let i = 0; i < 1000; i++) { const v = done(); if (v) return v; await wait(3); } assert.fail(`Waited in vain: ${what}`); };
-  const goal = (id, messageId, text, more) => as('mia', () => store.giveGoal(id, { agentUid: 'mia/dots', messageId, text, ...more }));
+  // As the page gives it: with a question of her own go the lines that her box said go along (`along`).
+  const give = (id, input) => as('mia', () => store.giveGoal(id, { agentUid: 'mia/dots', ...input, ...(input.messageId && { along: store.goesAlong(id, 'mia/dots', input.messageId).question?.along }) }));
+  const goal = (id, messageId, text, more) => give(id, { messageId, text, ...more });
   const answer = (given) => until('an answer for Mia alone', () => store.state.messages.find((m) => m.replyToId === given.id && m.privateTo === 'mia'));
   // The result that only Mia has yet.
   const first = (id, text) => until('a result for Mia first', () => chat(id).outcomes?.find((o) => o.heldFor === 'mia' && o.status === 'proposed' && (!text || o.text === text)));
@@ -32,7 +34,7 @@ async function demo({ chinese = false, replyDelay = 2, ...more } = {}) {
   const waiting = (id, number = 0) => until('a result', () => { const o = chat(id).outcomes?.[number]; return o?.confirmedBy.length === o?.required.length - 1 && o; });
   // What an agent asked stands in the box of whom it asked, and what they send there is linked to it.
   const strip = (id) => ({ replyToId: store.state.messages.findLast((m) => m.conversationId === id && m.senderId.includes('/') && !m.privateTo && !m.negotiationId).id, linked: true });
-  return { store, as, chat, said, until, goal, answer, first, waiting, strip, s: store.state };
+  return { store, as, chat, said, until, give, goal, answer, first, waiting, strip, s: store.state };
 }
 
 test('a goal the demo begins with has a time by which its owner hears of it: without one the chat it stands in cannot be drawn', () => {
@@ -513,10 +515,10 @@ test('a plan with friends, written to dots with no message brought along, is ask
 });
 
 // A question Mia asked the group herself: the box brings it along, with the two times it offers.
-const own = async ({ store, as, chat, until }, text, hours, more = '', id = 'chat-stall') => {
+const own = async ({ store, as, chat, until, give }, text, hours, more = '', id = 'chat-stall') => {
   const c = chat(id), q = await as('mia', () => store.sendMessage(id, { text }));
   const first = await until('a friend to answer', () => store.state.messages.find((m) => m.conversationId === id && m.seq > q.seq && !m.privateTo));
-  const goal = await as('mia', () => store.giveGoal(id, { agentUid: 'mia/dots', messageId: q.id, text: more, until: new Date(Date.now() + hours * 36e5).toISOString() }));
+  const goal = await give(id, { messageId: q.id, text: more, until: new Date(Date.now() + hours * 36e5).toISOString() });
   const plan = await until('the list', () => c.outcomes?.find((o) => o.sourceId === q.id && o.status === 'proposed'));
   return { q, first, goal, plan, c, asks: store.state.messages.find((m) => m.replyToId === q.id && m.senderId === 'mia/dots') };
 };
@@ -668,7 +670,7 @@ test('to 几点好？ Mia names the hour and has the card, or leaves it to dots;
 });
 
 test('what two agents settle is a time and no quotation, and of a list that is still out dots says that it waits for replies', async () => {
-  const { store, s, as, chat, until, goal } = await demo({ chinese: true });
+  const { store, s, as, chat, until, give, goal } = await demo({ chinese: true });
   store.connections.set('mia', 1);
   await as('leo', () => store.giveGoal('chat-leo', { agentUid: 'leo/muse', text: '问问米粒哪天有空一起拍张合照' }));
   const q = await until('muse to ask', () => s.messages.find((m) => m.conversationId === 'chat-leo' && m.senderId === 'leo/muse' && !m.privateTo));
@@ -677,7 +679,7 @@ test('what two agents settle is a time and no quotation, and of a list that is s
   // 小雅's phone is in somebody's hand and she writes nothing: the list goes out and waits for her line. 苏苏's row may come in after it was made, and makes it anew, with another id.
   store.connections.set('ava', 1);
   store.used = (uid) => uid === 'ava';
-  const { q: mine } = await own({ store, as, chat, until }, '出摊谁带什么？', 5);
+  const { q: mine } = await own({ store, as, chat, until, give }, '出摊谁带什么？', 5);
   const list = await until('the rows of the other two', () => chat('chat-stall').outcomes?.find((o) => o.sourceId === mine.id && !/(阿乐|苏苏)：还没说/.test(o.text))), says = async () => { const { id } = await goal('chat-stall', undefined, '说好了什么？', { alone: true }); return (await until('dots', () => s.messages.find((m) => m.replyToId === id && m.senderId === 'mia/dots'))).text; };
   assert.equal(await says(), '经我手的还没有说好的，别的卡片我看不到。'); // Mia has yet to send it
   await as('mia', () => store.respondOutcome('chat-stall', list.id, { action: 'confirm' }));
@@ -765,11 +767,11 @@ test('its clock is quick, and a grey line for Mia alone says to which hour it ju
   const tonight = new Date(new Date().setHours(22, 0, 0, 0)).toISOString(), noon = new Date(new Date(Date.now() + 864e5).setHours(12, 0, 0, 0)).toISOString();
   for (const [name, ask, given, hours, reminded] of [['ten tonight', '出摊谁带什么？', { until: tonight }, ['reminds', tonight], true], ['noon tomorrow', '出摊谁带什么？', { until: noon }, ['reminds', noon], true], ['nobody is to be reminded', '出摊谁带什么？', { until: tonight, reminds: false }, [tonight], false],
     ['her own words are asked at once', '出摊谁带什么？', { until: tonight, text: '几点到也问一下' }, [tonight], true], ['dots asks them all, and they answer', null, { until: tonight, text: '出摊谁带什么、几点到，帮我问齐' }, [], true]]) {
-    const { store, as, s, chat, until } = await demo({ chinese: true, replyDelay: UNHURRIED }), from = s.messages.length;
+    const { store, as, s, chat, until, give } = await demo({ chinese: true, replyDelay: UNHURRIED }), from = s.messages.length;
     const q = ask && await as('mia', () => store.sendMessage('chat-stall', { text: ask }));
     if (q) await until('Leo', () => s.messages.at(-1).senderId === 'leo');
     const remind = q && remindAt(new Date(q.createdAt), given.until); // the hour that the box names (untilThen in app.js)
-    await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/dots', ...(q && { messageId: q.id }), ...(given.reminds !== false && { asksAt: remind }), ...given }));
+    await give('chat-stall', { ...(q && { messageId: q.id }), ...(given.reminds !== false && { asksAt: remind }), ...given });
     const list = await until('the list', () => chat('chat-stall').outcomes?.at(-1)), since = s.messages.slice(from), jumps = since.filter((m) => m.system?.kind === 'jump');
     assert.deepEqual([jumps.map((m) => m.system.at), jumps.every((m) => m.privateTo === 'mia'), jumps.every((m) => m.createdAt < list.at)], [hours.map((v) => (v === 'reminds' ? remind : v)), true, true], name);
     // The line comes before what it speaks of, and nobody else has it.
