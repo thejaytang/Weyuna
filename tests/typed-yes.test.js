@@ -73,6 +73,8 @@ test('a card says that it is not on the day or at the time I had told my agent, 
       'Tuesday evening works, Wednesday afternoon too', 'Tuesday evening, if not Wednesday', 'Tuesday evening, or Wednesday if we must', 'Tuesday is best, any day works', 'any day but Friday, Tuesday is best', "Tuesday evening works, I'm not busy on Wednesday"],
     // No time for this in them: that of the stall itself, a limit, or none at all.
     [undefined, '周六出摊，提前约个时间试摆', '问问大家哪天有空', '周六前先试一次', '别太早', '帮我约一下', 'before Saturday', 'ask them when they are free']]) for (const said of lines) assert.equal(notAsSaid(said, /[a-z]/i.test(said) ? en : card, about), want, said);
+  // Dinner is in the evening, whatever part of the day is free before it.
+  for (const [said, want] of [['周三下午没课，帮我问问要不要一起吃晚饭', null], ['周三下午没课，帮我问问要不要一起喝咖啡', 'time'], ['free on Wednesday afternoon, dinner?', null]]) assert.equal(notAsSaid(said, /[a-z]/i.test(said) ? 'Wednesday 19:30, dinner' : '周三 19:30 一起吃饭喝咖啡', { ...about, due: '2026-12-30T19:30:00+08:00' }), want, said);
 });
 
 test('a no typed once it is agreed is told to whoever typed it, on their card; another day, a question and what friends say besides are none', async () => {

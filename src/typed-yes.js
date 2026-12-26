@@ -292,7 +292,7 @@ export function notAsSaid(words, card, { names, typed, zone, due }) {
   if (!given.length) return free ? null : undefined;
   const dated = given.filter((v) => v.any || v.days.length || v.dates.length), other = given.filter((v) => !dated.includes(v));
   const thatHour = ({ times, parts, bare }) => {
-    if (!times.length) return !parts.length || parts.some((p) => ({ morning: now < 720, noon: now >= 660 && now < 840, afternoon: now >= 720 && now < 1140, evening: now >= 1020 })[p]);
+    if (!times.length) return !parts.length || (now >= 1020 && /晚[饭餐]|夜宵|\b(?:dinner|supper)\b/i.test(words)) || parts.some((p) => ({ morning: now < 720, noon: now >= 660 && now < 840, afternoon: now >= 720 && now < 1140, evening: now >= 1020 })[p]);
     const could = times.map((m) => { const at = minutes(m), half = halfOf(m) ?? (parts.length ? (parts.includes('morning') ? 'a' : 'p') : at < 420 ? 'p' : on.half); return at + (half === 'p' ? 720 : 0); }); // 五点 is five in the afternoon, 七点 in the half of the day the card is in
     if (times.length > 1 && SPAN.test(bare)) return could[0] <= now && could.at(-1) >= now;
     return could.some((v) => (LATER.test(bare) ? v <= now : SOONER.test(bare) ? v >= now : ROUGHLY.test(bare) ? Math.abs(v - now) <= 60 : v === now));
