@@ -71,7 +71,7 @@ async function evening(t, seed) {
     const to = byId.get(l.replyTo), c = chat(l.chat), goes = l.linked && to ? plainly(l, to) : null;
     if (to && AGENTS.includes(to.by) && to.kind === 'line' && (l.linked ? goes !== false : true)) give(l, to.by, l.linked ? 'under the strip' : 'a reply by hand', !to.lost.has(to.by) && !toOthers(l, personOf(to.by)) && (!l.linked || (goes && l.waits.includes(to.id)))); // left open: to one that is no longer connected, by hand to it and with an @ to another, and with a question that no longer stood there
     // While I am away: what a person writes, under whose field it stood who answers, in a group by the @, in a chat of two what asks something. Where a quote or a picture stood there it did not; nor where a question waits for them, for there an empty row means that it stays with me.
-    for (const a of agents) if (personOf(l.by) !== a.owner && c.memberIds.includes(a.owner) && away(a.owner) && s.delegates[a.owner] === a.uid && !l.waits?.length) { const asks = c.type !== 'direct' ? l.mentions.includes(a.owner) : l.is ? ['day', 'open', 'borrow', 'taste', 'calls', 'secret'].includes(l.is) : asksSomething(l.text ?? ''); if (asks && !l.by.includes('/') && !l.replyTo && !l.file && !l.copy) give(l, a.uid, 'while away', Boolean(l.is) && !l.passed && !Object.values(crossed[l.by] ?? {}).some((v) => v > 2)); }
+    for (const a of agents) if (personOf(l.by) !== a.owner && c.memberIds.includes(a.owner) && away(a.owner) && s.delegates[a.owner] === a.uid && !l.waits?.length) { const asks = c.type !== 'direct' ? l.mentions.includes(a.owner) : l.is ? ['day', 'open', 'borrow', 'taste', 'calls', 'secret'].includes(l.is) || (l.is === 'later' && asksSomething(l.text)) : asksSomething(l.text ?? ''); if (asks && !l.by.includes('/') && !l.replyTo && !l.file && !l.copy) give(l, a.uid, 'while away', Boolean(l.is) && !l.passed && !Object.values(crossed[l.by] ?? {}).some((v) => v > 2)); }
     return l;
   }
   // Talks and what came of them, from the moment its person has let it in.
@@ -83,7 +83,7 @@ async function evening(t, seed) {
   }
   // An edit reaches it while a goal on that line is open; later it takes the line from it. One that went by itself, or with 给它看, is judged anew: it has the new words only where they are plainly an answer too.
   function edited(l, w, text, is) {
-    const now = { ...l, given: new Map(), maybe: new Map(), text, is, secret: confides(text) }; l.gone = true;
+    const now = { ...l, given: new Map(), maybe: new Map(), held: new Set(), open: new Set([...l.open, ...l.held]), text, is, secret: confides(text) }; // held back once it may stay so, also with harmless words, and need not l.gone = true;
     for (const [uid, number] of [...l.maybe, ...l.given]) { const goals = goalsOf(uid, l.chat).filter((m) => !m.assist.ended || m.assist.ended === 'expired' || (m.assist.ended === 'proposed' && chat(l.chat).outcomes.some((o) => o.id === m.assist.outcomeId && o.heldFor && o.status === 'proposed'))); if (number === 'under the strip' && plainly(now, l.to) === false) continue; if (l.tap.has(uid) && !ANSWERS[questions.findLast((v) => v.agent === uid && v.chat === l.chat && v.from < l.order && v.asked.includes(l.by))?.is]?.includes(is)) continue; if (number === 'handed over' && goals.some((m) => !m.assist.ended && [m.assist.targetId, m.assist.about].includes(l.id))) now.given.set(uid, number); else if (goals.length && (l.tap.has(uid) || !['handed over', 'my own question'].includes(number))) now.maybe.set(uid, number); }
     note({ ...now, mark: w });
   }
