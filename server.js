@@ -490,6 +490,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id/negotiations/:nid', 200, 1024, async ({ store, id, nid, body }) => ({ negotiation: joinsFor(await store.updateNegotiation(id, nid, body), store.viewer) })],
   ['POST', '/api/messages/:id/held', 200, 256, ({ store, id, body }) => store.releaseHeld(id, body.action)],
   ['POST', '/api/messages/:id/self', 200, 0, ({ store, id }) => store.doMyself(id)],
+  ['GET', '/api/conversations/:id/along', 200, 0, ({ store, id, url }) => store.goesAlong(id, url.searchParams.get('agent'), url.searchParams.get('message'))],
   ['POST', '/api/conversations/:id/goals', 201, 4096, ({ store, id, body }) => said(store, store.giveGoal(id, body))],
   ['POST', '/api/conversations/:id/outcomes', 201, 4096, async ({ store, id, body }) => ({ outcome: await store.proposeOutcome(id, body) })],
   ['POST', '/api/conversations/:id/outcomes/:oid/about', 200, 4096, ({ store, id, oid, body }) => ({ about: store.isAbout(id, oid, body) })],

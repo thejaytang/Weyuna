@@ -85,6 +85,41 @@ test('a goal reaches my agent alone; what it can do alone it answers in private,
   assert.equal((await f.goal({ text: 'x' }, 'chat-trip')).status, 400, 'dots was not let into this chat');
 });
 
+test('my page is told whom my question still misses and what goes along with it, who has answered with something my agent did not get, who would rather hear from me, and whose agent answers first', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-studio', send = async (who, text, more) => (await f[who](`/conversations/${chat}/messages`, 'POST', { text, ...more })).message;
+  const page = async (who = 'mia', id = chat) => (await f.view(who)).conversations.find((c) => c.id === id), along = (id, uid = 'mia/dots') => f.mia(`/conversations/${chat}/along?agent=${encodeURIComponent(uid)}&message=${id}`).then(({ away, question }) => ({ away, question }));
+  assert.equal((await page()).myQuestion, undefined);
+  const q = await send('mia', '@ava @leo when can you come on Saturday?', { mentions: ['ava', 'leo'] });
+  await send('leo', 'the bus broke down');
+  const six = await send('ava', 'After six'), mine = { lines: [q.id], asked: ['ava', 'leo'], missing: ['leo'], silent: [], along: [six.id] };
+  assert.deepEqual([(await page()).myQuestion, await along(q.id), (await page('ava')).myQuestion], [mine, { away: undefined, question: mine }, undefined]);
+  // With the goal it is the same judge, and says when.
+  const { message: goal } = await f.goal({ messageId: q.id }, chat), assist = async () => (await f.view('mia')).messages.find((m) => m.id === goal.id).assist;
+  assert.deepEqual([(await assist()).answeredAt, (await assist()).confided], [{ ava: six.createdAt }, undefined]);
+  // Something for me alone counts as an answer, and says only that there is one.
+  const secret = await send('leo', 'Saturday, but do not tell anyone: I lost my job', { replyToId: q.id });
+  assert.deepEqual([(await assist()).answeredAt, (await assist()).confided], [{ ava: six.createdAt, leo: secret.createdAt }, ['leo']]);
+  await send('leo', 'After seven', { replyToId: q.id });
+  assert.equal((await assist()).confided, undefined, 'my agent has an answer of his now');
+  // The same where it asked one friend.
+  const { message: ask } = await f.goal({ messageId: 'm-mia-1', text: 'Ask her when' }), asks = (await dots.write('chat-mia', { text: 'Asking for Mia: when, @ava?', replyToId: 'm-mia-1', mentions: ['ava'] })).message;
+  await f.ava('/conversations/chat-mia/messages', 'POST', { text: 'I am ill, please keep it to yourself', replyToId: asks.id, linked: true });
+  assert.deepEqual((await f.view('mia')).messages.find((m) => m.id === ask.id).assist.confided, ['ava']);
+  assert.ok(!JSON.stringify(await f.view('ava')).includes('confided'));
+  // Whoever keeps it away: nothing of theirs goes along, and it asks them nothing. I am told once I open the box of that agent, not before.
+  await f.ava('/blocks', 'POST', { uid: 'mia/dots' });
+  assert.deepEqual(await along(q.id), { away: undefined, question: { lines: [q.id], asked: ['leo'], missing: [], silent: [], along: (await along(q.id)).question.along } });
+  assert.ok(!(await along(q.id)).question.along.includes(six.id) && (await along(q.id, 'mia/duvet')).question.along.includes(six.id));
+  assert.deepEqual([(await along(six.id)).away, (await along(six.id, 'mia/duvet')).away, (await f.mia('/conversations/chat-mia/along?agent=mia%2Fdots')).away], ['ava', undefined, 'ava']);
+  assert.equal((await f.ava(`/conversations/${chat}/along?agent=mia%2Fdots&message=${six.id}`)).error, 'No such agent of yours');
+  // Whose agent has the line that asks them while they are away: told to whoever writes to them, but not to whom it does not hear.
+  const first = async (who) => (await page(who)).awayFirst;
+  await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/dots' });
+  assert.deepEqual([await first('leo'), await first('ava'), await first('mia')], [['mia'], undefined, undefined]);
+  await f.mia('/agents', 'POST', { action: 'undelegate', uid: 'mia/dots' });
+  assert.equal(await first('leo'), undefined);
+});
+
 test('the question of a friend\'s agent stands under my field, told to me alone: what I send there goes to it, until I have answered and two minutes more, for three tries, or until its goal is over', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-studio', c = f.store.state.conversations.find((v) => v.id === chat);
   const asks = async (who) => (await f.view(who)).conversations.find((v) => v.id === chat).asksMe ?? [], send = async (who, body) => (await f[who](`/conversations/${chat}/messages`, 'POST', body)).message;
@@ -1455,7 +1490,8 @@ test('my own question to the group is a goal: my agent asks those I asked, hears
   for (const wrong of [new Date(Date.now() - 1000).toISOString(), new Date(Date.now() + 8 * 864e5).toISOString(), 'tonight', 5]) assert.equal((await trip({ until: wrong })).status, 400, String(wrong));
   const pages = async () => [await f.page('ava'), await f.page('leo')], before = await pages();
   const { message: goal } = await trip({ until });
-  assert.deepEqual([goal.text, goal.assist], ['', { kind: 'goal', agentUid: 'mia/dots', targetId: ask.id, asked: ['ava', 'leo', 'sora'], lines: [ask.id], deadline: until, asksAt: null }]);
+  const { answeredAt, ...terms } = goal.assist;
+  assert.deepEqual([goal.text, terms, Object.keys(answeredAt)], ['', { kind: 'goal', agentUid: 'mia/dots', targetId: ask.id, asked: ['ava', 'leo', 'sora'], lines: [ask.id], deadline: until, asksAt: null }, ['leo']]);
   // It is called once all have answered, or my time has come; what there is it can read before.
   const [event] = await dots.news();
   assert.deepEqual([event.delivery, event.message.question, event.message.missing, event.message.assist.lines], ['context', ask.text, ['ava', 'sora'], undefined]);

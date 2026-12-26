@@ -444,9 +444,22 @@ const TO_ALL = /谁|大家|有(?:没有)?人|你们|各位|\b(?:who|anyone|anybo
 export const linksTo = (s, c, asks, uid, m) => m.text !== '' && stillAsks(s, c, asks, uid) && !toAnother(s, c, ownerOf(s, asks.senderId), uid, m) &&
   !((calls(s, c, ownerOf(s, asks.senderId), uid, m) || (c.type !== 'direct' && asksSomething(m.text) && TO_ALL.test(m.text))) && !answersUnder(asks.text, m.text));
 // The question this person put to a group last, or the one that this line of theirs belongs to: its lines, whom it asks, and what those have answered.
-export function questionOf(s, c, id, owner) {
-  const q = openQuestion(s.messages.filter(saidIn(c)), owner, c.memberIds.filter((uid) => uid !== owner), { id, since: c.since, alone: c.alone });
+export function questionOf(s, c, id, owner, said = s.messages) {
+  const q = openQuestion(said.filter(saidIn(c)), owner, c.memberIds.filter((uid) => uid !== owner), { id, since: c.since, alone: c.alone });
   return q && withAnswers(s, c, q);
+}
+// The same for their page: the ID of each, and which answers go along (`along`) where they hand it to an agent of theirs, never one that confides. `a`: which agent; it asks nobody who keeps it away. Without an ID the last question within a day.
+export function askedGroup(s, c, uid, id, a) {
+  const oldest = new Date(Date.now() - 2 * DAY).toISOString(), q = c.type === 'direct' ? null : questionOf(s, c, id, uid, id ? s.messages : s.messages.slice(s.messages.findLastIndex((m) => m.createdAt < oldest) + 1)), there = (uids) => uids.filter((who) => !a || !keptAway(s, who, a.uid));
+  return q && { lines: q.lines.map((m) => m.id), asked: there(q.asked), missing: there(q.missing), silent: there(q.silent),
+    along: Object.values(q.answers).flatMap((v) => v.lines).filter((m) => !confides(m.text) && !(a && lostTo(s, a.uid, m))).sort((x, y) => x.seq - y.seq).map((m) => m.id) };
+}
+// Who has answered a goal, and when; and who of them with nothing but a confidence (`confided`), which its agent did not get: its owner is told that there is an answer. For the owner's page.
+export function heardFrom(s, goal) {
+  const { agentUid, with: person } = goal.assist, c = s.conversations.find((v) => v.id === goal.conversationId), given = (m) => s.given[agentUid]?.[m.id];
+  const answers = questionBehind(s, goal)?.answers ?? (person ? { [person]: { lines: s.messages.filter((m) => given(m) && ownerOf(s, m.senderId) === person && saidIn(c)(m) && answersGoal(s, goal, m)) } } : {});
+  const of = Object.entries(answers), confided = of.filter(([, { lines }]) => lines.some((m) => given(m) === 'held') && !lines.some((m) => has(s, agentUid, m.id))).map(([uid]) => uid);
+  return { answeredAt: Object.fromEntries(of.filter(([, v]) => v.at).map(([uid, v]) => [uid, v.at])), ...(confided.length && { confided }) };
 }
 // The question a goal is about, its owner's or what its agent asked for it. It asks those whom it asked as it was given (`asked`), with the lines that stood there then (`lines`), as far as they still ask.
 export function questionBehind(s, goal) {
