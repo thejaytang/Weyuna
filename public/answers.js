@@ -52,11 +52,14 @@ const NUMBER = new RegExp(`(?<![\\d.:+])\\b(?:half )?(?:${EN_HOUR}|1[0-2]|[1-9])
 const timed = (v, soon) => { const w = marked(v), n = w.replace(NUMBER, T); return n !== w && (soon || DAYS.test(w) || has(w, PICKS)) ? n : w; };
 
 // What is asked: who brings what, when it suits (also 周六来吃饭吗, for 周日可以 answers it), or a yes or a no to something. Null for anything else, 蛋糕要什么口味？ or 你家还是我家？: to that nothing goes by itself.
-const YES_OR_NO = /吗|(.)[不没]\1|\b(?:can|could|may|do|does|is|are|will|would|shall) /i, ELSE = /还是|\b(?:or|what|which|who|whose|where|why|how)\b/i;
+const YES_OR_NO = /吗|没有?\s*[?？]|(.)[不没]\1|\b(?:can|could|may|do|does|is|are|will|would|shall) /i, ELSE = /还是|\b(?:or|what|which|who|whose|where|why|how)\b/i;
 // Nobody's line keeps the others waiting: of a longer one only so much is read, and by itself it goes nowhere.
 const LONG = 300, kinds = once();
+// 哪个点行？ and any day with a question mark behind it, 周四三点可以？, where nothing else is asked: 周六谁来？, 周六吃火锅还是烤肉？
+const WHICH_HOUR = /哪个?(?:点|时间|时候|时段|日子)|(?:什么|啥)(?:时间|日子)/, NOT_WHEN = /谁|什么|啥|怎么|多少|还是|或者|哪(?!天|个(?:更|最|比较)?(?:合适|方便|好|行|可以))|几(?![点号])|\b(?:who|what|where|why|how|or|which)\b/i,
+  asksWhich = (v) => /还是|\bor\b/i.test(v) && !/吗|几点|哪天|什么时候|[行好可]不|\b(?:when|time|day|ok|okay|all right|works?|suits?|free)\b/i.test(v) && !/[\ue000-\ue003][^，,。]{0,8}(?:还是|\bor\b)[^，,。]{0,8}[\ue000-\ue003]/iu.test(marked(v)), asksDay = (v) => WHICH_HOUR.test(v) || (/[?？]\s*$|能来的|有空的/.test(v) && !NOT_WHEN.test(v) && DAYS.test(marked(v)));
 export const asksFor = (whole) => kinds(whole.slice(0, LONG), () => kindOf(whole.slice(0, LONG)));
-const kindOf = (question) => (BRINGS.test(question) ? 'things' : asksWhen(question) ? 'when' : !(asksSomething(question) && YES_OR_NO.test(question)) || ELSE.test(question) ? null : DAYS.test(marked(question)) ? 'when' : 'yes');
+const kindOf = (question) => (BRINGS.test(question) ? 'things' : asksWhich(question) ? null : asksWhen(question) || asksDay(question) ? 'when' : !(asksSomething(question) && YES_OR_NO.test(question)) || ELSE.test(question) ? null : DAYS.test(marked(question)) ? 'when' : 'yes');
 
 // A yes and a no, and leaving it to whoever asks: 你定, 你们定好跟我说一声. `FREE`: free and not free. The words of `BESIDE` say so only beside a day: 周日没事 is free, 没事 alone is not. A reason without
 // a no, 十点我要开会, is no plain answer. `HOW_THEY_ARE`: asked of somebody, these are none either, 周末在家吗.

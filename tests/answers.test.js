@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { calling, goes, mayAnswer } from '../public/answers.js';
+import { asksFor, calling, goes, mayAnswer } from '../public/answers.js';
 
 const { lines, more } = JSON.parse(readFileSync(new URL('./fixtures/plain-answers.json', import.meta.url), 'utf8')), SUNDAY = '帮米粒问一下：周日，行吗？';
 
@@ -10,6 +10,15 @@ test('only what is plainly an answer goes to the agent that asked; what may be o
   // To a question whose answers no words tell, only the first line after it.
   for (const [line, asked] of [['草莓的', true], ['我想想', false], ['早啊', false], ['你吃饭了吗', false]]) assert.deepEqual([true, false].map((first) => mayAnswer('帮米粒问一下：蛋糕要什么口味？', line, first)), [asked, asked && null], line); // null: nobody can place it
   for (const { question, goes: yes, stays } of more) assert.deepEqual([yes.filter((line) => !goes(question, line)), stays.filter((line) => goes(question, line))], [[], []], question);
+});
+
+test('which questions of an agent ask for a day or an hour, for who brings what, or for a yes or a no; to any other nothing goes by itself', () => {
+  for (const [kind, ...questions] of [
+    ['when', '周四晚上六点以后试摆，哪个点行？', '什么时间方便？', '周四和周五哪个更合适？', '周四还是周五？', '周四下午三点可以？', '周日见面方便？', '周六大家能来吗？', '周五晚上聚餐，能来的说一声', 'what time suits you?', 'which works better, Thursday or Friday?', 'Sunday at three at the usual place?', 'can you make it on Sunday?'],
+    ['things', '出摊谁带什么？', '桌子谁带？', 'who can bring lamps?'], ['yes', '能借推车吗？', '蛋糕订好了没？', 'may Mia use your ladder?'],
+    [null, '蛋糕要什么口味？', '贴纸要圆的还是方的？', '在哪里见？', '周六吃火锅还是烤肉？', '周六谁来？', 'where shall we meet on Sunday?', 'how many are you?'],
+  ]) for (const question of questions) assert.equal(asksFor(`${/[a-z]{3}/i.test(question) ? 'Asking for Mia: ' : '帮米粒问一下：'}${question}`), kind, question);
+  assert.equal(goes('帮米粒问一下：周四晚上六点以后试摆，哪个点行？', '七点吧'), true);
 });
 
 test('what others have written since decides too: a bare yes may be for any of it, a day only for a question that it would answer as well; and what is said to somebody else goes to no agent', () => {
