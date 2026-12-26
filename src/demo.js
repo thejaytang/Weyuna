@@ -861,6 +861,7 @@ const tooLate = (s, topicId, when) => topicId === 's8' && dayNamed(when) && dayM
 function otherTime(was, when) {
   const [, day, hour, minute] = was?.match(/^(.+?) (\d+):(\d+)/) ?? [], at = hourIn(when), named = dayNamed(when);
   if (day && LATER.test(when)) return [day, /半|half/i.test(when) && minute === '00' ? `${hour}:30` : `${Math.min(Number(hour) + 1, 22)}:${/半|half/i.test(when) ? '00' : minute}`];
+  if (named && day && !SAYS_HOUR.test(when)) return [named, `${hour}:${minute}`]; // 改到周六: the hour is not what they want changed
   const evening = !named && hour > 16 && parseInt(at) < 12 && !/早|上午|morning|\bam\b/i.test(when); // nine, where the card said eight in the evening
   return [named || day, evening ? `${parseInt(at) + 12}${at.slice(-3)}` : at];
 }
@@ -1158,7 +1159,7 @@ function gathering(s, c, goal, q) {
         const base = changed(L, quotesThem(was.text) && (things || time) ? inOrder() : filled(was.text), me, things, time);
         return wants.filter(does).reduce((text, { cut = [], add }) => (add ? writtenIn(L, text, ...rowOf(add)) : cut.reduce(takenOut, text)), base);
       }
-      if (was) return time ? L.tryOut(...otherTime(was.text, time), EATS.test(was.text) ? DINING : what) : was.text;
+      if (was) return time ? L.tryOut(...otherTime(was.text, time), EATS.test(was.text) ? mealIn(was.text) : what) : was.text;
       const [one, ...others] = people, by = saidBy(one).at(-1)?.text; // typed by whoever has that friend's app open
       if ((asked || offer) && !others.length && by) return dayWord(by) ? L.tryOut(dayWord(by), EATS.test(text) && !HOUR_NAMED.test(by) && !/[早午]|noon|morning/i.test(by) ? '19:00' : hourIn(by), what) : L.settled(first(s, one), clip(by, 140), own);
       return quoted?.text ?? inOrder();

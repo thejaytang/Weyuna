@@ -563,6 +563,19 @@ test('what Mia had dots change on a card stays changed when a friend writes on: 
   assert.deepEqual(waits(), [saturday]);
 });
 
+test('another day for a dinner is another day and nothing else: its hour stays, and hot pot stays hot pot; an hour that Mia names counts', async () => {
+  const d = await demo({ chinese: true, replyDelay: UNHURRIED }), c = d.chat('chat-stall'), waits = () => c.outcomes.findLast((o) => o.heldFor === 'mia' && o.status === 'proposed');
+  await d.goal('chat-stall', undefined, '约大家周四吃火锅');
+  let card = await d.first('chat-stall');
+  assert.equal(card.text, '周四 19:00 一起吃火锅');
+  for (const [wish, wants] of [['改到周六', '周六 19:00 一起吃火锅'], ['晚一小时', '周六 20:00 一起吃火锅'], ['还是周日吧', '周日 20:00 一起吃火锅'], ['周六下午', '周六 15:00 一起吃火锅'], ['周五八点吧', '周五 20:00 一起吃火锅']]) {
+    const was = card.id;
+    await d.as('mia', () => d.store.respondOutcome('chat-stall', was, { action: 'decline', text: wish }));
+    card = await d.until(wish, () => waits()?.id !== was && waits());
+    assert.equal(card.text, wants, wish);
+  }
+});
+
 test('a list that quotes what each of them typed is agreed once Mia sends it; one that dots has put in order asks them all', async () => {
   for (const chinese of [true, false]) {
     const words = chinese ? '出摊谁带什么？' : 'Who brings what to the stall?', world = () => demo({ chinese, saidYes: true, replyDelay: UNHURRIED }), send = ({ as, store }, o) => as('mia', () => store.respondOutcome('chat-stall', o.id, { action: 'confirm' }));
