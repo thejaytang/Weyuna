@@ -13,6 +13,8 @@ export default {
     const answer = async (words) => { const field = page.getByRole('textbox').last(); await me.look(); await field.click(); await field.fill(words); await page.waitForTimeout(300); if (!me.phone) return page.keyboard.press('Enter'); for (const name of [word('tellIt'), toAva, word('toGroup'), word('send')]) if (await stands(name)) { me.taps += 1; return button(name).tap(); } throw new Error('No button stands at the field'); };
     const asksMe = async (chatId, goal, text) => { await dots.call('send_message', { chatId, text, replyToId: goal.id }); await me.sees(text); await page.waitForTimeout(400); };
     const gets = async (words) => { const goal = await dots.goal(); must(goal.content.text === words, `dots has "${goal.content.text}" and not "${words}"`); return goal; };
+    // It answers nobody for me there: whom I write to is my agent. The row says who reads it, and no more.
+    const forItAlone = async () => { await me.sees(word('onlyIt', { agent: 'dots' })); await me.seesNot(word('answersFor', { name: word('mia') })); };
     let goal;
     await step('in the chat with Ava dots asks me alone whether it may say why: I answer in the field there is, dots gets it, and nobody else a word', async () => {
       await me.open('ava'); await me.wake(wish, 'ava'); goal = await dots.goal(); await dots.asks('ava', goal, asks); await me.sees(asks); const back = zh ? '周六不行吗' : 'Not on Saturday?'; await ava.say('ava', back); await me.sees(back); await dots.inbox(); await asksMe('ava', goal, zh ? '小雅问周六怎么了。能说你临时有事吗？' : 'Ava asks about Saturday. Shall I say that something came up?');
@@ -20,7 +22,7 @@ export default {
     });
     await step('it asks once more: the field is its own by itself, @dots stands in it, it asks for my answer and says below who reads it, and the button is for dots', async () => {
       await asksMe('ava', goal, zh ? '那我说你要加班。周日下午还是晚上？' : 'I say that you have to work. Sunday afternoon or evening?'); const field = me.field(own); await field.waitFor({ state: 'visible' }); await page.getByText('@dots', { exact: true }).last().waitFor({ state: 'visible' });
-      must(await field.getAttribute('placeholder') === word('yourAnswer'), `The field says "${await field.getAttribute('placeholder')}"`); await me.sees(word('onlyIt', { agent: 'dots' })); await field.fill(later); must(await stands(word('tellIt')) && !await stands(word('send')), 'The button does not say that dots gets it'); await field.fill('');
+      must(await field.getAttribute('placeholder') === word('yourAnswer'), `The field says "${await field.getAttribute('placeholder')}"`); await forItAlone(); await field.fill(later); await page.waitForTimeout(200); await forItAlone(); must(await stands(word('tellIt')) && !await stands(word('send')), 'The button does not say that dots gets it'); await field.fill('');
     });
     await step('the keyboard sign gives it back to my friends, and there it stays; as I write, the button says that Ava gets it, and Ava does; so it does beside a voice note', async () => {
       await me.tap('typing'); const soon = zh ? '等我一下' : 'Give me a minute', field = me.field(); await page.waitForTimeout(600); await others[0].say('leo', zh ? '在吗' : 'You there?'); await page.waitForTimeout(3400); // time enough to turn again, and something new on the page must(await field.isVisible() && !await me.field(own).isVisible(), 'The field has turned to dots again');
@@ -39,7 +41,7 @@ export default {
     });
     await step('in the group it asks me when I can, and I say more than the others need to know: dots gets it, and nobody else a word; given back, the button says that the group gets what I write', async () => {
       await asksMe('stall', goal, zh ? '你自己哪天有空？' : 'Which day suits you?'); await page.waitForTimeout(3000); /* I have just sent something, and read this first */ await answer(day); await page.waitForTimeout(700); await nobodyHas(day, no, wish); goal = await gets(day);
-      await asksMe('stall', goal, zh ? '周五六点行吗？' : 'Friday at six?'); await me.field(own).waitFor({ state: 'visible' }); await me.tap('typing'); await me.field().fill(zh ? '灯我也带' : 'and the lamps'); await page.waitForTimeout(200); must(await stands(word('toGroup')) && !await stands(word('send')), 'The button does not say that the group gets it'); await me.field().fill('');
+      await asksMe('stall', goal, zh ? '周五六点行吗？' : 'Friday at six?'); await me.field(own).waitFor({ state: 'visible' }); await forItAlone(); await me.tap('typing'); await me.field().fill(zh ? '灯我也带' : 'and the lamps'); await page.waitForTimeout(200); must(await stands(word('toGroup')) && !await stands(word('send')), 'The button does not say that the group gets it'); await me.field().fill('');
     });
     await step('at the end nobody has come across a word that was for my agent', () => nobodyHas(no, day, later, wish));
   },
