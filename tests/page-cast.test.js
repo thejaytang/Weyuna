@@ -36,7 +36,7 @@ test('two agents settle what somebody asked, and neither is told what the other 
 test('without an answer from Claude the request comes back, and leaving brings the script back', async (t) => {
   const { store, told, talk, leave } = await stage(t, () => { throw { code: 'rate_limited' }; });
   assert.notEqual(talk.status, 'open');
-  for (let i = 0; i < 100 && !told.some((v) => v.error); i += 1) await new Promise((r) => setTimeout(r, 5)); // it is told once the talk has ended
+  for (let i = 0; i < 100 && !told.some((v) => v.error); i += 1) await new Promise((r) => setTimeout(r, 5)); // the page hears of it a moment after the talk is over
   assert.ok(told.some((v) => v.error === 'rate_limited'));
   await leave();
   assert.equal(store.played, false);

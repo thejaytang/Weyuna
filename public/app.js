@@ -1341,7 +1341,7 @@ function openChange(id) {
   const asked = o.heldFor ? [] : o.required.filter((uid) => uid !== app.data.currentUserId && !o.unsaid?.includes(uid)), names = peopleIn(asked);
   const field = `<textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${asks}" placeholder="${escapeHtml(messageById(o.sourceId)?.demoHint ?? '')}" aria-describedby="change-note"></textarea>`;
   openDialog(`<h2>${asks}</h2>
-    <form id="change-form" data-outcome="${escapeHtml(id)}" data-goes-to="${escapeHtml(o.goesTo ?? '')}">
+    <form id="change-form" data-outcome="${escapeHtml(id)}" data-goes-to="${escapeHtml(o.goesTo ?? '')}" data-says="${escapeHtml(friend ? calledBy(friend) : '')}">
       ${agent ? `<div class="to-agent"><span>@${escapeHtml(agent)}</span>${field}</div>` : field}
       <p class="dialog-subtitle" id="change-note"${agent ? '' : ' hidden'}>${agent ? wholeWords(sentences(seesIt(agent), asked.length > 0 && t(asked.length > 1 ? '{names} are asked again.' : '{name} is asked again.', { name: names, names }))) : ''}</p>
       <div class="change-end">${o.heldFor ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button>`}<button class="primary-button" type="submit">${agent ? t('Tell it') : toWhom(c)}</button></div>
@@ -1354,7 +1354,8 @@ function openChange(id) {
 }
 
 function sendChange(form) {
-  const [c, o] = outcomeById(form.dataset.outcome), goesTo = form.dataset.goesTo || null, text = form.elements.text.value.trim(), send = form.querySelector('[type="submit"]');
+  const [c, o] = outcomeById(form.dataset.outcome), { says } = form.dataset, goesTo = form.dataset.goesTo || null, typed = form.elements.text.value.trim(), send = form.querySelector('[type="submit"]');
+  const text = says && typed && !typed.includes(says) ? t('{name}: {text}', { name: says, text: typed }).slice(0, 500) : typed; // my agent has to know whose words they are
   if (!text || !o || send.disabled) return;
   send.disabled = true;
   void safely(async () => {
@@ -3574,7 +3575,7 @@ function tellMadeUp() {
 
 const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Start. Wait a few seconds. If it suits you, tap {yes}.' },
-  { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'In {chat}, first send “Who brings what to the stall?”, then tap AI and the first of the two times. A few seconds later everybody has answered, and you see it first.' },
+  { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'In {chat}, first send “Who brings what to the stall?”, then tap AI and the first of the two times. A few seconds later the list comes, and you see it first. If somebody wrote something it has not seen, tap “Show it”.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: 'Open the chat with {ava}, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it.' },
   { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat}, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Start. Then only {mia} is missing: as {mia}, answer in {chat}, and {ava}\'s list is complete.' },
 ];

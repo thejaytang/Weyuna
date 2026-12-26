@@ -88,15 +88,16 @@ People answer after 3 to 8 seconds, agents after 2. The made-up people say yes b
 
 ```js
 // The talk about s8. Sora woke her agent a moment after you.
-['mia/dots', 'Wednesday after five works for Mia.', '米粒周三五点以后可以。'], // the day you wrote
-['sora/duet', both('Sora can make it on Wednesday from six.', '苏苏周三六点以后可以。')],
+// Each says when its person is free, and nothing that sounds like their yes: that they give themselves, on the card.
+['mia/dots', 'Mia is free Wednesday after five.', '米粒周三五点以后有空。'], // the day you wrote
+['sora/duet', both('Sora is free on Wednesday from six.', '苏苏周三六点以后有空。')],
 ['leo/muse', both('Come to Leo\'s, the living room is big enough.', '来阿乐家吧，客厅摆得下。')],
-// The result, for Leo, Mia and Sora. Leo says yes after 2 seconds, Sora after 5. Then it waits for you.
+// The result, for Leo, Mia and Sora. Leo says yes after 4 seconds, Sora after 8, so that one sees whom it still waits for. Then it waits for you.
 both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐家试摆一次')
 ```
 
-- **The box says that only it reads what you write there, and in every scene the script keeps to that: of your words it lets out a day and an hour, and nothing else.** 周三要去医院别告诉她，周四下午可以 goes to the others as 米粒周四下午可以。 / Thursday afternoon works for Mia., and the result follows it: 周四 15:00 在阿乐家试摆一次. Of two days it takes the one you say you can, else the last, never one you say no to. With neither, or where you want something else than a time, nothing goes out: no talk begins on 阿乐's question, and dots says to you alone that it follows a script, or answers you where it can (怎么回, 帮我总结一下). Only 出摊谁带什么 it asks everybody, as in scene 4. What you add to a question of your own, 要不要带伞, it does not ask either, and says so with your words: 演示里的 dots 只会问稿子上有的，这句没问：“要不要带伞”.
-- Tapped with nothing written, dots asks you alone: 你哪天有空？ / Which day are you free?, and goes on with what you answer. So it does with 帮我约个时间 or 周三不行. 都行 and 你看着办 are any day: 米粒哪天都可以。 / Any day works for Mia. A day that comes only with the stall or after it: 1月2号就出摊了，那之前你哪天有空？ / The stall is on 2 January. Which day before it? 阿乐 says the same to a day typed in the group: 1月2号就出摊了😂 那之前呢 / the stall is on 2 January 😂 any day before that?
+- **The box says that only it reads what you write there, and in every scene the script keeps to that: of your words it lets out a day and an hour, and nothing else.** 周三要去医院别告诉她，周四下午可以 goes to the others as 米粒周四下午有空。 / Mia is free Thursday afternoon., and the result follows it: 周四 15:00 在阿乐家试摆一次. Of two days it takes the one you say you can, else the last, never one you say no to. With neither, or where you want something else than a time, nothing goes out: no talk begins on 阿乐's question, and dots says to you alone that it follows a script, or answers you where it can (怎么回, 帮我总结一下). Only 出摊谁带什么 it asks everybody, as in scene 4. What you add to a question of your own, 要不要带伞, it does not ask either, and says so with your words: 演示里的 dots 只会问稿子上有的，这句没问：“要不要带伞”.
+- Tapped with nothing written, dots asks you alone: 你哪天有空？ / Which day are you free?, and goes on with what you answer. So it does with 帮我约个时间 or 周三不行. 都行 and 你看着办 are any day: 米粒哪天都有空。 / Mia is free on any day. A day that comes only with the stall or after it: 1月2号就出摊了，那之前你哪天有空？ / The stall is on 2 January. Which day before it? 阿乐 says the same to a day typed in the group: 1月2号就出摊了😂 那之前呢 / the stall is on 2 January 😂 any day before that?
 - After 换个时间 the field shows 比如：晚一小时行吗？ / Such as: an hour later?, and with that it comes back as 周三 19:00 / Wednesday 19:00. Any other time comes back as the day and the hour in it: 周四 19:00 在阿乐家试摆一次 / Thursday 19:00, trying the stall out at Leo's.
 
 **2 A friend asks you (小雅).** You open the box: a5 is brought along, the field is empty. You tap 帮我想想怎么回. After 2 seconds the box is an ordinary one again, with dots' sentence in it, and above it in grey: 时间是你刚才跟它说的，六点你要去阿乐家。改改再发也行，发出去就是你自己的话。 / The time is what you told it before; at six you are at Leo's. Change it as you like; once sent, these are your own words. You send it; it carries no mark, since it is yours.
@@ -142,7 +143,7 @@ What the guide says:
 |---|---|
 | **你是米粒，** 你的 AI 助手（在这里叫 Agent）是 ChatGPT 的 dots。阿乐用 Meta 的 muse，苏苏用 Claude 的 duet，小雅还没有。这里都是替身，照着稿子说话。 | **You are Mia.** Your AI assistant, called an agent here, is dots from ChatGPT. Leo uses muse from Meta, Sora uses duet from Claude, Ava has none yet. Everybody here is a stand-in and follows a script. |
 | **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，写上你哪天有空，比如“周三五点以后”，点“开始”。等几秒，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Start. Wait a few seconds. If it suits you, tap Works for me. |
-| **你自己问大家。** 在“摆摊小分队”里先发出去一句“出摊谁带什么？”，再点 AI，点第一个时间。几秒后回答就齐了，先给你看。 | **You ask everyone yourself.** In Stall crew, first send “Who brings what to the stall?”, then tap AI and the first of the two times. A few seconds later everybody has answered, and you see it first. |
+| **你自己问大家。** 在“摆摊小分队”里先发出去一句“出摊谁带什么？”，再点 AI，点第一个时间。几秒后单子就来了，先给你看。谁写了它没看到，就点“给它看”。 | **You ask everyone yourself.** In Stall crew, first send “Who brings what to the stall?”, then tap AI and the first of the two times. A few seconds later the list comes, and you see it first. If somebody wrote something it has not seen, tap “Show it”. |
 | **朋友来问你。** *On the page:* 还在米粒的手机上， 打开小雅的聊天，点 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Open the chat with Ava, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it. |
 | **接上自己的 Agent。** 小雅还没有。换成小雅，打开“周末滑雪”，依次点 AI、Duet、Add、Connect，写一句“谁带什么”，点“开始”。只差米粒：换回米粒，在“周末滑雪”里答一句，小雅那边就齐了。 | **An agent of your own.** Ava has none yet. As Ava, open Ski weekend, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Start. Then only Mia is missing: as Mia, answer in Ski weekend, and Ava's list is complete. |
 
