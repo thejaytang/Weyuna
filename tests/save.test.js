@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { lstat, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, talkOn } from './world.js';
+import { Store, hand, talkOn } from './world.js';
 import { createApp } from '../server.js';
 
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43) };
@@ -77,6 +77,7 @@ test('a message sent again after a failed save is answered as sent once it is on
   const { call, human, tool } = await serve(t, store);
   const mia = await human('mia'), health = async () => { const r = await call('/api/health'); return [r.status, (await r.json()).ok]; };
   const { token } = await (await mia('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
+  hand(store, 'mia/dots', 'm-mia-1');
   const send = async () => (await mia('/conversations/chat-mia/messages', 'POST', { text: 'Meet at eight', clientMessageId: 'page-1' })).status;
   const post = async () => (await (await tool(token, 'send_message', { chatId: 'chat-mia', text: 'Noted for eight', private: true, clientMessageId: 'dots-1' })).json());
   t.mock.method(console, 'error', () => {});
@@ -362,13 +363,12 @@ test('everything the timer finds due is one save and one event, and each talk st
     ['openLate', 'mia/duvet', 'mia', '这件事没有按时谈妥，现在交还给你。'],
     ['unanswered', 'leo/muse', 'leo', 'This was not settled in time, so it is back with you.']]);
   assert.deepEqual(Object.entries(unread()).map(([uid, n]) => [uid, n - before.unread[uid]]).filter(([, n]) => n), [['leo', 2], ['mia', 1]]);
-  // Agents are told of each step as its own change, in order: joined, expired, the note.
+  // Agents are told of each step as its own change, in order: joined, expired, the note; and only of a talk their person had joined.
   assert.deepEqual(s.agentJournal.slice(before.journal).map((e) => e.type === 'negotiation.changed' ? [label(e.negotiationId), e.negotiation.status, e.audience]
     : [label(s.messages.find((m) => m.id === e.messageId).expired), 'note', e.audience]), [
     ['talk', 'open', ['leo/muse', 'mia/dots']],
     ['bothLate', 'open', ['leo/muse', 'mia/dots']], ['bothLate', 'expired', ['leo/muse', 'mia/dots']], ['bothLate', 'note', ['leo/muse']],
-    ['openLate', 'expired', ['mia/duvet', 'leo/muse']], ['openLate', 'note', []],
-    ['unanswered', 'expired', ['leo/muse', 'mia/dots']], ['unanswered', 'note', ['leo/muse']]]);
+    ['openLate', 'expired', ['mia/duvet', 'leo/muse']], ['unanswered', 'note', ['leo/muse']]]);
 
   // Nothing due: nothing saved, nobody told. One thing due is announced as itself, as before.
   clear();

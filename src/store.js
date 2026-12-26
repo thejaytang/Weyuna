@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, asksMe, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, requestJoin, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
+import { DAY, accessible, actor, answersList, askedOf, asksMe, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, requestJoin, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -1541,7 +1541,7 @@ export class Store {
     noTasks(input);
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
-    const source = this.sharedMessage(c, input.sourceId, agent?.uid);
+    const source = agent ? lineFor(s, c, input.sourceId, agent) : this.sharedMessage(c, input.sourceId);
     if (!source && agent) refuseLost(s, c, input.sourceId, agent, 'propose nothing on it');
     if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
     // What they put up about this message before, if it came to nothing or its owner has yet to send it: this takes its place, and asks

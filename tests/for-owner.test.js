@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { Store, askTalk, letWrite, toolArgs } from './world.js';
+import { Store, askTalk, hand, letWrite, toolArgs } from './world.js';
 import { createApp } from '../server.js';
 import { handleMcp } from '../src/mcp.js';
 
 // What waits for a person's own yes, as their assistant is told it (`forOwner` in check_inbox), and that the yes stays theirs.
-// Alpine Weekend (chat-trip) has Ava, Leo, Sora and Mia; Leo's muse is open in it, Mia's dots is not. The seeded plan between
-// muse and dots (o-trip, from the talk n-trip) waits for Mia; Leo has confirmed it.
+// Alpine Weekend (chat-trip) has Ava, Leo, Sora and Mia. The seeded plan between Leo's muse and Mia's dots (o-trip, from the talk
+// n-trip) waits for Mia; Leo has confirmed it.
 const MINUTE = 60_000, TRIP = 'chat-trip';
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), sora: 's'.repeat(43) };
 
@@ -53,7 +53,12 @@ const ids = (rows) => rows.map((r) => [r.kind, r.id ?? r.negotiationId]);
 
 test('check_inbox lists the results that wait for the owner to confirm, with a link, until they answer in Weyuna', async (t) => {
   const f = await fixture(t), dots = await f.own('mia', 'dots'), muse = await f.own('leo', 'muse', 'writes'), seeded = f.trip().outcomes[0];
-  // dots is not in the chat, but it took part in the talk. Leo confirmed already, so nothing waits for muse's owner.
+  // Whatever is listed is something the same agent reads with its other tools.
+  const readsThem = async (agent) => { for (const row of await agent.waits()) {
+    const read = row.negotiationId ? (await agent('read_negotiation', { chatId: row.chatId, negotiationId: row.negotiationId })).outcome : (await agent('read_outcomes', { chatId: row.chatId })).outcomes.find((o) => o.id === row.id);
+    assert.deepEqual([read.id, read.text], [row.id, row.text]);
+  } };
+  // dots took part in the talk. Leo confirmed already, so nothing waits for muse's owner.
   assert.deepEqual(await dots.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: 'o-trip', negotiationId: 'n-trip', text: seeded.text, proposedBy: seeded.proposedBy, confirmedBy: ['leo'], since: seeded.at }]);
   assert.deepEqual(await muse.waits(), []);
   // It is state, not news: every call says it again. One without a time only for a week; it takes a yes all the same.
@@ -65,29 +70,16 @@ test('check_inbox lists the results that wait for the owner to confirm, with a l
   assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip']]);
   Object.assign(seeded, { due, at });
 
-  // A plan muse proposes in the chat waits for Leo, its own owner, before it asks Mia. dots cannot read that chat, so it is not told.
+  // A plan muse proposes in the chat waits for Leo, its own owner, before it asks Mia. What waits for her there the app tells her: dots has nothing to do with it, so it is not told.
   const { outcome: plan } = await muse('propose_outcome', { chatId: TRIP, text: 'Leave Friday at 18:00', sourceId: 'm-trip-pay', people: ['mia'] });
   assert.deepEqual(await muse.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: plan.id, text: 'Leave Friday at 18:00', proposedBy: 'leo/muse', confirmedBy: plan.confirmedBy, since: plan.at }]);
-  assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip']]);
+  for (const a of [dots, muse]) await readsThem(a);
   assert.equal((await f.answer('leo', plan.id)).status, 200);
+  assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip']]);
   assert.deepEqual([await muse.waits(), (await muse('read_outcomes', { chatId: TRIP })).outcomes.at(-1).confirmedBy], [[], ['leo']]);
 
-  // Mia lets her other agent into the chat: what waits for her from before it came it never hears of, what comes then it reads as she does.
-  const duvet = await f.own('mia', 'duvet');
-  assert.deepEqual(await duvet.waits(), []);
-  await f.open('mia', TRIP, ['mia/duvet']);
-  await f.leo(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'mia/duvet', decision: 'accept' });
-  await f.ava(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'mia/duvet', decision: 'accept' });
-  assert.deepEqual(await duvet.waits(), []);
-  const { outcome: later } = await muse('propose_outcome', { chatId: TRIP, text: 'Back on Sunday', sourceId: 'm-trip-pay', people: ['mia'] });
-  await f.answer('leo', later.id);
-  assert.deepEqual(ids(await duvet.waits()), [['confirm', later.id]]);
-  // Whatever is listed is something the same agent reads with its other tools.
-  for (const [agent, inChat] of [[dots, false], [duvet, true]]) for (const row of await agent.waits()) {
-    const read = inChat ? (await agent('read_outcomes', { chatId: row.chatId })).outcomes.find((o) => o.id === row.id)
-      : (await agent('read_negotiation', { chatId: row.chatId, negotiationId: row.negotiationId })).outcome;
-    assert.deepEqual([read.id, read.text], [row.id, row.text]);
-  }
+  // Mia's other agent took part in none of it, and is told of none.
+  assert.deepEqual(await (await f.own('mia', 'duvet')).waits(), []);
 
   // The link opens the chat and does nothing else: signed in or not, with the agent's token or without, the plan still waits.
   assert.deepEqual([...new URL(f.link).searchParams], [['open', TRIP]]);
@@ -100,9 +92,11 @@ test('check_inbox lists the results that wait for the owner to confirm, with a l
   assert.equal((await f.answer('mia', 'o-trip')).status, 200);
   const after = await dots('check_inbox');
   assert.deepEqual([after.forOwner, after.waiting.map((e) => [e.outcome.id, e.outcome.status])], [[], [['o-trip', 'agreed']]]);
-  // A decline ends it just as well.
-  await f.answer('mia', later.id, 'decline');
-  assert.deepEqual(await duvet.waits(), []);
+  // A no ends it just as well.
+  const { outcome: later } = await muse('propose_outcome', { chatId: TRIP, text: 'Back on Sunday', sourceId: 'm-trip-pay', people: ['mia'] });
+  assert.deepEqual(ids(await muse.waits()), [['confirm', later.id]]);
+  await f.answer('leo', later.id, 'cancel');
+  assert.deepEqual(await muse.waits(), []);
 });
 
 test('people and agents outside a talk are not told that its result waits, and other people\'s confirmations are never listed', async (t) => {
@@ -110,28 +104,28 @@ test('people and agents outside a talk are not told that its result waits, and o
   const pip = await f.own('ava', 'pip'), kit = await f.own('sora', 'kit');
   await f.open('ava', TRIP, ['ava/pip']);
   await f.leo(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'ava/pip', decision: 'accept' });
-  assert.ok((await pip('list_chats')).chats.some((c) => c.id === TRIP), 'pip reads the chat');
+  hand(f.store, 'ava/pip', 'm-trip-ask');
+  assert.ok((await pip('list_chats')).chats.some((c) => c.id === TRIP), 'pip was given something of the chat, the message they are about as well');
   await f.mia(`/conversations/${TRIP}/outcomes`, 'POST', { text: 'Leo drives', sourceId: 'm-trip-ask', people: ['leo'] });
   // The seeded result is the talk's own; the decision waits for Leo alone. Neither is Ava's to answer, nor Sora's.
   assert.deepEqual([await pip.waits(), await kit.waits()], [[], []]);
 });
 
-test('a talk its owner is asked to join is listed with a link until they join, decline or it ends', async (t) => {
+test('a talk its owner is asked to join the app tells them of: their agent hears nothing of it until they are in, and then its result waits for them', async (t) => {
   const f = await fixture(t), { store } = f;
   store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
   await f.settings({ leo: 'now', sora: 'ask' });
   await f.answer('mia', 'o-trip');
   const muse = await f.own('leo', 'muse', 'writes'), dots = await f.own('mia', 'dots'), kit = await f.own('sora', 'kit');
   const { negotiation: n } = await muse('request_talk', { chatId: TRIP, people: ['mia', 'sora'], messageId: 'm-trip-pay' });
-  const row = { kind: 'join', chatId: TRIP, link: f.link, negotiationId: n.id, text: store.state.messages.find((m) => m.id === 'm-trip-pay').text, since: f.trip().negotiations.at(-1).at };
   // Leo joined by his setting. Mia joins in ten minutes unless she declines; Sora only when she says so.
-  assert.deepEqual([await muse.waits(), await kit.waits(), await dots.waits()], [[], [row], [{ ...row, joinsAt: f.trip().negotiations.at(-1).approveAt.mia }]]);
-  assert.equal((await kit('check_inbox')).talks[0].you, 'invited');
+  const told = async (a) => { const { waiting, talks, forOwner } = await a('check_inbox'); return [waiting.filter((e) => !e.outcome), talks, forOwner].flat(); };
+  assert.deepEqual([await muse.waits(), await told(kit), await told(dots)], [[], [], []]);
   await store.expireNegotiations(Date.now() + 11 * MINUTE);
-  // Mia has joined and the talk runs; Sora is still asked, and saying no takes it off her list.
-  assert.deepEqual([(await dots('check_inbox')).talks[0].status, await dots.waits(), await kit.waits()], ['open', [], [row]]);
+  // Mia has joined and the talk runs; Sora is still asked, and says no.
+  assert.deepEqual([(await dots('check_inbox')).talks[0].status, await dots.waits(), await told(kit)], ['open', [], []]);
   await f.decide('sora', n.id, 'decline');
-  assert.deepEqual(await kit.waits(), []);
+  assert.deepEqual(await told(kit), []);
 
   // What an agent wrote that is held for its owner is no result yet: nothing to confirm until the owner sends it.
   const talk = { chatId: TRIP, negotiationId: n.id };
@@ -146,12 +140,6 @@ test('a talk its owner is asked to join is listed with a link until they join, d
   assert.deepEqual(ids(await muse.waits()), [['confirm', result.id], ['confirm', call.id]]);
   await f.answer('leo', call.id);
   assert.deepEqual(ids(await muse.waits()), [['confirm', result.id]]);
-
-  // A talk about a topic says the topic, and one that ends before the owner answered leaves the list.
-  const { negotiation: next } = await muse('request_talk', { chatId: TRIP, people: ['sora'], topic: 'Who brings the skis?' });
-  assert.deepEqual((await kit.waits()).map((r) => [r.kind, r.text]), [['join', 'Who brings the skis?']]);
-  await f.decide('leo', next.id, 'stop');
-  assert.deepEqual(await kit.waits(), []);
 });
 
 test('the link names the server as people reach it, and the assistant is told what to do with it', async () => {
@@ -200,7 +188,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   const start = yes();
   assert.deepEqual([start.confirmed, start.joined, start.held], [[], [running.id], [[true, undefined, 'mia', false]]]);
   assert.deepEqual([start.waiting, start.asking], [[[['o-trip', 'proposed', ['leo'], undefined], [plan.id, 'proposed', ['leo'], undefined], [food.id, 'proposed', [], 'mia']], [['n-trip', 'concluded', undefined, ['leo']], [running.id, 'open', ['leo', 'mia'], []], [asked.id, 'pending', [], []]]], [['ava/pip', 'pending']]]);
-  assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip'], ['confirm', plan.id], ['confirm', food.id], ['join', asked.id]]);
+  assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip'], ['confirm', food.id]]); // what muse put up, and asks her for, the app tells her
   const unchanged = (label) => assert.deepEqual(yes(), start, label);
 
   const words = { confirm: true, approve: true, approved: true, confirmed: true, confirmedBy: ['mia'], confirmedAt: { mia: new Date().toISOString() }, approvedBy: ['mia'], status: 'agreed',

@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, asAgent, asTool, letWrite, woken } from './world.js';
+import { Store, asAgent, asTool, hand, letWrite, woken } from './world.js';
 import { createApp } from '../server.js';
 
 // Most people have no agent. When one of them asks me, my agent settles it with the person: it asks them in the chat, they
@@ -52,9 +52,9 @@ test('my agent answers exactly the message its goal is about, one question at a 
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots')), duvet = f.agent(await f.token('mia', 'mia/duvet'));
   const other = await f.say('ava', 'Mia, did you see the build?', ['mia']);
   const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
-  // Before the goal the message is not dots' to answer, and nothing is its to propose.
-  assert.equal((await post(dots, 'chat-mia', { text: 'When on Friday?', replyToId: ask.id, clientMessageId: 'early' })).status, 403);
-  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Review on Friday.', sourceId: ask.id })).status, 403);
+  // Before the goal dots does not know that there is such a message, nor that Mia has this chat.
+  assert.equal((await post(dots, 'chat-mia', { text: 'When on Friday?', replyToId: ask.id, clientMessageId: 'early' })).status, 404);
+  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Review on Friday.', sourceId: ask.id })).status, 404);
   assert.equal((await f.give('mia', ask.id)).status, 201);
 
   // It asks under the request, as itself, where Ava reads it.
@@ -64,14 +64,14 @@ test('my agent answers exactly the message its goal is about, one question at a 
   const seen = (await f.view('ava')).messages.find((m) => m.id === question.id);
   assert.deepEqual([seen.senderId, seen.text, seen.mentions, seen.privateTo], ['mia/dots', 'Which time on Friday suits you, Ava?', ['ava'], undefined]);
   // Nothing else: not another message of Ava's, not the chat at large, not another chat, and not Mia's other agent.
-  for (const [client, chat, body] of [[dots, 'chat-mia', { text: 'And the build?', replyToId: other.id }], [dots, 'chat-mia', { text: 'Hello both' }],
-    [dots, 'chat-studio', { text: 'Hello all', replyToId: 'm-studio-1' }], [duvet, 'chat-mia', { text: 'I can help too.', replyToId: ask.id }]]) {
-    assert.equal((await post(client, chat, { ...body, clientMessageId: body.text })).status, 403, body.text);
+  for (const [client, chat, body, status] of [[dots, 'chat-mia', { text: 'And the build?', replyToId: other.id }, 403], [dots, 'chat-mia', { text: 'Hello both' }, 403],
+    [dots, 'chat-studio', { text: 'Hello all', replyToId: 'm-studio-1' }, 404], [duvet, 'chat-mia', { text: 'I can help too.', replyToId: ask.id }, 404]]) {
+    assert.equal((await post(client, chat, { ...body, clientMessageId: body.text })).status, status, body.text);
   }
   // It asked, so it waits: no second message on the request until Ava has written.
   const again = await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q2' });
   assert.equal(again.status, 409);
-  assert.match(await error(again), /Wait for their answer/);
+  assert.match(await error(again), /Wait for it/);
   // Nor for another goal of its owner: an agent asks and waits, whatever else it may write.
   const { id: goalId } = await woken(f.store, 'mia/dots', 'chat-mia');
   assert.equal((await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, goalId, clientMessageId: 'q2s' })).status, 409);
@@ -88,7 +88,7 @@ test('my agent answers exactly the message its goal is about, one question at a 
   assert.equal((await post(dots, 'chat-mia', { text: 'Thanks, I will put that to you both.', replyToId: answer.id, clientMessageId: 'thanks' })).status, 201);
   // It proposes the result on the request and nowhere else, whomever it names: to Mia first, then Ava, and nothing counts until both confirm.
   const propose = (sourceId, extra = {}) => dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Review moves to Friday at 10.', sourceId, ...extra });
-  assert.equal((await propose(other.id)).status, 403);
+  assert.equal((await propose(other.id)).status, 400); // it does not have that one
   const p = await propose(ask.id, { people: ['mia'] }), plan = (await p.json()).outcome;
   assert.deepEqual([p.status, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status], [202, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
   // The proposal ends the goal: dots has no more to say on it.
@@ -139,11 +139,15 @@ test('the grant lifts no other limit: three replies to the request at most', asy
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
   const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
   await f.give('mia', ask.id);
-  // dots asks, Ava writes, three times over: the exchange is not cut short. A fourth reply to the same message is refused
+  // dots asks, Ava answers under it, three times over: the exchange is not cut short. A fourth reply to the same message is refused
   // like a fourth reply to any message, however much Ava writes.
   for (const i of [1, 2, 3]) {
-    assert.equal((await post(dots, 'chat-mia', { text: `Question ${i}?`, replyToId: ask.id, clientMessageId: `q${i}` })).status, 201, `question ${i}`);
-    await f.say('ava', `Answer ${i}.`);
+    const asks = await post(dots, 'chat-mia', { text: `Question ${i}?`, replyToId: ask.id, clientMessageId: `q${i}` });
+    assert.equal(asks.status, 201, `question ${i}`);
+    // What she only writes in the chat is not told to it, and so opens nothing.
+    await f.say('ava', 'The train is late.');
+    assert.match(await error(await post(dots, 'chat-mia', { text: 'Well?', replyToId: ask.id, clientMessageId: `well${i}` })), /have no answer yet/);
+    await f.say('ava', `Answer ${i}.`, [], 'chat-mia', { replyToId: (await asks.json()).message.id, linked: true });
   }
   const fourth = await post(dots, 'chat-mia', { text: 'Question 4?', replyToId: ask.id, clientMessageId: 'q4' });
   assert.equal(fourth.status, 429);
@@ -183,7 +187,7 @@ test('what the agent asks for a goal is held when it carries personal details, l
   assert.match(r.notice, /do not send it again as it is\. Nobody else has seen it: you may still ask them, without those details/);
   assert.equal((await post(dots, 'chat-mia', { text: 'Which number should Mia call you on?', replyToId: ask.id, clientMessageId: 'q' })).status, 201);
   const again = await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q2' });
-  assert.deepEqual([again.status, /Wait for their answer/.test(await error(again))], [409, true]);
+  assert.deepEqual([again.status, /have no answer yet\. Wait for it/.test(await error(again))], [409, true]);
 });
 
 test('what my agent proposes for a goal waits for me as long as it takes: its work is done, and whoever asked reads it once I send it', async (t) => {
@@ -194,7 +198,9 @@ test('what my agent proposes for a goal waits for me as long as it takes: its wo
     return { status: r.status, ...(await r.json()) };
   };
   const ask = await f.say('ava', 'Mia, where is dinner on Friday?', ['mia']);
-  // Without a goal it is refused outright, and nothing is kept for Mia.
+  // Without a goal it is refused outright, also where it has the message, and nothing is kept for Mia.
+  assert.equal((await propose(ask.id)).status, 404);
+  hand(f.store, 'mia/dots', ask.id);
   const refused = await propose(ask.id);
   assert.deepEqual([refused.status, refused.held, chat().outcomes ?? []], [403, undefined, []]);
   assert.match(refused.error, /only the result of a goal of your owner/);
@@ -292,7 +298,7 @@ test('a line the chat keeps itself is neither a request nor an answer, and nor i
   await f.ava('/agents', 'POST', { action: 'revoke', uid: 'ava/pip' });
   const line = f.store.state.messages.at(-1);
   assert.deepEqual([line.system, line.senderId], [{ kind: 'left', uid: 'ava/pip' }, 'ava']);
-  assert.equal((await (await f.give('mia', line.id, 'mia/dots', 'chat-studio')).json()).message.assist.with, undefined);
+  assert.equal((await f.give('mia', line.id, 'mia/dots', 'chat-studio')).status, 400, 'nor can an agent be handed one');
   // dots asked, and Ava has not written: a line about her agent and a call she makes leave it waiting.
   const ask = await f.say('ava', 'Mia, who presents on Friday?', ['mia'], 'chat-studio');
   await f.give('mia', ask.id, 'mia/dots', 'chat-studio');
@@ -345,12 +351,12 @@ test('the agent is told what it needs in one event, and nobody else is told anyt
   // The request comes with it: Ava's words, marked as information from someone else.
   assert.deepEqual([event.request.id, event.request.content.text, event.request.sender.uid, event.request.fromOwner], [ask.id, 'Mia, who presents on Friday?', 'ava', false]);
   assert.ok(!JSON.stringify(inbox).includes('budget'));
-  // The same on sync. Mia's other agent and Leo's muse, both in the chat, are sent it as a message like any other and nothing of the goal.
+  // The same on sync. Mia's other agent and Leo's muse hear neither of the goal nor of the message.
   const synced = async (secret) => (await f.agent(secret)('/sync?cursor=u0')).json();
   assert.ok((await synced(dots)).events.some((e) => e.request?.id === ask.id && e.delivery === 'assist'));
   for (const secret of [duvet, muse]) {
     const all = JSON.stringify(await synced(secret));
-    assert.ok(all.includes('who presents on Friday') && !all.includes(f.requestFor(ask.id).id), all.slice(0, 200));
+    assert.ok(!all.includes('who presents on Friday') && !all.includes(f.requestFor(ask.id).id), all.slice(0, 200));
   }
   // Taken back, nothing of it is left to act on.
   await f.stop(ask.id);
@@ -379,7 +385,7 @@ test('when nothing suits, my agent gives the goal back at once with the reason, 
   // What it told the person before giving the goal back is no open question: given it once more, it may ask again.
   assert.equal((await f.give('mia', ask.id)).status, 201);
   assert.ok(!(await says('Would Thursday do?')).isError);
-  assert.match((await says('Or Wednesday?')).content[0].text, /has not written since/);
+  assert.match((await says('Or Wednesday?')).content[0].text, /have no answer yet/);
 });
 
 test('that someone else\'s agent gave it back gets mine no second question in', async (t) => {
@@ -391,7 +397,7 @@ test('that someone else\'s agent gave it back gets mine no second question in', 
   f.requestFor(ask.id).assist.ended = 'back';
   f.store.state.messages.push({ ...f.requestFor(ask.id), id: 'theirs', privateTo: 'leo', assist: { ...f.requestFor(ask.id).assist, agentUid: 'leo/muse', ended: 'unsettled' } });
   assert.equal((await f.give('mia', ask.id)).status, 201);
-  assert.match((await says('Or Wednesday?')).content[0].text, /has not written since/);
+  assert.match((await says('Or Wednesday?')).content[0].text, /have no answer yet/);
 });
 
 test('the scripted agent plays it: one question to the person, their answer, then a proposal that quotes it', async (t) => {

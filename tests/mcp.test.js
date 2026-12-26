@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createHash, randomBytes } from 'node:crypto';
 import { request } from 'node:http';
-import { Store } from './world.js';
+import { Store, hand } from './world.js';
 import { authenticate, digest } from '../src/agents.js';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -14,7 +14,7 @@ import { createApp } from '../server.js';
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43) };
 
 async function fixture(t, options = {}) {
-  const server = await createApp({ store: new Store({ demoReplies: false }), loginKeys: keys, ...options });
+  const store = new Store({ demoReplies: false }), server = await createApp({ store, loginKeys: keys, ...options });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
@@ -33,7 +33,7 @@ async function fixture(t, options = {}) {
     return response.status === 200 ? response.json() : response;
   };
   const call = async (token, name, args = {}) => (await rpc(token, 'tools/call', { name, arguments: args })).result;
-  return { base, http, human, form, rpc, call, ava: await human('ava'), mia: await human('mia') };
+  return { store, base, http, human, form, rpc, call, ava: await human('ava'), mia: await human('mia') };
 }
 
 const pkce = () => {
@@ -111,24 +111,28 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   const names = (await rpc(token, 'tools/list')).result.tools.map((v) => v.name);
   assert.ok(names.includes('check_inbox') && !names.includes('request_talk') && !names.includes('request_direct_chat'));
   assert.equal((await rpc(token, 'tools/call', { name: 'request_talk', arguments: {} })).error.code, -32602);
-  // It proposes what comes of a goal its owner gave it; anything else is refused.
-  const proposed = await call(token, 'propose_outcome', { chatId: 'chat-mia', text: 'x', sourceId: 'm-mia-1' });
+  // It proposes what comes of a goal its owner gave it; anything else is refused. Of a chat where it was given nothing it knows nothing, not even that there is one.
+  const propose = () => call(token, 'propose_outcome', { chatId: 'chat-mia', text: 'x', sourceId: 'm-mia-1' }), nowhere = await propose();
+  assert.match(nowhere.content[0].text, /^Conversation unavailable: you were given nothing in this chat/);
+  assert.equal((await call(token, 'read_messages', { chatId: 'chat-none' })).content[0].text, nowhere.content[0].text);
+  hand(f.store, 'mia/dots', 'm-mia-1');
+  const proposed = await propose();
   assert.ok(names.includes('propose_outcome') && proposed.isError);
   assert.match(proposed.content[0].text, /only the result of a goal of your owner.*a note \(private: true\)/);
   const { self: me, now } = (await call(token, 'list_chats')).structuredContent;
   assert.equal(me.uid, 'mia/dots');
   assert.match(now, /^\w{3}, \d\d \w{3} \d{4} .* GMT$/); // the weekday and the year, from which an agent works out "Friday"
 
-  // Ava mentions the agent; the inbox shows it once; the agent replies and cannot speak unprompted.
-  const asked = (await (await ava('/api/conversations/chat-mia/messages', 'POST', { text: '@mia/dots when is the review?', mentions: ['mia/dots'] })).json()).message;
+  // Ava asks while Mia is away; the inbox shows it once; the agent replies and cannot speak unprompted.
+  const asked = (await (await ava('/api/conversations/chat-mia/messages', 'POST', { text: 'When is the review?' })).json()).message;
   const inbox = (await call(token, 'check_inbox')).structuredContent;
-  assert.deepEqual(inbox.waiting.map((e) => [e.delivery, e.message.id]), [['mentioned', asked.id]]);
+  assert.deepEqual(inbox.waiting.map((e) => [e.delivery, e.message.id]), [['delegation_candidate', asked.id]]);
   assert.equal((await call(token, 'check_inbox')).structuredContent.waiting.length, 0);
   const sent = await call(token, 'send_message', { chatId: 'chat-mia', text: 'Thursday at 10.', replyToId: asked.id });
   assert.equal(sent.structuredContent.message.sender.uid, 'mia/dots');
   const unprompted = await call(token, 'send_message', { chatId: 'chat-mia', text: 'Hello all' });
   assert.equal(unprompted.isError, true);
-  assert.match(unprompted.content[0].text, /current mention/);
+  assert.match(unprompted.content[0].text, /You write only for a goal of your owner that is open/);
   assert.equal((await call(token, 'read_messages', { chatId: 'chat-design' })).isError, true);
 
   // One permission model: the same token works on Agent API v1.
@@ -353,6 +357,7 @@ test('a request that names 2026-07-28 is answered as that revision writes', asyn
 
 test('a 2026-07-28 request without what that revision requires is refused with 400, and nothing runs', async (t) => {
   const f = await fixture(t), { tokens } = await connect(f), say = speaker(f, tokens.access_token);
+  hand(f.store, 'mia/dots', 'm-mia-1');
   const note = { name: 'send_message', arguments: { chatId: 'chat-mia', text: 'This must not arrive', private: true } };
   const other = `=?base64?${Buffer.from('list_chats').toString('base64')}?=`;
   const refusals = [
@@ -457,9 +462,10 @@ test('the server writes one line for each new connection, with no token and noth
 test('a refusal says what is left to the agent: to tell its owner', async (t) => {
   const f = await fixture(t), { tokens } = await connect(f), token = tokens.access_token;
   assert.equal((await f.rpc(token, 'tools/call', { name: 'no_such_tool', arguments: {} })).error.message, 'Unknown tool: no_such_tool');
+  hand(f.store, 'mia/dots', 'm-mia-1');
   const unprompted = await f.call(token, 'send_message', { chatId: 'chat-mia', text: 'Hello' });
   assert.equal(unprompted.isError, true);
-  assert.match(unprompted.content[0].text, /replyToId must name a message that mentions you.*a note \(private: true\)/);
+  assert.match(unprompted.content[0].text, /for a goal of your owner that is open.*a note \(private: true\)/);
 });
 
 test('every tool input is described, so a model can fill it without the docs', async (t) => {

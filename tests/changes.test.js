@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { agentSend, authenticate, concludeNegotiation, gave, manageAgent } from '../src/agents.js';
 import { decide, register, token } from '../src/mcp.js';
-import { Store, talkOn, woken } from './world.js';
+import { Store, hand, talkOn, woken } from './world.js';
 import { createApp } from '../server.js';
 
 // An event goes only to the people it concerns (src/changes.js). The rule these tests hold every kind of change to:
@@ -197,8 +197,9 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   await step('an invite link', () => as('ava', () => store.createInvite('chat-trip')), { exactly: [], nothing: true });
 
   // dots is also open in Product Studio, and the people there are told nothing of what it does here.
-  const { result: asked } = await step('a mention of an agent', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, is Mia free at 3?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
-  await step('the agent\'s reply', () => say('mia/dots', 'chat-mia', { text: 'She is.', replyToId: asked.id }), { exactly: ['ava', 'mia'] });
+  const { result: asked } = await step('a question to its owner', () => as('ava', () => store.sendMessage('chat-mia', { text: 'Are you free at 3?' })), { exactly: ['ava', 'mia'] });
+  await as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: asked.id, text: 'Yes, I am' }));
+  await step('the agent\'s answer', () => say('mia/dots', 'chat-mia', { text: 'She is.', replyToId: asked.id }), { exactly: ['ava', 'mia'] });
 
   // An app connects to an agent: only the owner lists connected apps. Registering and renewing show to nobody.
   const origin = 'http://127.0.0.1', verifier = 'v'.repeat(43);
@@ -221,6 +222,7 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   // What an agent put up stays in the chat after it was taken out, also for those who meet it nowhere else.
   const { id: sourceId } = await as('ava', () => store.sendMessage('chat-trip', { text: 'When do we leave?' }));
   await woken(store, 'sora/kit');
+  hand(store, 'sora/kit', sourceId);
   const { result: { outcome } } = await step('an agent proposes', () => store.proposeOutcome('chat-trip', { text: 'Leave at 8', sourceId, people: ['ava'] }, agent('sora/kit')), { exactly: ['sora'] });
   await step('and its owner sends it', () => as('sora', () => store.respondOutcome('chat-trip', outcome.id, { action: 'confirm' })), { exactly: TRIP });
   await step('and is taken out of the chat', () => as('sora', () => store.setAccess('chat-trip', { openAgents: [] })), { exactly: TRIP });
@@ -241,8 +243,9 @@ test('what only its owner sees reaches only its owner: a goal for my agent, its 
   await step('one about a message everyone reads', () => as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', text: 'What does this mean?', messageId: 'm-mia-1', alone: true })), { exactly: ['mia'] });
 
   // A message with personal details waits for its owner. Sent, it reaches the chat; discarded, nobody else ever learns of it.
-  const { result: mention } = await step('a mention', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, what is Mia\'s email?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
-  const held = async (label) => (await step(label, () => say('mia/dots', 'chat-mia', { text: 'It is mia@example.com.', replyToId: mention.id }), { exactly: ['mia'] })).result.message.id;
+  const { result: wanted } = await step('a question', () => as('ava', () => store.sendMessage('chat-mia', { text: 'What is your email?' })), { exactly: ['ava', 'mia'] });
+  await step('a goal about it', () => as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: wanted.id, text: 'Tell her' })), { exactly: ['mia'] });
+  const held = async (label) => (await step(label, () => say('mia/dots', 'chat-mia', { text: 'It is mia@example.com.', replyToId: wanted.id }), { exactly: ['mia'] })).result.message.id;
   const first = await held('a held message');
   await step('discarded', () => as('mia', () => store.releaseHeld(first, 'discard')), { exactly: ['mia'] });
   const second = await held('another held message');
@@ -268,7 +271,11 @@ test('whom I keep away reaches me alone, unless its owner has something for me f
   const forLeo = await say('mia/dots', 'chat-studio', { text: 'Leo, call 555 123 4567.', mentions: ['leo'], ...await wake() });
   await step('with something for somebody else only', () => away('ava', 'mia/dots'), { exactly: ['ava'] });
   await step('and back', () => undo('ava', 'mia/dots'), { exactly: ['ava'] });
-  for (const wait of [(goal) => say('mia/dots', 'chat-studio', { text: 'Ava, call 555 123 4567.', mentions: ['ava'], ...goal }), async (goal) => store.proposeOutcome('chat-studio', { text: 'Meet at three', sourceId: (await as('ava', () => store.sendMessage('chat-studio', { text: 'When do we meet?' }))).id, people: ['ava'], ...goal }, agent('mia/dots'))]) {
+  for (const wait of [(goal) => say('mia/dots', 'chat-studio', { text: 'Ava, call 555 123 4567.', mentions: ['ava'], ...goal }), async (goal) => {
+    const { id: sourceId } = await as('ava', () => store.sendMessage('chat-studio', { text: 'When do we meet?' }));
+    hand(store, 'mia/dots', sourceId);
+    return store.proposeOutcome('chat-studio', { text: 'Meet at three', sourceId, people: ['ava'], ...goal }, agent('mia/dots'));
+  }]) {
     const { message, outcome } = await wait(await wake());
     await step('with something for me that waits', () => away('ava', 'mia/dots'), { exactly: PAIR });
     await step('and back, with that', () => undo('ava', 'mia/dots'), { exactly: PAIR });

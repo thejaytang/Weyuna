@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { accessible, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, participants, recordChange, sync, turnIn, validateMentions } from '../src/agents.js';
 import { connectionsOf, decide, handleMcp, lastUse, register, token } from '../src/mcp.js';
-import { Store, forGoal, letWrite, talkOn } from './world.js';
+import { Store, forGoal, handAll, letWrite, talkOn, woken } from './world.js';
 
 // Rules found by breaking the server one condition at a time: with any of these gone, no other test noticed.
 async function world() {
@@ -62,24 +62,23 @@ test('while someone is away, only the agent they chose is asked for them, and on
   assert.equal(lines.length, 2);
   await as('ava', () => store.deleteMessage(gone));
   const told = await dots(), other = await duvet();
-  assert.deepEqual([told[asked], other[asked]], ['delegation_candidate', 'context']);
-  for (const id of lines) assert.equal(told[id], 'context', s.messages.find((m) => m.id === id).text);
-  assert.equal(told[gone], 'context');
+  // Nothing else reaches it: not what asks nothing, nor what the chat keeps itself; and her other agent hears of none of it.
+  assert.deepEqual([told, other, lines.concat(gone).some((id) => id in told)], [{ [asked]: 'delegation_candidate' }, {}, false]);
 });
 
 test('an agent answers a message once: an edit, or one its owner was back for, asks nothing', async () => {
   const { store, as, reader } = await world(), dots = await reader('mia/dots');
-  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'dots, which day?', mentions: ['mia/dots'] }));
-  assert.deepEqual((await dots.next()).events.map((e) => [e.type, e.delivery]), [['message.created', 'mentioned']]);
-  await as('ava', () => store.editMessage(id, 'dots, which day suits Mia?', ['mia/dots']));
-  assert.deepEqual((await dots.next()).events.map((e) => [e.type, e.delivery]), [['message.updated', 'context']]);
+  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Which day?' }));
+  assert.deepEqual((await dots.next()).events.map((e) => [e.type, e.delivery]), [['message.created', 'delegation_candidate']]);
+  await as('ava', () => store.editMessage(id, 'Which day suits you, Mia?')); // which takes it from the agent
+  assert.deepEqual((await dots.next()).events, []);
   await as('ava', () => store.sendMessage('chat-mia', { text: 'And where?' }));
   store.connections.set('mia', 1); // Mia is here before dots reads it
   assert.deepEqual((await dots.next()).events.map((e) => e.delivery), ['context']);
   // Nor one that reached its owner while they were here, if they have left since.
   await as('ava', () => store.sendMessage('chat-mia', { text: 'And when?' }));
   store.connections.delete('mia');
-  assert.deepEqual((await dots.next()).events.map((e) => e.delivery), ['context']);
+  assert.deepEqual((await dots.next()).events, []);
   // A forwarded message is news like any other, and may ask the same.
   await as('ava', () => store.forwardMessage(id, 'chat-mia'));
   assert.deepEqual((await dots.next()).events.map((e) => [e.type, e.delivery]), [['message.created', 'delegation_candidate']]);
@@ -92,21 +91,19 @@ test('an agent answers a message once: an edit, or one its owner was back for, a
 });
 
 test('an agent that can read a chat no more gets nothing said there before, and nothing of a deleted message is kept for any', async () => {
-  const { store, s, as, reader } = await world(), dots = await reader('mia/dots'), duvet = await reader('mia/duvet');
-  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'The door code is on the fridge' }));
+  const { store, s, as, reader } = await world(), dots = await reader('mia/dots');
+  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'The door code is on the fridge, is that all right?' }));
   await as('ava', () => store.proposeOutcome('chat-mia', { text: 'Meet at the cabin', sourceId: id }));
   await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/duvet'] }));
   const { events, conversations } = await dots.next();
   assert.deepEqual([[...new Set(events.map((e) => e.type))], events.at(-1).accessible, conversations], [['access.changed'], false, []]);
-  const batch = await duvet.next();
-  assert.ok(batch.events.some((e) => e.message?.id === id) && batch.conversations.every((c) => !('openToYou' in c)));
   await as('ava', () => store.deleteMessage(id));
   assert.ok(!JSON.stringify(s.agentJournal).includes('fridge'));
 });
 
 test('an agent far behind reads on in batches of 100, and starts again once what it missed is no longer kept', async () => {
   const { store, s, as, reader, agent } = await world(), dots = await reader('mia/dots'), start = dots.at();
-  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'One' }));
+  const { id } = await as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', text: 'One' }));
   const more = (n) => { for (let i = 0; i < n; i++) recordChange(store, 'message.updated', { id }); };
   more(149);
   const [first, second] = [await dots.next(), await dots.next()];
@@ -131,9 +128,14 @@ test('a message keeps its number when it changes, and a new chat counts from one
 });
 
 test('history and the people of a chat come in pages, and the last says so', async () => {
-  const { store, chat, agent } = await world(), dots = agent('mia/dots'), c = chat('chat-studio'), ask = (f, params) => f === 'people' ? participants(store, c, new URLSearchParams(params)) : history(store, dots, c, new URLSearchParams(params));
-  const all = ask('history', { limit: 100 }), page = ask('history', { limit: 2 });
-  assert.deepEqual([all.nextCursor, all.hasMore, page.hasMore, page.nextCursor], [null, false, true, String(page.messages[0].seq)]);
+  const { store, chat, agent } = await world(), dots = agent('mia/dots'), c = chat('chat-studio'), ask = (f, params) => f === 'people' ? participants(store, c, new URLSearchParams(params), dots) : history(store, dots, c, new URLSearchParams(params));
+  handAll(store, 'mia/dots', 'chat-studio');
+  assert.throws(() => ask('people', {}), refused(403)); // who is there it learns with a goal that may ask them
+  await woken(store, 'mia/dots', 'chat-studio');
+  const all = ask('history', { limit: 100 }), page = ask('history', { limit: 2 }), pages = [page];
+  assert.deepEqual([all.nextCursor, all.hasMore, page.hasMore, page.nextCursor], [null, false, true, page.messages[0].id]);
+  while (pages[0].hasMore) pages.unshift(ask('history', { limit: 2, before: pages[0].nextCursor }));
+  assert.deepEqual(pages.flatMap((v) => v.messages.map((m) => m.id)), all.messages.map((m) => m.id));
   const people = ask('people', {}), some = ask('people', { limit: 3 }), rest = ask('people', { limit: 100, cursor: 3 });
   assert.deepEqual([people.nextCursor, some.nextCursor, rest.nextCursor], [null, '3', null]);
   assert.deepEqual([...some.participants, ...rest.participants].map((p) => p.uid), people.participants.map((p) => p.uid));

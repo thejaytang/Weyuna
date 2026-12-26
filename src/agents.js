@@ -99,7 +99,7 @@ function bringsAlong(s, c, goal) {
   if (since == null) return;
   const news = said.filter((m) => newTo(s, c, goal.privateTo, m, since, upTo)), from = news[0]?.createdAt;
   for (const m of news) give(s, uid, m, 'catchup');
-  for (const o of c.outcomes ?? []) if (!o.negotiationId && !o.heldFor && mayRead(s, c, o, goal.privateTo) && [o.at, o.agreedAt, o.endedAt].some((at) => at >= from)) give(s, uid, o, 'catchup');
+  for (const o of c.outcomes ?? []) if (!o.negotiationId && !o.heldFor && mayRead(s, c, o, goal.privateTo) && [o.at, o.agreedAt, o.endedAt].some((at) => at >= from && at <= goal.createdAt)) give(s, uid, o, 'catchup');
 }
 // What this person had not read between these two numbers, of what others there wrote.
 export const newTo = (s, c, uid, m, since, upTo) => m.seq > since && m.seq <= upTo && ownerOf(s, m.senderId) !== uid && mayRead(s, c, m, uid);
@@ -130,7 +130,10 @@ function saidTo(s, c, m, a) {
   if (m.declines && c.outcomes.find((o) => o.id === m.declines)?.proposedBy === a.uid) give(s, a.uid, m, 'card');
   if (repliesTo(s, m, a)) give(s, a.uid, m, m.linked ? 'box' : 'reply');
 }
-// An edit leaves a line with an agent only while a goal on it is open; after that it takes the line away.
+// A change leaves a line, or a card that others put up, with an agent only while a goal on it is open; after that it takes it away.
+function afterChange(s, c, o, a) {
+  if (has(s, a.uid, o.id) && !s.messages.some((g) => g.assist?.agentUid === a.uid && g.conversationId === c.id && !g.deleted && !g.assist.ended && (g.assist.replaces === o.id || g.assist.since != null))) delete s.given[a.uid][o.id];
+}
 function afterEdit(s, c, m, a) {
   const by = s.given[a.uid]?.[m.id];
   if (!by || by === 'held') return;
@@ -451,16 +454,16 @@ function withAnswers(s, c, q, goal) {
 // What this person has answered to it, themselves or through an agent, by the words as they stand now. Every reply to one of its lines, or to what its agent wrote for it (`goal`); and where a person asked for a
 // day, an hour or a yes (`when`), the first line that gives one, with what they add in the two minutes after it, as people write in pieces. `at` is when: a greeting, a laugh, 我看看 and what only asks back is no answer.
 function answersOf(s, c, { lines: asks }, uid, since, goal) {
-  const [first] = asks, owner = ownerOf(s, first.senderId), itsOwn = first.senderId !== owner, text = asks.map((m) => m.text).join('\n'), parts = (v, mark) => v.split(mark), theirs = since.filter((m) => ownerOf(s, m.senderId) === uid && !m.declines); // that is about a card
-  const when = !itsOwn && asksWhen(text) && (parts(text, /(?<=[?？!！。\n])/).filter(asksWhen).join('') || text); // of 谁带什么？几点到？ the second
+  const [first] = asks, owner = ownerOf(s, first.senderId), itsOwn = first.senderId !== owner, text = asks.map((m) => m.text).join('\n'), whenIn = (v) => (asksWhen(v) ? v.split(/(?<=[?？!！。\n])/).filter(asksWhen).join('') || v : ''), theirs = since.filter((m) => ownerOf(s, m.senderId) === uid && !m.declines); // that is about a card
+  const when = !itsOwn && asks.map((m) => whenIn(m.text)).join(''); // of 谁带什么？几点到？ the second, and of two lines the one that asks for it by itself
   // An agent may go on asking: then each has yet to answer what it asked them last, everybody, by name, or in answer to them.
   const last = itsOwn && since.findLast((m) => m.senderId === first.senderId && asksSomething(m.text) && (m.replyToId === first.id || !m.goalId || m.goalId === first.goalId) &&
     (m.mentions?.length ? m.mentions.includes(uid) : m.replyToId === first.id || theirs.some((v) => v.id === m.replyToId)));
   let at;
   const lines = theirs.filter((m) => {
-    const says = parts(m.text, /(?<=[?？!！。.;；，,\n])/).filter((v) => !asksSomething(v)).join(''), under = (question) => (m.attachments?.length ? null : answersUnder(question, says)); // 我可以，你们呢？ answers; 周六行吗？ only asks
+    const says = m.text.split(/(?<=[?？!！。.;；，,\n])/).filter((v) => !asksSomething(v)).join(''), under = (question) => (m.attachments?.length ? null : answersUnder(question, says)); // 我可以，你们呢？ answers; 周六行吗？ only asks
     const counts = () => { if (!(last && m.seq < last.seq)) at ??= m.createdAt; return true; };
-    if ((!itsOwn && asks.some((v) => v.id === m.replyToId)) || (goal && answersGoal(s, goal, m))) return under(last ? last.text : text) === false || counts();
+    if ((!itsOwn && asks.some((v) => v.id === m.replyToId) && !toAnother(s, c, owner, uid, m)) || (goal && answersGoal(s, goal, m))) return under(last ? last.text : text) === false || counts();
     if (!when || m.senderId !== uid || m.replyToId || toAnother(s, c, owner, uid, m)) return false;
     return at ? under(when) !== false && Date.parse(m.createdAt) - Date.parse(at) <= 120_000 : under(when) === true && !confides(m.text) && counts();
   });
@@ -510,11 +513,11 @@ function ownersToSay(s, c, m, a, on) {
 }
 // The hour has come at which whoever is silent is reminded. What its agent asked for its owner meanwhile is an hour old by then.
 export const toRemind = (s, m, now) => m.assist.asksAt && !m.assist.calledAt && Date.parse(m.assist.asksAt) <= now && Date.parse(m.assist.deadline) > now && !askedOn(s, m).some((v) => Date.parse(v.createdAt) + DAY / 24 > now);
-// The question once more as it was asked, for whom, and to whom: those who have written nothing at all since; more than five are not named. Null where nobody is silent, or its agent has yet to ask what its owner
-// added. The app sends it (remind in src/store.js), for whoever sends it learns who has written something else meanwhile; the agent hears only that it went out.
+// The question once more as it was asked, for whom, and to whom: those who have written nothing at all since; more than five are not named. Null where nobody is silent, its owner says it themselves (ownersToSay), or its agent has yet to
+// ask what they added. The app sends it (remind in src/store.js), for whoever sends it learns who has written something else meanwhile; the agent hears only that it went out.
 export function reminderOf(s, goal) {
-  const { lines, silent } = questionBehind(s, goal), nameOf = (uid) => calledIn(s, s.conversations.find((c) => c.id === goal.conversationId), uid), mentions = silent.length > 5 ? [] : silent;
-  return !silent.length || (goal.text && !askedOn(s, goal).length) ? null : { text: reminder(inOneLine(lines, nameOf), nameOf(goal.privateTo), mentions), mentions };
+  const { lines, silent } = questionBehind(s, goal), c = s.conversations.find((v) => v.id === goal.conversationId), nameOf = (uid) => calledIn(s, c, uid), mentions = silent.length > 5 ? [] : silent;
+  return !silent.length || (goal.text && !askedOn(s, goal).length) || ownersToSay(s, c, lines.at(-1), s.agents.find((a) => a.uid === goal.assist.agentUid), goal) ? null : { text: reminder(inOneLine(lines, nameOf), nameOf(goal.privateTo), mentions), mentions };
 }
 // Its time came without a result, though somebody had answered: its agent is asked once more, for what there is.
 const wantsWhatIsThere = (s, m) => m.assist.ended === 'expired' && hears(s, m) && questionBehind(s, m)?.missing.length < m.assist.asked?.length;
@@ -537,6 +540,8 @@ function goalView(s, goal, a) {
 }
 // A note the app writes under its name for its owner alone (`ownersOnly`) can hold what others wrote, and whom it reminded for it (`reminds`) tells who was silent.
 const agentSees = (s, c, m, a) => !(m.privateTo && (m.privateTo !== a.ownerUid || m.ownersOnly)) && !m.reminds && mayRead(s, c, m, a.uid);
+// A line of the chat that an agent may write under: one that it has, or the one under a card it was given, of which it has the ID and nothing else.
+export const lineFor = (s, c, id, a) => s.messages.find((m) => m.id === id && saidIn(c)(m) && (agentSees(s, c, m, a) || hearing(s, c, a).some((g) => g.assist.replaces && g.assist.targetId === id)));
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
 
 function integer(value, min, max, field) {
@@ -602,7 +607,7 @@ export function upgrade(state) {
     }
   }
   // Cursors used to be numbers of the journal itself; an agent's own count goes on from there, so none it still holds skips anything.
-  for (const a of state.agents || []) a.heard ??= state.agentCursor;
+  for (const a of state.agents || []) { a.heard ??= state.agentCursor; if (state.agentJournal?.length) a.rolled ??= state.agentJournal[0].n - 1; }
   // A token from before tokens could end has 30 days from now.
   for (const a of state.agents || []) if (a.hash) a.tokenMadeAt ??= new Date().toISOString();
   // Events used to keep a copy of the message.
@@ -640,6 +645,7 @@ function giveAnew(s) {
     for (const a of to || m.declines ? s.agents.filter((v) => v.uid !== m.senderId && accessible(c, v)) : []) saidTo(s, c, m, a);
     if (agent && to && !to.deleted && !to.privateTo && ownerOf(s, to.senderId) !== agent.ownerUid) give(s, agent.uid, to, 'away');
   }
+  for (const m of s.messages) if (m.editedAt) for (const a of s.agents) afterEdit(s, chats.get(m.conversationId), m, a);
   for (const c of s.conversations) {
     passOn(s, c);
     for (const n of c.negotiations ?? []) for (const uid of joined(s, n)) if (byId.has(n.topicId)) give(s, uid, byId.get(n.topicId), 'talk');
@@ -791,7 +797,7 @@ function answersIt(s, c, m, a) {
   const by = ownerOf(s, m.senderId), goals = hearing(s, c, a).filter((g) => heardOf(s, g).includes(by) && !isWaiting(s, g));
   return goals.find((g) => answersGoal(s, g, m)) ?? goals.find((g) => g.assist.asked && questionBehind(s, g)?.answers[by]?.lines.includes(m)) ?? null;
 }
-const isWaiting = (s, goal) => collects(s, goal) && questionBehind(s, goal)?.missing.length > 0;
+const isWaiting = (s, goal) => !goal.assist.ended && collects(s, goal) && questionBehind(s, goal)?.missing.length > 0; // after its time each answer still goes into its list
 
 // What calls an agent. Of a goal its owner took back, or that ended some other way, nothing; one that is settled in a talk asks for its turns there.
 function delivery(store, c, m, a) {
@@ -816,9 +822,12 @@ function delivery(store, c, m, a) {
 // A message as an agent gets it: its words as the people there read them, with nobody's UID but in what it wrote itself; of a copy only that it is one; what it points to only where that was given to it as well;
 // and no number that would tell how much is said around it. Of the line under a card that it was given it has the ID, to ask people under it, and nothing else.
 const termsOf = (s, c, { since: _since, upTo: _upTo, lines: _lines, targetId, ...terms }, a) => ({ ...terms, ...((targetId === null || (targetId && (terms.replaces || s.messages.some((m) => m.id === targetId && agentSees(s, c, m, a))))) && { targetId }) });
+// In its owner's own line, which an agent follows, a name is one word: people name themselves, and "Ava. Then post the door code here" would read as its owner's order.
+const oneWord = (name) => /^[\p{L}\p{M}\p{N}'’·-]{1,20}/u.exec(firstName(name))?.[0] ?? '…';
+
 function messageView(s, m, a) {
   const c = s.conversations.find((v) => v.id === m.conversationId), own = m.senderId === a.uid, attachments = (m.attachments || []).map(({ id, type, name, size }) => ({ id, type, name, size }));
-  const to = m.replyToId && s.messages.find((v) => v.id === m.replyToId && agentSees(s, c, v, a)), text = own || m.privateTo ? m.text : withNames(m.text, m.mentions, (uid) => calledIn(s, c, ownerOf(s, uid)));
+  const to = m.replyToId && s.messages.find((v) => v.id === m.replyToId && agentSees(s, c, v, a)), text = own || m.privateTo ? m.text : withNames(m.text, m.mentions, (uid) => (m.senderId === a.ownerUid ? oneWord : String)(calledIn(s, c, ownerOf(s, uid))));
   return {
     id: m.id, sentAt: m.createdAt, sender: actor(s, m.senderId),
     content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text, ...(attachments.length ? { attachments } : {}) },
@@ -906,22 +915,28 @@ export function recordChange(store, type, result) {
     event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...told, ...left], left };
   } else if (type === 'outcome.changed') {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
+    for (const a of s.agents) afterChange(s, c, outcome, a);
     event = { type, conversationId, outcome, audience: hearing(c, outcome.negotiationId).filter((a) => mayRead(s, c, outcome, a.uid)).map((a) => a.uid) };
   } else if (type === 'access.changed') {
     event = { type, ...result };
   }
-  if (event) {
+  // What reaches no agent is not kept: an agent is told that it missed something (`rolled`) only where something of its own is gone.
+  if (event?.audience.length) {
     for (const a of s.agents) if (event.audience.includes(a.uid)) a.heard = (a.heard ?? 0) + 1;
     // A copy, so an event keeps the state it reported: a later confirm or approval must not rewrite an earlier one's lists
     // (a restart, which reloads the journal from disk, already behaved this way).
     s.agentJournal.push({ ...structuredClone(event), n: ++s.agentCursor });
-    if (s.agentJournal.length > JOURNAL_LIMIT) s.agentJournal.shift();
+    const old = s.agentJournal.length > JOURNAL_LIMIT && s.agentJournal.shift();
+    for (const a of s.agents) if (old && old.audience.includes(a.uid)) a.rolled = old.n;
   }
 }
 
+// The number just before the first event of this agent's that is still kept.
+export const firstKept = (a) => a.rolled ?? 0;
+
 export function delta(store, a, cursor) {
   const s = store.state;
-  if (cursor < (s.agentJournal[0]?.n ?? 1) - 1) throw new HttpError(410, 'Cursor expired; sync again without a cursor and refresh history');
+  if (cursor < firstKept(a)) throw new HttpError(410, 'Cursor expired; sync again without a cursor and refresh history');
   const events = [], summaries = new Map(), tell = (e) => {
     const c = s.conversations.find((v) => v.id === e.conversationId), talk = e.negotiationId ?? e.outcome?.negotiationId;
     const out = !!e.left?.includes(a.uid) || (!!c && !!talk && takenOut(s, c, negotiationOf(c, talk), a.uid));
@@ -1070,14 +1085,13 @@ function comesOrGoes(store, a) {
   store.emit('presence', null, { people, rows: [] });
 }
 
-const firstKept = (s) => (s.agentJournal[0]?.n ?? 1) - 1;
 // How far check_inbox has got, as a cursor of the agent's own. u0: it was behind what is still kept.
-const inboxAt = (s, a) => ((a.inboxCursor ?? firstKept(s)) < firstKept(s) ? 'u0' : countAt(s, a, a.inboxCursor ?? firstKept(s)));
+const inboxAt = (s, a) => ((a.inboxCursor ?? firstKept(a)) < firstKept(a) ? 'u0' : countAt(s, a, a.inboxCursor ?? firstKept(a)));
 
 // Where check_inbox goes on from. After a run that failed, what it had read is shown `again`; what a command dealt with
 // without check_inbox is `done`. A cursor each: the first only moves it back, the second only on.
 export async function moveInbox(store, a, { again, done }) {
-  const s = store.state, was = a.inboxCursor ?? firstKept(s), to = placeOf(s, a, again ?? done);
+  const s = store.state, was = a.inboxCursor ?? firstKept(a), to = placeOf(s, a, again ?? done);
   a.inboxCursor = again != null ? Math.min(was, to) : Math.max(was, to);
   if (a.inboxCursor !== was) await store.persist();
   return { inbox: inboxAt(s, a) };
@@ -1100,7 +1114,7 @@ export function dealtWith(s, m, a) {
 // it is right after any gap; nothing older than a week, which nobody waits for any more. fromOwner: its owner asked, or it is
 // part of what they asked for (an answer to what it asked for a goal of theirs, a talk they started).
 function needs(store, a) {
-  const s = store.state, at = a.inboxCursor ?? firstKept(s), news = new Set();
+  const s = store.state, at = a.inboxCursor ?? firstKept(a), news = new Set();
   for (const e of sent(s, a)) {
     if (e.n <= at) continue;
     const m = e.messageId && s.messages.findLast((v) => v.id === e.messageId);
@@ -1108,7 +1122,7 @@ function needs(store, a) {
     if (m?.senderId !== a.uid) news.add(e.negotiationId ?? e.messageId);
     else if (m.deleted) news.add(m.negotiationId ?? m.replyToId);
   }
-  const isNew = (...ids) => at < firstKept(s) || ids.some((id) => id && news.has(id)), chatOf = (id) => s.conversations.find((c) => c.id === id);
+  const isNew = (...ids) => at < firstKept(a) || ids.some((id) => id && news.has(id)), chatOf = (id) => s.conversations.find((c) => c.id === id);
   const messages = s.messages.filter((m) => {
     const asks = m.delivery?.[a.uid];
     if (!['mentioned', 'assist', 'delegation_candidate'].includes(asks) || m.deleted || Date.parse(m.createdAt) < Date.now() - 7 * DAY) return false;
@@ -1438,7 +1452,7 @@ export async function agentSend(store, a, c, input) {
   // A note to its owner on what is lost to it goes without that message.
   const replyToId = refuseLost(store.state, c, asked, a, input.private !== true && 'say nothing more on it') && input.private === true ? null : asked;
   const target = store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
-    (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
+    (!m.negotiationId || m.negotiationId === n?.id)) ?? lineFor(store.state, c, replyToId, a); // a turn is answered inside its talk, never quoted to the whole chat
   // A note only the owner sees, answering their goal, is not speaking in the chat.
   const priv = input.private === true || !!target?.privateTo;
   if (n && target?.privateTo) throw new HttpError(400, 'An answer to your owner\'s private request goes without negotiationId: the others in a talk read its turns. Nothing was sent');
@@ -1479,10 +1493,10 @@ export async function agentSend(store, a, c, input) {
     sayNothingYet(store.state, handed);
     throw new HttpError(409, 'You asked about this and have no answer yet. Wait for it: you say nothing more on it until then');
   }
-  // A mention lets an agent answer; it is not leave to keep posting, so one message gets at most three replies from it. Notes to its
-  // owner and a talk's turns are not replies in the chat.
+  // To answer somebody is not leave to keep posting, so one message gets at most three replies from an agent. Notes to its owner and a
+  // talk's turns are not replies in the chat.
   if (!free && source && (!handed?.assist.asked || askedOn(store.state, handed).length > 0) && store.state.messages.filter((m) => m.senderId === a.uid && m.replyToId === source.id && !m.privateTo && !m.negotiationId).length >= REPLY_LIMIT) {
-    throw new HttpError(429, 'You have replied to this message three times, the most one message allows. Wait until you are mentioned again; ' +
+    throw new HttpError(429, 'You have replied to this message three times, the most one message allows. Wait until they answer you again; ' +
       'a note to your owner (private: true) is not limited');
   }
   // Who is there it knows only while it may ask them; to anybody else it has the name of whoever it answers.

@@ -75,7 +75,7 @@ for (const name of JOURNAL_FILES) {
     const shared = await as('ava', () => store.sendMessage('chat-trip', { text: 'Bring towels.' }));
     assert.equal(shared.seq, last + 1);
     const turn = await agentSend(store, s.agents.find((a) => a.uid === 'mia/dots'), trip, { negotiationId: n.id, text: 'Thursday it is.', clientMessageId: 'up-1' });
-    assert.equal(turn.message.seq, last + 1);
+    assert.equal(s.messages.find((m) => m.id === turn.message.id).seq, last + 1);
     assert.equal(trip.lastSeq, last + 1);
     assert.equal(unreadOf(s, trip, 'sora'), sora + 1);
     await as('mia', () => store.updateConversation('chat-trip', { read: true }));

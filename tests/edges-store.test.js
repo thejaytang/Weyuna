@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manageAgent } from '../src/agents.js';
 import { typeOf } from '../src/files.js';
-import { Store, talkOn } from './world.js';
+import { Store, hand, talkOn } from './world.js';
 
 // As tests/edges.test.js, for src/store.js: each rule here could be taken out of the code and no other test noticed.
 async function world(t, { disk = false } = {}) {
@@ -203,9 +203,10 @@ test('a talk or a turn someone cannot see tells them of no agent, and leaving on
 test('words are passed on by name in the reader\'s language, unless that made them too long', async (t) => {
   const { store, as } = await world(t);
   await as('ava', () => store.updateSettings({ language: 'zh-CN' }));
-  const forward = async (text) => { const { id } = await as('ava', () => store.sendMessage('chat-mia', { text, mentions: ['mia/dots'] })); return (await as('ava', () => store.forwardMessage(id, 'chat-studio'))).text; };
-  assert.equal(await forward('Ask @mia/dots'), 'Ask @Mia 的 dots');
-  const long = `@mia/dots ${'x'.repeat(3990)}`;
+  const forward = async (text) => { const { id } = await as('ava', () => store.sendMessage('chat-mia', { text, mentions: ['mia', 'mia/dots'] })); return (await as('ava', () => store.forwardMessage(id, 'chat-studio'))).text; };
+  assert.equal(await forward('Ask @mia'), 'Ask @Mia Laurent');
+  assert.equal(await forward('Ask @mia/dots'), 'Ask @mia/dots', 'an agent is called by nobody but its owner: that is no mention');
+  const long = `@mia ${'x'.repeat(3995)}`;
   assert.equal(long.length, 4000);
   assert.equal(await forward(long), long);
 });
@@ -258,7 +259,7 @@ test('a goal for me alone is checked and carries only what it needs', async (t) 
   const target = (await as('ava', () => store.sendMessage('chat-mia', { text: 'Salut' }))).id, last = chat('chat-mia').lastSeq, alone = { kind: 'goal', alone: true, agentUid: 'mia/duvet' };
   assert.deepEqual((await ask({ text: 'Translate', messageId: target })).assist, { ...alone, targetId: target });
   assert.deepEqual((await ask({ text: ' When? ' })).assist, alone);
-  assert.deepEqual((await ask({ text: 'Catch me up', since: last })).assist, { ...alone, since: last });
+  assert.deepEqual((await ask({ text: 'Catch me up', since: last })).assist, { ...alone, since: last, upTo: last });
   for (const since of [-1, 0.5, '3', chat('chat-mia').lastSeq + 1]) await assert.rejects(ask({ text: 'Catch me up', since }), refused(400), String(since));
   for (const body of [{ text: 7 }, {}, { text: 'x'.repeat(501) }, { text: 'What does this mean?', messageId: 'none' }, { text: 'x', alone: 'yes' }]) await assert.rejects(ask(body), refused(400), JSON.stringify(body));
   await assert.rejects(ask({ text: 'Translate', messageId: target }, 'ava'), refused(400)); // someone else's agent
@@ -278,6 +279,8 @@ test('a result is proposed by someone in the chat, to people in it', async (t) =
   // An agent proposes nothing of its own, not even on a request another agent has.
   c.openAgents = ['mia/dots', 'mia/duvet'];
   await as('mia', () => store.giveGoal('chat-studio', { messageId: source, agentUid: 'mia/duvet' }));
+  await assert.rejects(store.proposeOutcome('chat-studio', { text: 'x', sourceId: source, people: ['ava'] }, agent('mia/dots')), refused(400)); // which it does not have
+  hand(store, 'mia/dots', source);
   await assert.rejects(store.proposeOutcome('chat-studio', { text: 'x', sourceId: source, people: ['ava'] }, agent('mia/dots')), refused(403));
 });
 
