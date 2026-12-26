@@ -362,6 +362,7 @@ export const speaksOf = (text, uid, names, called = names[uid]) => {
   return called.some((name) => swap(rest, [name]) !== rest); // Leo and Leo's, not a leopard
 };
 // What of a list speaks of everybody.
+const TO_EACH = /^\s*(?:大家|所有人|每(?:个人|人|位)|你们|我们|咱们?|every(?:body|one)|all|each)\s*[:：]/i; // a row for all by its name, where 其他：纸巾 is about things
 const EVERYBODY = /大家|每(?:个人|人|位)|人均|所有|全[体员部]|各[自人位]|你们|咱|我们|其[他它余]|剩下|没(?:来|说|带)的|都[要得由归]|\b(?:every(?:body|one)|each|all|we|us|our|you|others?|the rest|whoever)\b/i;
 // Word for word, but for signs and laughs: a question stays one, and a doubtful face too.
 const sameWords = (said, text) => wordsIn(said) === wordsIn(text) && /[?？]/.test(said) === /[?？]/.test(text) && unhappy(said) === unhappy(text);
@@ -376,7 +377,7 @@ export function nodders(list, question, wrote, names, written = []) {
     const { uid, text } = rowOf(row, names), own = uid && ((written.includes(uid) && !had.has(uid)) || quotes(wrote[uid]?.lines, text) || UNSAID.test(text));
     had.add(uid);
     if (own) continue;
-    if (PRIVATE.test(row) || NIGHTS.test(row) || EVERYBODY.test(text)) return null;
+    if (PRIVATE.test(row) || NIGHTS.test(row) || TO_EACH.test(row) || EVERYBODY.test(text || row)) return null;
     for (const who of Object.keys(names)) if (who === uid || speaksOf(row, who, names)) nods.add(who);
   }
   return nods;

@@ -510,6 +510,13 @@ test('a line is a yes to a list of nothing but such rows: what costs her besides
   assert.deepEqual([h.o.confirmedBy.toSorted(), h.may('ava').includes('confirm'), h.may('leo').includes('confirm')], [['ava', 'mia'], false, true]);
 });
 
+test('a row for all asks everybody, whether it has a colon or not, and one for other things does not', async () => {
+  for (const [row, all] of [['Everyone: own cups', true], ['everybody brings a cup', true], ['大家：自带杯子', true], ['所有人：自带杯子', true], ['大家自己带杯子', true], ['每人一把椅子', true], ['Others: tape and rope', false], ['其他：纸巾', false], ['Start: at seven', false]]) {
+    const f = await missing({ list: (Q) => `${Q}\nLeo: the table\nAva: stickers\n${row}`, before: (v) => v.say('ava', 'stickers', asReply(v)) });
+    assert.deepEqual(['leo', 'ava'].filter((uid) => f.may(uid).includes('confirm')), all ? ['leo', 'ava'] : [], row);
+  }
+});
+
 test('what somebody writes into their own row asks nobody else, whatever it says of them, of everybody or of money: it stands under their name, and nothing is settled by it', async () => {
   const f = await missing();
   await f.line('stickers');
