@@ -463,12 +463,12 @@ export function questionOf(s, c, id, owner, said = s.messages, agentUid) {
 export const goesWith = (s, { answers }, agentUid) => [...new Set(Object.values(answers).flatMap((v) => [...v.lines, ...v.wrote]))].filter((m) => !keptBack(s, m, agentUid)).sort((x, y) => x.seq - y.seq);
 // What confides something does not go by itself, nor what did once and was held back from this agent, however harmless it reads now; and nothing of whoever keeps it away.
 const forMe = (s, m, agentUid) => confides(m.text) || s.given[agentUid]?.[m.id] === 'held', keptBack = (s, m, agentUid) => forMe(s, m, agentUid) || Boolean(agentUid && lostTo(s, agentUid, m));
-// The same for their page: the ID of each, and which lines go along (`along`, as of `upTo`). `a`: which agent; it asks nobody who keeps it away. `missing` has written nothing that goes, nor confided in them; `open`: somebody has yet to
+// The same for their page: the ID of each, and which lines go along (`along`). `a`: which agent; it asks nobody who keeps it away. `missing` has written nothing that goes, nor confided in them; `open`: somebody has yet to
 // answer as a question is answered. Without an ID the last question within a day.
 export function askedGroup(s, c, uid, id, a) {
   const oldest = new Date(Date.now() - 2 * DAY).toISOString(), q = c.type === 'direct' ? null : questionOf(s, c, id, uid, id ? s.messages : s.messages.slice(s.messages.findLastIndex((m) => m.createdAt < oldest) + 1), a?.uid), there = (uids) => uids.filter((who) => !a || !keptAway(s, who, a.uid));
   return q && { lines: q.lines.map((m) => m.id), asked: there(q.asked), missing: there(q.missing).filter((who) => ['wrote', 'told', 'sent'].every((v) => !q.answers[who][v].length)), silent: there(q.silent), open: there(q.missing).length > 0,
-    along: goesWith(s, q, a?.uid).map((m) => m.id), upTo: c.lastSeq || 0 };
+    along: goesWith(s, q, a?.uid).map((m) => m.id) };
 }
 // Who has answered a goal, and when; who with nothing but a confidence (`confided`), which its agent did not get; the lines of the others that nobody gave it (`unseen`), just those that `show` gives; and who has sent nothing but what has no words, which no agent opens (`wordless`). For the owner's page, which calls none of them silent.
 export function heardFrom(s, goal) {

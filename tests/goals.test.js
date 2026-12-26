@@ -90,7 +90,7 @@ test('my page is told whom my question still misses and what goes along with it,
   assert.equal((await page()).myQuestion, undefined);
   const q = await send('mia', '@ava @leo when can you come on Saturday?', { mentions: ['ava', 'leo'] });
   await send('leo', 'hahaha');
-  const six = await send('ava', 'After six'), mine = { lines: [q.id], asked: ['ava', 'leo'], missing: ['leo'], silent: [], open: true, along: [six.id], upTo: six.seq };
+  const six = await send('ava', 'After six'), mine = { lines: [q.id], asked: ['ava', 'leo'], missing: ['leo'], silent: [], open: true, along: [six.id] };
   assert.deepEqual([(await page()).myQuestion, await along(q.id), (await page('ava')).myQuestion], [mine, { away: undefined, question: mine }, undefined]);
   // With the goal it is the same judge, and says when.
   const { message: goal } = await f.goal({ messageId: q.id }, chat), assist = async () => (await f.view('mia')).messages.find((m) => m.id === goal.id).assist;
@@ -107,7 +107,7 @@ test('my page is told whom my question still misses and what goes along with it,
   assert.ok(!JSON.stringify(await f.view('ava')).includes('confided'));
   // Whoever keeps it away: nothing of theirs goes along, and it asks them nothing. I am told once I open the box of that agent, not before.
   await f.ava('/blocks', 'POST', { uid: 'mia/dots' });
-  assert.deepEqual(await along(q.id), { away: undefined, question: { ...mine, asked: ['leo'], missing: [], open: false, along: (await along(q.id)).question.along, upTo: (await along(q.id)).question.upTo } });
+  assert.deepEqual(await along(q.id), { away: undefined, question: { ...mine, asked: ['leo'], missing: [], open: false, along: (await along(q.id)).question.along } });
   assert.ok(!(await along(q.id)).question.along.includes(six.id) && (await along(q.id, 'mia/duvet')).question.along.includes(six.id));
   assert.deepEqual([(await along(six.id)).away, (await along(six.id, 'mia/duvet')).away, (await f.mia('/conversations/chat-mia/along?agent=mia%2Fdots')).away], ['ava', undefined, 'ava']);
   assert.equal((await f.ava(`/conversations/${chat}/along?agent=mia%2Fdots&message=${six.id}`)).error, 'No such agent of yours');
@@ -1651,18 +1651,19 @@ test('of my own question there goes with my tap what each has written since; lat
   const ask = await say('mia', 'Who brings what on Saturday?'), page = async () => (await f.view('mia')).conversations.find((c) => c.id === chat).myQuestion;
   await say('leo', 'The table');
   for (const text of ['Candles', 'thirty of them', 'and change', 'It is snowing here']) await say('ava', text);
-  const { along, upTo } = await page();
+  const { along } = await page();
   assert.equal(along.length, 4);
   await say('sora', 'The cabin has a sauna'); // while my finger was on its way
-  const { message: goal } = await f.goal({ messageId: ask.id, until, asksAt: null, upTo }, chat), card = async () => { const { messages } = await f.view('mia'), { answeredAt, unseen, confided } = messages.find((m) => m.id === goal.id).assist; return [Object.keys(answeredAt), unseen?.map((id) => messages.find((m) => m.id === id).text), confided]; };
+  const { message: goal } = await f.goal({ messageId: ask.id, until, asksAt: null, along }, chat), waits = async () => ({ lines: (await f.view('mia')).messages.find((m) => m.id === goal.id).assist.unseen ?? [] }), card = async () => { const { messages } = await f.view('mia'), { answeredAt, unseen, confided } = messages.find((m) => m.id === goal.id).assist; return [Object.keys(answeredAt), unseen?.map((id) => messages.find((m) => m.id === id).text), confided]; };
   assert.deepEqual([await reads(), await card(), await duty()], [['The table', 'Candles', 'thirty of them', 'and change'], [['ava', 'leo'], ['The cabin has a sauna'], undefined], []], 'exactly what the box said');
   // Sora says more; one line is for me alone, one says nothing, one is for Leo.
   for (const [text, more] of [['I lost my job, do not tell anyone'], ['good night'], ['@leo are you driving?', { mentions: ['leo'] }], ['Mulled wine']]) await say('sora', text, more);
   const before = soras();
-  assert.equal((await f.ava(`/messages/${goal.id}/show`, 'POST')).status, 404, 'it is my goal');
-  assert.equal((await f.mia(`/messages/${goal.id}/show`, 'POST', { upTo })).status, 200);
+  assert.deepEqual([(await f.ava(`/messages/${goal.id}/show`, 'POST', await waits())).status, (await f.mia(`/messages/${goal.id}/show`, 'POST')).status], [404, 400], 'it is my goal, and I say which lines');
+  assert.equal((await f.mia(`/messages/${goal.id}/show`, 'POST', { lines: along })).status, 200);
   assert.deepEqual(await card(), [['ava', 'leo'], ['The cabin has a sauna', 'Mulled wine'], undefined], 'nothing that my card had not said, and my card says just what the tap gives');
-  for (let i = 0; i < 2; i += 1) assert.equal((await f.mia(`/messages/${goal.id}/show`, 'POST')).status, 200);
+  const lines = await waits();
+  for (let i = 0; i < 2; i += 1) assert.equal((await f.mia(`/messages/${goal.id}/show`, 'POST', lines)).status, 200);
   assert.deepEqual([await reads(), await card(), await duty()], [['The table', 'Candles', 'thirty of them', 'and change', 'The cabin has a sauna', 'Mulled wine'], [['ava', 'leo', 'sora'], undefined, undefined], ['mentioned']], 'it is called once everybody has something there');
   assert.equal(soras(), before, 'nobody else hears of it');
   // A list I want otherwise is made of the same lines.
@@ -1680,6 +1681,21 @@ test('of my own question there goes with my tap what each has written since; lat
   assert.deepEqual([await of(), (await reads()).includes('The big lamp')], [[undefined, ['ava'], {}], false]);
 });
 
+test('a line taken back in the moment before my tap brings no other along: with my question goes just what the box had, and with 给它看 just what the card had', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-trip', until = new Date(Date.now() + 5 * 36e5).toISOString();
+  const reads = async () => ((await dots(`/conversations/${chat}/messages`)).messages ?? []).filter((m) => ['ava', 'leo'].includes(m.sender.uid) && m.sentAt >= ask.createdAt).map((m) => m.content.text);
+  const four = async (who, words) => { const sent = []; for (const text of words) sent.push(await f.say(who, chat, { text })); return sent; }, ask = await f.say('mia', chat, { text: 'Who brings what on Saturday?' });
+  const [first] = await four('ava', ['Candles', 'thirty of them', 'and change', 'and my flute']), { along } = (await f.view('mia')).conversations.find((c) => c.id === chat).myQuestion;
+  await f.ava(`/messages/${first.id}`, 'DELETE');
+  const { message: goal } = await f.goal({ messageId: ask.id, until, asksAt: null, along }, chat);
+  assert.deepEqual(await reads(), ['thirty of them', 'and change']);
+  const [, second] = await four('leo', ['The table', 'and the lamp', 'and two chairs', 'and my dog']), { unseen: lines } = (await f.view('mia')).messages.find((m) => m.id === goal.id).assist;
+  await f.leo(`/messages/${second.id}`, 'DELETE');
+  await f.mia(`/messages/${goal.id}/show`, 'POST', { lines });
+  assert.deepEqual(await reads(), ['thirty of them', 'and change', 'The table', 'and two chairs']);
+  assert.equal((await f.goal({ messageId: ask.id, text: 'And the cart?', along: 'all' }, chat)).status, 400);
+});
+
 test('a photo by itself no agent opens: it is neither given nor counted, nobody calls its sender silent or reminds them, and with words beside it the words go', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-trip', photo = { attachments: [{ name: 'a.png', type: 'image/png', size: 68, url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }] };
   const ask = await f.say('mia', chat, { text: 'Who brings what on Saturday?' }), page = async () => (await f.view('mia')).conversations.find((c) => c.id === chat).myQuestion;
@@ -1692,7 +1708,7 @@ test('a photo by itself no agent opens: it is neither given nor counted, nobody 
   assert.deepEqual(f.store.state.messages.findLast((m) => m.reminds).mentions.toSorted(), ['leo', 'sora']);
   await f.say('ava', chat, { text: 'Three of these', ...photo });
   assert.deepEqual(await card(), [['Three of these'], undefined]);
-  await f.mia(`/messages/${goal.id}/show`, 'POST');
+  await f.mia(`/messages/${goal.id}/show`, 'POST', { lines: (await f.view('mia')).messages.find((m) => m.id === goal.id).assist.unseen });
   assert.deepEqual([await card(), (await dots(`/conversations/${chat}/messages`)).messages.filter((m) => m.sender.uid === 'ava').map((m) => m.content.text)], [[undefined, undefined], ['Three of these']]);
 });
 

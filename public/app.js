@@ -1004,7 +1004,8 @@ function notShown({ agentUid, unseen }) {
 // Those lines, a row each, where the question does not have the one there is whole: nobody gives away what they have not seen. On the card's face stand four, or the first three and how many more.
 const rowsUnseen = ({ unseen }) => { const lines = linesIn(unseen), whole = (m) => inShort(wordsOf(m)) === wordsOf(m); return lines.length > 1 || !lines.every(whole) ? lines.map((m) => t('{name}: {text}', { name: calledBy(ownerOf(m.senderId)), text: wordsOf(m) })) : []; };
 const showIt = ({ unseen }) => t(linesIn(unseen).length > 1 ? 'Show them' : 'Show it');
-const showWord = (id, assist) => `<button type="button" data-show="${escapeHtml(id)}" data-of="${escapeHtml(assist.unseen.join())}">${escapeHtml(showIt(assist))}</button>`; // another once it is about another line
+const showing = ({ unseen }) => `data-of="${escapeHtml(unseen.join())}" data-show`; // another button once it is about another line: a tap gives just those that stood there
+const showWord = (id, assist) => `<button type="button" ${showing(assist)}="${escapeHtml(id)}">${escapeHtml(showIt(assist))}</button>`;
 // No agent opens a photo, a voice message or a file by itself.
 const notOpened = ({ agentUid, wordless = [] }) => wordless.length > 0 && t('{names} sent something {agent} cannot open', { names: peopleIn(wordless), agent: agentLabel(agentUid) });
 // They have answered with something that is better between the two of us: my agent did not get it, and only I am told, whether it goes on or not.
@@ -1248,7 +1249,7 @@ function questionCard(m, card, come, connected) {
   const ask = conversationMessages(c.id).find((v) => v.replyToId === id && asksHere(v, m));
   if (ask) Object.assign(card, { body: ask.text, ready: readyRows(ask), words: iDoIt(ask) + tellIt(ask) });
   // It asks for their line over its own word. While another word is at hand that question stands in the sheet alone.
-  const apart = unseen ? { ...card, cells: [cellTo('data-show', id, showIt(m.assist), [...gives, unseen].join(' · ')), ...card.cells] } : card;
+  const apart = unseen ? { ...card, cells: [cellTo(showing(m.assist), id, showIt(m.assist), [...gives, unseen].join(' · ')), ...card.cells] } : card;
   if (!connected || !without.length) return apart;
   const { asksAt, calledAt = m.createdAt, targetId } = m.assist, waits = asksAt && !m.assist.calledAt;
   // It is to ask them itself, and not here to do it: the card waits for it, as any other.
@@ -1351,8 +1352,8 @@ function tapCard({ target }) {
     else void once(target, () => api(`/api/messages/${encodeURIComponent(note.id)}/self`, { method: 'POST' }), 'That did not work. Try again');
   }
   if (result?.outcomeAction === 'confirm' && !result.instead && result.both == null && askStill(result.outcomeId) !== false) return true;
-  const show = target.closest('[data-show]')?.dataset.show;
-  if (show) void once(target, async () => { await api(`/api/messages/${encodeURIComponent(show)}/show`, { method: 'POST', body: { upTo: conversationById(messageById(show).conversationId).lastSeq } }); await refresh(); }, 'That did not work. Try again');
+  const { show, of } = target.closest('[data-show]')?.dataset ?? {};
+  if (show) void once(target, async () => { await api(`/api/messages/${encodeURIComponent(show)}/show`, { method: 'POST', body: { lines: of.split(',') } }); await refresh(); }, 'That did not work. Try again');
   const act = result || talk || again || stop || show, v = act && !show && matterOf(result?.outcomeId ?? talk?.negotiationId ?? again?.again ?? stop.stop);
   if (v) void once(target, async () => {
     if (result) await patch(chat(v.c, `outcomes/${encodeURIComponent(result.outcomeId)}`), result.outcomeAction, { ...(result.people && { people: result.people.split(',') }), ...(result.instead && { instead: result.instead, people: result.people.split(',').filter(Boolean) }), ...(result.line && { messageId: result.line }) });
@@ -2244,7 +2245,7 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
   boxChanged();
   // `alone` unsaid, it stays as it was between the two.
   const given = await (card ? changeCard(c, card.id, agentUid, text) : ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId: away ? undefined : messageId, alone: mine || (!two && readyMade(text)) || undefined, ...(mine && [undefined, 'Help me reply'].includes(ready) && { ownerSends: true }),
-    ...(until && !mine && untilThen(until, asks?.lines.at(-1).createdAt ?? serverNow())), ...(until && asks && goal.silent && { reminds: false }), ...(asks && { upTo: asks.upTo ?? asks.lines.at(-1).seq }) })); // no more than the box has said
+    ...(until && !mine && untilThen(until, asks?.lines.at(-1).createdAt ?? serverNow())), ...(until && asks && goal.silent && { reminds: false }), ...(asks && { along: asks.along ?? [] }) })); // no more than the box has said
   delete goal.leaving;
   const now = draftsFor().get(c.id); // I may have turned the box back meanwhile, or be in another chat
   if (given && now?.goal === goal) delete now.goal;

@@ -558,7 +558,7 @@ test('handed over before the first friend has written, dots asks him as well, an
       const typed = await as('ava', () => store.sendMessage('chat-stall', { text: '贴纸我带' }));
       assert.deepEqual([mayRead(s, c, typed, 'mia/dots'), unseen()], [false, [typed.id]]);
       if (shows === 'after') await until('the list without her', list(full.replace(/小雅：.*/, '小雅：还没说'))); // a row that the app does not show while something of hers is unseen
-      await as('mia', () => store.show(goal.id));
+      await as('mia', () => store.show(goal.id, unseen()));
       assert.deepEqual([mayRead(s, c, typed, 'mia/dots'), unseen()], [true, undefined]);
     }
     assert.equal((await until('the whole list', list(full))).heldFor, 'mia', shows);

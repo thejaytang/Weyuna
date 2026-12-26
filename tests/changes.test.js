@@ -391,7 +391,7 @@ test('a goal on what a friend wrote is its owner\'s alone, at its start and at e
   const { result: hers } = await step('she asks the group', () => as('mia', () => store.sendMessage('chat-studio', { text: 'Who brings what on Friday?' })), { exactly: STUDIO });
   const own = await give('chat-studio', hers);
   await step('Leo writes', () => as('leo', () => store.sendMessage('chat-studio', { text: 'The table' })), { exactly: STUDIO });
-  await step('she shows it that', () => as('mia', () => store.show(own.id)), { exactly: ['mia'] });
+  await step('she shows it that', () => as('mia', () => store.show(own.id, store.snapshot('mia').messages.find((m) => m.id === own.id).assist.unseen)), { exactly: ['mia'] });
 
   const second = await ask('chat-studio', 'Mia, and who takes notes?', STUDIO), two = await give('chat-studio', second);
   // A question with personal details is Mia's alone until she sends it; then the chat reads it as any other.

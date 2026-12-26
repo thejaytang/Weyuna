@@ -1448,10 +1448,11 @@ export class Store {
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
     // In a chat of two with somebody who keeps it away it asks nobody. What it thinks of for me alone it still may, and so my answer to what it had asked me before is that now.
     const away = c.type === 'direct' && keptAway(s, c.memberIds.find((uid) => uid !== me), a.uid);
-    const { since, upTo, alone = lost || (away && Boolean(before)) || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
+    const { since, upTo, along, alone = lost || (away && Boolean(before)) || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
     if (away && !alone) throw new HttpError(403, HEAR_FROM_YOU);
     if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
     for (const [name, n] of Object.entries({ since, upTo })) if (n != null && !(Number.isSafeInteger(n) && n >= 0 && n <= (c.lastSeq || 0))) throw new HttpError(400, `Invalid ${name}`);
+    if (along != null && !Array.isArray(along)) throw new HttpError(400, 'along must be the IDs of the lines that go along');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     if (ownerSends != null && (typeof ownerSends !== 'boolean' || (ownerSends && !(alone && c.type === 'direct')))) throw new HttpError(400, 'ownerSends goes with alone, in a chat of two');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
@@ -1499,8 +1500,8 @@ export class Store {
     if (q) {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
-      // With my question goes what people have written since, no more of it than my box said (`upTo`).
-      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => m.seq <= (upTo ?? c.lastSeq)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
+      // With my question goes what people have written since: just the lines that my box had (`along`), and none that came, or moved up for one taken back, in the moment before my tap.
+      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => !along || along.includes(m.id)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
       const given = await this.commit('message.created', () => {
         for (const m of was) this.endGoal(m, 'continued');
         return ask({ ...goal, asked: q.asked, ...(q.lines && { lines: q.lines.map((m) => m.id) }), ...(Object.keys(shown).length && { shown }), deadline: runs ? runs.assist.deadline : deadline, ...(runs && runs.assist.asksAt === null ? { asksAt: null } : remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt)), ...(list && { outcomeId: list }) });
@@ -1534,9 +1535,10 @@ export class Store {
     return clone(made);
   }
 
-  // What people have written since a goal of mine asked them, and nobody gave my agent: I give it that, and nothing that came after what my card said (`upTo`).
-  async show(id, upTo = Infinity) {
-    const s = this.state, goal = s.messages.find((m) => m.id === id && m.privateTo === this.viewer && m.assist && !m.deleted), lines = goal && hears(s, goal) ? unseenBy(s, goal).filter((m) => m.seq <= upTo) : [];
+  // What people have written since a goal of mine asked them, and nobody gave my agent: I give it that, just the lines that my card had (`ids`).
+  async show(id, ids) {
+    if (!Array.isArray(ids)) throw new HttpError(400, 'lines must be the IDs of the lines to give');
+    const s = this.state, goal = s.messages.find((m) => m.id === id && m.privateTo === this.viewer && m.assist && !m.deleted), lines = goal && hears(s, goal) ? unseenBy(s, goal).filter((m) => ids.includes(m.id)) : [];
     if (!goal) throw new HttpError(404, 'Message not found');
     if (lines.length) await this.commit('message.given', () => {
       goal.assist.shown = { ...goal.assist.shown, ...Object.fromEntries(lines.map((m) => [m.id, new Date().toISOString()])) };
