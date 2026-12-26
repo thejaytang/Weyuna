@@ -315,7 +315,7 @@ test('what Mia wants to say to a friend herself dots puts into a sentence for he
     assert.deepEqual([words, draft], [sentence, true], text);
   }
   // What it is only to tell her stays a plain answer, and what the script cannot do says so.
-  for (const [targetId, text, answer] of [['a5', '翻译一下', /^want to show you/], ['a5', '这是什么意思', /^小雅在问一件事/], [null, '帮我写首诗', /照着稿子说话/]]) { const { draft, text: words } = note(targetId, text); assert.equal(draft, undefined); assert.match(words, answer); }
+  for (const [targetId, text, answer] of [['a5', '翻译一下', /^want to show you/], ['a5', '这是什么意思', /^小雅有样东西想当面给你看/], [null, '帮我写首诗', /照着稿子说话/]]) { const { draft, text: words } = note(targetId, text); assert.equal(draft, undefined); assert.match(words, answer); }
 });
 
 test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava, it brings what she wrote, or asks her', async () => {
@@ -691,7 +691,7 @@ test('dots explains and translates the demo\'s own lines for Mia alone, and says
   assert.equal(await tell('chat-stall', 's8', 'Help me reply'), "sure! I'm free (which day?)");
   // Without a message it is about the last one: the app offers to edit and send what comes back, so it must be a sentence to send.
   assert.equal(await tell('chat-ava', undefined, 'Help me reply'), "sure! I'm free (which day?)");
-  assert.equal(await tell('chat-stall', undefined, 'What does this mean?'), 'Leo is asking something and waits for an answer.');
+  assert.match(await tell('chat-stall', undefined, 'What does this mean?'), /^Before the stall itself Leo would like you and Sora to set it up once at his place/);
   assert.equal(await tell('chat-stall', 's8', 'Translate'), '帮阿乐问一下：出摊前先来阿乐家试摆一次？一小时就够，@Mia @Sora 哪天有空');
   const own = await as('ava', () => store.sendMessage('chat-stall', { text: 'Vi ses på lørdag' }));
   assert.match(await tell('chat-stall', own.id, 'Translate'), /follows a script/);

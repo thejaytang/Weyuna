@@ -210,6 +210,8 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 | 跟上新消息, stall | 摊位批下来了，1月2号周六，靠门口。苏苏做了 30 个蜡烛，小雅在画贴纸。阿乐想在那之前试摆一次，在等你说哪天。 | You have the stall: Saturday 2 January, by the entrance. Sora has made 30 candles, Ava is on the stickers. Leo wants to try it out before that and waits for your day. |
 | 跟上新消息, Leo | 昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有事在等你。 | Last night Leo asked about the price list, and got an answer for you: only the candles are missing. Leo goes on with the rest. Nothing is waiting for you. |
 | 帮我想想怎么回, a5 or s8 | as in scene 2: 好呀 我周三五点有空 六点得走, 好呀 我周三五点以后有空 or 好呀 我（哪天？）有空 | yes! free Wednesday at five, have to go at six; sure! I'm free Wednesday after five; or (which day?) |
+| 这是什么意思, s8 | 正式出摊前，阿乐想请你和苏苏先去他家把摊子摆一遍，练练手，一小时就够。他在问你们哪天有空。 | Before the stall itself Leo would like you and Sora to set it up once at his place, to see that it works. An hour is enough. He asks which day you are free. |
+| 这是什么意思, a5 | 小雅有样东西想当面给你看，半小时就够，在问你最近哪天有空。 | Ava has something that she would like to show you in person. Half an hour is enough, and she asks which day you are free. |
 | 这是什么意思, s7 | 苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。 | Sora is joking: whatever is left over, Leo has to buy. |
 | 翻译, any line of the demo | the same line in the other language; the file has both | |
 

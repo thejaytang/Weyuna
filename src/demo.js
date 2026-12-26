@@ -206,7 +206,9 @@ const TOLD = {
       '昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有事在等你。'),
     k6: both('The cabin is booked, and it has a fireplace. The bed beside it is already being fought over. Nothing is waiting for you.',
       '木屋订好了，有壁炉。壁炉边那张床已经有人抢了。没有事在等你。') },
-  explain: { s7: both('Sora is joking: whatever is left over, Leo has to buy.', '苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。') },
+  explain: { s8: both('Before the stall itself Leo would like you and Sora to set it up once at his place, to see that it works. An hour is enough. He asks which day you are free.', '正式出摊前，阿乐想请你和苏苏先去他家把摊子摆一遍，练练手，一小时就够。他在问你们哪天有空。'),
+    a5: both('Ava has something that she would like to show you in person. Half an hour is enough, and she asks which day you are free.', '小雅有样东西想当面给你看，半小时就够，在问你最近哪天有空。'),
+    s7: both('Sora is joking: whatever is left over, Leo has to buy.', '苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。') },
 };
 // What a friend writes back, in turn, to something no scene knows and that asks nothing: by its words, the first that fits, or whatever fits
 // most things. A laugh answers a laugh and nothing else.
