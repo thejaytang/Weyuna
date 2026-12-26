@@ -1155,7 +1155,7 @@ test('a yes typed under the card that waits for Mia\'s tap is not one yet, and L
     const card = await waiting('chat-stall');
     await as('mia', () => store.sendMessage('chat-stall', { text: yes }));
     await until('Leo to say so', () => last() === `leo,${nod}`);
-    assert.deepEqual([card.status, card.confirmedBy], ['proposed', ['leo', 'sora']]);
+    assert.deepEqual([card.status, card.confirmedBy.toSorted()], ['proposed', ['leo', 'sora']]);
     await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'confirm' }));
     await as('mia', () => store.sendMessage('chat-stall', { text: yes }));
     await until('an answer as any', () => last() !== `leo,${nod}` && last() !== `mia,${yes}`);
