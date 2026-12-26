@@ -33,7 +33,7 @@ export default {
         const [far, tick] = ticks.sort((a, b) => a[0] - b[0])[0] ?? []; must(far < 60, `No tick stands at "${text}"`); await tick.click(); await ava.page.waitForTimeout(500); const said = (await ava.page.getByRole('dialog').last().innerText()).replace(/\s+/g, ' '); await ava.tap('close'); await ava.page.waitForTimeout(300); return said;
       };
       const at = { question: await behind(hers), answer: await behind(yes), other: await behind(cake) };
-      must(at.question.includes(full('gaveIt')), `Her question: "${at.question}"`); must(at.answer.includes(word('answeredIt')), `Her answer: "${at.answer}"`); must(at.other.replace(/[\s\u2060]/g, '').includes(full('hasOne').replace(/\s/g, '')) && !at.other.includes(full('gaveIt')), `Another line: "${at.other}"`);
+      must(at.question.includes(full('gaveIt')), `Her question: "${at.question}"`); must(at.answer.includes(word('answeredIt')), `Her answer: "${at.answer}"`); const bare = (v) => v.replace(/[\s\u2060]/g, ''), grey = bare(full('hasOne')), other = bare(at.other); must(other.includes(grey) && !other.replace(grey, '').includes(bare(full('gaveIt'))), `Another line: "${at.other}"`);
     });
     await step('a tap on the small line opens what the mark opens, and there she keeps it away: it has nothing of hers any more, by no way, and what she writes from now on does not reach it', async () => {
       await ava.press(whose); await ava.tap('keepAway'); await ava.sees(full('keptFrom')); seen = ''; const late = zh ? '阿乐那天也来' : 'Leo comes as well'; await friend('ava').say('ava', late, { replyToId: null }); await me.sees(late); await seesNone(hers, yes, late, ...others);
