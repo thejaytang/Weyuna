@@ -7,8 +7,8 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes, openGoals } from './agents.js';
-import { concerns, isZone, unsaidIn, withLine, movesIt, onceMore } from './typed-yes.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes, openGoals, isLook } from './agents.js';
+import { concerns, isZone, unsaidIn, withLine, movesIt, onceMore, speaksOf } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1594,9 +1594,9 @@ export class Store {
     const asked = handed?.assist?.asked?.filter((uid) => humans.includes(uid) && !keptAway(s, uid, agent.uid)) ?? [], silent = asked.length ? questionBehind(s, handed).missing.filter((uid) => people.includes(uid)) : [];
     const unsaid = text.includes('\n') ? unsaidIn(text, namesIn(s, c), silent).filter((uid) => (agent ? [proposer, ...people, ...asked] : [...people, ...asked].filter((v) => v !== proposer)).includes(uid) && !own[uid]) : [];
     // Whoever such a list names in other words than their own says yes to it, also where the agent did not say so.
-    const named = agent && text.includes('\n') ? [...(asksToNod(s, c, handed, { text, sourceId: source.id }) ?? [])] : [];
+    const nods = agent && text.includes('\n') ? asksToNod(s, c, handed, { text, sourceId: source.id }) : null;
     // Whoever wrote the message a goal is about confirms what the agent proposes on it, whoever else it names.
-    const required = [...new Set([proposer, ...people, ...(old?.required ?? []).filter((uid) => humans.includes(uid)), ...Object.keys(said), ...unsaid, ...named, handed?.assist.with].filter(Boolean))];
+    const required = [...new Set([proposer, ...people, ...(old?.required ?? []).filter((uid) => humans.includes(uid)), ...Object.keys(said), ...unsaid, ...(nods ?? []), handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, uid, agent);
@@ -1614,6 +1614,7 @@ export class Store {
         const o = { id: randomUUID(), text, sourceId: source.id, proposedBy: by, required,
           confirmedBy: agent ? Object.keys(own) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(own).length && { typed: own }), ...(unsaid.length && { unsaid }), status: 'proposed', at, seq: c.lastSeq || 0,
           ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
+        if (isLook(s, c, nods, o)) o.look = true;
         c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
         if (!agent && was) this.giveWay(was, was.wish, at);
         if (!agent) this.confirm(c, o, [], at, [proposer]); // it may be at the time that one of them has asked for
@@ -1843,7 +1844,7 @@ export class Store {
     const nods = asksToNod(s, c, s.messages.findLast((v) => v.assist?.outcomeId === o.id), o);
     // Own words ask nobody, for nothing is settled by them. But whoever has nodded to a row that an agent wrote has nodded to the list as it stood: what is in it about them only
     // now, or about everybody or money, they are asked about again.
-    for (const who of rest(o.confirmedBy).filter((v) => !o.typed?.[v] && (!nods || nods.has(v)) && concerns(this.lineOf(lines), v, namesIn(s, c)))) {
+    for (const who of rest(o.confirmedBy).filter((v) => !o.typed?.[v] && (!nods || nods.has(v)) && (o.look ? speaksOf : concerns)(this.lineOf(lines), v, namesIn(s, c)))) {
       this.withoutYes(c, o, who);
       this.bump(c, who);
     }

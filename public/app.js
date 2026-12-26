@@ -609,8 +609,8 @@ const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (wordsOf(
 
 // What a chat is waiting on me for, my yes or my line of a list, and how the list row and the open chat say it.
 const waitingOnMe = (conversation) => conversation.outcomes.filter((o) => ['confirm', 'say'].some((v) => o.may.includes(v)) && !waitedLong(o, serverNow()) && !stillAsking(conversation, o));
-const waitingTitle = (on) => (!on.some((o) => o.may.includes('say')) ? t(on.length > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count: on.length })
-  : on.length > 1 ? t('{count} waiting for you', { count: on.length }) : language === 'zh-CN' ? '等你说一句' : t('Add yours')); // in English as on the card
+const waitingTitle = (on) => (!on.some((o) => o.may.includes('say') || looksOver(o)) ? t(on.length > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count: on.length })
+  : on.length > 1 ? t('{count} waiting for you', { count: on.length }) : looksOver(on[0]) ? t('Look it over') : language === 'zh-CN' ? '等你说一句' : t('Add yours')); // in English as on the card
 // A result I had confirmed that was settled or fell while I was away (`news`, until I read the chat), as its row and notification
 // say it.
 // So is a talk that someone else ended, or that nobody settled. One begun again since speaks for itself.
@@ -620,10 +620,16 @@ const tidings = (c) => [...c.outcomes.filter((o) => !stillAsking(c, o)), ...c.ne
   (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))];
 const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
 const newsState = (o) => (!o.parties ? outcomeState(o) : talkCard(o).state);
-// A list is its text: the first line says what it is about, each further line is a row.
-const headOf = (o) => o.text.split('\n')[0];
-const newsLine = (o) => (o.status === 'agreed' ? t(ownWords(o) ? 'Everyone has replied: {text}' : 'Agreed: {text}', { text: headOf(o) })
-  : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor && !o.wish && !waitedLong(o, serverNow()) && !(o.unsaid?.length && language === 'zh-CN') ? t('Waiting for {names}', { names: peopleIn(lateOf(o), { pair: true }) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
+// A list is its text: the first line says what it is about, each further line is a row. Whom my question called by name its title does not call.
+const headOf = (o) => {
+  const [head, row] = o.text.split('\n'); if (row === undefined || !head.includes('@')) return head;
+  const { text, mentions } = mentionsIn(head.replace(/@“([^”]+)”/g, '@$1'), chatOf(o).memberIds.map((uid) => [uid, personName(uid)])); // an agent has names in quotation marks
+  return asMyOwn(text, mentions, nameInWords);
+};
+// Whether a list asks me no more than whether what it says of me is right (`look`): nobody agrees to anything by it.
+const looksOver = (o) => o.look && !o.heldFor && o.may.includes('confirm');
+const newsLine = (o) => (looksOver(o) ? t('{name}: {text}', { name: t('Look it over'), text: headOf(o) }) : o.status === 'agreed' ? t(ownWords(o) ? 'Everyone has replied: {text}' : 'Agreed: {text}', { text: headOf(o) })
+  : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor && !o.wish && !waitedLong(o, serverNow()) && !((o.look || o.unsaid?.length) && language === 'zh-CN') ? t('Waiting for {names}', { names: peopleIn(lateOf(o), { pair: true }) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
 // A talk I am asked into: who asks, and what about.
 const askLine = (n) => { const { state, lines, title } = talkCard(n); return t('{name}: {text}', { name: n.approveAt?.[app.data.currentUserId] || n.first ? lines[0] : state, text: title }); };
 const isLive = (n) => ['pending', 'open'].includes(n.status);
@@ -953,6 +959,8 @@ function outcomeState(o, most) {
   if (o.status === 'proposed') {
     const long = waitedLong(o, serverNow()), unsaid = o.unsaid ?? [], late = peopleIn(unsaid, { pair: true, most });
     if (unsaid.length && !others) return t(long ? 'Nothing from {names}' : unsaid.length > 1 ? 'Still missing: {names}' : 'Still missing: {name}', { name: late, names: late });
+    if (o.look && leftOf(o).includes(me)) return t('Is the line about you right?');
+    if (o.look) return long ? t('Nothing from {names}', { names: others }) : t(leftOf(o).length > 1 ? (unsaid.length ? '{others} have yet to look. Still missing: {names}' : '{others} have yet to look') : unsaid.length ? '{others} has yet to look. Still missing: {names}' : '{others} has yet to look', { others: capital(others), names: late });
     if (unsaid.length && !long && !leftOf(o).includes(me)) return t('Waiting for {others}. Still missing: {names}', { others, names: late });
     if (long) return t(!o.confirmedBy.length ? 'No luck' : !yes.length ? 'You said yes' : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
@@ -981,13 +989,14 @@ function cardState(o, me) {
   if (o.off && !o.otherwise) return t(o.off === 'time' ? 'Not the time you said. {state}' : 'Not the {day} you said. {state}', { day: dayName(o.off), state }); // the reason is behind the tap
   const waits = o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) && !o.confirmedBy.includes(me), yes = o.confirmedBy, names = capital(peopleIn(yes)), others = missingFrom(o, 6);
   if (!waits || (o.unsaid?.length && !leftOf(o).includes(me))) return state;
+  if (o.look) return o.replaces && !o.typed?.[me] ? t('It has changed. {state}', { state }) : state;
   if (o.otherwise) return t(!yes.length ? 'Still waiting for {others}. If it does not suit you, tap {word}' : yes.length > 1 ? '{names} said yes, still waiting for {others}. If it does not suit you, tap {word}'
     : '{name} said yes, still waiting for {others}. If it does not suit you, tap {word}', { name: names, names, others, word: t(wishFor(o).word) });
   if (!o.replaces || o.typed?.[me]) return state;
   return yes.length ? t('It has changed. {state}', { state }) : t('It has changed. Waiting for {names} again', { names: others });
 }
-// A list in which everybody has their own line, as they typed it: its rows have the names already, and nobody had to say yes to it.
-const ownWords = (o) => o.text.includes('\n') && o.required.every((uid) => uid === ownerOf(o.proposedBy) || o.typed?.[uid] || o.unsaid?.includes(uid));
+// A list in which everybody has their own line, as they typed it, or has only looked over what it says of them: its rows have the names already, and nobody had to say yes to it.
+const ownWords = (o) => o.look || (o.text.includes('\n') && o.required.every((uid) => uid === ownerOf(o.proposedBy) || o.typed?.[uid] || o.unsaid?.includes(uid)));
 
 // Who has yet to answer of those a goal of mine asks, or had by `at`. What counts as an answer the server says, with its time, whether my agent has been here or not. Whoever has written something it did not get is not silent.
 const missingFor = (c, { asked = [], answeredAt = {}, unseen, confided = [], wordless = [] }, at = '~') => asked.filter((uid) => c.memberIds.includes(uid) && !(answeredAt[uid] <= at) && ![...writersOf(unseen), ...confided, ...wordless].includes(uid));
@@ -1093,7 +1102,7 @@ const answersTo = (matter, ready, words) => (ready || words) && `<div role="grou
 // The left one opens a field and says nothing yet; the right one is my yes, and sends what my agent showed me first: said in so many
 // words where that is more than a time.
 const answerWords = (o) => `<button type="button" data-change="${escapeHtml(o.id)}">${t(wishFor(o).word)}</button>${sendWord(o)}`;
-const yesWord = (o) => (!o.heldFor || (isTime(o) && !o.reason) ? t('Works for me') : chatOf(o).type === 'direct' ? t('Send to {name}', { name: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId)) }) : t('Send to everyone'));
+const yesWord = (o) => (looksOver(o) ? t('Right') : !o.heldFor || (isTime(o) && !o.reason) ? t('Works for me') : chatOf(o).type === 'direct' ? t('Send to {name}', { name: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId)) }) : t('Send to everyone'));
 const sendWord = (o) => `<button type="button" data-outcome-action="confirm" data-outcome-id="${escapeHtml(o.id)}">${escapeHtml(yesWord(o))}</button>`;
 
 // Wanted otherwise, and nothing has come yet: the card of my agent at work says which one stands until then, and I may take my wish back to it. That is no yes, so it does not sound like one.
@@ -1131,12 +1140,13 @@ function resultCard(c, o) {
   if (o.status === 'agreed' && counted) lines.push(counted);
   // I have typed a no, or another time: nobody has taken it up, and I am told where to.
   // Beside the title and its day the card says one sentence with the names; who has the card stands in its sheet.
-  const how = cardState(o, me), sentence = then && !rows.length && how === t('You see it first') && t('You see it first. Once it is sent, waiting for {names}', { names: then });
+  const how = cardState(o, me), goes = then && t(!o.look ? 'Once it is sent, waiting for {names}' : open.length > 1 ? 'Once it is sent, {names} look it over' : 'Once it is sent, {names} looks it over', { names: then });
+  const sentence = then && how === t('You see it first') && (o.look ? goes : !rows.length && t('You see it first. Once it is sent, waiting for {names}', { names: then }));
   // Where that sentence names them all, the line under it does not say their names again.
   const named = (uid) => how.toLowerCase().includes((uid === me ? t('you') : calledBy(uid)).toLowerCase());
   const seen = seers.length > 0 && seers.length < c.memberIds.length && (seers.every(named) ? t('The people named above can see this card') : t('{names} can see this card', { names: capital(peopleIn(seers, { pair: true })) }));
   const offer = o.offer && messageById(o.offer); // what I typed myself, to me alone
-  const state = offer ? t('“{text}”: add it?', { text: wordsOf(offer) }) : unseen && !missing.length && gives.length < 2 ? '' : sentence || how, after = then && !sentence && t('Once it is sent, waiting for {names}', { names: then });
+  const state = offer ? t('“{text}”: add it?', { text: wordsOf(offer) }) : unseen && !missing.length && gives.length < 2 ? '' : sentence || how, after = state !== sentence && goes;
   // Whose row says nothing yet is left out on the face of a list that I have first: the line under it says who is missing, and what I have shown since comes with the next one.
   const notThen = (asks.asked ?? []).filter((uid) => !(asks.answeredAt?.[uid] <= o.at)), late = notThen.length ? notThen : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], silent = late.length > 3 ? late.filter((uid) => uid === me) : late;
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
@@ -1324,7 +1334,7 @@ async function once(target, action, sorry) {
 function askStill(id) {
   const [c, o] = outcomeById(id), old = o?.besides && c.outcomes.find((v) => v.id === o.besides);
   if (!old) return false;
-  const yes = old.confirmedBy.filter((uid) => uid !== app.data.currentUserId), title = headOf(old).replace(/[\s?？!！。.，,:：]+$/, ''), most = language === 'zh-CN' ? 40 : 80, [full, tap] = [escapeHtml(o.id), 'type="button" data-outcome-action="confirm" data-outcome-id'];
+  const yes = old.look ? [] : old.confirmedBy.filter((uid) => uid !== app.data.currentUserId), title = headOf(old).replace(/[\s?？!！。.，,:：]+$/, ''), most = language === 'zh-CN' ? 40 : 80, [full, tap] = [escapeHtml(o.id), 'type="button" data-outcome-action="confirm" data-outcome-id'];
   openDialog(`<h2 class="still">${escapeHtml(t('{text}: still on?', { text: title.length > most ? `${title.slice(0, most - 2).trimEnd()}…` : title }))}</h2>
     ${yes.length ? `<p class="dialog-subtitle">${escapeHtml(t(yes.length > 1 ? '{names} have said yes.' : '{name} has said yes.', { name: capital(peopleIn(yes)), names: capital(peopleIn(yes)) }))}</p>` : ''}
     <div class="dialog-actions"><button class="secondary-button" ${tap}="${full}" data-instead="${escapeHtml(old.id)}" data-people="${escapeHtml(yes.join())}">${t('No, this one instead')}</button><button class="primary-button" ${tap}="${full}" data-both>${t('Keep both')}</button></div>`, () => askStill(id) !== false || closeDialog());

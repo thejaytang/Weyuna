@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, asksOthers, asksSomething, asksWhen, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withNames, withoutForWhom } from '../public/chat-view.js';
-import { aboutCard, answersUnder, brings, isLine, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { aboutCard, answersUnder, brings, costsThem, isLine, isRight, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -232,7 +232,7 @@ export function typedYeses(s, c, o) {
     if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || ((m.replyToId && m.replyToId !== q?.id) || ((!m.replyToId || m.linked) && (waited || since.slice(0, since.indexOf(m)).some(meant)))))) return null;
     const about = { names, hers, asker: alone(s, c, by), asked: at, typed: said.at(-1).createdAt, zone, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
     const words = said.map((m) => m.text).join('\n');
-    return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
+    return (under ? yesUnder(question, words, about) || (o.look && isRight(question, words, about)) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };
   // While another is to come for it (wishOn), 可以 may be for that one, or for the wish.
   return Object.fromEntries(missing.filter((uid) => !wishOn(s, c, o, uid)).map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
@@ -310,6 +310,8 @@ export function asksToNod(s, c, goal, o) {
   const w = wroteFor(s, c, goal), written = Object.keys(o.lines ?? {}).filter((uid) => o.lines[uid].length);
   return nodders(o.text, w?.question ?? s.messages.find((m) => m.id === o.sourceId)?.text ?? '', w?.wrote ?? {}, namesIn(s, c), written);
 }
+// Whether it only asks them to look it over, for nothing is settled by it: it names whom it asks, all of them, and everybody else has their own words in it. `nods`: from asksToNod.
+export const isLook = (s, c, nods, { text, due, required, proposedBy, unsaid = [] }) => Boolean(nods) && !due && !costsThem(text, nods, namesIn(s, c)) && required.every((uid) => uid === ownerOf(s, proposedBy) || unsaid.includes(uid) || speaksOf(text.slice(text.indexOf('\n')), uid, namesIn(s, c)));
 const sharedIn = (s, c) => sharedFirst(c.memberIds.map((uid) => actor(s, uid).displayName));
 // Of these names, those that tell who is meant: not the first name of two people there.
 const alone = (s, c, names) => names.filter((name) => !sharedIn(s, c).has(name.toLowerCase()));
@@ -1222,7 +1224,7 @@ export function history(store, a, c, params) {
 // A card as an agent gets it: its words, its day, and who has said yes, no or nothing; not the second of a yes, nor the numbers of anybody's lines. One that somebody wants otherwise is as good as declined: what
 // comes next is another. Of the line under it the ID, where its owner handed it that very card, and of the card it took the place of only if it had that.
 export function forAgents(s, c, o, a, w = wishOn(s, c, o, a.ownerUid)) {
-  const { wish: _wish, over: _over, confirmedAt: _at, agreedAt: _agreed, typed: _typed, lines: _lines, seq: _seq, toldAt: _told, sourceId, replaces, ...rest } = { ...o, text: hush(s, c, o, a.uid) }, had = (list, id) => list?.some((v) => v.id === id && mayRead(s, c, v, a.uid));
+  const { wish: _wish, over: _over, confirmedAt: _at, agreedAt: _agreed, typed: _typed, look: _look, lines: _lines, seq: _seq, toldAt: _told, sourceId, replaces, ...rest } = { ...o, text: hush(s, c, o, a.uid) }, had = (list, id) => list?.some((v) => v.id === id && mayRead(s, c, v, a.uid));
   return { ...rest, ...((s.given[a.uid]?.[o.id] === 'hand' || had(s.messages, sourceId)) && { sourceId }), ...(had(c.outcomes, replaces) && { replaces }), ...(w && { status: 'declined', declinedBy: w.uid }) };
 }
 export const outcomesOf = (store, a, c) => ({ outcomes: outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o, a)) });

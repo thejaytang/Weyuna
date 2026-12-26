@@ -31,13 +31,13 @@ export default {
       const typed = `@${word('leo')} ${zh ? '桌布还是我带' : "I'll bring the cloth after all"}`; await me.say(typed); // the name first: behind one at the end Enter takes it from the list, and sends only then
       await me.sees(word('offered', { text: typed })); await sora.sees(missing(mia)); must(!await friend('sora').comesAcross(/"offer"/), 'Sora can tell that something is offered to me'); await me.tap('addIt'); for (const one of [me, sora]) await one.sees(row('mia', typed));
     });
-    await step('the next list has Sora in words that are not hers: she is asked for a yes, and does not read that only she is missing', async () => {
+    await step('the next list has Sora in words that are not hers: she is asked whether that row is right, and for no yes', async () => {
       const next = zh ? '周日谁收摊？' : 'Who packs up on Sunday?', about = await leo.say('stall', next); await leo.ask('POST', '/api/conversations/stall/goals', { agentUid: 'leo/muse', messageId: about.id });
       await muse.call('propose_outcome', { chatId: 'stall', text: [next, row('sora', zh ? '收棚子' : 'the tent'), row('mia', unsaid)].join('\n'), sourceId: about.id }); await leo.answer();
-      await sora.sees(zh ? `${word('leo')}可以，还等你点头` : `${word('leo')} said yes, waiting for you`);
+      await sora.sees(word('looksRight'));
     });
     await step('Sora takes the first name that Leo has: from then on the card calls them by the whole one', async () => {
-      const same = zh ? '阿乐 二号' : 'Leo Kim'; await friend('sora').ask('PATCH', '/api/profile', { name: same }); await me.sees(zh ? `等${same}点头，你和${word('ava')}还没说` : `Waiting for ${same}. Still missing: you and ${word('ava')}`);
+      const same = zh ? '阿乐 二号' : 'Leo Kim'; await friend('sora').ask('PATCH', '/api/profile', { name: same }); await me.sees(zh ? `等${same}看一眼，你和${word('ava')}还没说` : `${same} has yet to look. Still missing: you and ${word('ava')}`);
     });
   },
 };
