@@ -5123,13 +5123,13 @@ function bindStaticEvents() {
     renderMessages();
   }, true);
   // The second tap of a double one, or a press that lands where something else stood a moment ago, decides nothing. Pressed by
-  // keyboard (no detail) a button is the one that has the focus. Nor does a second press on my yes open the card that has just taken it.
+  // keyboard (no detail) a button is the one that has the focus. Nor does a second press on my yes open the card that has just taken it, or whatever else of the chat has slid under the finger since: the card has grown smaller, and the box under it too.
   // Where the box has just turned, or got other words, nothing under the finger is pressed for that moment: on a phone "Ask her" lies where the sign was.
   document.addEventListener('click', (event) => {
-    const { detail, clientX, clientY } = event, now = performance.now(), turned = detail > 0 && now - app.turnedAt < IN_PASSING;
-    const button = event.target.closest(`${DECIDES}, [data-open-card]${turned ? `, ${SENDS}` : ''}`), decides = button?.matches(DECIDES);
+    const { detail, clientX, clientY } = event, now = performance.now(), turned = detail > 0 && now - app.turnedAt < IN_PASSING, twice = detail > 0 && now - app.decidedAt < 500 && (detail > 1 || elements.messageFlow.contains(event.target));
+    const button = twice ? event.target : event.target.closest(`${DECIDES}, [data-open-card]${turned ? `, ${SENDS}` : ''}`), decides = button?.matches(DECIDES);
     if (!button) return;
-    if (turned || (decides ? detail > 1 || (detail === 1 && pressedInPassing(button, clientX, clientY)) : now - app.decidedAt < 500 || (detail > 0 && pressedInPassing(button, clientX, clientY)))) {
+    if (turned || twice || (decides ? detail > 1 || (detail === 1 && pressedInPassing(button, clientX, clientY)) : now - app.decidedAt < 500 || (detail > 0 && pressedInPassing(button, clientX, clientY)))) {
       event.preventDefault();
       event.stopPropagation();
     } else if (decides) app.decidedAt = now;
