@@ -113,7 +113,7 @@ export const zh = {
   'What should it say? (optional)': '想怎么回？不写也行', 'Anything else to ask? (optional)': '还有别的要一起问吗？不写也行',
   'Everyone has replied': '都回了', 'Change my line': '改我那句', '“{text}”: add it?': '“{text}”，写进去吗？', 'Add it': '写进去', 'Everyone has replied: {text}': '都回了：{text}', 'Your row counts as your yes': '你写的那行就算点头了', 'Still waiting for {others}. If it does not suit you, tap {word}': '还在等{others}。不行就点“{word}”', 'Go ahead without {names}': '不等{names}了',
   'Nobody has answered yet, you hear {when}': '还没人回，{when}告诉你', '{names} is missing, you hear {when}': '还差{names}，{when}告诉你', '{names} are missing, you hear {when}': '还差{names}，{when}告诉你',
-  'Time is up, and nobody has answered': '到点了，还没人回', 'Time is up, and {what}': '到点了，{what}',
+  'Time is up': '到点了', 'Time is up, and nobody has answered': '到点了，还没人回', 'Time is up, and {what}': '到点了，{what}',
   'You see it first': '先给你看',
   'Ask {name} alone': '单独问{name}', '{name} has answered you alone': '{name}单独回你了', 'What did {name} say?': '{name}怎么说？', "I'll do it myself": '我自己来', '{agent} has not looked in yet': '{agent} 还没来看过',
   'You: {text}': '你：{text}', 'To your AI: {text}': '回你的 AI：{text}', '{name} to your AI: {text}': '{name}回你的 AI：{text}', 'Nobody has answered yet': '还没人回', '{names} has not answered': '{names}还没回', '{names} have not answered': '{names}还没回', '{count} people have not answered': '还有 {count} 个人没回',

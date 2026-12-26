@@ -1125,7 +1125,8 @@ function resultCard(c, o) {
   const counted = o.typed?.[me] && (rows.length ? !ownWords(o) && t('Your row counts as your yes') : t('You said: {text}', { text: o.typed[me] }));
   const typed = [counted, ...(rows.length ? [] : Object.entries(o.typed ?? {}).filter(([uid]) => uid !== me).map(([uid, text]) => t('{name}: {text}', { name: calledBy(uid), text })))].filter(Boolean);
   if (o.status === 'proposed') lines.push(...typed);
-  if (notOpened(asks)) lines.push(notOpened(asks));
+  const closed = notOpened(asks);
+  if (closed) lines.push(closed);
   if (o.status === 'agreed' && counted) lines.push(counted);
   // I have typed a no, or another time: nobody has taken it up, and I am told where to.
   // Beside the title and its day the card says one sentence with the names; who has the card stands in its sheet.
@@ -1138,7 +1139,7 @@ function resultCard(c, o) {
   // Whose row says nothing yet is left out on the face of a list that I have first: the line under it says who is missing, and what I have shown since comes with the next one.
   const notThen = (asks.asked ?? []).filter((uid) => !(asks.answeredAt?.[uid] <= o.at)), late = notThen.length ? notThen : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], silent = late.length > 3 ? late.filter((uid) => uid === me) : late;
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
-  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state, asks: unseen, gives, inside: o.status === 'agreed' && outcomeState(o),
+  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, after, seen, state, asks: unseen, gives, closed, inside: o.status === 'agreed' && outcomeState(o),
     words: o.may.includes('keep') ? keepWord(o) : offer ? `<button type="button" data-outcome-action="say" data-outcome-id="${escapeHtml(o.id)}" data-line="${escapeHtml(offer.id)}">${t('Add it')}</button>` : o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : unseen ? showWord(goal.id, asks) + sendWord(o) : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), offer && !source?.deleted && cellTo('data-say', o.id, t('Add yours')), o.may.includes('line') && !source?.deleted && cellTo('data-my-row', o.id, t('Change my line')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || unseen || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
@@ -1232,24 +1233,26 @@ function goalCard(m) {
 // One on my own question stands as those it asks answer it, which the app sees by itself, whether my agent has been here or not. Once they
 // all have, the agent is awaited; once my time has come with somebody missing, what comes next is mine to say.
 function questionCard(m, card, come, connected) {
-  const { agentUid, asked, ended, deadline, outcomeId, replaces } = m.assist, { c, id } = card, agent = agentLabel(agentUid), missing = replaces ? [] : missingFor(c, m.assist), unseen = !replaces && notShown(m.assist), list = c.outcomes.find((o) => o.id === outcomeId);
-  card.lines = [...card.lines, notOpened(m.assist)].filter(Boolean);
-  const gives = rowsUnseen(m.assist), theirs = unseen && [...gives, unseen].join(' · ');
+  const { agentUid, asked, answeredAt, ended, deadline, outcomeId, replaces } = m.assist, { c, id } = card, agent = agentLabel(agentUid), missing = replaces ? [] : missingFor(c, m.assist), unseen = !replaces && notShown(m.assist), list = c.outcomes.find((o) => o.id === outcomeId);
+  const gives = rowsUnseen(m.assist), closed = notOpened(m.assist);
+  if (closed) Object.assign(card, { closed, lines: [...card.lines, closed] });
+  // It comes once all have given it an answer, and at its time for what it has. A photo alone is none, nor what they confide in me: for those there is nothing to open it for.
+  const without = replaces ? [] : missingFor(c, { asked, answeredAt }), some = replaces || without.length < asked.length;
   if (list) Object.assign(card, { rows: list.text.split('\n').slice(1), cells: [cellTo('data-outcome-action="confirm" data-outcome-id', list.id, t('Send to everyone')), ...card.cells] });
   if (ended) {
-    const last = (missing.length < asked.length && come?.words) || `<button type="button" data-stop="${escapeHtml(id)}">${t("I'll do it myself")}</button>`;
-    return { ...card, asks: unseen, gives, state: missing.length ? overState(c, m.assist, missing) : card.state, words: unseen ? showWord(id, m.assist) + last : overWords(c, id, missing, last),
-      lines: [...card.lines, come && !(lastHere(agentUid).at > m.createdAt) && t('{agent} has not looked in yet', { agent })].filter(Boolean) };
+    const last = (some && come?.words) || `<button type="button" data-stop="${escapeHtml(id)}">${t("I'll do it myself")}</button>`;
+    return { ...card, asks: unseen, gives, state: missing.length ? overState(c, m.assist, missing) : some ? card.state : t('Time is up'), words: unseen ? showWord(id, m.assist) + last : overWords(c, id, missing, last),
+      lines: [...card.lines, (some || missing.length > 0) && come && !(lastHere(agentUid).at > m.createdAt) && t('{agent} has not looked in yet', { agent })].filter(Boolean) };
   }
   // What it asks me about it meanwhile stands here too: the answers of the others go on coming in.
   const ask = conversationMessages(c.id).find((v) => v.replyToId === id && asksHere(v, m));
   if (ask) Object.assign(card, { body: ask.text, ready: readyRows(ask), words: iDoIt(ask) + tellIt(ask) });
-  // It asks for their line over its own word. Where another word is at hand that question waits further up, and in the sheet it has its word.
-  const apart = unseen ? { ...card, lines: [...card.lines, theirs], cells: [cellTo('data-show', id, showIt(m.assist), theirs), ...card.cells] } : card;
-  if (!connected || !(missing.length || unseen)) return apart;
+  // It asks for their line over its own word. While another word is at hand that question stands in the sheet alone.
+  const apart = unseen ? { ...card, cells: [cellTo('data-show', id, showIt(m.assist), [...gives, unseen].join(' · ')), ...card.cells] } : card;
+  if (!connected || !without.length) return apart;
   const { asksAt, calledAt = m.createdAt, targetId } = m.assist, waits = asksAt && !m.assist.calledAt;
-  // Called on them and not here to do it: the card waits for it, as any other.
-  if (come && !ask && !waits && asksAt !== null && !saidIn(c).some((v) => v.senderId === agentUid && [v.id, v.replyToId].includes(targetId) && v.createdAt >= calledAt)) return apart;
+  // It is to ask them itself, and not here to do it: the card waits for it, as any other.
+  if (come && !ask && asksAt === undefined && !saidIn(c).some((v) => v.senderId === agentUid && [v.id, v.replyToId].includes(targetId) && v.createdAt >= calledAt)) return apart;
   const key = nobodyHas(c, missing, targetId) ? 'Nobody has answered yet, you hear {when}' : missing.length > 1 ? '{names} are missing, you hear {when}' : '{names} is missing, you hear {when}';
   const state = !missing.length ? t('You hear {when}', { when: formatSoon(deadline) }) : waits ? t('Reminds at {time}, tells you at {until}', { time: hourOf(asksAt), until: hourOf(deadline, asksAt) }) : t(key, { names: peopleIn(missing), when: formatSoon(deadline) });
   return { ...(ask ? apart : { ...card, asks: unseen, gives }), come: null, words: ask ? card.words : unseen ? showWord(id, m.assist) : '', state, brief: state };
@@ -1296,7 +1299,7 @@ function openCard(id, far = null) {
     ${v.rows?.length ? `<p class="slip-body" dir="auto">${v.rows.map(escapeHtml).join('<br>')}</p>` : ''}
     ${v.when ? `<p class="dialog-subtitle">${escapeHtml(v.when)}</p>` : ''}
     ${v.typed?.length ? `<p class="slip-body" dir="auto">${v.typed.map(escapeHtml).join('<br>')}</p>` : ''}
-    <p class="list-caption">${[v.inside || v.state, v.after, v.seen || (v.goal?.text && !told.length && t('Only you see this'))].filter(Boolean).map(escapeHtml).join('<br>')}</p>
+    <p class="list-caption">${[v.inside || v.state, v.after, v.closed, v.seen || (v.goal?.text && !told.length && t('Only you see this'))].filter(Boolean).map(escapeHtml).join('<br>')}</p>
     ${told.length ? `<p class="told">${escapeHtml(t('You said: {text}', { text: told.join('\n') }))}<small>${t('Only you see this')}</small></p>` : ''}
     ${turns.length ? `<p class="list-caption">${t('What they said')}</p><ol class="turns">${turns.map((m) => `<li>${avatarMarkup(userById(ownerOf(m.senderId)))}<p><small>${escapeHtml(calledBy(m.senderId))} <span>AI · ${escapeHtml(agentName(m.senderId))}</span></small>${escapeHtml(wordsOf(m))}</p></li>`).join('')}</ol>` : ''}
     ${v.body ? `<p class="slip-body" dir="auto">${escapeHtml(v.body)}</p>` : ''}
