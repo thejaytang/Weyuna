@@ -234,7 +234,7 @@ export const zh = {
   '{count} of them were not given to it.': '有 {count} 条没给它看。', '1 of them was not given to it.': '有 1 条没给它看。', 'Read them yourself': '自己读一下', 'Read it yourself': '自己读一下',
   '{name} has answered. {agent} was not given this one: it is better coming from you.': '{name}回了。这句没给 {agent}，你来回吧。',
   '{names} have answered. {agent} was not given these: they are better coming from you.': '{names}回了。这几句没给 {agent}，你来回吧。',
-  'and {count} answers': '和 {count} 句回答', 'and 1 answer': '和 1 句回答', 'It sees nothing else of this chat.': '聊天里别的话，它看不到。',
+  'and the {count} lines after it': '和后面 {count} 句', 'and the line after it': '和后面 1 句', '{names} wrote something {agent} has not seen': '{names}写了，{agent} 没看到', 'Show it': '给它看', 'You hear {when}': '{when}告诉你', 'You see it first. {what}': '先给你看，{what}', 'It sees nothing else of this chat.': '聊天里别的话，它看不到。',
   "When {name} is away, {name}'s AI answers first": '{name}不在时，{name}的 AI 先回你', 'What do you want to tell {name}?': '想跟{name}说什么？',
   'Ask {person}': '去问{person}', 'Says it is your AI': '会说是 AI 帮你问的', 'Write it for me': '写好给我看', 'Into your box, you send it': '放进输入框，你来发', 'More': '更多',
   'Not an answer to it': '不是回它的',

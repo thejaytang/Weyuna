@@ -212,8 +212,10 @@ test('with a question of its owner to the group it is given the lines that ask a
   const first = await say('mia', 62, 'Can you come on Saturday?');
   await say('mia', 61, 'I got the big car'); // it asks nothing, and stays with her
   const last = await say('mia', 60, '@leo @sora and who brings the tent?', { mentions: ['leo', 'sora'] });
-  // A day, an hour or a yes counts as it is typed, with what they add in two minutes; to who brings what only a reply does.
-  for (const [uid, minutes, text] of [['leo', 58, 'haha'], ['leo', 57, 'I have a tent'], ['ava', 57, 'Saturday is fine'], ['sora', 56, 'Leo, are you all right?']]) await say(uid, minutes, text);
+  // With the tap goes what each of them has written since, the first three lines: not a laugh, what is said to somebody else, nor whom she did not ask. And whatever answers it besides.
+  await say('leo', 58, 'haha');
+  const tent = await say('leo', 57, 'I have a tent');
+  for (const [uid, minutes, text] of [['ava', 57, 'Saturday is fine'], ['sora', 56, 'Leo, are you all right?']]) await say(uid, minutes, text);
   const answer = await say('leo', 50, 'Saturday works'), added = await say('leo', 49, 'but only after six');
   await say('leo', 30, 'My knee hurts again');
   const reply = await say('leo', 20, 'The big tent', { replyToId: last });
@@ -223,18 +225,18 @@ test('with a question of its owner to the group it is given the lines that ask a
   assert.deepEqual([reads(), chatsOf(s, pal)], [[], []]);
   const goal = await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/pal', messageId: last }));
   assert.deepEqual([goal.assist.asked, goal.assist.lines], [['leo', 'sora'], [first, last]]);
-  assert.deepEqual(reads(), [first, last, answer, added, reply, sora]);
+  assert.deepEqual(reads(), [first, last, tent, answer, added, reply, sora]);
   // The goal brings the same with it, and what they answer from now on.
   await say('leo', 0, 'My knee is better');
   const now = await say('sora', 0, 'The small one', { replyToId: first }), brought = () => delta(store, pal, 0).events.find((e) => e.message?.id === goal.id).message.answered.map((m) => m.id);
-  assert.deepEqual(brought(), [answer, added, reply, sora, now]);
+  assert.deepEqual(brought(), [tent, answer, added, reply, sora, now]);
   const note = (cites) => agentSend(store, pal, c, { text: 'Leo has none', private: true, cites, clientMessageId: cites[0] });
   assert.deepEqual((await note([reply])).message.cites, [reply]);
   await fails(() => note([s.messages.find((m) => m.text === 'My knee hurts again').id]), 400);
   // What it was given stays with it once the goal is over, and nothing comes to it any more.
   await as('mia', () => store.deleteMessage(goal.id));
   await say('leo', 0, 'And a lamp', { replyToId: last });
-  assert.deepEqual(reads(), [first, last, answer, added, reply, sora, now]);
+  assert.deepEqual(reads(), [first, last, tent, answer, added, reply, sora, now]);
 });
 
 test('what somebody adds within two minutes of their answer is part of it, until they are spoken to: whoever asked writes again, or anybody asks them something; and what begins with another\'s name is said to that one', async () => {

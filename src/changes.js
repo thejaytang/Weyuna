@@ -61,6 +61,7 @@ const RULES = {
     };
   },
   'agent.looked': () => ({ uid }) => only([uid.split('/')[0]]),
+  'message.given': () => ({ uid }) => only([uid.split('/')[0]]),
   // A talk drops whoever declines, stops their side or never joined when it concludes: they lose it and its turns, so the
   // parties before the change count as well as those after. Whoever asked for it hears of a decline as unread.
   'negotiation.dropped': () => ({ people }) => only(people),

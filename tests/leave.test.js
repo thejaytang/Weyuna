@@ -39,6 +39,20 @@ test('whoever leaves reads nothing of it, what they wrote stays, and a link brin
   assert.ok(!JSON.stringify(sees('mia').messages).includes('EARLIER'));
 });
 
+test('what they had their agent do there is over once they left: whoever answers it after they are back gives it that line, and no word of the goal', async () => {
+  const { store, c, as, agent } = await world(), dots = agent('mia/dots');
+  const goal = await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/dots', text: 'EARLIER wish' })), { message } = await agentSend(store, dots, c, { text: 'Asking for Mia: who brings the sledge?', goalId: goal.id, clientMessageId: 's1' });
+  const { outcome: plan } = await store.proposeOutcome(CHAT, { text: 'EARLIER plan', sourceId: message.id, people: ['mia', 'leo', 'ava', 'sora'] }, dots);
+  await as('mia', () => store.respondOutcome(CHAT, plan.id, { action: 'confirm' })); // it goes out, and the others have yet to say yes
+  await as('mia', () => store.leaveConversation(CHAT));
+  await store.acceptInvite((await as('leo', () => store.createInvite(CHAT))).token, 'mia');
+  await as('ava', () => store.respondOutcome(CHAT, plan.id, { action: 'decline' })); // nothing came of it, and what was asked for it goes on
+  const { nextCursor } = delta(store, dots, 0);
+  await as('leo', () => store.sendMessage(CHAT, { text: 'I bring it', replyToId: message.id }));
+  const { events } = delta(store, dots, Number(nextCursor.slice(1)));
+  assert.deepEqual([events.map((e) => [e.message?.content.text, e.goal]), JSON.stringify(events).includes('EARLIER')], [[['I bring it', undefined]], false]);
+});
+
 test('what waited for them goes on among the others, or ends with too few; what was agreed stands', async () => {
   const { store, as, result, sees } = await world(), topic = async (text) => (await as('leo', () => store.sendMessage(CHAT, { text }))).id;
   const plan = async (text, people) => (await as('leo', async () => store.proposeOutcome(CHAT, { text, sourceId: await topic(text), people }))).id, yes = (uid, id) => as(uid, () => store.respondOutcome(CHAT, id, { action: 'confirm' }));
