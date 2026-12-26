@@ -98,7 +98,7 @@ const cabinNews = (day) => both(`cabin's booked for ${dateOf(day)}! there's a fi
 const aboutMia = (stall, party) => both(`Busy on ${dateOf(party)} in the evening. The stall is on ${dateOf(stall)}. The price list is done but for the candles: Sora still has to name a price.`,
   `${dateOf(party, true)}晚上有约，${dateOf(stall, true)}出摊。价目表写好了，只差蜡烛的价钱，等苏苏定。`);
 // To a day that comes only with the stall or after it, dots to Mia and Leo in the group; and to that evening.
-const THAT_EVENING = both('You have something on that evening. Which other day are you free?', '那晚你有约。你还有哪天有空？');
+const THAT_EVENING = both('You have something on that evening. Which other day are you free?', '那晚你有约。你还有哪天有空？'), NOT_THEN = both('You are not free then. Which other day are you?', '那时候你没空。你还有哪天有空？');
 const beforeIt = (day) => both(`The stall is on ${dateOf(day)}. Which day before it?`, `${dateOf(day, true)}就出摊了，那之前你哪天有空？`), sayBefore = (day) => both(`the stall is on ${dateOf(day)} 😂 any day before that?`, `${dateOf(day, true)}就出摊了😂 那之前呢`);
 const partyDay = (next) => both(`Nina's birthday is ${next ? 'next' : 'on'} Friday, you all remember right`, `娜娜${next ? '下' : ''}周五生日 都记得吧`);
 const partyNight = (next) => both(`are you doing anything ${next ? 'next ' : ''}Friday night`, `${next ? '下' : ''}周五晚上你有事吗`);
@@ -484,7 +484,7 @@ export function simulate(store) {
         later(2, () => {
           if (goal.assist.ended || !scripted(a.uid)) return undefined;
           const { back, result } = matter(s, c, goal), more = back?.(m.text), { targetId, with: person } = goal.assist;
-          return more ? agentSend(store, a, c, { ...more, ...(more.answers ? { replyToId: goal.id } : { replyToId: targetId, mentions: [person] }), clientMessageId: `demo:${m.id}` })
+          return more ? agentSend(store, a, c, { text: more.text, ...(more.answers || more.alone ? { answers: more.answers, replyToId: goal.id } : { replyToId: targetId, mentions: [person] }), clientMessageId: `demo:${m.id}` })
             : store.proposeOutcome(c.id, { sourceId: targetId, goalId: goal.id, ...result(m.text) }, a);
         });
       } else if (waiting.length && why === 'mentioned') {
@@ -658,7 +658,8 @@ export function simulate(store) {
     if (o.sourceId === 's8' && !s.friends) s.messages.find((m) => m.id === 's8').demoHint = voice(s, s.currentUserId).say(HOUR_LATER); // for when it does not suit; saved with the first yes
     (o.heldFor ? [o.heldFor] : o.required).filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
       const waits = () => o.status === 'proposed' && !wishOn(s, c, o) && !o.confirmedBy.includes(uid), key = `${o.id} ${uid}`;
-      const says = () => (suits(uid, o.text, o.due) ? { action: 'confirm' } : { action: 'decline', text: voice(s, uid, o.text).say(BUSY[uid][1]) });
+      const party = partyOf(s), offset = s.friends?.offset, thatEvening = party && o.due && !o.negotiationId && o.id !== party.id && party.required.includes(uid) && dayAt(offset, Date.parse(o.due)) === dayAt(offset, Date.parse(party.due)) && Math.abs(Date.parse(o.due) - Date.parse(party.due)) < 3 * HOUR;
+      const says = () => (thatEvening ? { action: 'decline', text: voice(s, uid, o.text).party(ahead(dayWord(o.text), offset)) } : suits(uid, o.text, o.due) ? { action: 'confirm' } : { action: 'decline', text: voice(s, uid, o.text).say(BUSY[uid][1]) });
       const line = () => store.sendMessage(c.id, { text: voice(s, uid, o.text).say(saysTo(c, uid, s.messages.find((m) => m.id === o.sourceId).text)), replyToId: o.sourceId, clientMessageId: `demo:${o.id}:${uid}` });
       // On the shared page every phone is connected: there they do it by themselves after fifteen seconds, while nobody has that phone before them.
       // What an agent of theirs brought is theirs to send.
@@ -944,13 +945,23 @@ function dayTyped(s, c, line) {
   return !at ? { party: day } : found.word ? { ...found, at } : found;
 }
 // Nina's dinner, agreed in the other group: whoever is asked is there that evening, and Mia too. The hour at which something else can be on that day, null for
-// the evening; where `said` names none it is three o'clock.
+// the evening; where `said` names none it is three o'clock. That is what her friends know, who are in that group (freeAsTold for her agent).
 const SAYS_HOUR = /[早晚夜]|[上下中]午|午[休饭]|傍晚|白天|下班|[\d一二两三四五六七八九十][:：点]|\b(morning|noon|lunch\w*|afternoon|evening|night|tonight|work|[ap]m)\b|\d ?([ap]m|ish)\b|\b(at|after|by|from|around) \d/i;
+const partyOf = (s) => s.conversations.find((c) => c.id === 'chat-birthday')?.outcomes?.find((o) => o.id === 'o-birthday' && o.status === 'agreed'), beside = (at, said) => (!SAYS_HOUR.test(said) ? '15:00' : parseInt(at) >= 18 ? null : at);
 function freeAt(s, day, at, said) {
-  const party = s.conversations.find((c) => c.id === 'chat-birthday')?.outcomes?.find((o) => o.id === 'o-birthday' && o.status === 'agreed'), offset = s.friends?.offset;
-  if (!party || !dayNamed(day) || dayMeant(dayNamed(day), dayAt(offset)) !== dayAt(offset, Date.parse(party.due))) return at;
-  return !SAYS_HOUR.test(said) ? '15:00' : parseInt(at) >= 18 ? null : at;
+  const party = partyOf(s), offset = s.friends?.offset;
+  return !party || !dayNamed(day) || dayMeant(dayNamed(day), dayAt(offset)) !== dayAt(offset, Date.parse(party.due)) ? at : beside(at, said);
 }
+// Her agent sees nothing of that group. It knows what stands under 关于我 on its page: "1月1号晚上有约", or "周四下午没空" (false for what else is taken than an evening).
+function freeAsTold(s, uid, day, at, said) {
+  const offset = s.friends?.offset, then = dayNamed(day) && dayMeant(dayNamed(day), dayAt(offset)), told = s.agents.find((a) => a.uid === uid)?.mayShare ?? '';
+  const taken = then && clauses(told).find((v) => KEPT_FROM.test(v) && ([dateOf(then), dateOf(then, true)].some((date) => v.includes(date)) || daysIn(v, weekday(offset)).includes(weekdayOf(then))));
+  if (!taken || HOUR_IN.test(taken)) return at; // nor does the script reckon with "五点前没空"
+  if (/晚|evening|night/i.test(taken)) return beside(at, said);
+  const hour = parseInt(at), [from, to] = /下午|afternoon/i.test(taken) ? [12, 18] : /中午|\bnoon/i.test(taken) ? [12, 13] : /早|上午|morning/i.test(taken) ? [0, 12] : [0, 24];
+  return hour >= from && hour < to ? false : at;
+}
+const notThen = (spare) => (spare === false ? NOT_THEN : THAT_EVENING);
 const PARTY = /晚上?娜娜生日呀 换一天？$|^that's Nina's birthday\. another day\?$/, onParty = (s, day, about) => voice(s, 'leo', about).party(ahead(day, s.friends?.offset));
 function typedDay(s, c, line) {
   const m = { ...line, text: inWeekdays(inFull(line.text)) }, was = c.outcomes?.findLast((o) => o.sourceId === 's8');
@@ -1065,9 +1076,9 @@ function matter(s, c, goal) {
   if (leave && !MAY_I.some((v) => isText(given, v)) && !/^(可以|行|好|说吧|别说|不要说|不用说?|不行|yes|ok|sure|no|don't)[^\p{L}\p{N}]*$/iu.test(given)) return { question: { text: L.say(UNCLEAR), answers: MAY_I.map(L.say) } };
   if (given && !meets && !when && (before?.status === 'proposed' ? person : before?.declinedBy) !== person) return { question: { text: L.script(actor(s, agentUid).displayName) } };
   // One time that she says yes to: the card has its day and hour, so that her typed yes can count, and what it is about. Where I named none, she does: "行 三点吧".
-  const spare = dayWord(when) ? freeAt(s, dayWord(when), hourIn(when), when) : '';
-  if (spare === null) return { question: { text: L.say(THAT_EVENING) } };
-  const named = when && Boolean(momentIn(when, s.friends?.offset)), hour = !named && dayWord(when) ? (spare === hourIn(when) ? spare : '10:00') : '', full = hour ? L.atHour(HOUR_IN.test(when) ? dayWord(when) : when, hour) : when;
+  const spare = dayWord(when) ? freeAsTold(s, agentUid, dayWord(when), hourIn(when), when) : '';
+  if (spare === null || spare === false) return { question: { text: L.say(notThen(spare)) } };
+  const named = when && Boolean(momentIn(when, s.friends?.offset)), hour = !named && dayWord(when) ? ([spare, freeAt(s, dayWord(when), hourIn(when), when)].every((v) => v === hourIn(when)) ? spare : '10:00') : '', full = hour ? L.atHour(HOUR_IN.test(when) ? dayWord(when) : when, hour) : when;
   // What a card is about besides the time in front stays: "周日 18:00 在阿乐家试摆一次".
   const was = targetId !== 'a5' && when && card?.text.match(/^.+? \d{1,2}:\d\d/)?.[0], [to, then_] = was ? otherTime(card.text, when) : [];
   const sure = hour ? both(`sure, at ${spoken(hour, 1)} then`, `行 ${spoken(hour, 0)}吧`) : SURE, agreed = () => timeCard(s, was ? card.text.replace(was, `${to} ${hour || then_}`) : L.about(full, L.say(targetId === 'a5' ? STICKERS : MEETING)));
@@ -1079,9 +1090,9 @@ function matter(s, c, goal) {
     return its && targetId === 'a5' ? timeCard(s, L.about(momentIn(another, s.friends?.offset) ? another : L.atHour(HOUR_IN.test(another) || !SAYS_HOUR.test(another) ? its : another, hour), L.say(STICKERS))) : null;
   };
   const only = L.onlyAsks(me, day), then = L.thenOn(hour ? L.atHour(day, hour) : day, says === 1 && ILL.test(why)), again = s.messages.filter((m) => m.goalId === goal.id && m.senderId === agentUid && !m.privateTo).length > 1;
-  return { asks: open ? L.when(me, them) : says === 1 ? L.because(me, why, when) : says === 0 ? only : L.passOn(me, was && LATER.test(when) ? L.atHour(to, then_) : when), says: open ? FRIDAY : says >= 0 || again ? then : why ? L.otherDay : sure,
+  return { asks: open ? L.when(me, them) : says === 1 ? L.because(me, why, when) : says === 0 ? only : L.passOn(me, was && LATER.test(when) ? L.atHour(to, then_) : when), says: open ? FRIDAY : day && freeAt(s, day, hourIn(when), when) === null && partyOf(s).required.includes(person) ? L.party(ahead(day, s.friends?.offset)) : says >= 0 || again ? then : why ? L.otherDay : sure,
     // They ask back about another day than the one they were asked for.
-    back: (said) => (open || !WHY_NOT.test(said) || daysIn(said, weekday()).some((v) => daysIn(when, weekday()).includes(v)) ? null : why && says < 0 && !again && !KEEP_BACK.test(told) ? { text: L.mayI(them, daysIn(said, weekday()).length > 0 && dayWord(why), why.trim(), ['leo', 'noah'].includes(person)), answers: MAY_I.map(L.say) } : { text: only }),
+    back: (said) => (PARTY.test(said) ? { text: L.elsewhere(them), alone: true } : open || !WHY_NOT.test(said) || daysIn(said, weekday()).some((v) => daysIn(when, weekday()).includes(v)) ? null : why && says < 0 && !again && !KEEP_BACK.test(told) ? { text: L.mayI(them, daysIn(said, weekday()).length > 0 && dayWord(why), why.trim(), ['leo', 'noah'].includes(person)), answers: MAY_I.map(L.say) } : { text: only }),
     result: (said) => (!open && (isText(said, sure) || said === then) ? agreed() : meets && isText(said, FRIDAY) ? timeCard(s, L.say(MEET)) : hers(said) ?? { text: L.settled(them, said, clip(about)) }) };
 }
 // That a day will not do, and nothing on why.
@@ -1215,9 +1226,9 @@ function scriptOf(s, c, n, turns) {
   // Sora cannot on Tuesday and comes from six on Wednesday. So the result is the scene's own where Tuesday is the one day given, unless it is Wednesday that will not do.
   const { when, no } = whenTold(words), later = LATER.test(when), day = daysIn(when, weekday(s.friends?.offset)).join(), tuesday = day === '2' && !no.includes(3), sorasOwn = tuesday || day === '3';
   const about = topic ? wordsOf(s, topic) : n.subject ?? '', L = voice(s, n.startedBy, about), late = scene && !s.friends && tooLate(s, 's8', when);
-  const other = scene && when && otherTime(last, when), at = other && freeAt(s, other[0], other[1], words), party = other && !at;
+  const other = scene && when && otherTime(last, when), at = other && freeAsTold(s, starter, other[0], other[1], words), party = other && !at;
   return {
-    ends, lost: ((words || scene) && !when && !any) || late || party ? starter : null, why: late ? L.say(beforeIt(s.stallDay)) : party && L.say(THAT_EVENING),
+    ends, lost: ((words || scene) && !when && !any) || late || party ? starter : null, why: late ? L.say(beforeIt(s.stallDay)) : party && L.say(notThen(at)),
     line({ uid, ownerUid }, spoke) {
       const me = first(s, uid);
       if (spoke) return L.goAhead(me);
@@ -1237,7 +1248,7 @@ function scriptOf(s, c, n, turns) {
 // What scripted agents say with a name in it, and what they tell their owner.
 const on = (day) => day && (/(?<!to)day$/i.test(day) ? ` on ${day}` : ` ${day}`);
 const WORDS = {
-  en: { party: () => "that's Nina's birthday. another day?", atHour: (when, at) => `${dayWord(when)} at ${at === '12:00' ? 12 : parseInt(at) % 12}${at.endsWith('30') ? ':30' : ''} ${parseInt(at) < 12 ? 'am' : 'pm'}`,
+  en: { party: () => "that's Nina's birthday. another day?", elsewhere: (them) => `${them} has something on that evening. Which other day are you free?`, atHour: (when, at) => `${dayWord(when)} at ${at === '12:00' ? 12 : parseInt(at) % 12}${at.endsWith('30') ? ':30' : ''} ${parseInt(at) < 12 ? 'am' : 'pm'}`,
     when: (me, them, then) => `Asking for ${me}: when ${then ? `${then} ` : ''}would suit you, ${them}?`, toEat: () => ' for dinner', passOn: (me, words) => `Asking for ${me}: ${words}, would that work?`, about: (words, what) => `${words[0].toUpperCase()}${words.slice(1)}${what ? `, ${what}` : ''}`,
     because: (me, why, when) => `${me} says: “${why.trim()}.” Would ${when} work?`, onlyAsks: (me, day) => `Just asking about ${day}. For anything else, ask ${me}.`, mayI: (them, day, why, he) => (day ? `${them} asks why not ${day}. May I tell ${he ? 'him' : 'her'}?` : `${them} asks if another day works. May I tell ${he ? 'him' : 'her'} “${why}”?`),
     otherDay: 'no other day?', thenOn: (day, worried) => `${worried ? 'oh, everything ok? ' : 'ok, '}${day} then`,
@@ -1263,7 +1274,7 @@ const WORDS = {
     script: (name) => `${name} follows a script in this demo and only knows the scenes of the guide. Your own agent would get to work on this now.`,
     notAsked: (name, words) => `${name} follows a script in this demo and asks only what is in it. This was not asked: "${words}"`, notChanged: (name, words) => `${name} follows a script in this demo. This did not go into the list: "${words}"`,
     noWords: (name) => `${name} follows a script in this demo and can only translate the demo's own lines. Your own agent can translate anything.` },
-  zh: { party: (day) => `${/明/.test(day) ? '明晚' : `${dayWord(day)}晚上`}娜娜生日呀 换一天？`, atHour: (when, at) => `${when}${/[早午晚]/.test(when) ? '' : parseInt(at) < 12 ? '上午' : at === '12:00' ? '中午' : parseInt(at) < 18 ? '下午' : '晚上'}${spoken(at, 0)}`,
+  zh: { elsewhere: (them) => `${them}那晚有事，想换一天。你还有哪天有空？`, party: (day) => `${/明/.test(day) ? '明晚' : `${dayWord(day)}晚上`}娜娜生日呀 换一天？`, atHour: (when, at) => `${when}${/[早午晚]/.test(when) ? '' : parseInt(at) < 12 ? '上午' : at === '12:00' ? '中午' : parseInt(at) < 18 ? '下午' : '晚上'}${spoken(at, 0)}`,
     when: (me, them, then = '') => `帮${me}问一下：${them}${then}什么时候方便？`, toEat: (meal) => meal, passOn: (me, words) => `帮${me}问一下：${words}，行吗？`, about: (words, what) => `${words}${what ? `，${what}` : ''}`,
     because: (me, why, when) => `${me}${why.trim().replace(/^我|(?<=[一二三四五六日天午晚])我/, '').replaceAll('我', '她')}。${when}行吗？`, onlyAsks: (me, day) => `先只问${day}，别的得问${me}。`, mayI: (them, day, why, he) => (day ? `${them}问${day}为什么不行，能说吗？` : `${them}问别的天行不行。能告诉${he ? '他' : '她'}“${why}”吗？`),
     otherDay: '别的天不行吗', thenOn: (day, worried) => `${worried ? '没事吧？' : '行 '}那就${day}`,

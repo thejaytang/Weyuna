@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { demoNote, seed, speakChinese, stepsDone, whenTold } from '../src/demo.js';
 import { standIn } from '../src/mcp.js';
-import { agentSend, mayRead } from '../src/agents.js';
+import { agentSend, manageAgent, mayRead } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { onMyClock, remindAt } from '../public/chat-view.js';
 import { zh } from '../public/i18n.js';
@@ -454,6 +454,25 @@ test('Mia may answer Leo\'s agent herself: Sora says when she can as well, and i
   await until('Leo asks', () => last() === 'leo,那你哪天行');
   await wait(60);
   assert.equal(chat('chat-stall').outcomes, undefined);
+});
+
+test('of the evening of Nina\'s dinner dots knows what stands under 关于我 in the app, and nothing else: it is in a group that it sees nothing of. Her friends, who are in it, say so themselves', async () => {
+  const PARTY = '周五晚上娜娜生日呀 换一天？', ASKS = '帮米粒问一下：周五晚上七点，行吗？', AGAIN = '小雅那晚有事，想换一天。你还有哪天有空？';
+  for (const [about, words, ...says] of [[undefined, '周五晚上七点', '那晚你有约。你还有哪天有空？'], ['', '周五晚上七点', ASKS, PARTY, AGAIN], ['我不吃辣', '周五晚上七点', ASKS, PARTY, AGAIN], ['', '周五', '帮米粒问一下：周五，行吗？', '行 十点吧'],
+    ['周四没空', '周四下午三点', '那时候你没空。你还有哪天有空？'], ['周四下午没空', '周四下午三点', '那时候你没空。你还有哪天有空？'], ['周四下午没空', '周四上午十点', '帮米粒问一下：周四上午十点，行吗？', '行呀']]) {
+    const { store, s, as, goal, until } = await demo({ chinese: true }), at = s.messages.length, wrote = () => s.messages.slice(at).filter((m) => m.conversationId === 'chat-ava' && !m.assist && m.text).map((m) => m.text);
+    store.connections.set('mia', 1);
+    if (about !== undefined) await manageAgent(store, 'mia', { action: 'share', uid: 'mia/dots', mayShare: about });
+    else await as('mia', () => store.respondOutcome('chat-birthday', 'o-birthday', { action: 'cancel' })); // what becomes of the dinner there it does not hear
+    await goal('chat-ava', 'a5', words);
+    await until(`the last word on ${words}`, () => wrote().length >= says.length);
+    await wait(30);
+    assert.deepEqual(wrote(), says, `${about} ${words}`);
+  }
+  // A card that Mia puts up herself for that evening they turn down as well.
+  const { store, s, as, until } = await demo({ chinese: true });
+  await as('mia', () => store.proposeOutcome('chat-ava', { text: '周五 19:00 一起吃饭', sourceId: 'a5', required: ['ava', 'mia'], due: s.conversations.find((c) => c.id === 'chat-birthday').outcomes[0].due }));
+  await until('Ava to say no', () => s.messages.some((m) => m.conversationId === 'chat-ava' && m.senderId === 'ava' && m.text === PARTY));
 });
 
 // A question Mia asked the group herself: the box brings it along, with the two times it offers.
