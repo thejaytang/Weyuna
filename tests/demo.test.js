@@ -663,6 +663,18 @@ test('its clock is quick, and a grey line for Mia alone says to which hour it ju
   }
 });
 
+test('whoever keeps dots away on a friend\'s phone has said what they say to it: the friend answers it nothing more', async () => {
+  const { store, as, goal, said, until } = await demo({ chinese: true });
+  let hand = 'ava';
+  store.used = (uid) => uid === hand;
+  await goal('chat-ava', 'a5', '周四下午三点');
+  await until('dots to ask her', () => said('chat-ava').at(-1)[0] === 'mia/dots');
+  await as('ava', () => store.keepAway('mia/dots'));
+  hand = 'mia';
+  await wait(60);
+  assert.equal(said('chat-ava').at(-1)[0], 'mia/dots');
+});
+
 test('nothing is written in the name of a friend whose phone somebody has in hand; once it is put down she answers, unless somebody has for her', async () => {
   for (const [who, typed] of [['dots', null], ['dots', '周五上午'], ['Mia', null], ['the group', null]]) {
     const { store, as, chat, said, until, goal } = await demo({ chinese: true }), id = who === 'the group' ? 'chat-stall' : 'chat-ava', hers = () => said(id).filter(([uid]) => uid === 'ava').map((m) => m[1]);

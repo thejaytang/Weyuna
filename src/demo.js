@@ -423,7 +423,7 @@ export function simulate(store) {
   // whoever wrote `m` has asked them the same in the meantime.
   const answer = (c, uid, m, text, { seconds = 3 + m.text.length % 6, to = m.senderId.includes('/') && m.id } = {}) => {
     const s = store.state;
-    const free = () => !m.deleted && Date.now() - (byHand.get(`${uid} ${c.id}`) ?? 0) > 5_000 &&
+    const free = () => !m.deleted && !(m.senderId.includes('/') && keptAway(s, uid, m.senderId)) && Date.now() - (byHand.get(`${uid} ${c.id}`) ?? 0) > 5_000 &&
       !s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && [uid, m.senderId].includes(v.senderId) && !v.privateTo && !v.negotiationId);
     later(seconds - 2, async () => {
       if (!free() || held(uid)) return;
