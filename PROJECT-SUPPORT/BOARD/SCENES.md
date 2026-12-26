@@ -92,7 +92,7 @@ People answer after 3 to 8 seconds, agents after 2. The made-up people say yes b
 ['mia/dots', 'Mia is free Wednesday after five.', '米粒周三五点以后有空。'], // the day you wrote
 ['sora/duet', both('Sora is free on Wednesday from six.', '苏苏周三六点以后有空。')],
 ['leo/muse', both('Come to Leo\'s, the living room is big enough.', '来阿乐家吧，客厅摆得下。')],
-// The result, for Leo, Mia and Sora. Leo says yes after 2 seconds, Sora after 5. Then it waits for you.
+// The result, for Leo, Mia and Sora. Leo says yes after 4 seconds, Sora after 8, so that one sees whom it still waits for. Then it waits for you.
 both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐家试摆一次')
 ```
 

@@ -648,7 +648,7 @@ export function simulate(store) {
       // On the shared page every phone is connected: there they do it by themselves after fifteen seconds, while nobody has that phone before them.
       // What an agent of theirs brought is theirs to send.
       const nods = () => waits() && (inHand(uid) ? later(2, nods, key) : as(uid, () => (o.unsaid?.includes(uid) ? line() : store.respondOutcome(c.id, o.id, says()))));
-      if (waits() && !(o.heldFor && store.connections.get(uid))) later(store.connections.get(uid) ? 15 : isList(o.text) ? (o.unsaid?.includes(uid) ? 5 : 0) : 2 + 3 * i, nods, key);
+      if (waits() && !(o.heldFor && store.connections.get(uid))) later(store.connections.get(uid) ? 15 : isList(o.text) ? (o.unsaid?.includes(uid) ? 5 : 0) : 4 + 4 * i, nods, key); // slowly enough to see whom it still waits for
     });
   };
 
