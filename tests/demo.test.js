@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { demoNote, seed, speakChinese, stepsDone, whenTold } from '../src/demo.js';
+import { DOING, demoNote, seed, speakChinese, stepsDone, whenTold } from '../src/demo.js';
 import { standIn } from '../src/mcp.js';
 import { agentSend, manageAgent, mayRead } from '../src/agents.js';
 import { Store } from '../src/store.js';
@@ -473,6 +473,32 @@ test('of the evening of Nina\'s dinner dots knows what stands under 关于我 in
   const { store, s, as, until } = await demo({ chinese: true });
   await as('mia', () => store.proposeOutcome('chat-ava', { text: '周五 19:00 一起吃饭', sourceId: 'a5', required: ['ava', 'mia'], due: s.conversations.find((c) => c.id === 'chat-birthday').outcomes[0].due }));
   await until('Ava to say no', () => s.messages.some((m) => m.conversationId === 'chat-ava' && m.senderId === 'ava' && m.text === PARTY));
+});
+
+test('a plan with friends, written to dots with no message brought along, is asked of those it names, or of all, and says what for; what only tells of something nobody is asked', async () => {
+  const run = async (text, id = 'chat-stall') => {
+    const { store, s, as, chat, until } = await demo({ chinese: /\p{sc=Han}/u.test(text) }), at = s.messages.length, dots = () => s.messages.slice(at).filter((m) => m.senderId === 'mia/dots');
+    store.connections.set('mia', 1);
+    await as('mia', () => store.giveGoal(id, { agentUid: 'mia/dots', text }));
+    await until(`an answer to ${text}`, () => dots().length);
+    const asks = () => dots().find((m) => !m.privateTo)?.text;
+    await wait(8);
+    const card = asks() && (await until(`what comes of ${text}`, () => chat(id).outcomes?.find((o) => o.proposedBy === 'mia/dots'))).text;
+    return [asks(), card, dots().find((m) => m.privateTo)?.text];
+  };
+  const ASK = '帮米粒问一下：', ALL = ' @leo @sora @ava', LEFT = (words) => `演示里的 dots 只会问稿子上有的，别的没提：“${words}”`;
+  for (const [text, asks, card, note, id] of [
+    ['周日打球', `${ASK}周日一起打球，行吗？${ALL}`, '周日 10:00 一起打球'], ['周四晚上来我家吃火锅', `${ASK}周四晚上一起吃火锅，行吗？${ALL}`, '周四 19:00 一起吃火锅'], ['问问大家周四行不行', `${ASK}周四，行吗？${ALL}`, '周四，碰个面'],
+    ['约苏苏和小雅周日下午三点喝咖啡', `${ASK}周日下午三点一起喝咖啡，行吗？ @sora @ava`, '周日 15:00 一起喝咖啡'], ['约小雅周四下午三点看贴纸', `${ASK}周四下午三点看贴纸，行吗？ @ava`, '周四 15:00 看贴纸'], ['约大家看电影', `${ASK}大家哪天晚上有空？一起看电影${ALL}`, '周四 19:00 一起看电影'], ['周日早上跑步 谁来', `${ASK}周日早上一起跑步，行吗？${ALL}`, '周日 10:00 一起跑步'],
+    ['约大家周日野餐，每人带一样吃的', `${ASK}周日一起野餐，行吗？${ALL}`, '周日 10:00 一起野餐', LEFT('约大家周日野餐，每人带一样吃的')], ['约大家周二晚上吃饭', `${ASK}周二晚上一起吃饭，行吗？${ALL}`, '周三 19:00 一起吃饭'], ['约他周二晚上吃饭', `${ASK}周二晚上一起吃饭，行吗？`, '周三 19:00 一起吃饭', undefined, 'chat-leo'],
+    ['dinner on Wednesday with everybody', 'Asking for Mia: Wednesday for dinner, would that work? @leo @sora @ava', 'Wednesday 19:00, dinner together'], ['ask Leo about tennis on Sunday', 'Asking for Mia: Sunday for a match, would that work? @leo', 'Sunday 10:00, a match together'], ['plan a hike with everyone', 'Asking for Mia: which day suits you all for a hike? @leo @sora @ava', 'Friday 10:00, a hike together'],
+  ]) assert.deepEqual(await run(text, id), [asks, card, note], text);
+  // Whom she names may not be here, and that evening may be taken.
+  for (const [text, id, says] of [['约小雅周四下午看贴纸', 'chat-leo', '小雅不在这个聊天里。打开跟小雅的聊天，在那边点 AI 再说一遍就行。'], ['约大家周五晚上吃饭', 'chat-stall', '那晚你有约。你还有哪天有空？']]) assert.deepEqual(await run(text, id), [undefined, undefined, says], text);
+  for (const text of ['上周日打球打输了', '周日那家咖啡店关门', '周四的电影好看吗', '周四的聚餐吃得好撑', '周日打球的场地贵不贵', '小雅周日去滑雪摔了', '周日别忘了还电影票', 'I played tennis on Sunday', 'the drinks on Thursday were expensive', 'is there a bus to the museum on Sunday', 'the picnic on Sunday got cancelled'])
+    assert.deepEqual((await run(text)).slice(0, 2), [undefined, undefined], text);
+  // What stands on a card names the same thing again, once somebody wants another day for it.
+  for (const { what, words } of DOING) assert.ok(words.test(what), what);
 });
 
 // A question Mia asked the group herself: the box brings it along, with the two times it offers.
