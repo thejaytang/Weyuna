@@ -207,7 +207,7 @@ const TOLD = {
       '昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有要你回的。'),
     k6: both('The cabin is booked, and it has a fireplace. The bed beside it is already being fought over. Nothing there needs an answer.',
       '木屋订好了，有壁炉。壁炉边那张床已经有人抢了。没有要你回的。') },
-  explain: { s7: both('Sora is joking: whatever is left over, Leo has to buy.', '苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。') },
+  explain: { s7: both('Sora is joking: otherwise “you” get to keep them all. What they are, and who she means, I cannot see.', '苏苏在开玩笑：要是卖不完，剩下的都得“你”买。这个“你”是谁，我看不到。') },
 };
 const FROM = { l6: 'l4', k6: 'k4' }; // the first line of those that it tells of
 // What a friend writes back, in turn, to something no scene knows and that asks nothing: by its words, the first that fits, or whatever fits

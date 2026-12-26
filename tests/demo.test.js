@@ -645,7 +645,7 @@ test('scene 3: what dots answered in the night can be taken back, and caught up 
 
 test('dots explains and translates the demo\'s own lines for Mia alone, and says that it follows a script where it has none', async () => {
   const { store, as, goal, answer } = await demo(), tell = async (chat, id, text) => (await answer(await goal(chat, id, text, { alone: true }))).text;
-  assert.equal(await tell('chat-stall', 's7', 'What does this mean?'), 'Sora is joking: whatever is left over, Leo has to buy.');
+  assert.equal(await tell('chat-stall', 's7', 'What does this mean?'), 'Sora is joking: otherwise “you” get to keep them all. What they are, and who she means, I cannot see.'); // it has that one line
   assert.equal(await tell('chat-stall', 's8', 'Help me reply'), "sure! I'm free (which day?)");
   // Without a message it has none, and says how to give it one.
   for (const words of ['Help me reply', 'What does this mean?', 'Translate', 'What did I miss?']) assert.match(await tell('chat-ava', undefined, words), /^I cannot see what you write to each other.*tap Reply on it and then AI\.$/, words);

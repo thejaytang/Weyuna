@@ -89,6 +89,11 @@ Write every text in the language of the chat: one or two short plain sentences w
     return { ...answer, text: String(answer.text ?? '').trim().slice(0, 500), answers: answers.length > 1 ? answers : undefined };
   }
 
+  // What a goal is about, as this agent has it: the message its owner handed over; or a card, and then nothing of the line that stands under.
+  function given(a, { targetId, replaces }) {
+    const m = s.messages.find((v) => v.id === targetId), c = chatOf(m.conversationId), o = replaces && c.outcomes.find((v) => v.id === replaces);
+    return !o || mayRead(s, c, m, a.uid) ? `this message from ${name(m.senderId)}: "${words(m)}"` : `this plan, which waits for a yes from ${o.required.map(name).join(', ')}: "${o.text}"`;
+  }
   // What the agent was given of the chat, or what its owner is to be caught up on (`unread`), and what the two said to each other there: Claude remembers nothing between calls.
   async function chatFor(a, chatId, except, unread) {
     const read = await use(a, 'read_messages', { chatId, limit: 30 }).catch(() => null); // of a talk it may have nothing of the chat but the talk
@@ -197,7 +202,7 @@ Nothing yet from ${missing.map(name).join(', ')}. Ask them for ${me}, and nobody
       const { targetId, with: person } = m.assist, asked = s.messages.find((v) => v.id === targetId);
       if (asked.senderId === a.uid) return bring(a, c, m, asked);
       try {
-        const { do: way, text, answers } = await choose(a, about, `${me} gave you this message from ${name(person)}: "${asked.text}"${wants({ assist: m.assist, text: m.content.text })}
+        const { do: way, text, answers } = await choose(a, about, `${me} gave you ${given(a, m.assist)}${wants({ assist: m.assist, text: m.content.text })}
 If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask ${name(person)} what you still need to know, or offer what suits ${me}. A question begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: …`, ['say', 'note', 'check']);
         return await use(a, 'send_message', way !== 'say' ? { chatId, text, replyToId: m.id, ...(answers && { answers }) } : { chatId, text, replyToId: targetId, mentions: [person] });
       } catch (error) {
@@ -230,7 +235,7 @@ If ${me} only wants something explained, translated, drafted or found, answer ${
     // What someone answered to the question it asked for its owner, or anything else said to it.
     const handed = store.goalsAsking(a, c).findLast((v) => v.assist.with === m.sender.uid);
     const r = await choose(a, about, handed
-      ? `${name(m.sender.uid)} answered you about "${s.messages.find((v) => v.id === handed.assist.targetId)?.text ?? ''}", which ${me} handed to you: "${m.content.text}"${wants(handed)}`
+      ? `${me} gave you ${given(a, handed.assist)}\n${name(m.sender.uid)} answered you on it: "${m.content.text}"${wants(handed)}`
       : `${m.sender.uid === a.ownerUid ? `${me}, your owner,` : name(m.sender.uid)} wrote to you in the chat: "${m.content.text}"${delivery === 'delegation_candidate' ? `\n${me} is away; say only what you know for sure and that ${me} will see it.` : ''}`,
     [handed && 'propose', 'say', !handed && 'pass']);
     if (r.do === 'propose') await use(a, 'propose_outcome', { chatId, text: r.text, sourceId: handed.assist.targetId, due: momentIn(r.text) });

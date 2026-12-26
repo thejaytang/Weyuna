@@ -203,7 +203,7 @@ test('before it tells anybody why, dots asks Mia alone, with answers to tap, and
   t.after(await enter(store, { json: async (prompt) => {
     prompts.push(prompt);
     if (prompt.startsWith('You play')) return { text: '没事吧' };
-    if (prompt.includes('answered you about')) return { do: 'propose', text: '周五 10:00 看贴纸' };
+    if (prompt.includes('answered you on it')) return { do: 'propose', text: '周五 10:00 看贴纸' };
     return prompt.includes('"别说，接着约"') ? { do: 'say', text: '帮米粒问一下：周四下午三点，行吗？' } : { do: 'check', text: '周三去医院，可以告诉小雅吗？', answers: ['别说，接着约', '可以说', 7] };
   } }, { known: (uid) => KNOWN[uid], tell() {} }));
   const start = s.messages.length, written = (of) => s.messages.slice(start).filter((m) => m.conversationId === 'chat-ava' && of(m)), give = (messageId, text) => as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', messageId, text }));
@@ -215,6 +215,21 @@ test('before it tells anybody why, dots asks Mia alone, with answers to tap, and
   assert.deepEqual([day.getDay(), day.getHours(), day > new Date()], [5, 10, true]); // 周五 10:00, the next there is: its day is on the card
   assert.deepEqual(written((m) => !m.privateTo).map((m) => m.text), ['帮米粒问一下：周四下午三点，行吗？', '没事吧']);
   assert.equal(prompts.length, 4);
+});
+
+test('handed a card that waits for Mia, dots is told that card, and not the line it stands on', async (t) => {
+  const store = new Friends({ replyDelay: 2, typedYes: true }), prompts = [], s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
+  await createApp({ demo: true, store });
+  await speakChinese(store);
+  store.connections.set('mia', 1);
+  t.after(await enter(store, { json: async (prompt) => { prompts.push(prompt); return { do: 'say', text: '帮米粒问一下：周三晚上七点，行吗？' }; } }, { known: (uid) => KNOWN[uid], tell() {} }));
+  const c = s.conversations.find((v) => v.id === 'chat-stall'), line = s.messages.find((m) => m.id === 's6');
+  const card = await as('leo', () => store.proposeOutcome(c.id, { text: '周四 18:00 在阿乐家试摆一次', sourceId: line.id, people: ['mia'] }));
+  await as('mia', () => store.respondOutcome(c.id, card.id, { action: 'decline', text: '周三晚上七点', agentUid: 'mia/dots' }));
+  for (let i = 0; i < 200 && !s.messages.some((m) => m.senderId === 'mia/dots' && m.replyToId === line.id); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(s.messages.findLast((m) => m.senderId === 'mia/dots').text, '帮米粒问一下：周三晚上七点，行吗？'); // it asks under that line all the same
+  const [told] = prompts.filter((p) => p.startsWith('You are dots'));
+  assert.ok(told.includes(card.text) && told.includes('"周三晚上七点"') && !told.includes(line.text), told);
 });
 
 test('an agent that was removed and comes back as a stand-in has its script again, while Claude plays the others', async (t) => {

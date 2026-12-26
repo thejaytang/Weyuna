@@ -218,7 +218,7 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 | 大家都说了什么, 怎么回, 什么意思, with no line brought along | 你们聊的我看不到，只看得到你交给我的。想让我看哪句，先回复那句，再点 AI。 | I cannot see what you write to each other, only what you give me. To show me a line, tap Reply on it and then AI. |
 | 说好了什么 | the cards that came of its own goals and talks; with none of those 经我手的还没有说好的，别的卡片我看不到。 | the same; with none of those: Nothing has been agreed through me yet. Other cards I cannot see. |
 | 帮我想想怎么回, a5 or s8 | as in scene 2: 好呀 我周三五点有空 六点得走, 好呀 我周三五点以后有空 or 好呀 我（哪天？）有空 | yes! free Wednesday at five, have to go at six; sure! I'm free Wednesday after five; or (which day?) |
-| 这是什么意思, s7 | 苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。 | Sora is joking: whatever is left over, Leo has to buy. |
+| 这是什么意思, s7 | 苏苏在开玩笑：要是卖不完，剩下的都得“你”买。这个“你”是谁，我看不到。 | Sora is joking: otherwise “you” get to keep them all. What they are, and who she means, I cannot see. |
 | 翻译, any line of the demo | the same line in the other language; the file has both | |
 
 A draft is written as Mia types, since it is hers once she sends it.
