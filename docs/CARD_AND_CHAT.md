@@ -117,7 +117,7 @@ One goal has one card, and one matter never two: the card that waits for my yes 
 - **It asks as I would by hand:** one message, first what is for everybody, then each by name with what is theirs and nothing else. 帮小周问一下：试煮周四还是周五晚上？@大伟 桌子几张、周六几点能装货 @小雅 招牌两版发来看看. Under 120 characters, at most three things, never numbered; no 麻烦您, 请尽快, 呀, 嘛～ or 哈～.
 - **It reminds once,** only those who have written nothing since, in the words of my question: 帮米粒问一下：@苏苏 @小雅 周六谁带什么？ The hour is halfway to my time, or three hours after my question if that is sooner, on the full hour, not between ten at night and nine in the morning. What I added it asks at once.
 - **The list grows quietly.** I am told when all is in or my time has come, whether dots has come or not.
-- **It writes only in the chat its goal was given in.** Where only 小雅 is missing, 单独问小雅 opens our chat with the question in my box. What she answers there stays between us; then the card says 小雅单独回你了 / Ava has answered you alone *(to be built)*, and 改一下 on the left asks 小雅怎么说？ / What did Ava say?
+- **It writes only in the chat its goal was given in.** Where only 小雅 is missing, 单独问小雅 opens our chat with the question in my box. What she answers there stays between us; then the card says 小雅单独回你了 / Ava has answered you alone, and 改一下 on the left asks 小雅怎么说？ / What did Ava say?
 - **An offer of a time carries the place** where I, or the line I gave it, named one: 帮米粒问一下：周四下午三点，老地方，行吗？ Otherwise it offers the time alone and asks me where, in one line. It never picks a place itself.
 - **It never says what it leaves out, nor that it leaves something out.** Told 周三我不行，别说原因，也别提是我, it asks 周四还是周五？. 那周三呢？ 先看周四、周五，凑不齐再说. 为什么不能周三？ 先只问这两天，别的得问米粒. Where I gave the reason and no 别说, it asks me first (state 2).
 
