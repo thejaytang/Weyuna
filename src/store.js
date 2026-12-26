@@ -1506,9 +1506,9 @@ export class Store {
     return clone(made);
   }
 
-  // What people have written since a goal of mine asked them, and nobody gave my agent: I give it that.
-  async show(id) {
-    const s = this.state, goal = s.messages.find((m) => m.id === id && m.privateTo === this.viewer && m.assist && !m.deleted), lines = goal && hears(s, goal) ? unseenBy(s, goal) : [];
+  // What people have written since a goal of mine asked them, and nobody gave my agent: I give it that, and nothing that came after what my card said (`upTo`).
+  async show(id, upTo = Infinity) {
+    const s = this.state, goal = s.messages.find((m) => m.id === id && m.privateTo === this.viewer && m.assist && !m.deleted), lines = goal && hears(s, goal) ? unseenBy(s, goal).filter((m) => m.seq <= upTo) : [];
     if (!goal) throw new HttpError(404, 'Message not found');
     if (lines.length) await this.commit('message.given', () => {
       goal.assist.shown = { ...goal.assist.shown, ...Object.fromEntries(lines.map((m) => [m.id, new Date().toISOString()])) };

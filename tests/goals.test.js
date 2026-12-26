@@ -1515,6 +1515,15 @@ test('my own question to the group is a goal: my agent asks those I asked, hears
   assert.deepEqual([assist.asked, Math.round((Date.parse(assist.deadline) - Date.now()) / 36e5)], [['leo'], 24]);
 });
 
+test('a line of mine that asks nothing goes alone, and nobody is asked', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), { id } = await f.say('mia', 'chat-trip', { text: 'I will be late on Saturday' });
+  for (const who of ['leo', 'ava']) await f.say(who, 'chat-trip', { text: 'It is snowing here' });
+  assert.equal((await f.mia(`/conversations/chat-trip/along?agent=mia%2Fdots&message=${id}`)).question, undefined);
+  const { message: goal } = await f.goal({ messageId: id, text: 'Find me an excuse' }, 'chat-trip'), [{ message, request }] = (await dots.news()).filter((e) => e.delivery === 'assist');
+  assert.deepEqual([goal.assist.asked, message.answered, message.mayAsk, request.content.text], [undefined, undefined, undefined, 'I will be late on Saturday']);
+  assert.ok(!JSON.stringify(await dots('/conversations/chat-trip/messages')).includes('snowing'));
+});
+
 test('of my own question there goes with my tap what each has written since; later nothing typed goes by itself, and my card says of whom my agent has not seen a line, until I give it that', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-trip', until = new Date(Date.now() + 5 * 36e5).toISOString(), say = (who, text, more) => (who === 'sora' ? f.store.requestUser.run('sora', () => f.store.sendMessage(chat, { text, ...more })) : f.say(who, chat, { text, ...more })), soras = () => { const { sync: _sync, ...v } = f.store.snapshot('sora'); return JSON.stringify(v); };
   const reads = async () => ((await dots(`/conversations/${chat}/messages`)).messages ?? []).filter((m) => m.sender.uid !== 'mia' && !m.negotiationId && m.sentAt >= ask.createdAt).map((m) => m.content.text), duty = async () => (await dots('/sync?duty=test')).waiting.map((w) => w.delivery);
@@ -1530,6 +1539,8 @@ test('of my own question there goes with my tap what each has written since; lat
   for (const [text, more] of [['I lost my job, do not tell anyone'], ['good night'], ['@leo are you driving?', { mentions: ['leo'] }], ['Mulled wine']]) await say('sora', text, more);
   const before = soras();
   assert.equal((await f.ava(`/messages/${goal.id}/show`, 'POST')).status, 404, 'it is my goal');
+  assert.equal((await f.mia(`/messages/${goal.id}/show`, 'POST', { upTo })).status, 200);
+  assert.deepEqual(await card(), [['ava', 'leo'], ['sora'], undefined], 'nothing that my card had not said');
   for (let i = 0; i < 2; i += 1) assert.equal((await f.mia(`/messages/${goal.id}/show`, 'POST')).status, 200);
   assert.deepEqual([await reads(), await card(), await duty()], [['The table', 'Candles', 'thirty of them', 'and change', 'The cabin has a sauna', 'Mulled wine'], [['ava', 'leo', 'sora'], undefined, undefined], ['mentioned']], 'it is called once everybody has something there');
   assert.equal(soras(), before, 'nobody else hears of it');
