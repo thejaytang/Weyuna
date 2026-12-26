@@ -223,7 +223,7 @@ test('with a question of its owner to the group it is given the lines that ask a
   const sora = await say('sora', 10, 'Not on Saturday, sorry');
   const pal = await comes('mia', 'pal'), reads = () => history(store, pal, c, new URLSearchParams()).messages.filter((m) => !m.private).map((m) => m.id);
   assert.deepEqual([reads(), chatsOf(s, pal)], [[], []]);
-  const goal = await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/pal', messageId: last }));
+  const goal = await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/pal', messageId: last, along: [tent, answer, added, reply, sora] }));
   assert.deepEqual([goal.assist.asked, goal.assist.lines], [['leo', 'sora'], [first, last]]);
   assert.deepEqual(reads(), [first, last, tent, answer, added, reply, sora]);
   // The goal brings the same with it, and of what they answer from now on what its owner gives it.

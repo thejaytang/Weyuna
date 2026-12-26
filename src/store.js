@@ -1497,8 +1497,8 @@ export class Store {
     if (q) {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
-      // With my question goes what people have written since: just the lines that my box had (`along`), and none that came, or moved up for one taken back, in the moment before my tap.
-      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => !along || along.includes(m.id)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
+      // With my question goes what people have written since: just the lines that my box had (`along`), and none where it said nothing of any, nor one that came, or moved up for one taken back, in the moment before my tap.
+      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => along?.includes(m.id)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
       const given = await this.commit('message.created', () => {
         for (const m of was) this.endGoal(m, 'continued');
         return ask({ ...goal, asked: q.asked, ...(q.lines && { lines: q.lines.map((m) => m.id) }), ...(Object.keys(shown).length && { shown }), deadline: runs ? runs.assist.deadline : deadline, ...(runs && runs.assist.asksAt === null ? { asksAt: null } : remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt)), ...(list && { outcomeId: list }) });
