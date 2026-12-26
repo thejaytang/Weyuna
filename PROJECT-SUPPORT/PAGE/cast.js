@@ -235,7 +235,7 @@ If ${me} only wants something explained, translated, drafted or found, answer ${
     // What someone answered to the question it asked for its owner, or anything else said to it.
     const handed = store.goalsAsking(a, c).findLast((v) => v.assist.with === m.sender.uid);
     const r = await choose(a, about, handed
-      ? `${me} gave you ${given(a, handed.assist)}\n${name(m.sender.uid)} answered you on it: "${m.content.text}"${wants(handed)}`
+      ? `${name(m.sender.uid)} answered you about ${given(a, handed.assist)}, which ${me} handed to you: "${m.content.text}"${wants(handed)}`
       : `${m.sender.uid === a.ownerUid ? `${me}, your owner,` : name(m.sender.uid)} wrote to you in the chat: "${m.content.text}"${delivery === 'delegation_candidate' ? `\n${me} is away; say only what you know for sure and that ${me} will see it.` : ''}`,
     [handed && 'propose', 'say', !handed && 'pass']);
     if (r.do === 'propose') await use(a, 'propose_outcome', { chatId, text: r.text, sourceId: handed.assist.targetId, due: momentIn(r.text) });

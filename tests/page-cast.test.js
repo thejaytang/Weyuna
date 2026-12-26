@@ -203,7 +203,7 @@ test('before it tells anybody why, dots asks Mia alone, with answers to tap, and
   t.after(await enter(store, { json: async (prompt) => {
     prompts.push(prompt);
     if (prompt.startsWith('You play')) return { text: '没事吧' };
-    if (prompt.includes('answered you on it')) return { do: 'propose', text: '周五 10:00 看贴纸' };
+    if (prompt.includes('answered you about')) return { do: 'propose', text: '周五 10:00 看贴纸' };
     return prompt.includes('"别说，接着约"') ? { do: 'say', text: '帮米粒问一下：周四下午三点，行吗？' } : { do: 'check', text: '周三去医院，可以告诉小雅吗？', answers: ['别说，接着约', '可以说', 7] };
   } }, { known: (uid) => KNOWN[uid], tell() {} }));
   const start = s.messages.length, written = (of) => s.messages.slice(start).filter((m) => m.conversationId === 'chat-ava' && of(m)), give = (messageId, text) => as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', messageId, text }));
