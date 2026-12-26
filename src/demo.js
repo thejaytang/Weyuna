@@ -185,9 +185,9 @@ export async function speakChinese(store) {
 // herself: the box only shows an example (`demoHint`), and once there is a result, the field for another time does. Told nothing, dots asks her.
 const WHEN_FREE = both('When are you free? Such as: Wednesday after five', '你哪天有空？比如：周三五点以后'), HOUR_LATER = both('Such as: an hour later?', '比如：晚一小时行吗？'), WHICH_DAY = both('Which day are you free?', '你哪天有空？');
 const STALL = { asks: both('Ask Mia and Sora which day suits them for a practice run at mine before the stall', '问问米粒和苏苏，出摊前哪天有空来我家试摆一次'), joins: 'sora/duet',
-  says: { sora: both('Sora can make it on Wednesday from six.', '苏苏周三六点以后可以。'),
+  says: { sora: both('Sora is free on Wednesday from six.', '苏苏周三六点以后有空。'), // when somebody is free, never what sounds like their yes: that they give themselves, on the card
     leo: both("Come to Leo's, the living room is big enough.", '来阿乐家吧，客厅摆得下。') },
-  again: { sora: both('That works for Sora.', '苏苏可以。'), leo: both("That works for Leo too, still at Leo's.", '阿乐也行，还是来阿乐家。') },
+  again: { sora: both('Sora is free then.', '苏苏那时候有空。'), leo: both("Leo is free then too, still at Leo's.", '阿乐那时候也有空，还是来阿乐家。') },
   what: both("trying the stall out at Leo's", '在阿乐家试摆一次'),
   // Mia may as well type which day suits her. Then Sora does too, and Leo's agent puts up the result; where she names none, Leo asks.
   typed: { wednesday: both('Wednesday from six works', '周三六点以后可以'), tuesday: both("Tuesday's no good. Wednesday from six works", '周二不行 周三六点以后可以'), other: both('works for me too', '我也可以'),
@@ -658,7 +658,7 @@ export function simulate(store) {
       // On the shared page every phone is connected: there they do it by themselves after fifteen seconds, while nobody has that phone before them.
       // What an agent of theirs brought is theirs to send.
       const nods = () => waits() && (inHand(uid) ? later(2, nods, key) : as(uid, () => (o.unsaid?.includes(uid) ? line() : store.respondOutcome(c.id, o.id, says()))));
-      if (waits() && !(o.heldFor && store.connections.get(uid))) later(store.connections.get(uid) ? 15 : isList(o.text) ? (o.unsaid?.includes(uid) ? 5 : 0) : 2 + 3 * i, nods, key);
+      if (waits() && !(o.heldFor && store.connections.get(uid))) later(store.connections.get(uid) ? 15 : isList(o.text) ? (o.unsaid?.includes(uid) ? 5 : 0) : 4 + 4 * i, nods, key); // slowly enough to see whom it still waits for
     });
   };
 
@@ -1217,7 +1217,8 @@ function scriptOf(s, c, n, turns) {
       if (spoke) return L.goAhead(me);
       if (uid === starter && words) return any ? L.anyDay(me) : !later ? L.suits(me, when) : at && !had(ends).length ? L.suits(me, L.atHour(...other)) : L.later(me, when); // of a card that Leo put up himself his agent knows no hour
       if (scene) return L.say((ownerUid === 'leo' ? had(uid).length && !tuesday : (last || when) && !sorasOwn) ? STALL.again[ownerUid] : STALL.says[ownerUid]);
-      return uid === starter && !turns.length ? L.fine(me, n.parties.filter((v) => v !== uid).map((v) => first(s, v))) : L.fineToo(me);
+      const then = whenTold(about).when; // what it is about names a time
+      return uid === starter && !turns.length ? L.fine(me, n.parties.filter((v) => v !== uid).map((v) => first(s, v)), then) : L.fineToo(me, then);
     },
     result(said) {
       if (scene) return timeCard(s, !when || tuesday || (day === '3' && parseInt(hourIn(when)) < 18) ? L.tryOut(undefined, '18:00') : L.tryOut(other[0], at));
@@ -1234,7 +1235,7 @@ const WORDS = {
     when: (me, them, then) => `Asking for ${me}: when ${then ? `${then} ` : ''}would suit you, ${them}?`, toEat: () => ' for dinner', passOn: (me, words) => `Asking for ${me}: ${words}, would that work?`, about: (words, what) => `${words[0].toUpperCase()}${words.slice(1)}${what ? `, ${what}` : ''}`,
     because: (me, why, when) => `${me} says: “${why.trim()}.” Would ${when} work?`, onlyAsks: (me, day) => `Just asking about ${day}. For anything else, ask ${me}.`, mayI: (them, day, why, he) => (day ? `${them} asks why not ${day}. May I tell ${he ? 'him' : 'her'}?` : `${them} asks if another day works. May I tell ${he ? 'him' : 'her'} “${why}”?`),
     otherDay: 'no other day?', thenOn: (day, worried) => `${worried ? 'oh, everything ok? ' : 'ok, '}${day} then`,
-    suits: (me, when) => `${when[0].toUpperCase()}${when.slice(1)} works for ${me}.`, anyDay: (me) => `Any day works for ${me}.`, free: (when) => `sure! I'm free ${when || '(which day?)'}`, freeUntil: (when, at) => `yes! free ${when.replace(/\b(after|from) /, 'at ')}, have to go at ${spoken(at, 1)}`,
+    suits: (me, when) => `${me} is free ${when}.`, anyDay: (me) => `${me} is free on any day.`, free: (when) => `sure! I'm free ${when || '(which day?)'}`, freeUntil: (when, at) => `yes! free ${when.replace(/\b(after|from) /, 'at ')}, have to go at ${spoken(at, 1)}`,
     toldUntil: (at, run) => `The time is what you told it before; at ${spoken(at, 1)} you ${run ? "are at Leo's" : 'have something on'}.`, freeThen: (when) => `sure! I'm free ${when}. ${HOUR_IN.test(when) ? 'does that work for you?' : 'what time suits you?'}`,
     whichEvening: (week) => `which evening${week ? ` ${week}` : ''} would suit you for dinner?`, whenFree: 'when are you free?', ask: '?',
     comesBy: (day, at) => `${day[0].toUpperCase()}${day.slice(1)} at ${spoken(at, 1)}. I'll bring them over`, would: (when) => `would ${when} work`, later: (me, when) => `${me} would like it ${when}. Would that work?`,
@@ -1246,8 +1247,8 @@ const WORDS = {
     whenAll: (me, all, then) => `Asking for ${me}: which day ${then ? `${then} ` : ''}suits you all? ${all}`,
     evening: (me, them, all, then) => `Asking for ${me}: which evening ${then ? `${then} ` : ''}${them ? `would suit you for dinner, ${them}?` : `suits you all for dinner? ${all}`}`,
     settled: (them, said, about) => `${them}: "${said}" (about "${about}")`, away: (me) => `${me} is not here right now, and will answer later.`,
-    fine: (me, others) => `That works for ${me}. Does it for ${others.join(' and ')}?`, fineToo: (me) => `It works for ${me} too.`, asItIs: (about) => `As suggested: "${about}"`,
-    goAhead: (me) => `That works for ${me}. This can be settled now.`,
+    fine: (me, others, then) => (then ? `${me} is free then. What about ${others.join(' and ')}?` : `That works for ${me}. Does it for ${others.join(' and ')}?`), fineToo: (me, then) => (then ? `${me} is free then too.` : `It works for ${me} too.`), asItIs: (about) => `As suggested: "${about}"`,
+    goAhead: (me) => `Nothing more from ${me}'s side. Everybody can be asked to confirm it.`,
     news: (n, who) => `${n} new from ${who.join(' and ')}.`, nothingNew: 'Nothing new here.', waits: (who) => `Waiting for your answer: ${who.join(' and ')}.`, calm: 'Nothing there needs an answer.',
     agreed: (list) => `Agreed: ${list.join('; ')}.`, open: (list) => `Still waiting for a yes: ${list.join('; ')}.`, none: 'Nothing has been agreed through me yet. Other cards I cannot see.', gone: 'That message is gone.',
     cannotSee: 'I cannot see what you write to each other, only what you give me. To show me a line, tap Reply on it and then AI.',
@@ -1260,7 +1261,7 @@ const WORDS = {
     when: (me, them, then = '') => `帮${me}问一下：${them}${then}什么时候方便？`, toEat: (meal) => meal, passOn: (me, words) => `帮${me}问一下：${words}，行吗？`, about: (words, what) => `${words}${what ? `，${what}` : ''}`,
     because: (me, why, when) => `${me}${why.trim().replace(/^我|(?<=[一二三四五六日天午晚])我/, '').replaceAll('我', '她')}。${when}行吗？`, onlyAsks: (me, day) => `先只问${day}，别的得问${me}。`, mayI: (them, day, why, he) => (day ? `${them}问${day}为什么不行，能说吗？` : `${them}问别的天行不行。能告诉${he ? '他' : '她'}“${why}”吗？`),
     otherDay: '别的天不行吗', thenOn: (day, worried) => `${worried ? '没事吧？' : '行 '}那就${day}`,
-    suits: (me, when) => `${me}${when}可以。`, anyDay: (me) => `${me}哪天都可以。`, free: (when) => `好呀 我${when || '（哪天？）'}有空`, freeUntil: (when, at) => `好呀 我${when.replace(/(以|之)?后$/, '')}有空 ${spoken(at, 0)}得走`,
+    suits: (me, when) => `${me}${when}有空。`, anyDay: (me) => `${me}哪天都有空。`, free: (when) => `好呀 我${when || '（哪天？）'}有空`, freeUntil: (when, at) => `好呀 我${when.replace(/(以|之)?后$/, '')}有空 ${spoken(at, 0)}得走`,
     toldUntil: (at, run) => `时间是你刚才跟它说的，${spoken(at, 0)}你${run ? '要去阿乐家' : '有约'}。`, freeThen: (when) => `可以呀 我${when}有空 ${HOUR_IN.test(when) ? '你行吗？' : '你几点方便？'}`,
     whichEvening: (week, what) => `${week ?? ''}哪天晚上有空？一起${what}`, whenFree: '你哪天有空？', ask: '？', comesBy: (day, at) => `${day}${spoken(at, 0)}吧 我带过去`, would: (when) => `${when}行吗`, later: (me, when) => `${me}想${when}，行吗？`,
     asksAll: (me, all, what) => `帮${me}问一下：${all} ${what.join('？')}？`, toThem: (words) => words.replace(/^(大家|你们|各位)都?/, ''), brings: (day, when) => `${day}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`,
@@ -1269,8 +1270,8 @@ const WORDS = {
     whoBrings: (me, day, when, all) => `帮${me}问一下：${day}谁带什么${{ leave: '、几点出发', there: '、几点能到' }[when] ?? ''}？${all}`,
     whenAll: (me, all, then) => `帮${me}问一下：大家${then}哪天有空？${all}`, evening: (me, them, all, then, meal) => `帮${me}问一下：${them || '大家'}${then}哪天晚上有空？${meal.replace('吃饭', '吃个饭')}${all && ` ${all}`}`,
     settled: (them, said, about) => `${them}说“${said}”（关于“${about}”）`, away: (me) => `${me}现在不在，看到了会回。`,
-    fine: (me, others) => `${me}可以。${others.join('、')}也行吗？`, fineToo: (me) => `${me}也行。`, asItIs: (about) => `就按这个来：“${about}”`,
-    goAhead: (me) => `${me}可以，就这么定吧。`,
+    fine: (me, others, then) => (then ? `${me}那时候有空。${others.join('、')}呢？` : `${me}可以。${others.join('、')}也行吗？`), fineToo: (me, then) => `${me}${then ? '那时候也有空' : '也行'}。`, asItIs: (about) => `就按这个来：“${about}”`,
+    goAhead: (me) => `${me}这边没别的了，放上来等大家点头吧。`,
     news: (n, who) => `${who.join('、')}发了 ${n} 条。`, nothingNew: '没有新消息。', waits: (who) => `${who.join('、')}在等你回。`, calm: '没有要你回的。',
     agreed: (list) => `说好了：${list.join('；')}。`, open: (list) => `还等点头：${list.join('；')}。`, none: '经我手的还没有说好的，别的卡片我看不到。', gone: '那条消息不在了。',
     cannotSee: '你们聊的我看不到，只看得到你交给我的。想让我看哪句，先回复那句，再点 AI。',

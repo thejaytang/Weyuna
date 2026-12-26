@@ -115,10 +115,10 @@ test('what happened in the night was last night, by the clock of whoever the dem
 
 test('scene 1: three agents find a time from what Mia wrote, and nothing counts until she says yes', async () => {
   for (const [chinese, example, words, talk, result, laterExample, later, again, resultLater] of [
-    [false, 'When are you free? Such as: Wednesday after five', 'Wednesday after five', ['Wednesday after five works for Mia.', 'Sora can make it on Wednesday from six.', "Come to Leo's, the living room is big enough."],
-      "Wednesday 18:00, trying the stall out at Leo's", 'Such as: an hour later?', 'An hour later?', ['Mia would like it an hour later. Would that work?', 'That works for Sora.', "That works for Leo too, still at Leo's."], "Wednesday 19:00, trying the stall out at Leo's"],
-    [true, '你哪天有空？比如：周三五点以后', '周三五点以后', ['米粒周三五点以后可以。', '苏苏周三六点以后可以。', '来阿乐家吧，客厅摆得下。'],
-      '周三 18:00 在阿乐家试摆一次', '比如：晚一小时行吗？', '晚一小时行吗？', ['米粒想晚一小时，行吗？', '苏苏可以。', '阿乐也行，还是来阿乐家。'], '周三 19:00 在阿乐家试摆一次'],
+    [false, 'When are you free? Such as: Wednesday after five', 'Wednesday after five', ['Mia is free Wednesday after five.', 'Sora is free on Wednesday from six.', "Come to Leo's, the living room is big enough."],
+      "Wednesday 18:00, trying the stall out at Leo's", 'Such as: an hour later?', 'An hour later?', ['Mia would like it an hour later. Would that work?', 'Sora is free then.', "Leo is free then too, still at Leo's."], "Wednesday 19:00, trying the stall out at Leo's"],
+    [true, '你哪天有空？比如：周三五点以后', '周三五点以后', ['米粒周三五点以后有空。', '苏苏周三六点以后有空。', '来阿乐家吧，客厅摆得下。'],
+      '周三 18:00 在阿乐家试摆一次', '比如：晚一小时行吗？', '晚一小时行吗？', ['米粒想晚一小时，行吗？', '苏苏那时候有空。', '阿乐那时候也有空，还是来阿乐家。'], '周三 19:00 在阿乐家试摆一次'],
   ]) {
     const { store, as, chat, goal, waiting, s } = await demo({ chinese }), topic = s.messages.find((m) => m.id === 's8');
     const turns = () => s.messages.filter((m) => m.negotiationId === chat('chat-stall').negotiations[0].id && !m.privateTo).map((m) => [m.senderId, m.text]);
@@ -137,7 +137,7 @@ test('scene 1: three agents find a time from what Mia wrote, and nothing counts 
 
 test('told nothing, dots asks Mia alone which day, and goes on with what she answers; any day will do, and one after the stall will not', async () => {
   const spoke = ({ s, chat }) => s.messages.filter((m) => m.negotiationId === chat('chat-stall').negotiations?.at(-1).id && !m.privateTo).map((m) => m.text);
-  for (const [chinese, asks, words, says] of [[true, '你哪天有空？', '周四晚上', '米粒周四晚上可以。'], [false, 'Which day are you free?', 'Thursday evening', 'Thursday evening works for Mia.']]) {
+  for (const [chinese, asks, words, says] of [[true, '你哪天有空？', '周四晚上', '米粒周四晚上有空。'], [false, 'Which day are you free?', 'Thursday evening', 'Mia is free Thursday evening.']]) {
     for (const nothing of ['', chinese ? '帮我约个时间' : 'find a time for us', chinese ? '周三不行' : 'not Wednesday']) {
       const d = await demo({ chinese }), { as, store, chat, said, goal, answer, waiting } = d, before = said('chat-stall').length, question = await answer(await goal('chat-stall', 's8', nothing));
       assert.deepEqual([question.text, question.senderId, chat('chat-stall').negotiations, said('chat-stall').length], [asks, 'mia/dots', undefined, before], nothing);
@@ -148,7 +148,7 @@ test('told nothing, dots asks Mia alone which day, and goes on with what she ans
   for (const words of ['都行', '随时', '哪天都可以', '你看着办']) {
     const d = await demo({ chinese: true });
     await d.goal('chat-stall', 's8', words);
-    assert.deepEqual([(await d.waiting('chat-stall')).text, spoke(d)[0]], ['周三 18:00 在阿乐家试摆一次', '米粒哪天都可以。'], words);
+    assert.deepEqual([(await d.waiting('chat-stall')).text, spoke(d)[0]], ['周三 18:00 在阿乐家试摆一次', '米粒哪天都有空。'], words);
   }
   // On this Monday the weekend is that of the stall; the day after tomorrow is a Wednesday, whatever the number of days.
   for (const words of ['周日', '周末都行']) { const d = await demo({ chinese: true }); assert.equal((await d.answer(await d.goal('chat-stall', 's8', words))).text, '1月9号就出摊了，那之前你哪天有空？'); }
@@ -172,12 +172,12 @@ test('scene 1 in other words: the day and the hour in them are said, the others 
   const spoke = () => s.messages.filter((m) => m.negotiationId === chat('chat-stall').negotiations.at(-1).id && !m.privateTo).map((m) => m.text).slice(-3);
   await goal('chat-stall', 's8', '周四晚上，来我家');
   let last = await waiting('chat-stall');
-  assert.deepEqual([spoke(), last.text], [['米粒周四晚上可以。', '苏苏可以。', '来阿乐家吧，客厅摆得下。'], '周四 18:00 在阿乐家试摆一次']);
-  const same = ['苏苏可以。', '阿乐也行，还是来阿乐家。'];
-  for (const [i, [words, says, others, result]] of [['晚一小时行吗？', '米粒想晚一小时，行吗？', same, '周四 19:00'], ['周四晚上八点以后行不行', '米粒周四晚上八点以后可以。', same, '周四 20:00'], ['九点吧，我八点下班', '米粒九点可以。', same, '周四 21:00'],
+  assert.deepEqual([spoke(), last.text], [['米粒周四晚上有空。', '苏苏那时候有空。', '来阿乐家吧，客厅摆得下。'], '周四 18:00 在阿乐家试摆一次']);
+  const same = ['苏苏那时候有空。', '阿乐那时候也有空，还是来阿乐家。'];
+  for (const [i, [words, says, others, result]] of [['晚一小时行吗？', '米粒想晚一小时，行吗？', same, '周四 19:00'], ['周四晚上八点以后行不行', '米粒周四晚上八点以后有空。', same, '周四 20:00'], ['九点吧，我八点下班', '米粒九点有空。', same, '周四 21:00'],
     // Sora cannot on Tuesday, and on Wednesday not before six; where Mia rules that day out, it is hers all the same.
-    ['周二晚上呢', '米粒周二晚上可以。', ['苏苏周三六点以后可以。', '来阿乐家吧，客厅摆得下。'], '周三 18:00'], ['周三五点', '米粒周三五点可以。', ['苏苏周三六点以后可以。', same[1]], '周三 18:00'],
-    ['周三要去医院，周二晚上可以', '米粒周二晚上可以。', same, '周二 18:00']].entries()) {
+    ['周二晚上呢', '米粒周二晚上有空。', ['苏苏周三六点以后有空。', '来阿乐家吧，客厅摆得下。'], '周三 18:00'], ['周三五点', '米粒周三五点有空。', ['苏苏周三六点以后有空。', same[1]], '周三 18:00'],
+    ['周三要去医院，周二晚上可以', '米粒周二晚上有空。', same, '周二 18:00']].entries()) {
     await as('mia', () => store.respondOutcome('chat-stall', last.id, { action: 'decline', text: words }));
     last = await waiting('chat-stall', i + 1);
     assert.deepEqual([spoke(), last.text], [[says, ...others], `${result} 在阿乐家试摆一次`], words);

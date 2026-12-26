@@ -88,15 +88,16 @@ People answer after 3 to 8 seconds, agents after 2. The made-up people say yes b
 
 ```js
 // The talk about s8. Sora woke her agent a moment after you.
-['mia/dots', 'Wednesday after five works for Mia.', '米粒周三五点以后可以。'], // the day you wrote
-['sora/duet', both('Sora can make it on Wednesday from six.', '苏苏周三六点以后可以。')],
+// Each says when its person is free, and nothing that sounds like their yes: that they give themselves, on the card.
+['mia/dots', 'Mia is free Wednesday after five.', '米粒周三五点以后有空。'], // the day you wrote
+['sora/duet', both('Sora is free on Wednesday from six.', '苏苏周三六点以后有空。')],
 ['leo/muse', both('Come to Leo\'s, the living room is big enough.', '来阿乐家吧，客厅摆得下。')],
-// The result, for Leo, Mia and Sora. Leo says yes after 2 seconds, Sora after 5. Then it waits for you.
+// The result, for Leo, Mia and Sora. Leo says yes after 4 seconds, Sora after 8, so that one sees whom it still waits for. Then it waits for you.
 both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐家试摆一次')
 ```
 
-- **The box says that only it reads what you write there, and in every scene the script keeps to that: of your words it lets out a day and an hour, and nothing else.** 周三要去医院别告诉她，周四下午可以 goes to the others as 米粒周四下午可以。 / Thursday afternoon works for Mia., and the result follows it: 周四 15:00 在阿乐家试摆一次. Of two days it takes the one you say you can, else the last, never one you say no to. With neither, or where you want something else than a time, nothing goes out: no talk begins on 阿乐's question, and dots says to you alone that it follows a script, or answers you where it can (怎么回, 帮我总结一下). Only 出摊谁带什么 it asks everybody, as in scene 4. What you add to a question of your own, 要不要带伞, it does not ask either, and says so with your words: 演示里的 dots 只会问稿子上有的，这句没问：“要不要带伞”.
-- Tapped with nothing written, dots asks you alone: 你哪天有空？ / Which day are you free?, and goes on with what you answer. So it does with 帮我约个时间 or 周三不行. 都行 and 你看着办 are any day: 米粒哪天都可以。 / Any day works for Mia. A day that comes only with the stall or after it: 1月2号就出摊了，那之前你哪天有空？ / The stall is on 2 January. Which day before it? 阿乐 says the same to a day typed in the group: 1月2号就出摊了😂 那之前呢 / the stall is on 2 January 😂 any day before that?
+- **The box says that only it reads what you write there, and in every scene the script keeps to that: of your words it lets out a day and an hour, and nothing else.** 周三要去医院别告诉她，周四下午可以 goes to the others as 米粒周四下午有空。 / Mia is free Thursday afternoon., and the result follows it: 周四 15:00 在阿乐家试摆一次. Of two days it takes the one you say you can, else the last, never one you say no to. With neither, or where you want something else than a time, nothing goes out: no talk begins on 阿乐's question, and dots says to you alone that it follows a script, or answers you where it can (怎么回, 帮我总结一下). Only 出摊谁带什么 it asks everybody, as in scene 4. What you add to a question of your own, 要不要带伞, it does not ask either, and says so with your words: 演示里的 dots 只会问稿子上有的，这句没问：“要不要带伞”.
+- Tapped with nothing written, dots asks you alone: 你哪天有空？ / Which day are you free?, and goes on with what you answer. So it does with 帮我约个时间 or 周三不行. 都行 and 你看着办 are any day: 米粒哪天都有空。 / Mia is free on any day. A day that comes only with the stall or after it: 1月2号就出摊了，那之前你哪天有空？ / The stall is on 2 January. Which day before it? 阿乐 says the same to a day typed in the group: 1月2号就出摊了😂 那之前呢 / the stall is on 2 January 😂 any day before that?
 - After 换个时间 the field shows 比如：晚一小时行吗？ / Such as: an hour later?, and with that it comes back as 周三 19:00 / Wednesday 19:00. Any other time comes back as the day and the hour in it: 周四 19:00 在阿乐家试摆一次 / Thursday 19:00, trying the stall out at Leo's.
 
 **2 A friend asks you (小雅).** You open the box: a5 is brought along, the field is empty. You tap 帮我想想怎么回. After 2 seconds the box is an ordinary one again, with dots' sentence in it, and above it in grey: 时间是你刚才跟它说的，六点你要去阿乐家。改改再发也行，发出去就是你自己的话。 / The time is what you told it before; at six you are at Leo's. Change it as you like; once sent, these are your own words. You send it; it carries no mark, since it is yours.
