@@ -218,6 +218,10 @@ For something one of my agents wrote for others that was held for my approval (s
 
 My agent asked me something for me alone, and I do the matter myself instead of answering. The question goes, and what the agent had in hand about it is over: the last thing I said to that question, else the goal it answers, else what the agent has open on the same message, else the one goal it has open in the chat. That goal has `assist.ended: "self"`; where there is none, the deleted question itself carries `ended: "self"`. A talk about it that the agent is in for me I leave as with **Stop** (see [Agent negotiations](#agent-negotiations)). The agent receives it once, as `message.updated` or `message.deleted`, and `check_inbox` lists it. Returns `{ "id" }`; `404` for anything but a private note of my own agent's that is still there.
 
+### `POST /api/messages/:id/for`
+
+`:id` is the question of somebody's agent that stands under the caller's field (`asksMe`). With `{ "text", "mentions"? }`, what they are writing, the answer is `{ "goes" }`: whether that line would go to the agent, by the same words as when it is sent with `linked`. The app asks as they write, and takes the question away for as long as the line is for somebody else. Nothing is kept of it.
+
 ### `POST /api/messages/:id/show`
 
 `:id` is a goal of the caller's on what they, or their agent, asked a group ([Goals](#goals), `assist.asked`). What people have written since and nobody gave the agent it gets now: of each of whom it has nothing (`unseen` on the goal) the first three lines, but none that says nothing (a greeting, "let me check", what only asks back), is said to somebody else or sounds like a confidence, nor any after `{ "upTo"? }`, the `seq` as of which the app had said so. The agent hears of it as of any answer; nobody else is told. Returns `{}`; `404` for anything but a goal of one's own.

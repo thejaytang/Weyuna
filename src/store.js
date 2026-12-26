@@ -677,6 +677,12 @@ export class Store {
     return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: (goes && input.replyToId) || null, ...(linked && goes && { linked }), clientMessageId }, list?.id);
   }
 
+  // Whether what I am writing under the question of somebody's agent is for that agent: the box asks as I write, and nothing is kept of it.
+  isFor(id, { text, mentions }) {
+    const m = this.getMessage(id), c = this.getConversation(m.conversationId);
+    return Boolean(linksTo(this.state, c, m, this.viewer, { text: assertText(text, 'text', 4000), mentions: validateMentions(this, c, mentions) }));
+  }
+
   async editMessage(messageId, textInput, mentions) {
     const text = assertText(textInput, 'Message', 4000);
     const message = this.getMessage(messageId);

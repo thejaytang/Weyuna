@@ -121,6 +121,7 @@ const app = {
   given: new Set(), // questions of my agent's from which I gave the box back to the chat
   wishes: new Map(), // what I have begun to write at a card that I want otherwise
   linkedTo: null, // the question of a friend's agent that stands under my field: what I send goes to it (strip)
+  past: false, // but not this line, which is for somebody else there
   saysOf: null, // whose AI answers first, which stands there else
   forThem: 0, // how far down the chat I have tapped such questions away: this line is for my friends, however often I begin it
   data: null,
@@ -1619,8 +1620,18 @@ function strip(away) {
   const c = activeConversation(), was = [app.linkedTo, app.saysOf].join();
   app.linkedTo = away || !c || !fieldFree() ? null : waitsUnder(c);
   app.saysOf = away || app.linkedTo ? null : answersFirst(c);
-  app.placeKept = false;
+  app.placeKept = app.past = false;
   if (was !== [app.linkedTo, app.saysOf].join() || !elements.replyBanner.hidden) renderComposerBanner();
+}
+// As I write under it the server says whether my line is for that agent: 苏苏，蜡烛做了多少根了？ is not. For as long as that is so the strip is gone, and its place stays empty.
+function checkStrip() {
+  const { linkedTo: id } = app, c = activeConversation(), typed = elements.messageInput.value.trim(), past = (v) => { if (app.past !== v) { app.past = v; renderComposerBanner(); } };
+  clearTimeout(app.pastTimer);
+  if (!id || !typed || c?.type !== 'group') return past(false);
+  app.pastTimer = setTimeout(async () => {
+    const goes = await api(`/api/messages/${encodeURIComponent(id)}/for`, { method: 'POST', body: mentionsIn(typed, mentionable(c)) }).then((r) => r.goes, () => !app.past);
+    if (app.linkedTo === id && elements.messageInput.value.trim() === typed) past(!goes);
+  }, 200);
 }
 // The place that was kept is free with the next letter, and the words may name somebody now, or nobody any more.
 function saysWho() {
@@ -2226,13 +2237,15 @@ function togglePlus(open = elements.plusPanel.hidden) {
 }
 
 function renderComposerBanner() {
+  // What is over goes at once, and leaves its place empty, for the box moves only as my fingers go to the keys: a question whose card has come, that was taken back, or whose two minutes are gone. A line I have begun keeps it.
+  if (app.linkedTo && !app.begun && !waitsUnder(activeConversation(), app.linkedTo)) Object.assign(app, { linkedTo: null, placeKept: true });
   const { goal } = app, card = boxCard(), c = activeConversation(), about = goal ? brought() : messageById(app.replyToId ?? app.editingMessageId ?? app.linkedTo), linked = Boolean(about) && about.id === app.linkedTo && !goal && !app.replyToId && !app.editingMessageId;
   // Under the field, the message my words belong to: the one I reply to, that I am editing, that comes along with a goal, or that a friend's agent asks me with.
   // Or it only says something: who would rather hear from me, or whose AI answers first.
   const away = goal && !card && along().away, first = !goal && !about && c && (app.begun || app.saysOf ? c.awayFirst?.includes(app.saysOf) && app.saysOf : c.type === 'direct' && answersFirst(c));
   const says = away ? t('{name} would rather hear it from you', { name: calledBy(away) }) : first ? t("When {name} is away, {name}'s AI answers first", { name: calledBy(first) }) : '', shows = Boolean(away || (first && app.saysOf));
   if (about || card || shows) app.placeKept = false;
-  elements.replyBanner.classList.toggle('is-kept', Boolean(app.placeKept));
+  elements.replyBanner.classList.toggle('is-kept', app.placeKept || (linked && app.past));
   elements.replyBanner.classList.toggle('is-said', shows);
   elements.replyBanner.hidden = !about && !card && !app.placeKept && !shows;
   // What waits for my first letter whoever hears the field hears with it already.
@@ -2433,7 +2446,7 @@ const endsSoon = (n) => Boolean(n.deadline) && Date.parse(n.deadline) - Date.now
 function followClock() {
   const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.conversations.flatMap((c) => [...c.outcomes.filter((o) => waitedLong(o, serverNow())), ...c.negotiations.filter(endsSoon)].map((v) => v.id)),
     ...app.data.messages.filter((m) => m.held).flatMap((m) => [0, 864e5].filter((ms) => Date.parse(m.held.due) < Date.now() - ms).map((ms) => m.id + ms)), // see heldBack
-    ...app.data.messages.filter((m) => m.assist?.asked && timeIsUp(m.assist)).map((m) => m.id), ...ownedAgents().filter(toSay).map((a) => a.uid)].join();
+    ...app.data.messages.filter((m) => m.assist?.asked && timeIsUp(m.assist)).map((m) => m.id), ...ownedAgents().filter(toSay).map((a) => a.uid), Boolean(app.linkedTo && !waitsUnder(activeConversation(), app.linkedTo))].join();
   if (app.clock && app.clock !== now) renderAll();
   app.clock = now;
   // The server reads the hour in what my agent asked by my clock. Told once from each page, and when I have travelled.
@@ -3775,7 +3788,7 @@ async function submitMessage() {
     return wake(asked.uid, undefined, asked.words);
   }
   app.turned = null;
-  const linked = !replyToId && !attachment && app.linkedTo;
+  const linked = !replyToId && !attachment && !app.past && app.linkedTo;
   const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || linked || null, ...(linked && { linked: true }), at: Date.now(), ...(replyToId && app.rowOf?.replyToId === replyToId && { line: app.rowOf.list }),
     // Sent again, it carries the same name: if only the answer was lost, the server has it and does not take it twice.
     key: `${PAGE}${app.sentCount++}` };
@@ -4235,8 +4248,9 @@ function restoreBox(draft) {
   app.attachment = held.attachment || null;
   app.begun = Boolean(!goal && held.text?.trim());
   app.forThem = (app.begun && !held.linkedTo && held.forThem) || 0;
-  if (app.begun || to !== app.writesTo) Object.assign(app, { placeKept: false, linkedTo: app.begun && held.linkedTo ? waitsUnder(activeConversation(), held.linkedTo) : null });
+  if (app.begun || to !== app.writesTo) Object.assign(app, { placeKept: false, past: false, linkedTo: app.begun && held.linkedTo ? waitsUnder(activeConversation(), held.linkedTo) : null });
   if (!app.linkedTo) app.saysOf = app.begun ? answersFirst(activeConversation()) : null;
+  checkStrip();
   elements.fileInput.value = '';
   if (to !== app.writesTo && elements.composer.contains(document.activeElement) && document.activeElement !== element('agent-button')) {
     focusAt(elements.composer);
@@ -4932,6 +4946,7 @@ function bindStaticEvents() {
     if (typed && !app.begun) strip();
     else saysWho();
     app.begun = typed;
+    checkStrip();
   });
   const keyboard = matchMedia('(hover: none)').matches; // one that comes and goes with the cursor
   if (keyboard) elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden && !app.begun) strip(); });

@@ -133,6 +133,10 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   const under = { replyToId: q.id, linked: true }, link = async (who, body) => { const m = await send(who, { ...under, ...body }); return [m.replyToId, m.linked]; }, none = [null, undefined], other = await send('leo', { text: 'Has anybody seen my scarf?' });
   assert.deepEqual([await link('ava', { text: '@leo it is at mine', mentions: ['leo'] }), await link('ava', { text: 'Leo, are you all right?' }), await link('ava', { text: 'are you coming too, Leo?' }), await link('mia', { text: 'Thursday' }), await link('ava', { text: 'Red?', replyToId: other.id }), await link('ava', { text: 'who has a ladder?' })], [none, none, none, none, none, none]);
   assert.deepEqual(await heard(), []);
+  // The box asks before she sends it, and is told the same; nothing is kept of what she was writing.
+  const goes = async (who, text, mentions) => (await f[who](`/messages/${q.id}/for`, 'POST', { text, mentions })).goes, kept = JSON.stringify(c);
+  assert.deepEqual([await goes('ava', '@leo it is at mine', ['leo']), await goes('ava', 'Leo, how many candles?'), await goes('ava', 'Leo'), await goes('ava', 'Leo, Friday works too'), await goes('mia', 'Thursday')], [false, false, true, true, false]);
+  assert.equal(JSON.stringify(c), kept);
   // Saying hello, or putting it off, goes to it and ends nothing.
   assert.deepEqual([await link('ava', { text: 'good morning' }), await link('ava', { text: 'let me check, @mia', mentions: ['mia'] }), await asks('ava')], [[q.id, true], [q.id, true], [{ id: q.id }]]);
   const yes = await send('ava', { ...under, text: 'Works for me' }), [{ until }] = await asks('ava');
