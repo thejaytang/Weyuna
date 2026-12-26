@@ -86,7 +86,14 @@ export function seed() {
   };
 }
 
-export class Store extends Weyuna {
+// A goal is given as the page gives it: with a question of one's own it names the lines that the box had said go along.
+export const asThePage = (Base) => class extends Base {
+  giveGoal(id, input) {
+    const asks = input.along === undefined && input.messageId && this.state.agents.some((a) => a.uid === input.agentUid && a.ownerUid === this.viewer) && this.getConversation(id) && this.goesAlong(id, input.agentUid, input.messageId).question;
+    return super.giveGoal(id, asks ? { ...input, along: asks.along } : input);
+  }
+};
+export class Store extends asThePage(Weyuna) {
   constructor(options) { super({ seed, ...options }); }
 }
 

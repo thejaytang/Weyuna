@@ -48,11 +48,7 @@ async function fixture(t) {
   f.asked = (m, who) => store.state.messages.some((g) => g.assist?.agentUid === m.senderId && g.conversationId === m.conversationId && !g.deleted && !g.assist.ended && (f.live(m.id).goalId === g.id || [m.id, m.replyToId].includes(g.assist.targetId)) && (!m.mentions?.length || m.mentions.includes(who)));
   // My tap on 给它看, for all that my card asks about.
   f.give = async (goal, who = 'mia') => { const { unseen: lines = [] } = (await f.view(who)).messages.find((m) => m.id === goal.id).assist; return f[who](`/messages/${goal.id}/show`, 'POST', { lines }); };
-  // As the page gives it: of a question of one's own it names the lines that it has said go along.
-  f.goal = async (body, chat = 'chat-mia', who = 'mia') => {
-    const agentUid = body.agentUid ?? 'mia/dots', along = body.messageId && body.along === undefined ? (await f[who](`/conversations/${chat}/along?agent=${encodeURIComponent(agentUid)}&message=${body.messageId}`)).question?.along : body.along;
-    return f[who](`/conversations/${chat}/goals`, 'POST', { agentUid, ...body, ...(along && { along }) });
-  };
+  f.goal = (body, chat = 'chat-mia', who = 'mia') => f[who](`/conversations/${chat}/goals`, 'POST', { agentUid: 'mia/dots', ...body });
   f.view = (who) => f[who]('/bootstrap');
   // The same as it stands, without how often it was told.
   f.page = async (who) => { const { sync: _sync, ...v } = await f.view(who); return JSON.stringify(v); };
@@ -273,8 +269,8 @@ test('a line that I gave my agent with a tap is mine to give anew once it has ot
   const mum = (await f.ava(`/conversations/${chat}/messages`, 'POST', { text: 'Mum is coming on Sunday' })).message, reads = async () => (await dots(`/conversations/${chat}/messages`)).messages.filter((m) => m.sender.uid === 'ava').map((m) => m.content.text), offers = async () => (await f.view('mia')).messages.find((m) => m.id === goal.id).assist.unseen, edit = (text) => f.ava(`/messages/${mum.id}`, 'PATCH', { text });
   await f.give(goal);
   assert.deepEqual([await reads(), await offers()], [['Mum is coming on Sunday'], undefined]);
-  await edit('Sunday works, Mum comes on Monday');
-  assert.deepEqual([await reads(), await offers()], [['Sunday works, Mum comes on Monday'], undefined]);
+  await edit('Sunday works, but only after three');
+  assert.deepEqual([await reads(), await offers()], [['Sunday works, but only after three'], undefined]);
   await edit('Mum says on Sunday you never help');
   assert.deepEqual([await reads(), await offers()], [[], [mum.id]]);
 });
@@ -1806,6 +1802,10 @@ test('a line taken back in the moment before my tap brings no other along: with 
   await f.mia(`/messages/${goal.id}/show`, 'POST', { lines });
   assert.deepEqual(await reads(), ['thirty of them', 'and change', 'and my flute', 'The table', 'and two chairs']); // the flute stood on the card too
   assert.equal((await f.goal({ messageId: ask.id, text: 'And the cart?', along: 'all' }, chat)).status, 400);
+  // Where the box said nothing of any, none goes.
+  await f.say('ava', chat, { text: 'I bring a drum as well', replyToId: ask.id });
+  const { message: bare } = await f.goal({ messageId: ask.id, text: 'And the cart?', along: [] }, chat);
+  assert.deepEqual(Object.keys(f.live(bare.id).assist.shown).length, Object.keys(f.live(goal.id).assist.shown).length);
 });
 
 test('a photo by itself no agent opens: it is neither given nor counted, nobody calls its sender silent or reminds them, and with words beside it the words go', async (t) => {

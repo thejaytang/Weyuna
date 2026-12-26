@@ -8,9 +8,11 @@ import { join } from 'node:path';
 import { createApp } from '../server.js';
 import { actor, agentSend, concludeNegotiation, turnIn, upgrade } from '../src/agents.js';
 import { meetFriends, seed } from '../src/demo.js';
-import { Store } from '../src/store.js';
-import { itIs, woken } from './world.js';
+import { Store as Weyuna } from '../src/store.js';
+import { asThePage, itIs, woken } from './world.js';
 import { mentionsIn } from '../public/chat-view.js';
+
+const Store = asThePage(Weyuna);
 
 itIs('2027-01-04T10:00'); // a Monday: every day the friends name lies ahead in this week
 

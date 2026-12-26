@@ -60,14 +60,14 @@ export const asksFor = (question) => (BRINGS.test(question) ? 'things' : asksWhe
 const YOU = '(?:你们?|大家|[她他])', END = '(?=$|[^\\p{L}]|[呀啊哦噢喔哈的吧叭呢啦嘛呗嗷诶欸昂鸭哒滴嘞咧哇耶呐哼那就都我你也吗么不了])';
 const HOW = any(`随便${YOU}?|随意|随${YOU}|随大流|随时|${YOU}来?(?:定|安排|决定|挑|选|说了算|看着[办定来])|听${YOU}(?:的|安排)?|看${YOU}(?:的|(?:哪天|周几|什么时候|啥时候|几点)?(?:方便|有空|时间|安排))?|按${YOU}(?:的|方便|时间)来?|跟着${YOU}走?|${YOU}说(哪天|几点|什么时候|啥时候)就\\1|(?:哪天|周几|什么时候|啥时候|几点|怎么)都|定[好下]?来?了?.{0,2}(?:告诉|通知|[叫喊跟])我`,
   '这么定|说定|算我一个|加我一个|报名|不见不散|准时到?|(?:必须?|一定|肯定)到|到时候?见|还是算了|不参加|没得?(?:啥|什么)?(?:问题|毛病|意见)|问题不大|可以|阔以|可行|要得|得行|得嘞|必须|当然|肯定|[去来赶到抽排起]不[了开过成及来]|走不开|[去来]得[了及成]|赶[不得](?:上|回来|过来)|能(?:过[来去]|[来去到赶行])|够呛|不(?:太|大|怎么)?(?:行|可以|能|成|去|来|好|中|约|方便|合适)|约起来?|走起|欧克',
-  '\\+1', en("(?:won'?t|doesn'?t|don'?t) (?:work|suit|make it|think (?:so|i can)|matter|care|mind)|won'?t be able(?: to)?|do not mind|no preference|no difference|not (?:free|available|around|possible|really)|(?:unfortunately|sadly|afraid) not|rather not|something came up|whatever(?:'s| is| works| suits)|(?:good|cool|fine) (?:with|for|by) me|i'?m good(?= (?:any|with|when))|sounds (?:good|great|fine|perfect|lovely|fun|like a plan)|see (?:you|ya) (?=[\\ue000-\\ue003]|then|there)|(?:i'?d |would )?love to|happy to|why not|up for it|it'?s a date|agreed"),
+  '\\+1', en("(?:won'?t|doesn'?t|don'?t) (?:work|suit|make it|think (?:so|i can)|matter|care|mind)|won'?t be able(?: to)?|do not mind|no preference|no difference|not (?:free|available|around|possible|really)|(?:unfortunately|sadly|afraid) not|rather not|something came up|whatever(?:'s| is| works| suits)|(?:good|cool|fine) (?:with|for|by) me|i'?m good(?= (?:any|with|when))|sounds (?:good|great|fine|perfect|lovely|fun|like a plan)|see (?:you|ya)(?= (?:[\\ue000-\\ue003]|then|there))|(?:i'?d |would )?love to|happy to|why not|up for it|it'?s a date|agreed"),
   en("yes+|yep|yeah|yup|yas+|sure(?: thing)?|(?:ok){1,3}k?(?:ay)?|kk|alright|all right|fine|great|perfect|absolutely|definitely|certainly|of course|totally|works?|suits?|no prob(?:lem)?|np|deal|count me in|i'?m (?:in|down|game|around|away|booked|easy)|booked|flexible|i can(?= ?$| do (?:that|it)\\b)|can'?t|cannot|no|nope|nah|up to you|your call|you (?:guys )?(?:pick|choose|decide)|when ?ever|whichever|anything|any ?time|any ?day|either|both"));
 const SHORT = any(`(?:行+|成+(?!都)|中+|妥+|可+|好+|来+|去+|约+|冲+|不+|[嗯恩]+)${END}`, '^(?:so )?(?:in|down)$');
 const FREE = any('[有没]空|[有没]时间|有的是时间|没法|得[空闲]|不忙|闲(?:着|得[很慌])|[最很]闲|方便|合适|有(?:[个点些]|别的|其[他它]|另外)?的?(?:事|安排|约)|没(?:什么|啥)?安排', en("free|available|busy|swamped|slammed|(?:have|got|'ve got) (?:other )?plans"));
 const BESIDE = any('(?<!\ue001)没(?:什么|啥|别的)?事|休息|[调轮单双]休|[请放休](?:了|年)*假|不上班|早下班|[全整]天|空(?:着|的|出来)?|人?不在\\p{sc=Han}{0,3}(?=$|[^\\p{sc=Han}])|人?在(?:家|外地)?|[难悬]|(?<![好太很真])忙|排?满了?|被占了?', en("good|best|better|ideal|lovely|whatever|not|doesn'?t|don'?t|isn'?t|won'?t|out of town|packed|tricky|tough|doable|possible|wide open|swing"));
 const HOW_THEY_ARE = any('有(?:[个点些]|别的|其[他它]|另外)?的?(?:事|安排|约)|没(?:什么|啥|别的)?(?:事|安排)|休息|假|班|[全整]天|空(?:着|的|出来)|闲|在|忙|满|占', en('busy|swamped|slammed|have|got|out|packed'));
 const TAGS = any('行不行|好不好|成不成|中不中|可不可以|能不能|[行可成]以?不(?=$|[^\\p{L}]|[呀啊哦])|怎么样|咋样|如何');
-const PAD = any('可能|不过|不如|要不然?|差不多|大概率?|估计|应该|最好|其实|多半|基本上?|一般|通常|完全|绝对|恐怕|怕是|真的?(?= )|这次|临时|已经|有点儿?|还是|或者?|只有|就是|倒?是|左右|除了?|[以之][后前]|[以之]?外|(?<=\ue000)\\s*(?:[后前见约定早晚多]|[/&+~-](?=\\s*\ue000))|开始|集合|小时|的话|我们|咱们?|你们|这边|到时候?|刚好|正好|第一个|一定|改[成到]?|换[成到]?|挪到?|[约定比]\\s*(?=[\ue000-\ue003])|选|再[约聚]|过[来去]|找你们?|不好意思|抱歉|谢谢|时间|不出意外|反正|告诉我|通知我|[叫喊]我|跟我说|说?一[声下]|就行|[半一两三]个?(?:天|周|星期|小时)|还(?= )|能(?=[ \ue003改换])|到(?=\ue000)|(?<=我)到|到(?=$|[^\\p{L}]|[吧呢啊呀的])|\\p{sc=Han}完\\p{sc=Han}{0,3}?(?=[以之]?后|[都就]|$|\\s)',
+const PAD = any('可能|不过|不如|要不然?|差不多|大概率?|估计|应该|最好|其实|多半|基本上?|一般|通常|完全|绝对|恐怕|怕是|真的?(?= )|这次|临时|已经|有点儿?|还是|或者?|只有|就是|倒?是|左右|除了?|[以之][后前]|[以之]?外|(?<=\ue000)\\s*(?:[后前见约定早晚多]|[/&+~-](?=\\s*\ue000))|开始|集合|小时|的话|我们|咱们?|你们|这边|到时候?|刚好|正好|第一个|一定|其他的?|别的|改[成到]?|换[成到]?|挪到?|[约定比]\\s*(?=[\ue000-\ue003])|选|再[约聚]|过[来去]|找你们?|不好意思|抱歉|谢谢|时间|不出意外|反正|告诉我|通知我|[叫喊]我|跟我说|说?一[声下]|就行|[半一两三]个?(?:天|周|星期|小时)|还(?= )|能(?=[ \ue003改换])|到(?=\ue000)|(?<=我)到|到(?=$|[^\\p{L}]|[吧呢啊呀的])|\\p{sc=Han}完\\p{sc=Han}{0,3}?(?=[以之]?后|[都就]|$|\\s)',
   en("at|on|or|and|the|an?|i|i'?m|i'?d|i'?ll|i'?ve|we|us|you|your|me|my|it|it'?s|that'?s|that'?d|that|this|them|one|is|are|am|be|for|to|of|with|by|in|if|so|but|then|too|though|tho|also|just|only|except|please|pls|sorry|unfortunately|sadly|alas|afraid|really|probably|actually|already|pretty|fully|maybe|perhaps|about|around|after|before|between|from|till|until|say|make|do|does|start|go(?:ing)? with|vote(?: for)?|gets my vote|any chance|how|what|which|any|all|most|days?|time|sometime|next|would|could|should|might|can|shall|will|let'?s|instead|than|rather|prefer|like|think|guess|ish|tell|everyone|everybody|guys|hell|heck|oh|well|cool|at all|there|arrive|none"));
 const BITS = /[我你咱俺们那就都也只但得要才吧叭呀啊哦噢喔呢哈啦嘛呗嗷诶欸昂鸭哒滴的了嘞咧哇耶呐哼嗯恩呃哎吗么~～–—\ue000-\ue003-]|'s\b/gu;
 const PROPOSES = any('[吧呢?？]|那就|要不|不如|还是|最好|[改换]|吗|怎么样|咋样|如何|行不', en("how about|what about|let'?s|instead|maybe|then|could|can we|would|make it|say|prefer|rather"));
@@ -113,19 +113,24 @@ const ASKS_BACK = any('几点|什么时候|啥时候|哪[天家]|几号|[在去]
 const MATTER = any('见面?|碰[头面]|集合|开始|结束|出发|地[点址方]|位置|大概|具体|大约|需要|合适|方便|有空|可以|[到去来走吃用拿取借还是在都会能给人个店带]', en('meet|start|end|finish|over|need|coming|going|there|get|want|exactly|again|borrow'));
 const aboutIt = (v) => has(v, ASKS_BACK) && !/^你们?.{0,2}(?:在哪|哪(?![天家]))|了[?？]?$|where are you/iu.test(v) && !SAID.test(without(marked(v), ASKS_BACK, TAGS, MATTER, PAD, BITS));
 
+// What may stand beside an answer: more about this matter, a reason in words that say no more than that, or a glad word. 可以 不过我五点得走, 不行 那天要加班, 可以呀 好久没见了. Not 行 我猫丢了.
+const REASONS = any('加班|上班|下班|上课|值班|出差|开会|考试|搬家|接娃|带娃|在外地|出门|有[会课]|约了人?|一起|吃[个顿]?饭|火锅|请客|订[位座]|开车|接你们?|老地方|[你我]家|楼下|门口|记得|用完|(?:太|有点儿?|好|挺|比较)[早晚远赶近紧]了?|起不来|可惜|补觉|[早晚中]班|排班', en("at work|work|working|class|travell?ing|on a trip|leave|get there|(?:have|got|need) to|gotta|(?:the usual|my|your) place|at (?:mine|yours)|downstairs"));
+const GLAD = any('好久[不没]见|想(?:死)?你们?|期待|等你们?|太[好棒]了|开心|辛苦|么么哒|爱你们?|正好?', en("can'?t wait|been (?:ages|too long|a while)|long time no see|looking forward(?: to it)?|miss you|excited|thanks|cheers|love it|yay|ages"));
+const besideIt = (v) => !SAID.test(without(without(marked(v), TAGS, GLAD, REASONS, FREE, HOW, BESIDE, MATTER), PAD, SHORT, BITS)) || (/带|\bbring/i.test(v) && bringsIt(v) && !asksSomething(v));
+
 const NEW_TOPIC = /^(?:[哦噢啊诶哎嗯]*对了|哦对|话说(?:回来)?|顺便(?:问|说)(?:一?[下句])?|还有(?:个|件)?事|突然想起来?|by the way|btw)[，,\s]*/iu, STILL_THINKS = /别催|再想|在想|纠结/;
 const OPENS = /^(?:em+|hmm+|ooh?|ugh|um+|oh|嗯+[，, ]|呃+|诶|哎)[，,\s]*(?=\S)/iu, ARRIVES = /^(?:不好意思|抱歉|sorry)?[，,\s]*(?:我?[才刚]{1,2}(?:看到|看见)(?:消息|了)?|我?看了?一?下(?:日历|日程|时间|安排)?|看到了|(?:just|only) saw (?:this|it)|cool|nice|awesome|amazing|yay|aww+)?$/iu;
 // 可以呀几点 and 不行那天有事 are two pieces, written as one.
 const FIRST = /^(?:(?:[好行成中妥可嗯]|可以|没问题|不行|不可以|不太行|没空|去不了|来不了|不方便|不了|不去|不来)[呀啊哦噢的吧哒滴诶欸嘞哈嗯耶呢]{1,3}|(?:[好行]|可以|不行|没问题|没空|去不了|来不了)(?=那|但|不过|几点|[在去]哪|什么时候|啥时候|周|我(?!们)|[改换]|要不))(?=[^话\s])/u, FIRST_EN = /^(?:yes+|yep|yeah|yup|sure|ok(?:ay)?|no|nope|nah|great|perfect|fine|sorry)(?= )/i;
 const parts = (v) => { const [topic] = NEW_TOPIC.exec(v) ?? [], rest = v.slice(topic?.length ?? 0), [first] = FIRST.exec(rest) ?? FIRST_EN.exec(rest) ?? []; return [topic, ...(first ? [first, rest.slice(first.length).trim()] : [rest])].filter(Boolean); };
 
-// What each piece of a line is to such a question. `is`: it `says` a day, an hour or a thing, or is a day `alone`; a bare `yes` or no; it asks `about` the matter, or `asks` something else; begins a new `topic`, puts it `off`; and what nobody can place, `other`.
+// What each piece of a line is to such a question. `is`: it `says` a day, an hour or a thing, or is a day `alone`; a bare `yes` or no; it asks `about` the matter, or `asks` something else; begins a new `topic`, puts it `off`; stands `beside` an answer (besideIt); and what nobody can place, `other`.
 const words = once();
 const read = (question, line, soon = false) => words(`${question}\0${line}\0${soon}`, () => {
   const kind = asksFor(question), [, asker] = /帮\s*(\S{1,12}?)\s*问一下|asking for ([^:：]{1,24})/iu.exec(question)?.filter((v, i) => !i || v) ?? [], said = spoken((asker ? line.replaceAll(asker, /\p{sc=Han}/u.test(line) ? '你' : 'you') : line).replace(OPENS, '').replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' ').replace(PICTURE, ' ').replace(/\bgood (?:night|morning|evening|afternoon)\b/gi, ' ').replace(/(?<![ap]\.?m)\.(?=\s|$)/gi, '。');
   const of = (v) => {
     const by = kind === 'when' ? timely(v, soon) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && !aboutIt(v) && bringsIt(v) && 'says';
-    return by || (NEW_TOPIC.test(v) && !v.replace(NEW_TOPIC, '') ? 'topic' : aboutIt(v) ? 'about' : NOT_KNOWN.test(v) || STILL_THINKS.test(v) ? 'off' : asksSomething(v) ? 'asks' : 'other');
+    return by || (NEW_TOPIC.test(v) && !v.replace(NEW_TOPIC, '') ? 'topic' : aboutIt(v) ? 'about' : NOT_KNOWN.test(v) || STILL_THINKS.test(v) ? 'off' : asksSomething(v) ? 'asks' : besideIt(v) ? 'beside' : 'other');
   };
   if (kind === 'things' && !aboutIt(said) && bringsIt(said.trim())) return [{ v: said, is: 'says' }]; // 贴纸 胶带 剪刀
   const all = (said.match(CLAUSES) ?? []).map((v) => v.trim()).map((v) => (kind === 'things' ? v.replace(/^(?:and|plus|also|还有|另外|再加)[\s,，]*/iu, '') : v)).filter((v) => SAID.test(v) && !HELLO.test(v.replace(/[!！?？.。…]+$/, '')) && !ARRIVES.test(v)).flatMap((v) => {
@@ -133,15 +138,13 @@ const read = (question, line, soon = false) => words(`${question}\0${line}\0${so
     return FIRST_EN.test(v) && (['yes', 'says'].includes(whole.is) || (split.at(-1).is === 'other' && !/^but\b/i.test(split.at(-1).v))) ? [whole] : split; // "yeah that was wild" is no yes
   }).filter(({ v, is }) => !['other', 'asks'].includes(is) || SAID.test(without(v, PAD, BITS))); // maybe, "I guess?"
   if (!all.length) return kind && kind !== 'things' && HANDS.test(line) ? [{ v: line, is: 'yes' }] : [];
-  return all.filter(({ is }, i) => !(is === 'topic' && all[i + 1] && all.slice(i + 1).every((w) => ['says', 'alone', 'yes', 'about'].includes(w.is)))); // 对了 周四可以: behind it there is nothing but the answer
+  return all.filter(({ is }, i) => !(is === 'topic' && all[i + 1] && all.slice(i + 1).every((w) => ['says', 'alone', 'yes', 'about', 'beside'].includes(w.is)))); // 对了 周四可以: behind it there is nothing but the answer
 });
-// By its words alone: whether it is an answer, as a whole. `says`, `yes`, or null. A day with nothing beside it tells little next to a piece about something else, 电影票买了 周六两点, unless that comes after it and is about them; a yes has to come first, 晚饭吃啥 你定.
-const ABOUT_ME = /^(?:我(?!们)|不过|但|正好|刚好|其他|别的|\ue002|i\b|but\b)/iu, REACTS = /笑死|太(?!好了|棒了).{1,5}了|死我了|[累困饿热冷]死|绝了|厉害|牛[逼啊]?$|加油|疯了|\b(?:was|were|won|saw|did|had|went)\b/iu;
+// By its words alone: whether it is an answer. `says`, `yes`, or null. The line goes whole or not at all, so where one piece of it is about anything else it is none; and a yes has to come first, 晚饭吃啥 你定.
 function answer(question, line, soon) {
-  const all = read(question, line, soon), at = (is) => all.findIndex((v) => v.is === is), alone = at('alone');
-  if (confides(line) || all.some(({ is }) => ['topic', 'asks', 'off'].includes(is))) return null;
-  if (at('says') >= 0 || (alone >= 0 && all.every(({ v, is }, i) => is !== 'other' || (i > alone && ABOUT_ME.test(v))))) return 'says';
-  return at('yes') === 0 && !all.some(({ v, is }) => is === 'other' && REACTS.test(v)) ? 'yes' : null;
+  const is = read(question, line, soon).map((v) => v.is);
+  if (confides(line) || is.some((v) => ['topic', 'asks', 'off', 'other'].includes(v))) return null;
+  return is.includes('says') || is.includes('alone') ? 'says' : is[0] === 'yes' ? 'yes' : null;
 }
 
 // How somebody is called in what is said to them: 苏苏你还好吗？ at its beginning, 你呢苏苏 at its end; `first`: at the beginning, and then a pause, 阿乐 开车慢点.
@@ -167,6 +170,6 @@ const TRACE = any(`(?:可以|不?行|不能|没问题|好|[有没])${END}`, '[�
 // Null: nobody can place it. False: it says nothing here.
 export function mayAnswer(question, line, first = false) {
   const kind = asksFor(question), all = read(question, line), topic = all.findIndex((v) => v.is === 'topic'), till = topic < 0 ? all : all.slice(0, topic);
-  const traces = till.some(({ v, is }) => ['says', 'alone', 'yes', 'about'].includes(is) || (is === 'other' && (kind === 'things' ? brings(v) || ((isThing(v) || isObject(v)) && !PASSES.test(v)) || LACKS.test(v) || COMES.test(v) : kind ? !NO_YES.test(v) && (has(v, TRACE) || (kind === 'when' && (/[\ue000\ue002\ue003]/.test(marked(v)) || timely(v, true)))) : first)));
-  return traces || (till.some(({ is }) => is === 'other') ? null : false);
+  const traces = till.some(({ v, is }) => ['says', 'alone', 'yes', 'about'].includes(is) || (['other', 'beside'].includes(is) && (kind === 'things' ? brings(v) || ((isThing(v) || isObject(v)) && !PASSES.test(v)) || LACKS.test(v) || COMES.test(v) : kind ? !NO_YES.test(v) && (has(v, TRACE) || (kind === 'when' && (/[\ue000\ue002\ue003]/.test(marked(v)) || timely(v, true)))) : first)));
+  return traces || (till.some(({ is }) => ['other', 'beside'].includes(is)) ? null : false);
 }

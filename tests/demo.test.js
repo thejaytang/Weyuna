@@ -5,10 +5,12 @@ import { readFile } from 'node:fs/promises';
 import { DOING, demoNote, seed, speakChinese, stepsDone, whenTold } from '../src/demo.js';
 import { standIn } from '../src/mcp.js';
 import { agentSend, manageAgent, mayRead } from '../src/agents.js';
-import { Store } from '../src/store.js';
+import { Store as Weyuna } from '../src/store.js';
 import { onMyClock, remindAt } from '../public/chat-view.js';
 import { zh } from '../public/i18n.js';
-import { itIs } from './world.js';
+import { asThePage, itIs } from './world.js';
+
+const Store = asThePage(Weyuna);
 
 itIs('2027-01-04T10:00'); // a Monday: every day the story names lies ahead in this week
 
@@ -637,7 +639,7 @@ test('what 小雅 answers on her own phone to dots comes to Mia as a card, or as
     // The same for a plan with nothing brought along.
     [COFFEE, '可以呀', null, '小雅周日可以。几点好？', PLAN], [COFFEE, '可以呀 三点行吗', '周日 15:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以呀|六点吧', '周日 18:00 一起喝咖啡', '小雅周日可以。几点好？', PLAN], [COFFEE, '不行诶', null, '小雅周日不行。换哪天问她？', PLAN],
     [COFFEE, '周日不行 我得搬家', null, '小雅周日不行。换哪天问她？', PLAN], [COFFEE, '周日不行 周六四点可以', '周六 16:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以啊 等我发工资', null, undefined, PLAN], [COFFEE, '可以 我请假试试', null, yours, PLAN], [COFFEE, '你吃饭了吗', null, undefined, PLAN], [COFFEE, '看情况吧', null, undefined, PLAN],
-    [CUP, 'sure, at three?', 'Sunday 15:00, coffee together', undefined, PLAN], [CUP, "yes, can't wait!", null, 'Ava can do Sunday. What time?', PLAN], [CUP, 'yes I saw your message', null, undefined, PLAN], [CUP, "sure, if it doesn't rain", null, "Ava has answered. The demo's dots cannot go on from here, it is your turn.", PLAN],
+    [CUP, 'sure, at three?', 'Sunday 15:00, coffee together', undefined, PLAN], [CUP, "yes, can't wait!", null, 'Ava can do Sunday. What time?', PLAN], [CUP, 'yes I saw your message', null, undefined, PLAN], [CUP, "sure, if it doesn't rain", null, undefined, PLAN], // an if waits for Mia's tap
   ].map(async ([goal, says, card, tells, more]) => { const v = await answered(goal, says, more); assert.deepEqual([v.card || null, v.tells], [card, tells], `${goal}: ${says}`); }));
 });
 

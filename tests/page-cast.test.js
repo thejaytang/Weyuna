@@ -6,8 +6,10 @@ import { createApp } from '../server.js';
 import { manageAgent } from '../src/agents.js';
 import { standIn } from '../src/mcp.js';
 import { speakChinese } from '../src/demo.js';
-import { Store as Friends } from '../src/store.js';
-import { Store, talkOn } from './world.js';
+import { Store as Weyuna } from '../src/store.js';
+import { asThePage, Store, talkOn } from './world.js';
+
+const Friends = asThePage(Weyuna);
 
 register(`data:text/javascript,${encodeURIComponent(`export const resolve = (s, c, next) => next(s.replace(/^weyuna\\//, '${new URL('..', import.meta.url)}'), c);`)}`);
 const { enter, KNOWN } = await import('../PROJECT-SUPPORT/PAGE/cast.js');

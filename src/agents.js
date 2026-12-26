@@ -532,8 +532,8 @@ const wroteSince = (s, c, q, uid, since) => theirsSince(s, c, q, uid, since).fil
 function answersOf(s, c, { lines: asks }, uid, since, goal) {
   const [first] = asks, owner = ownerOf(s, first.senderId), itsOwn = first.senderId !== owner, text = asks.map((m) => m.text).join('\n'), whenIn = (v) => (asksWhen(v) ? v.split(/(?<=[?？!！。\n])/).filter(asksWhen).join('') || v : ''), theirs = since.filter((m) => ownerOf(s, m.senderId) === uid && !m.declines && !m.forwardedFrom); // the one is about a card, the other was said elsewhere
   const when = !itsOwn && !goal && asks.map((m) => whenIn(m.text)).join(''); // of 谁带什么？几点到？ the second, and of two lines the one that asks for it by itself
-  // An agent may go on asking: then each has yet to answer what it asked them last, everybody, by name, or in answer to them.
-  const again = !itsOwn ? [] : since.filter((m) => m.senderId === first.senderId && asksSomething(m.text) && (m.replyToId === first.id || !m.goalId || m.goalId === first.goalId) &&
+  // An agent may go on asking, also on its owner's own question: then each has yet to answer what it asked them last, everybody, by name, or in answer to them.
+  const asker = itsOwn ? first.senderId : goal?.assist.agentUid, again = since.filter((m) => m.senderId === asker && !m.reminds && asksSomething(m.text) && (m.replyToId === first.id || !m.goalId || m.goalId === (itsOwn ? first.goalId : goal.id)) &&
     (m.mentions?.length ? m.mentions.includes(uid) : c.type === 'direct' || m.replyToId === first.id || theirs.some((v) => v.id === m.replyToId))), last = again.at(-1);
   let answer;
   const lines = theirs.filter((m) => {
@@ -543,7 +543,7 @@ function answersOf(s, c, { lines: asks }, uid, since, goal) {
     if (!answer) return under(when) === true && !confides(m.text) && counts();
     return Date.parse(m.createdAt) - Date.parse(answer.createdAt) <= 120_000 && (under(when) ?? !calls(s, c, owner, uid, m)) && !since.some((v) => v.seq > answer.seq && v.seq < m.seq && turnedTo(s, c, owner, uid, v));
   });
-  return { at: answer?.createdAt, lines, asked: itsOwn ? [first, ...again] : [] };
+  return { at: answer?.createdAt, lines, asked: itsOwn ? [first, ...again] : again };
 }
 // The goals of its owner for which an agent may ask people in a chat, and among them those that came without a message and have no question yet.
 const mayAsk = (assist) => Boolean(askedOf(assist)) || (!assist.targetId && !assist.alone);

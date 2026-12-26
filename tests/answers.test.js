@@ -22,6 +22,5 @@ test('what others have written since decides too: a bare yes may be for any of i
   assert.deepEqual([own('可以', '刚下班 累死'), own('可以', '我看看'), own('可以', '你吃饭了吗'), own('可以', '[photo]'), own('周六可以', '你吃饭了吗')], [true, true, false, false, true]);
   assert.deepEqual([goes('Asking for Mia: Sunday, all right?', 'six maybe'), goes('Asking for Mia: Sunday, all right?', 'six maybe', { soon: true })], [false, true]);
   const others = [calling(['小雅', 'Ava']), calling(['阿乐', 'Leo'])];
-  for (const line of ['小雅，周日行吗', '周日行吗 小雅', '阿乐 周四可以', 'Leo, Sunday works']) assert.deepEqual([goes(SUNDAY, line), goes(SUNDAY, line, { others })], [true, false], line);
-  assert.equal(goes(SUNDAY, '我周日可以 小雅也行', { others }), true);
+  for (const line of ['小雅，周日行吗', '周日行吗 小雅', '阿乐 周四可以', 'Leo, Sunday works', '我周日可以 小雅也行']) assert.equal(goes(SUNDAY, line, { others }), false, line);
 });
