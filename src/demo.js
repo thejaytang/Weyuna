@@ -585,7 +585,8 @@ export function simulate(store) {
   const askMissing = async (c, a, goal) => {
     const s = store.state, { targetId, replaces } = goal.assist, q = questionBehind(s, goal);
     // On its own, and with the words: what answers a goal goes from the page once its list is there.
-    if (gathering(s, c, goal, q).lost) await agentSend(store, a, c, { private: true, text: voice(s, goal.privateTo, goal.text)[replaces ? 'notChanged' : 'notAsked'](actor(s, a.uid).displayName, clip(goal.text)), clientMessageId: `demo:${goal.id}:script` });
+    const { lost } = gathering(s, c, goal, q);
+    if (lost) await agentSend(store, a, c, { private: true, text: voice(s, goal.privateTo, goal.text)[replaces ? 'notChanged' : 'notAsked'](actor(s, a.uid).displayName, clip(lost)), clientMessageId: `demo:${goal.id}:script` });
     if (replaces || !q.missing.length) return collect(c, goal, true);
     later(6 + 3 * q.missing.length, () => collect(c, goal, true)); // whoever answers or not, and also where it may not ask
     if (!goal.text && goal.assist.asksAt !== null) await jump(store, c, a, remindAt(new Date(q.lines.at(-1).createdAt), goal.assist.deadline)); // with words of its owner's it asks at once
@@ -1077,7 +1078,9 @@ function gathering(s, c, goal, q) {
   const text = q.lines.map((m) => m.text).join('\n'), more = goal.text.trim(), L = voice(s, goal.privateTo, text), me = first(s, goal.privateTo), { asked: people } = goal.assist;
   const brings = BRINGS.test(text), day = dayWord(text) || L.say(BRING[c.id]?.day ?? ''), when = hourAsked(text), own = q.lines.map((m) => (m.senderId.includes('/') ? bare(m.text) : tidy(m.text, me))).join(L.and);
   const asked = QUESTIONS.find(([words]) => words.test(text))?.[0] === WHEN && whenAsked(c, text), offer = offered(text), what = asked?.what ?? MEETING, quoted = quotes(s, c, q.lines, people);
-  const { when: time } = whenTold(more), things = iBring(more), was = c.outcomes?.find((o) => o.id === goal.assist.replaces), told = c.outcomes?.find((o) => o.id === goal.assist.outcomeId); // its owner has the list already, and somebody answers late
+  const was = c.outcomes?.find((o) => o.id === goal.assist.replaces), list_ = Boolean(was) && isList(was.text), wants = more ? piecesOf(more, list_) : [];
+  // Words to take out of the list, or to write in, are no time and nothing that its owner brings.
+  const rest = list_ ? wants.filter((v) => !v.cut && !v.add).map((v) => v.piece).join('，') : more, { when: time } = whenTold(rest), things = iBring(rest), told = c.outcomes?.find((o) => o.id === goal.assist.outcomeId); // its owner has the list already, and somebody answers late
   const saidBy = (uid) => s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && m.seq > q.lines.at(-1).seq && !m.deleted && !m.privateTo && !m.negotiationId);
   const row = (uid) => {
     const said = saidBy(uid), known = brings && BRING[c.id]?.[uid], typed = said.filter((m) => !scriptWrote(m)).map((m) => m.text).join(' ');
@@ -1096,8 +1099,12 @@ function gathering(s, c, goal, q) {
     const words = uid && L.thing(rest.replace(/^(?=[带拿买])/, '我').replace(/^brings? /i, '')).trim();
     return words ? was.text.replace(L.row(first(s, uid), L.unsaid), () => L.row(first(s, uid), clip(words, 80))) : null;
   })();
+  // What the script can do nothing with, piece by piece; where it can do with none, all of it. Only what asks or wants something is spoken of: that 我手头紧 it keeps to itself anyway.
+  const within = (v) => list_ && was.text.split('\n').slice(1).some((row) => row.replace(/^[^：:]*[：:]/, '').includes(v)), does = ({ piece, cut, add }) => (cut ? cut.every(within) : Boolean(add || whenTold(piece).when || (list_ && iBring(piece))));
+  const left = wants.filter((v) => !does(v)).map((v) => v.piece), lost = theirs || !left.length || (time && left.length === wants.length) ? '' : left.length === wants.length ? more : left.filter((v) => ASKS_MORE.test(v) || asks(v)).join('，');
+  const rowOf = (words) => { const uid = [...people, goal.privateTo].find((v) => words.startsWith(first(s, v)) && /^\s*[：:]/.test(words.slice(first(s, v).length))), said = uid && words.slice(first(s, uid).length).replace(/^\s*[：:]\s*/, ''); return uid ? [L.row(first(s, uid), ''), said] : [L.row(L.also, ''), words]; };
   return {
-    lost: Boolean(more) && !theirs && !time && !(things && was && isList(was.text)), // nothing in it that the script may pass on
+    lost,
     said: (list) => (quotesThem(list) ? quoted.said : {}),
     asks: (all) => L.asksAll(me, all, [brings ? L.brings(day, when) : L.toThem(own), time && L.would(time)].filter(Boolean)),
     list() {
@@ -1107,7 +1114,10 @@ function gathering(s, c, goal, q) {
       if (offer && allSaid((uid) => [SURE, AGREE[uid]])) return EATS.test(text) ? L.tryOut(dayWord(offer), HOUR_IN.test(offer) || /[早午]|noon|morning|lunch/i.test(offer) ? hourIn(offer) : '19:00', mealIn(text)) : L.about(offer, L.say(MEETING));
       if (told) return !was && quotesThem(told.text) ? quoted.text : isList(told.text) ? filled(told.text) : told.text; // or a second line of theirs were missing in it
       if (theirs) return filled(theirs);
-      if (was && isList(was.text)) return changed(L, quotesThem(was.text) && (things || time) ? inOrder() : filled(was.text), me, things, time);
+      if (list_) {
+        const base = changed(L, quotesThem(was.text) && (things || time) ? inOrder() : filled(was.text), me, things, time);
+        return wants.filter(does).reduce((text, { cut = [], add }) => (add ? writtenIn(L, text, ...rowOf(add)) : cut.reduce(takenOut, text)), base);
+      }
       if (was) return time ? L.tryOut(...otherTime(was.text, time), EATS.test(was.text) ? DINING : what) : was.text;
       const [one, ...others] = people, by = saidBy(one).at(-1)?.text; // typed by whoever has that friend's app open
       if ((asked || offer) && !others.length && by) return dayWord(by) ? L.tryOut(dayWord(by), EATS.test(text) && !HOUR_NAMED.test(by) && !/[早午]|noon|morning/i.test(by) ? '19:00' : hourIn(by), what) : L.settled(first(s, one), clip(by, 140), own);
@@ -1132,9 +1142,30 @@ function iBring(words) {
   const things = found?.split(/、|和|, | and /).filter((v) => v.length < 20 && !/我|\b(i|i'm|me|my|because|so)\b/i.test(v) && !KEPT_FROM.test(v));
   return things?.length ? things : null;
 }
+// What its owner wants, piece by piece, words in quotation marks kept whole; of a list what is to come out of it (`cut`) and what is to stand in it as well (`add`): 把“好嘞”去掉，再加上 米粒：桌布.
+const CUT = /^(?:请|麻烦)?(?:把|将)?(.+?)都?(?:去掉|删掉|删了|删除|去了|拿掉|划掉|不要了)$|^(?:去掉|删掉|删除|拿掉|划掉)(.+)$|^(?:please )?(?:remove|delete|drop|take out) (.+)$/i;
+const ADD = /^(?:再|还|另外|然后|and |also )*(?:加上|添上|补上|写上|[加添补]一?[个条行句项]?|add) ?[：:]?\s*(.+)$/i, ASKS_MORE = /问|谁|[把加添补改换删写]|去掉|\b(ask|who|add|remove|delete|drop|change|replace|write|take out)\b/i;
+function piecesOf(words, ofList) {
+  const kept = [], back = (v) => v.replace(/\u0001(\d+)\u0001/g, (all, i) => kept[i]);
+  return words.replace(/[“"「『]([^”"」』]+)[”"」』]/g, (all, v) => `\u0001${kept.push(v) - 1}\u0001`).split(/[，,。；;！!\n]+|\.\s|\band (?=(?:add|remove|delete|take)\b)/i).map((v) => v.trim()).filter(Boolean).map((v) => {
+    const cut = ofList && v.match(CUT)?.slice(1).find(Boolean), add = ofList && v.match(ADD)?.[1], quoted = cut ? [...cut.matchAll(/\u0001(\d+)\u0001/g)].map(([, i]) => kept[i]) : [];
+    return { piece: back(v), ...(cut ? { cut: quoted.length ? quoted : cut.split(/和|跟|、|\band\b/).map((w) => w.trim()).filter(Boolean) } : add && !iBring(back(add)) && { add: back(add) }) };
+  });
+}
+// Out of every row but the title, with what parted them from the rest; a row with nothing left in it goes.
+const takenOut = (text, words) => text.split('\n').map((row, i) => (!i ? row : row.split(words).reduce((left, right) => {
+  const [, before, parts] = left.match(/^(.*?)([\s、，,]*)$/), after = right.replace(/^[\s、，,]+/, '');
+  return before + (/[：:]$/.test(before) || (after && !/^[.。!！?？]/.test(after)) ? parts : '') + after;
+}))).filter((row) => !/[：:]\s*$/.test(row)).join('\n');
+function writtenIn(L, text, row, words) {
+  const rows = text.split('\n'), i = rows.findIndex((v) => v.startsWith(row));
+  if (i < 0) return [...rows, row + words].join('\n');
+  return rows.map((v, at) => (at !== i || v.includes(words) ? v : v === row + L.unsaid ? row + words : `${v}${L.and}${words}`)).join('\n');
+}
 function changed(L, text, me, things, time) {
+  if (time) return [changed(L, text, me, things), L.row(L.also, time)].join('\n');
+  if (!things) return text;
   const mine = L.row(me, ''), [title, ...rows] = text.split('\n');
-  if (!things) return time ? [text, L.row(L.also, time)].join('\n') : text;
   const without = (row, thing) => { const v = thing.replace(/\W/g, '\\$&'); return row.replace(new RegExp(`(?<=[：:、,，] ?)${v}(?:[、，]|, |$)|(?:、|, )${v}(?=[、，]|, |$)`, 'i'), ''); };
   const others = rows.filter((row) => !row.startsWith(mine)).map((row) => things.reduce(without, row)).filter((row) => !/[：:]\s*$/.test(row));
   return [title, ...others, [...rows.filter((row) => row.startsWith(mine)), ...(rows.some((row) => row.startsWith(mine)) ? things : [mine + things.join(L.and)])].join(L.and)].join('\n');

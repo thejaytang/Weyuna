@@ -481,6 +481,18 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
   }
 });
 
+test('of a list dots takes out and writes in what Mia says, word for word, and names whatever it can do nothing with', async () => {
+  const LIST = ['出摊谁带什么？', '阿乐：桌子有 灯也拿上 九点到', '苏苏：蜡烛够了😂 袋子也带 九点到', '小雅：贴纸来得及 小黑板也带 九点到'], [Q, leo, sora, ava] = LIST;
+  for (const [wish, rows, refused] of [['把“灯也拿上”和“袋子也带”去掉，再加上 米粒：桌布和零钱盒', [Q, '阿乐：桌子有 九点到', '苏苏：蜡烛够了😂 九点到', ava, '米粒：桌布和零钱盒']], ['加一条 记得带充电宝', [...LIST, '另外：记得带充电宝']], ['加上 小雅：饮料，谢谢', [Q, leo, sora, `${ava}、饮料`]],
+    ['标题改成出摊清单，去掉“九点到”', [Q, '阿乐：桌子有 灯也拿上', '苏苏：蜡烛够了😂 袋子也带', '小雅：贴纸来得及 小黑板也带'], '标题改成出摊清单'], ['把“好嘞”去掉', null, '把“好嘞”去掉'], ['把苏苏那一行删掉', null, '把苏苏那一行删掉'], ['桌子我来带吧，九点半集合', /\n阿乐：灯，9:00\n[^]*桌子\n另外：九点半$/]]) {
+    const d = await demo({ chinese: true, replyDelay: UNHURRIED }), { store, as, until, s } = d, { plan, c } = await own(d, Q, 5), at = s.messages.length;
+    await as('mia', () => store.respondOutcome('chat-stall', plan.id, { action: 'decline', text: wish }));
+    const next = await until(wish, () => c.outcomes.find((o) => o.sourceId === plan.sourceId && o.status === 'proposed' && o.id !== plan.id)), note = s.messages.slice(at).find((m) => m.senderId === 'mia/dots' && m.privateTo === 'mia');
+    if (rows instanceof RegExp) assert.match(next.text, rows); else assert.deepEqual(next.text.split('\n'), rows ?? LIST, wish);
+    assert.equal(note?.text, refused && `演示里的 dots 照着稿子说话，这句没写进去：“${refused}”`, wish);
+  }
+});
+
 test('a list that quotes what each of them typed is agreed once Mia sends it; one that dots has put in order asks them all', async () => {
   for (const chinese of [true, false]) {
     const words = chinese ? '出摊谁带什么？' : 'Who brings what to the stall?', world = () => demo({ chinese, saidYes: true, replyDelay: UNHURRIED }), send = ({ as, store }, o) => as('mia', () => store.respondOutcome('chat-stall', o.id, { action: 'confirm' }));
