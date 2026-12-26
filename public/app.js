@@ -3504,8 +3504,9 @@ function notifyMessage(update) {
   // Agents' turns in a talk are not unread for the people; they hear once it is settled (notifyWaiting).
   if (!m || !c || c.muted || (m.privateTo && !m.expired) || m.negotiationId || !notifying() || speaker(m).mine) return;
   if (watching() && chatOnScreen(c.id)) return;
-  // In a direct chat the title is the person's name, so an agent's message says it is the agent's, as its row in the chat list does.
-  showNotification(c, c.type === 'direct' && !speaker(m).via ? previewForMessage(m) : lineOf(m));
+  // What answers my agent says so: 可以呀 by itself would stand there without a question. In a direct chat the title is the person's name, so an agent's message says it is the agent's, as its row in the chat list does.
+  const to = messageById(m.replyToId), two = c.type === 'direct', text = previewForMessage(m), person = !speaker(m).via;
+  showNotification(c, person && to?.senderId.includes('/') && ownerOf(to.senderId) === app.data.currentUserId ? t(two ? 'To your AI: {text}' : '{name} to your AI: {text}', { name: shortByline(m), text }) : two && person ? text : lineOf(m));
 }
 
 // A decision newly waiting on me notifies the way a message does, with the same words as its list row; so does a talk I am
