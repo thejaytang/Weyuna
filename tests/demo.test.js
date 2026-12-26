@@ -270,7 +270,7 @@ test('scene 2 the other way: dots asks Ava itself, with what Mia wrote or withou
   for (const [text, asks, says, result] of [
     ['周四下午三点', '帮米粒问一下：周四下午三点，行吗？', '行呀', '周四下午三点，看贴纸'],
     ['问问小雅周四下午来我家行不行？', '帮米粒问一下：周四下午，行吗？', '行 三点吧', '周四下午三点，看贴纸'],
-    ['', '帮米粒问一下：小雅什么时候方便？', '周五上午十点可以', '周五上午十点，看贴纸'],
+    ['', '帮米粒问一下：小雅什么时候方便？', '周五上午十点可以', '周五上午十点，看贴纸'], ['周六下午或者周日都行', '帮米粒问一下：周六下午还是周日，哪天行？', '周六下午三点吧', '周六下午三点，看贴纸'],
   ]) {
     const { store, as, said, until, goal, first } = await demo({ chinese: true }), before = said('chat-ava').length;
     await goal('chat-ava', 'a5', text);
@@ -632,6 +632,8 @@ test('what 小雅 answers on her own phone to dots comes to Mia as a card, or as
     [DAY, '可以呀|四点 老地方', '周四下午四点，看贴纸', hour], [DAY, '四点可以|啊不对 五点吧', '周四下午五点，看贴纸'], [DAY, '可以呀|啊不行 我有事', null, no],
     // What the app takes for no answer is left alone, as it stands or with a day in it.
     [DAY, '你吃饭了吗', null], [DAY, '对了 上次那家面包店周末开门吗', null], [DAY, '你猜', null], [EN, 'the cat is sick', null],
+    // Of two days she picks one.
+    ['周六下午或者周日都行', '周日吧', null, '小雅周日可以。几点好？'], ['周六下午或者周日都行', '周六四点', '周六下午四点，看贴纸'], ['周六下午或者周日都行', '不行诶', null, '小雅周六下午和周日不行。换哪天问她？'],
     // The same for a plan with nothing brought along.
     [COFFEE, '可以呀', null, '小雅周日可以。几点好？', PLAN], [COFFEE, '可以呀 三点行吗', '周日 15:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以呀|六点 老地方', '周日 18:00 一起喝咖啡', '小雅周日可以。几点好？', PLAN], [COFFEE, '不行诶', null, '小雅周日不行。换哪天问她？', PLAN],
     [COFFEE, '周日我得搬家', null, '小雅周日不行。换哪天问她？', PLAN], [COFFEE, '周日不行 周六四点可以', '周六 16:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以啊 等我发工资', null, yours, PLAN], [COFFEE, '你吃饭了吗', null, undefined, PLAN], [COFFEE, '看情况吧', null, undefined, PLAN],
