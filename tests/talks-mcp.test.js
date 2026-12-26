@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { Store, askTalk, letWrite, toolArgs, woken } from './world.js';
+import { Store, askTalk, hand, letWrite, toolArgs, woken } from './world.js';
 import { createApp } from '../server.js';
 import { delta, dueOf, readNegotiation, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
 
-// A talk as an assistant connected over MCP lives it: everything it knows comes from the tools. Leo's muse is in Alpine Weekend
-// and may speak there; Mia's dots and the agents made here are in no chat, as a delegated agent usually is.
+// A talk as an assistant connected over MCP lives it: everything it knows comes from the tools. Leo's muse may speak in Alpine Weekend;
+// Mia's dots and the agents made here have nothing from there but what comes with the talk.
 const MINUTE = 60_000;
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), sora: 's'.repeat(43) };
 
@@ -42,79 +42,70 @@ async function fixture(t, policies = {}) {
   const decide = (uid, nid, action) => people[uid](`/conversations/chat-trip/negotiations/${nid}`, 'PATCH', { action });
   // What check_inbox says about talks: the news (negotiation events) and where the agent stands now.
   const inbox = async (a) => {
-    const { waiting, talks, otherUpdates } = await a('check_inbox');
+    const { waiting, talks } = await a('check_inbox');
     return { news: waiting.filter((e) => e.negotiation).map((e) => e.negotiation), turns: waiting.filter((e) => e.message).map((e) => [e.delivery, e.message.content.text]),
-      results: waiting.filter((e) => e.outcome).map((e) => e.outcome), talks, otherUpdates };
+      results: waiting.filter((e) => e.outcome).map((e) => e.outcome), talks };
   };
   return { store, ...people, own, decide, inbox, muse: await own('leo', 'muse'), dots: await own('mia', 'dots') };
 }
 
-test('an assistant is told where it stands in a talk: invited or joined, whether it may speak, and whose turn it is', async (t) => {
+test('an assistant hears of a talk once its owner has let it in, and then where it stands: who is in it, whether it may speak, and whose turn it is', async (t) => {
   const f = await fixture(t, { leo: 'now', sora: 'ask' }), { muse, dots, inbox } = f, kit = await f.own('sora', 'kit');
   assert.match((await muse('request_talk', { chatId: 'chat-trip', people: ['mia/dots'], topic: 'Who brings what?' })).refused, /name its owner: mia$/);
   const asked = (await muse('request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Who brings what to the cabin?' })).negotiation;
   const talk = { chatId: 'chat-trip', negotiationId: asked.id };
 
-  // Leo joined at once; Mia joins in ten minutes and Sora when she says so. Each agent reads its own standing, not a list of owners.
-  const stands = (n) => [n.status, n.you, n.maySpeak, n.joined, n.waitingFor];
-  // request_talk answers in the same shape as every other talk an agent reads.
-  assert.deepEqual([stands(asked), asked.parties.map((p) => p.uid), asked.subject], [['pending', 'joined', false, ['leo/muse'], null], ['leo/muse', 'mia/dots', 'sora/kit'], 'Who brings what to the cabin?']);
+  // Leo joined at once; Mia joins in ten minutes and Sora when she says so. Until then their agents hear nothing of it, and find nothing where they ask.
+  const stands = (n) => [n.status, n.maySpeak, n.joined, n.waitingFor], nothing = { news: [], turns: [], results: [], talks: [] };
+  const unknown = async (a) => { for (const [name, more] of [['read_negotiation'], ['send_message', { text: 'Sora brings the drinks.' }], ['conclude_negotiation', { summary: 'Sora brings the drinks.' }]]) assert.match((await a(name, { ...talk, ...more })).refused, /^Talk unavailable: your owner takes no part in it .+ There is nothing for you to do in it$/, name); };
+  assert.deepEqual([stands(asked), asked.parties.map((p) => p.uid), asked.subject], [['pending', false, ['leo/muse'], null], ['leo/muse', 'mia/dots', 'sora/kit'], 'Who brings what to the cabin?']);
   assert.deepEqual((await inbox(muse)).news[0], asked);
-  const invited = await inbox(dots);
-  assert.deepEqual(stands(invited.news[0]), ['pending', 'invited', false, ['leo/muse'], null]);
-  assert.deepEqual(invited.talks, [{ ...talk, status: 'pending', you: 'invited', maySpeak: false, waitingFor: null }]);
+  for (const a of [dots, kit]) { assert.deepEqual(await inbox(a), nothing); await unknown(a); }
   // A refusal says what to do next.
-  assert.match((await dots('send_message', { ...talk, text: 'Mia brings the food.' })).refused, /^This talk has not started yet: .+ Wait until you are told it is open$/);
+  assert.match((await muse('send_message', { ...talk, text: 'Leo brings the food.' })).refused, /^This talk has not started yet: .+ Wait until you are told it is open$/);
 
   await f.store.expireNegotiations(Date.now() + 11 * MINUTE);
   // It opens between muse and dots, and waits for dots: turns go round those who joined, starting after the first.
-  assert.deepEqual(stands((await inbox(dots)).news[0]), ['open', 'joined', true, ['leo/muse', 'mia/dots'], 'mia/dots']);
-  assert.deepEqual(stands((await inbox(kit)).news.at(-1)), ['open', 'invited', false, ['leo/muse', 'mia/dots'], 'mia/dots']);
-  for (const refusal of [await kit('send_message', { ...talk, text: 'Sora brings the drinks.' }), await kit('conclude_negotiation', { ...talk, summary: 'Sora brings the drinks.' })]) {
-    assert.match(refusal.refused, /^Your owner has not joined this talk yet, .+ Wait until you are told they joined$/);
-  }
-
-  // A turn asks an answer of the agents that may give one; to kit, still only invited, it is an update it can read.
+  assert.deepEqual(stands((await inbox(dots)).news[0]), ['open', true, ['leo/muse', 'mia/dots'], 'mia/dots']);
   await dots('send_message', { ...talk, text: 'Mia brings the food. Who has the drinks?' });
-  const [toMuse, toKit] = [await inbox(muse), await inbox(kit)];
+  const toMuse = await inbox(muse);
   assert.deepEqual([toMuse.turns, toMuse.talks[0].waitingFor], [[['negotiation', 'Mia brings the food. Who has the drinks?']], 'leo/muse']);
-  assert.deepEqual([toKit.turns, toKit.otherUpdates, toKit.talks[0].you], [[], 1, 'invited']);
+  assert.deepEqual(await inbox(kit), nothing);
+  await unknown(kit);
   await muse('send_message', { ...talk, text: 'Leo brings the firewood.' });
   // Both who joined have spoken and Sora is still invited: like the people's card, the talk now waits for her, not for a turn.
   assert.equal((await inbox(dots)).talks[0].waitingFor, null);
 
   // Sora joins late: kit is told it may speak now and that the talk waits for it, and reads the exchange so far.
   assert.equal((await f.decide('sora', asked.id, 'approve')).status, 200);
-  assert.deepEqual(stands((await inbox(kit)).news[0]), ['open', 'joined', true, ['leo/muse', 'mia/dots', 'sora/kit'], 'mia/dots']);
+  assert.deepEqual(stands((await inbox(kit)).news[0]), ['open', true, ['leo/muse', 'mia/dots', 'sora/kit'], 'mia/dots']);
   const read = await kit('read_negotiation', talk);
   assert.deepEqual([stands(read.negotiation), read.messages.map((m) => [m.sender.uid, m.fromOwner]), read.outcome],
-    [['open', 'joined', true, ['leo/muse', 'mia/dots', 'sora/kit'], 'mia/dots'], [['mia/dots', false], ['leo/muse', false]], null]);
+    [['open', true, ['leo/muse', 'mia/dots', 'sora/kit'], 'mia/dots'], [['mia/dots', false], ['leo/muse', false]], null]);
   await dots('send_message', { ...talk, text: 'Then Sora has the drinks?' });
   // With nothing new, an assistant that kept no notes still finds its talk and its turn.
   await inbox(kit);
-  assert.deepEqual(await inbox(kit), { news: [], turns: [], results: [], talks: [{ ...talk, status: 'open', you: 'joined', maySpeak: true, waitingFor: 'sora/kit' }], otherUpdates: 0 });
+  assert.deepEqual(await inbox(kit), { ...nothing, talks: [{ ...talk, status: 'open', maySpeak: true, waitingFor: 'sora/kit' }] });
   assert.equal((await kit('send_message', { ...talk, text: 'Sora brings the drinks.' })).message.negotiationId, asked.id);
 });
 
-test('the agent of someone who declines or stops their side is told once that it is out, by the talk\'s ID alone; the others see who left', async (t) => {
+test('the agent of someone who stops their side is told once that it is out, by the talk\'s ID alone, that of someone who declines nothing at all; the others see who left', async (t) => {
   const f = await fixture(t, { leo: 'now', mia: 'now', ava: 'now', sora: 'ask' }), { muse, dots, inbox } = f;
   const kit = await f.own('sora', 'kit'), pip = await f.own('ava', 'pip');
   const asked = (await muse('request_talk', { chatId: 'chat-trip', people: ['mia', 'sora', 'ava'], topic: 'Who drives on Saturday?' })).negotiation;
   const talk = { chatId: 'chat-trip', negotiationId: asked.id }, out = [{ id: asked.id, you: 'out' }];
-  assert.equal((await inbox(kit)).news[0].you, 'invited');
-
   assert.equal((await f.decide('sora', asked.id, 'decline')).status, 200);
   const gone = await kit('check_inbox');
-  assert.deepEqual([gone.waiting, gone.talks, gone.chats], [[{ type: 'negotiation.changed', conversationId: 'chat-trip', negotiation: out[0] }], [], []]);
+  assert.deepEqual([gone.waiting, gone.talks, gone.chats], [[], [], []]);
   for (const a of [muse, dots, pip]) {
     const n = (await inbox(a)).news.at(-1);
-    assert.deepEqual([n.parties.map((p) => p.uid), n.declinedBy, n.you], [['leo/muse', 'mia/dots', 'ava/pip'], 'sora', 'joined']);
+    assert.deepEqual([n.parties.map((p) => p.uid), n.declinedBy, 'you' in n], [['leo/muse', 'mia/dots', 'ava/pip'], 'sora', false]);
   }
   assert.match((await kit('read_negotiation', talk)).refused, /^Talk unavailable: your owner takes no part in it/);
 
   await dots('send_message', { ...talk, text: 'Mia would rather not drive.' });
   await inbox(dots);
-  // Mia stops her side mid-talk: dots hears only that it is out, and kit, long gone, is not told again.
+  // Mia stops her side mid-talk: dots hears only that it is out, and kit, which never was in it, nothing.
   assert.equal((await f.decide('mia', asked.id, 'stop')).status, 200);
   assert.deepEqual([(await inbox(dots)).news, (await inbox(dots)).news, (await inbox(kit)).news], [out, [], []]);
   assert.match((await dots('send_message', { ...talk, text: 'Still here?' })).refused, /^Talk unavailable: .+ There is nothing for you to do in it$/);
@@ -122,18 +113,18 @@ test('the agent of someone who declines or stops their side is told once that it
   assert.deepEqual([rest.joined, rest.stoppedBy, rest.maySpeak], [['leo/muse', 'ava/pip'], 'mia', true]);
 });
 
-test('a talk\'s result reaches its agents, in the chat or not; whoever was only invited at the end is told only that it is out', async (t) => {
+test('a talk\'s result reaches its agents, and nobody else\'s: not that of someone who had not joined by the end', async (t) => {
   const f = await fixture(t, { leo: 'now', mia: 'now', sora: 'ask' }), { muse, dots, inbox } = f, kit = await f.own('sora', 'kit');
   const asked = (await muse('request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Who books the sauna?' })).negotiation;
   const talk = { chatId: 'chat-trip', negotiationId: asked.id };
   await dots('send_message', { ...talk, text: 'Mia books it for six.' });
   const ended = (await dots('conclude_negotiation', { ...talk, summary: 'Mia books the sauna for six.' })).negotiation;
-  assert.deepEqual([ended.status, ended.you, ended.maySpeak, ended.parties.map((p) => p.uid)], ['concluded', 'joined', false, ['leo/muse', 'mia/dots']]);
+  assert.deepEqual([ended.status, ended.maySpeak, ended.parties.map((p) => p.uid)], ['concluded', false, ['leo/muse', 'mia/dots']]);
   assert.match((await muse('send_message', { ...talk, text: 'One more thing.' })).refused, /^This talk has ended \(concluded\) and takes no more turns/);
   const concluded = await inbox(muse);
   assert.deepEqual([concluded.news.at(-1).summary, concluded.news.at(-1).concludedBy, concluded.talks], ['Mia books the sauna for six.', 'mia/dots', []]);
 
-  // One owner's confirm is not news; the settled result is, for dots too, which is not in the chat.
+  // One owner's confirm is not news; the settled result is, for both.
   const confirm = (uid) => f[uid](`/conversations/chat-trip/outcomes/${ended.outcomeId}`, 'PATCH', { action: 'confirm' });
   await inbox(dots);
   await confirm('leo');
@@ -144,21 +135,22 @@ test('a talk\'s result reaches its agents, in the chat or not; whoever was only 
     assert.equal((await a('read_negotiation', talk)).outcome.status, 'agreed');
   }
   assert.equal((await muse('read_outcomes', { chatId: 'chat-trip' })).outcomes.at(-1).status, 'agreed');
-  assert.match((await dots('read_outcomes', { chatId: 'chat-trip' })).refused, /this chat is not open to you\. A talk you take part in there is read with read_negotiation and answered with its negotiationId; so is a private note/);
+  assert.match((await dots('read_outcomes', { chatId: 'chat-trip' })).refused, /you were given nothing in this chat\. A talk you take part in there is read with read_negotiation and answered with its negotiationId; so is a private note/);
 
-  // Sora never answered, so the talk ended without her: kit is told it is out, and gets neither the summary nor the result.
+  // Sora never answered, so the talk ended without her, and without kit hearing of it.
   const left = await kit('check_inbox');
-  assert.deepEqual([left.waiting, left.talks], [[{ type: 'negotiation.changed', conversationId: 'chat-trip', negotiation: { id: asked.id, you: 'out' } }], []]);
-  for (const trace of ['sauna', ended.outcomeId]) assert.ok(!JSON.stringify(left).includes(trace), trace);
+  assert.deepEqual([left.waiting, left.talks, left.chats], [[], [], []]);
+  assert.match((await kit('read_outcomes', { chatId: 'chat-trip' })).refused, /./);
 });
 
 test('the results of talks an agent concluded do not use up its three waiting proposals', async (t) => {
-  const { muse } = await fixture(t, { leo: 'now', mia: 'now' });
+  const { muse, store } = await fixture(t, { leo: 'now', mia: 'now' });
   for (const topic of ['Sauna', 'Skis', 'Keys']) {
     const { negotiation } = await muse('request_talk', { chatId: 'chat-trip', people: ['mia'], topic });
     assert.equal((await muse('conclude_negotiation', { chatId: 'chat-trip', negotiationId: negotiation.id, summary: `${topic}: settled.` })).negotiation.status, 'concluded');
   }
   // Three results wait for Leo and Mia. muse still has three proposals of its own, and only the fourth of those is refused.
+  hand(store, 'leo/muse', 'm-trip-1', 'm-trip-2', 'm-trip-ask', 'm-trip-pay');
   const propose = (sourceId) => muse('propose_outcome', { chatId: 'chat-trip', text: `About ${sourceId}`, sourceId, people: ['mia'] });
   for (const id of ['m-trip-1', 'm-trip-2', 'm-trip-ask']) assert.equal((await propose(id)).outcome?.status, 'proposed', id);
   assert.match((await propose('m-trip-pay')).refused, /^Three proposals from you still wait for answers/);
@@ -173,7 +165,7 @@ test('the tools and instructions describe talks of any size, in the words the re
   assert.match(tools.check_inbox, /talks .*waitingFor/);
   // An assistant learns a limit before it hits it.
   assert.match(tools.propose_outcome, /In one chat, at most three/);
-  assert.match(tools.read_negotiation, /Until your owner joins you are only invited[^]+maySpeak[^]+you: "out"/);
+  assert.match(tools.read_negotiation, /^A talk your owner let you into[^]+maySpeak/);
   assert.match(tools.send_message, /stands in guide, which check_inbox returns/);
 });
 
@@ -203,17 +195,18 @@ test('the tools stand still, and whoever changes one does it on purpose', async 
   assert.deepEqual(chinese.map(({ description, inputSchema }) => [description, inputSchema]), tools.map(({ description, inputSchema }) => [description, inputSchema]));
   const hash = (all) => createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16);
   await store.requestUser.run('mia', () => store.updateSettings({ language: 'en' }));
-  assert.equal(hash(tools), '770c86b7232aef03');
+  assert.equal(hash(tools), 'e5810e2fed833398');
   // Where a list in everyone's own words counts, propose_outcome has one field more, and says so where the list is described.
   store.saidYes = true;
   const said = await list();
   assert.deepEqual(said.filter((v, i) => JSON.stringify(v) !== JSON.stringify(tools[i])).map((v) => [v.name, /word for word \(said\)$/.test(v.inputSchema.properties.text.description), 'said' in v.inputSchema.properties]), [['propose_outcome', true, true]]);
-  assert.equal(hash(said), '23ea8b44068600a9');
+  assert.equal(hash(said), 'c0deec45e06ed7d9');
 });
 
 test('when a result happens is one moment for everyone: its time zone is asked for, kept and shown', async () => {
   const store = Object.assign(new Store({ demoReplies: false }), { haveTalked: () => true }), s = store.state;
   await woken(store, 'mia/dots', 'chat-studio');
+  hand(store, 'mia/dots', 'm-studio-nina', 'm-studio-ask'), hand(store, 'leo/muse', 'm-studio-ask');
   const as = (uid) => s.agents.find((v) => v.uid === uid);
   const tool = async (uid, name, args = {}) => (await handleMcp(store, as(uid), { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, 'http://localhost')).result;
   const studio = s.conversations.find((c) => c.id === 'chat-studio'), plan = { chatId: 'chat-studio', text: 'Keyboard test', sourceId: 'm-studio-nina', people: ['nina'] };
@@ -254,7 +247,7 @@ test('talk events journaled by an older version are delivered as they were, and 
   assert.deepEqual(old.map((e) => [e.negotiation.status, e.negotiation.parties.map((p) => p.uid), 'you' in e.negotiation]), [['open', ['leo/muse', 'mia/dots'], false]]);
   const n = state.conversations.find((c) => c.id === 'chat-trip').negotiations.find((v) => v.status === 'open');
   const { negotiation } = readNegotiation(store, dots, 'chat-trip', n.id);
-  assert.deepEqual([negotiation.you, negotiation.maySpeak, negotiation.joined], ['joined', true, ['leo/muse', 'mia/dots']]);
+  assert.deepEqual([negotiation.maySpeak, negotiation.joined], [true, ['leo/muse', 'mia/dots']]);
 });
 
 test('an owner says in their own words what an agent may tell others about them; that agent and its owner alone read it', async (t) => {

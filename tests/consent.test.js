@@ -215,7 +215,7 @@ test('a talk includes the agent of everyone the message asks; it opens once two 
   // Sora sees the exchange so far, so she can decide whether to join; her kit waits until she has.
   const turns = async (client) => (await (await client('/bootstrap')).json()).messages.filter((m) => m.negotiationId === n.id).map((m) => m.text);
   assert.deepEqual(await turns(sora), ['Mia brings food. Leo?']);
-  assert.equal((await say(kit, 'Sora brings drinks.')).status, 409);
+  assert.equal((await say(kit, 'Sora brings drinks.')).status, 404);
   await store.expireNegotiations(Date.now() + 11 * MINUTE);
   assert.deepEqual([talk(n.id).status, talk(n.id).approvedBy.sort()], ['open', ['leo', 'mia', 'sora']]);
   assert.equal((await say(kit, 'Sora brings drinks.')).status, 201);
@@ -340,7 +340,7 @@ test('four people: two open it, a third joins by timer, the fourth declines, and
   const [dots, kit, pip] = await Promise.all([[mia, 'mia/dots'], [sora, 'sora/kit'], [ava, 'ava/pip']].map(async ([owner, uid]) => agent(await token(owner, uid))));
   const say = (a, text) => a('/conversations/chat-trip/messages', 'POST', { text, negotiationId: n.id, clientMessageId: text });
   assert.equal((await say(dots, 'Mia cooks on Saturday.')).status, 201);
-  assert.deepEqual([(await say(kit, 'Sora cleans.')).status, (await say(pip, 'Ava drives.')).status], [409, 409]);
+  assert.deepEqual([(await say(kit, 'Sora cleans.')).status, (await say(pip, 'Ava drives.')).status], [404, 404]);
   await store.expireNegotiations(Date.now() + 11 * MINUTE);
   assert.equal((await say(kit, 'Sora cleans.')).status, 201);
   const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = store.chatPrefs(c, 'mia').unread;

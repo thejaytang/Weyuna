@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, asksMe, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, requestJoin, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, heardFrom, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, requestJoin, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -349,7 +349,8 @@ export class Store {
   humanMessage({ signature, clientMessageId, delivery, goalId, ...m }, uid = this.viewer, answeredBy = []) {
     const away = answeredBy.filter((a) => delivery?.[a] === 'delegation_candidate');
     const wants = m.held && !m.negotiationId && !m.deleted && wantsOwner(this.state, this.state.conversations.find((c) => c.id === m.conversationId), m);
-    return { ...m, ...(wants && { wantsOwner: wants }), ...(goalId && ownerOf(this.state, m.senderId) === uid && { goalId }), ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }),
+    const goal = m.assist && askedOf(m.assist) && hears(this.state, m); // as long as an answer to it still counts, my page says who has given one
+    return { ...m, ...(goal && { assist: { ...m.assist, ...heardFrom(this.state, m) } }), ...(wants && { wantsOwner: wants }), ...(goalId && ownerOf(this.state, m.senderId) === uid && { goalId }), ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }),
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
   }
 
@@ -494,8 +495,10 @@ export class Store {
       .map((o) => { const may = mayDo(this.state, c, o, uid), wish = wishOn(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o), offer = may.includes('say') && offeredLine(this.state, c, o, uid); return { ...o, wish: wish ? { by: wish.uid, agent: wish.agent, ...(wish.uid === uid && wish.own && { goal: wish.goal }) } : undefined, may, ...(!o.replaces && may.includes('confirm') && o.heldFor && { instead: givesWay(this.state, c, o, uid).map((v) => v.text)[0] }), ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(offer && { offer: offer.id }), ...(!o.heldFor && (o.status === 'agreed' ? may.includes('leave') : o.status === 'proposed' && may.includes('confirm')) && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
+    // `myQuestion`: what I asked this group last, for the box of my agent. `awayFirst`: whose agent has the line that asks them while they are away, which stands under the field of whoever writes it.
+    const myQuestion = askedGroup(this.state, c, uid), awayFirst = c.memberIds.filter((who) => who !== uid && this.answersFirst(c, who, uid));
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
-      ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
+      ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(myQuestion && { myQuestion }), ...(awayFirst.length && { awayFirst }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
@@ -1161,6 +1164,11 @@ export class Store {
   }
 
   // Whether anything acts as this agent: the script, a connected app, or a token of its own. One that is disconnected never comes.
+  // Whether this person's agent answers here for them while they are away, but for those who keep it away.
+  answersFirst(c, who, uid) {
+    const a = this.state.agents.find((v) => v.uid === this.state.delegates[who]);
+    return Boolean(a && accessible(c, a) && this.canCome(a) && !keptAway(this.state, uid, a.uid));
+  }
   canCome(a) { return a.demo || connectionsOf(this.state, a.uid).length > 0 || (!!a.hash && !tokenEnded(a)); }
 
   // What somebody's agent asks on its owner's word, by name or in a chat of two, goes to the agent of whoever chose that theirs takes it up
@@ -1179,6 +1187,9 @@ export class Store {
 
   // A talk starts as a request; each owner approves by their setting, and it opens once two have. `also` changes more with it.
   async requestTalk(c, { parties, startedBy, askedBy, topicId, subject, approvedBy, within = 24, bySetting }, also) {
+    // Another time for a card is for everybody whom that one asks: where a talk would leave one of them out, they all answer in the chat, and what comes of it asks them all.
+    const card = bySetting && c.outcomes?.find((o) => o.id === this.goalOf({ topicId })?.assist.replaces);
+    if (card && card.required.some((uid) => c.memberIds.includes(uid) && !ownersOf(this.state, parties).includes(uid))) return null;
     // Nobody is put in a talk with an agent they keep away. What that agent asks for is refused, and a goal of its owner's asks nobody
     // (giveGoal). What anyone else asks for goes ahead, since refusing it would tell a third person what is not theirs to know: whoever
     // keeps the agent away then joins only by hand, whatever their setting, and so decides knowing it is there.
@@ -1438,6 +1449,13 @@ export class Store {
   // What it can do alone it answers in private. On what a person wrote it may also ask them in the chat (`with`), whether or not
   // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this and it
   // was not taken out of the chat since.
+  // What this agent of mine gets with that line of the chat, for my box before I send anything: nothing of whoever would rather hear from me (`away`), and in a chat of two with them it asks nothing either; of my own question who has yet to answer, and what goes along.
+  goesAlong(id, agentUid, messageId) {
+    const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === agentUid && v.ownerUid === me), m = this.sharedMessage(c, messageId), other = c.type === 'direct' && c.memberIds.find((uid) => uid !== me);
+    if (!a) throw new HttpError(404, 'No such agent of yours');
+    const away = other && keptAway(s, other, a.uid) ? other : m && lostTo(s, a.uid, m) ? ownerOf(s, m.senderId) : null, question = m?.senderId === me && askedGroup(s, c, me, m.id, a);
+    return { ...(away && { away }), ...(question && { question }) };
+  }
   async giveGoal(id, input) {
     const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === input.agentUid && v.ownerUid === me);
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
@@ -1541,7 +1559,7 @@ export class Store {
     noTasks(input);
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
-    const source = this.sharedMessage(c, input.sourceId, agent?.uid);
+    const source = agent ? lineFor(s, c, input.sourceId, agent) : this.sharedMessage(c, input.sourceId);
     if (!source && agent) refuseLost(s, c, input.sourceId, agent, 'propose nothing on it');
     if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
     // What they put up about this message before, if it came to nothing or its owner has yet to send it: this takes its place, and asks

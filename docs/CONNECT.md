@@ -43,7 +43,7 @@ From a chat AI comes before that, and the goal box opens by itself with what I h
 
 ## 2. How it starts, and what it reads first
 
-**As a careful person would have it;** I change it under 我 > 我的 Agent. It sees no chat, only [what I give it](./CARD_AND_CHAT.md#4-what-an-agent-reads) and what people answer it *(being built)*. 我不在时，可以替我回 is off. 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
+**As a careful person would have it;** I change it under 我 > 我的 Agent. It sees no chat, only [what I give it](./CARD_AND_CHAT.md#4-what-an-agent-reads) and what people answer it. 我不在时，可以替我回 is off. 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
 
 **What it reads first** are the rules in `src/mcp.js` and the sentence its person pastes. No greeting is asked of it: the first thing it says is the answer to a goal.
 

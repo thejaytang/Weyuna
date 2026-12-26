@@ -60,7 +60,7 @@ test('a result stored before these times loads without any, and gets one only fo
   assert.deepEqual([o.confirmedBy, o.confirmedAt], [['leo', 'mia'], { mia: o.agreedAt }]);
 });
 
-test("agents in a talk are given each person's time on every route; people and agents outside it get none of the result", async (t) => {
+test('agents in a talk are told who has said yes on every route, and not when; people and agents outside it get none of the result', async (t) => {
   const keys = { mia: 'm'.repeat(43), leo: 'l'.repeat(43), ava: 'a'.repeat(43), sora: 's'.repeat(43) };
   const store = new Store({ demoReplies: false }), server = await createApp({ store, loginKeys: keys });
   server.listen(0, '127.0.0.1');
@@ -88,13 +88,14 @@ test("agents in a talk are given each person's time on every route; people and a
   assert.deepEqual(Object.keys(confirmedAt), ['leo', 'mia']);
 
   const talk = '/conversations/chat-trip/negotiations/n-trip', chat = { chatId: 'chat-trip' }, talkArgs = { ...chat, negotiationId: 'n-trip' };
+  const saysWho = (o) => { assert.deepEqual([o.id, o.confirmedBy], ['o-trip', ['leo', 'mia']]); for (const at of Object.values(confirmedAt)) assert.ok(!JSON.stringify(o).includes(at)); };
   for (const a of [muse, dots]) {
     const synced = (await a.http('/sync?cursor=u0')).events.findLast((e) => e.type === 'outcome.changed').outcome;
-    for (const o of [synced, (await a.http(talk)).outcome, (await a.tool('read_negotiation', talkArgs)).structuredContent.outcome]) assert.deepEqual(o.confirmedAt, confirmedAt);
+    for (const o of [synced, (await a.http(talk)).outcome, (await a.tool('read_negotiation', talkArgs)).structuredContent.outcome]) saysWho(o);
   }
-  assert.deepEqual((await dots.tool('check_inbox')).structuredContent.waiting.find((e) => e.outcome).outcome.confirmedAt, confirmedAt);
-  assert.deepEqual((await muse.http('/conversations/chat-trip/outcomes')).outcomes.find((o) => o.id === 'o-trip').confirmedAt, confirmedAt);
-  assert.deepEqual((await muse.tool('read_outcomes', chat)).structuredContent.outcomes.find((o) => o.id === 'o-trip').confirmedAt, confirmedAt);
+  saysWho((await dots.tool('check_inbox')).structuredContent.waiting.find((e) => e.outcome).outcome);
+  saysWho((await muse.http('/conversations/chat-trip/outcomes')).outcomes.find((o) => o.id === 'o-trip'));
+  saysWho((await muse.tool('read_outcomes', chat)).structuredContent.outcomes.find((o) => o.id === 'o-trip'));
 
   const views = {
     'pip sync': await pip.http('/sync?cursor=u0'), 'pip snapshot': await pip.http('/sync'), 'pip outcomes': await pip.http('/conversations/chat-trip/outcomes'),

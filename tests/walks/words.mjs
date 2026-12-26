@@ -23,7 +23,7 @@ export const WORDS = {
   keptFrom: ['{name}的 {agent} 不会再找你，也看不到你写的。', "{name}'s {agent} will not contact you again, and does not get what you write."], fromYou: ['{name}想听你自己说', '{name} would rather hear it from you'], tellThem: ['想跟{name}说什么？', 'What do you want to tell {name}?'],
   onlyGiven: ['只看得到你交给它的，和别人回它的', 'Sees only what you give it and what people answer it'],
   youAsked: ['你：{text}', 'You: {text}'], answersToo: ['和 {count} 句回答', 'and {count} answers'], answerToo: ['和 1 句回答', 'and 1 answer'], keptAnswer: ['{name}回了。这句没给 {agent}，你来回吧。', '{name} has answered. {agent} was not given this one: it is better coming from you.'],
-  leftOut: ['有 {count} 条没给它看', '{count} of them were not given to it'], readMyself: ['自己读一下', 'Read them yourself'], bothHave: ['{names}有自己的 AI 助手，只看得到他们交给它的那几句。', '{names} have AI assistants of their own, which see only the lines the two give them.'], twoOf: ['{one}和{two}', '{one} and {two}'], theirAI: ['{name}的 AI', "{name}'s AI"], myAI: ['你的 AI', 'Your AI'], iGaveIt: ['你交给它的', 'Given to it by you'],
+  leftOut: ['有 {count} 条没给它看', '{count} of them were not given to it'], readMyself: ['自己读一下', 'Read them yourself'], bothHave: ['{names}有自己的 AI 助手，只看得到他们交给它的那几句。', '{names} have AI assistants of their own, which see only the lines the two give them.'], twoOf: ['{one}和{two}', '{one} and {two}'], whoAnswers: ['{name}不在时，{name}的 AI 先回你', "When {name} is away, {name}'s AI answers first"], oneGoes: ['你没开着 Weyuna 时，有人问你，那一句会交给 {agent}，它先回一句，标着“AI”。要答应什么，还是等你。', 'When Weyuna is not open and someone asks you, that one message goes to {agent}, and it answers first, marked AI. Anything to agree to waits for you.'], mayAnswer: ['我不在时，可以替我回', 'May answer while I am away'], theirAI: ['{name}的 AI', "{name}'s AI"], myAI: ['你的 AI', 'Your AI'], iGaveIt: ['你交给它的', 'Given to it by you'],
   behindIt: ['它和它背后的公司只看得到你交给它的，和别人回它的。', 'It and the company behind it see only what you give it and what people answer it.'], friendsSee: ['朋友会看到你有一个 AI 助手。', 'Your friends see that you have an AI assistant.'], theOneYouTap: ['点哪个，就是接上哪个。', 'The one you tap is the one you connect.'],
   isIn: ['{agent} 接上了，只看得到你交给它的', '{agent} is connected and sees only what you give it'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], keepIt: ['别说，接着约', "Don't say why, go on"], tellIt: ['告诉它', 'Tell it'],
@@ -34,7 +34,7 @@ export const WORDS = {
   // who has read it: the tick beside my message, and the sheet behind it
   sent: ['发出去了', 'Sent'], seenBy: ['看过', 'Read by'], nobodyRead: ['还没有人看', 'Nobody yet'], cannotSee: ['看不到', "You can't see whether"], theirAgents: ['他们的 Agent', 'Their agents'], receipts: ['已读回执', 'Read receipts'], privacy: ['隐私与账号', 'Privacy and account'],
   yesterday: ['昨天', 'Yesterday'],
-  newOnes: ['以下是新消息', 'New messages from here'], catchUp: ['跟上 {count} 条新消息', 'Catch up on {count} new'], waitsForIt: ['等 dots 来看', 'Waiting for dots to look in'],
+  newOnes: ['以下是新消息', 'New messages from here'], catchUp: ['跟上 {count} 条新消息', 'Catch up on {count} new'], toLatest: ['跳到最新消息', 'Jump to latest message'], waitsForIt: ['等 dots 来看', 'Waiting for dots to look in'],
   findHere: ['查找聊天内容', 'Search this chat'], before: ['上一条结果', 'Previous match'], endSearch: ['关闭搜索', 'Close search'],
   // moving about
   back: ['返回聊天列表', 'Back to chats'], backOne: ['返回', 'Back'], close: ['关掉', 'Close'],

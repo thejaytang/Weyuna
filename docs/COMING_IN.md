@@ -1,6 +1,6 @@
 # Coming in: a friend, a second phone, an agent
 
-Every sentence for whoever is not in yet, in both languages. What the one sees who comes before all friends is in [FIRST_MINUTES.md](./FIRST_MINUTES.md), the rest of the words in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). Sections 1 and 2 stand in the app and were walked on phone-sized screens (23 and 24 December), on no real phone yet; section 3 was decided on 25 December and is being built.
+Every sentence for whoever is not in yet, in both languages. What the one sees who comes before all friends is in [FIRST_MINUTES.md](./FIRST_MINUTES.md), the rest of the words in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). Sections 1 and 2 were walked on phone-sized screens (23 and 24 December), on no real phone yet; section 3 is as the owner decided on 25 December.
 
 ## 1. A friend's link
 
@@ -37,7 +37,7 @@ Every sentence for whoever is not in yet, in both languages. What the one sees w
 
 | | 中文 | English |
 |---|---|---|
-| **Under its first message in a chat,** once, small and grey, for everybody but me | dots 是米粒的 AI 助手，只看得到米粒交给它的，和你回它的。 *in a group* …和大家回它的。 | dots is Mia's AI assistant. It sees only what Mia gives it and what you answer it. *in a group* …and what people here answer it. |
+| **Under its first message in a chat,** once, small and grey, for everybody but me | dots 是米粒的 AI 助手，只看得到米粒交给它的，和你回它的。 *in a group* …和大家回它的。 *it answers the last thing I wrote* …米粒交给它的，比如你上面那句，和你回它的。 | dots is Mia's AI assistant. It sees only what Mia gives it and what you answer it. *in a group* …and what people here answer it. *it answers the last thing I wrote* …what Mia gives it, such as your line above, and what you answer it. |
 | **A tap on that line, or on its mark** | 别让它找我 *then* 米粒的 dots 不会再找你，也看不到你写的。[恢复] | Keep it away from me *then* Mia's dots will not contact you again, and does not get what you write. [Undo] |
 | **Behind the tick of a line** ([where it stands](./CARD_AND_CHAT.md#6-who-has-read-it)), beside the agent | 米粒交给它的 *or* 你回它的 *for my own agent* 你交给它的 | Given to it by Mia *or* Your answer to it *for my own agent* Given to it by you |
 | **Under the field of whoever it asks,** with the keyboard | 米粒的 AI：周四下午三点，半小时，行吗？ × *read aloud as* 不是回它的 | Mia's AI: Thursday at three, for half an hour? × *read aloud as* Not an answer to it |
