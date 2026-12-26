@@ -339,7 +339,7 @@ function invites(text) {
 }
 const JOINS = { leo: both('sure, what time', '行 几点'), sora: both("I'm in", '可以呀'), ava: both('I can', '我可以'), noah: both('ok', '好'), nina: both('yes!!', '要要要') };
 const FORGOT = both("oh, forgot! I'll say it in the group", '忘了回😂 群里说');
-const kindOfQuestion = (text) => QUESTIONS.findIndex(([words]) => words.test(text));
+const kindOfQuestion = (text) => QUESTIONS.findIndex(([words]) => words.test(text)), SMALL_TALK = [0, 1, 2]; // whether they are there, what they are doing, whether they have arrived: the first three
 const sameQuestion = (one, other) => (kindOfQuestion(other) < 0 ? tidy(one, '').includes(tidy(other, '')) : kindOfQuestion(one) === kindOfQuestion(other));
 const UNSURE = { leo: both('let me think', '我想想'), sora: both('you got me there 😂', '问住我了😂'), ava: both('no idea', '不知道诶'), noah: both('not sure', '不清楚'), nina: both('why do you ask 😏', '怎么突然问这个😏') };
 
@@ -523,7 +523,7 @@ export function simulate(store) {
     }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), open = q?.missing?.includes(one), about = open ? q.lines.map((v) => v.text).join('\n') : m.text;
-    const reply = c.type === 'group' && !by && (open ? q.lines.at(-1).id : asks(m.text) && m.id);
+    const reply = c.type === 'group' && !by && !SMALL_TALK.includes(kindOfQuestion(about)) && (open ? q.lines.at(-1).id : asks(m.text) && m.id);
     // A card that waits for its writer (`under`). A yes that has not counted by the time a friend answers, whoever put the card up says so; not
     // while it may yet count, once the others have said theirs, nor where they have said no to it since. A no gets no cheer. Under one with a
     // time nothing but a yes gets one, or it would sound agreed: another time they are told where to tap for, else they are asked which day.
