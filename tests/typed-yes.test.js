@@ -436,6 +436,12 @@ async function missing({ list = (Q) => `${Q}\nLeo: the table\nAva: not said yet`
   return { ...f, ask, o, line, rows, table, reminded, stands: () => [o.status, o.confirmedBy.toSorted(), o.unsaid ?? [], rows()], may: (uid) => f.card(uid).may };
 }
 
+test('what somebody says at another card about the same message is no line of theirs for a list', async () => {
+  const f = await missing(), was = f.stands();
+  await f.as('ava', async () => { const { id } = await f.store.proposeOutcome('chat-trip', { text: 'Load the van', people: ['leo'], sourceId: f.ask.id }); await f.store.respondOutcome('chat-trip', id, { action: 'decline', text: 'Monday at five instead' }); });
+  assert.deepEqual([f.stands(), f.s.messages.at(-1).text], [was, 'Monday at five instead']);
+});
+
 test('who has said nothing for a list is asked for their line and for no yes; what they answer goes into their row as they wrote it', async () => {
   const open = ['proposed', ['leo', 'mia'], ['ava'], ['Leo: the table', 'Ava: not said yet']], done = (words) => ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${words}`]];
   const f = await missing(), chat = (uid) => f.as(uid, () => f.store.snapshot()).conversations.find((v) => v.id === 'chat-trip');

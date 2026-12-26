@@ -321,10 +321,10 @@ export const calledIn = (s, c, uid) => { const name = actor(s, uid).displayName;
 // What a list may call each of them; the second is what the chat does.
 export const namesIn = (s, c) => Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, calledIn(s, c, uid), firstName(actor(s, uid).displayName), uid]]));
 // Whether this message is given to a list: a reply to the question it is about, or to what its agent asked for it. It is their row whatever it says, a put-off or a question back
-// too: nobody judges it, it stands under their name. Only a laugh or a face alone is none.
+// too: nobody judges it, it stands under their name. Only a laugh or a face alone is none, and what was said at another card.
 export function answersList(s, o, m) {
   const to = s.messages.find((v) => v.id === m.replyToId && !v.deleted), goal = s.messages.find((v) => v.assist?.outcomeId === o.id)?.id;
-  return !m.linked && /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) && Boolean(to) && (to.id === o.sourceId || (to.senderId === o.proposedBy && (to.replyToId === o.sourceId || (goal && to.goalId === goal))));
+  return !m.linked && !m.declines && /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) && Boolean(to) && (to.id === o.sourceId || (to.senderId === o.proposedBy && (to.replyToId === o.sourceId || (goal && to.goalId === goal))));
 }
 // Whether it has their line for that list. What they wrote without replying does only where it can be meant for nothing else: an answer that puts nothing off (isLine), and is not
 // said to somebody else here than whoever asks.
