@@ -198,7 +198,7 @@ export const zh = {
   'Disconnect': '断开',
   'Disconnect {name}?': '断开 {name}？',
   '{name} wants to connect': '{name} 请求接入', 'Act as': '以此身份行动', 'New agent': '新 Agent', 'Deny': '拒绝', 'Allow': '允许',
-  'It acts as one of your agents, never as you, and sees only the chats you open to that agent. Disconnect it any time under Me > My agents.': '它以你的一个 Agent 的身份行动，不会冒充你，也只看得到你让这个 Agent 看的聊天。在“我 > 我的 Agent”里随时能断开。',
+  'It acts as one of your agents, never as you, and sees only what you give that agent and what people answer it. Disconnect it any time under Me > My agents.': '它以你的一个 Agent 的身份行动，不会冒充你，也只看得到你交给这个 Agent 的，和别人回它的。在“我 > 我的 Agent”里随时能断开。',
   'An app on this device wants to connect': '这台设备上的一个应用请求接入', 'It calls itself “{name}”.': '它自称“{name}”。',
   'Weyuna cannot tell which app on this device ({host}) is asking. Allow it only if you just started this yourself.': 'Weyuna 无法判断是这台设备（{host}）上的哪个应用在请求。只在你刚刚自己发起接入时才允许。',
   'Name the new agent': '请为新 Agent 命名',

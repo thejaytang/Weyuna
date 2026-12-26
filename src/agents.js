@@ -647,14 +647,15 @@ function startJournal(state) {
     c.lastSeq = seq;
   }
 }
-// Agents used to be let into a chat by whoever decided there. Who said no to one then, or took it out again, keeps it away from now on, unless they had let it in after that. What still waited for an answer asks
-// nothing any more, and is not unread.
+// Agents used to be let into a chat by whoever decided there. Who said no to one then, or took it out again, keeps it away from now on, unless they had let it in after that: in a group whoever owned it, so what was said there
+// before it went to somebody else is nobody's yes. What still waited for an answer asks nothing any more, and is not unread.
 function noMoreLettingIn(s) {
-  const last = {}, note = (who, uid, says, at) => { if (!(last[`${who} ${uid}`]?.at > at)) last[`${who} ${uid}`] = { who, uid, says, at }; }, decides = (c, uid) => (c.type === 'direct' ? c.memberIds.find((id) => id !== ownerOf(s, uid)) : c.ownerUid);
+  const last = {}, note = (who, uid, says, at) => { if (!(last[`${who} ${uid}`]?.at > at)) last[`${who} ${uid}`] = { who, uid, says, at }; }, decides = (c, uid) => (c.type === 'direct' ? c.memberIds.find((id) => id !== ownerOf(s, uid)) : c.ownerUid), passed = {};
+  for (const m of s.messages) if (m.system?.owner) passed[m.conversationId] = m.createdAt;
   for (const m of s.messages) if (['reads', 'left'].includes(m.system?.kind)) {
     const { kind, uid } = m.system, c = s.conversations.find((v) => v.id === m.conversationId);
-    if (kind === 'reads') note(decides(c, uid), uid, 'yes', m.createdAt);
-    else if (m.senderId !== ownerOf(s, uid)) note(m.senderId, uid, 'no', m.createdAt);
+    if (kind === 'reads' && !(passed[c.id] > m.createdAt)) note(decides(c, uid), uid, 'yes', m.createdAt);
+    else if (kind === 'left' && m.senderId !== ownerOf(s, uid)) note(m.senderId, uid, 'no', m.createdAt);
   }
   for (const c of s.conversations) {
     for (const r of c.agentRequests ?? []) {
@@ -1200,7 +1201,7 @@ export function participants(store, c, params, a) {
   const s = store.state, offset = integer(params.get('cursor') ?? '0', 0, Number.MAX_SAFE_INTEGER, 'cursor'), limit = pageSize(params);
   if (!openGoals(s, c, a).length) throw new HttpError(403, 'You see who is in a chat while your owner has given you a goal there with mayAsk. Of a message you were given you know who wrote it');
   const q = (params.get('q') || '').toLowerCase();
-  const rows = [...c.memberIds, ...s.agents.filter((v) => accessible(c, v)).map((v) => v.uid)]
+  const rows = [...c.memberIds, ...s.agents.filter((v) => accessible(c, v) && store.canCome(v)).map((v) => v.uid)]
     .map((uid) => actor(s, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
   return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, mentionable: v.type === 'human' })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }

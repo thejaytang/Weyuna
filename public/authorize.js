@@ -41,7 +41,7 @@ async function load() {
   root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(local ? t('An app on this device wants to connect') : t('{name} wants to connect', { name: host }))}</h1>
     ${name ? `<p class="dialog-subtitle">${t('It calls itself “{name}”.', { name: `<strong><bdi>${escape(name)}</bdi></strong>` })}</p>` : ''}
     ${local ? `<p class="consent-warning">${escape(t('Weyuna cannot tell which app on this device ({host}) is asking. Allow it only if you just started this yourself.', { host }))}</p>` : ''}
-    <p class="dialog-subtitle">${escape(t('It acts as one of your agents, never as you, and sees only the chats you open to that agent. Disconnect it any time under Me > My agents.'))}</p>
+    <p class="dialog-subtitle">${escape(t('It acts as one of your agents, never as you, and sees only what you give that agent and what people answer it. Disconnect it any time under Me > My agents.'))}</p>
     <form id="consent-form"><fieldset><legend>${escape(t('Act as'))}</legend>
       ${data.agents.map((a, i) => `<label class="agent-choice"><input type="radio" name="agent" value="${escape(a.uid)}" ${i ? '' : 'checked'}> ${escape(a.uid.split('/')[1])}</label>`).join('')}
       <label class="agent-choice"><input type="radio" name="agent" value="" ${data.agents.length ? '' : 'checked hidden'}> ${escape(t('New agent'))}
