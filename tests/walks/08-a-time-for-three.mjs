@@ -8,7 +8,7 @@ export default {
   async run({ me, friend, agent, step, zh, word, also }) {
     const dots = agent('mia/dots'), plan = zh ? '周四视频碰一下，半小时' : 'Meet on video on Thursday, half an hour'; let goal, said;
     await step('I ask my agent for a time for the three of us', async () => { await me.open('stall'); await me.wake(zh ? '和阿乐、小雅约个周四碰的时间' : 'Find a time on Thursday for Leo, Ava and me'); goal = await dots.goal(); });
-    await step('it asks the two, and they answer', async () => { await dots.asks('stall', goal, zh ? '帮米粒问一下：周四视频碰半小时，几点方便？' : 'Asking for Mia: half an hour on video on Thursday, what time suits you?', { mentions: ['leo', 'ava'] }); await friend('ava').say('stall', zh ? '晚上七点行' : 'Seven in the evening is good'); said = await friend('leo').say('stall', zh ? '七点可以 我这边是上午' : 'Fine, that is morning here'); });
+    await step('it asks the two, and they answer', async () => { await dots.asks('stall', goal, zh ? '帮米粒问一下：周四视频碰半小时，几点方便？' : 'Asking for Mia: half an hour on video on Thursday, what time suits you?', { mentions: ['leo', 'ava'] }); await friend('ava').say('stall', zh ? '晚上七点行' : 'Seven in the evening is good'); said = await friend('leo').say('stall', zh ? '七点可以 我这边是上午' : 'Seven is fine'); });
     await step('a time comes back to me first', async () => { await dots.brings('stall', goal, plan, said, { due, people: ['leo', 'ava'] }); await me.sees(plan); for (const uid of ['leo', 'ava']) must(!(await friend(uid).results()).length, `${uid} has it before I sent it`); });
     await step('I read it in my own hours', () => me.sees(zh ? '19:00' : '07:00 PM'));
     await step('I send it and Ava says yes; Sora, who is not asked, reads and hears that it waits for Leo, and not for her', async () => {
