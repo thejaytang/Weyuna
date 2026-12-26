@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { give, manageAgent } from '../src/agents.js';
-import { Store, asAgent, asTool, askTalk, handAll, letWrite, meet, talkVia } from './world.js';
+import { Store, asAgent, asTool, askTalk, handAll, letWrite, meet, talkVia, woken } from './world.js';
 import { createApp } from '../server.js';
 
 // What a person can do about someone else's agent, and what they are shown when it goes. Each test fails without its rule.
@@ -86,8 +86,13 @@ test('an agent I keep away reaches me in no chat until I undo it, and toward eve
   const secret = (await (await f.ava('/conversations/chat-studio/goals', 'POST', { agentUid: 'ava/pip', text: 'What did I miss?', alone: true })).json()).message;
   const hidden = await text(await post(dots, 'chat-studio', { text: 'About that.', replyToId: secret.id }), 400);
 
+  // What it was yet to ask her in their own chat goes back to Mia, with a word.
+  const errand = await woken(f.store, 'mia/dots', 'chat-mia');
   assert.equal((await keep(f, 'ava', 'mia/dots')).status, 200);
   await keep(f, 'ava', 'mia/dots'); // twice, on two devices, is once
+  assert.deepEqual([f.store.state.messages.find((m) => m.id === errand.id).assist.ended, f.store.state.messages.at(-1).text, f.store.state.messages.at(-1).privateTo], ['returned', 'Ava would rather hear it from you.', 'mia']);
+  assert.equal(await text(await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'Ask her when' }), 403), 'They would rather hear it from you.');
+  assert.equal((await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'How do I say no?', alone: true })).status, 201);
   assert.deepEqual(await kept(f, 'ava'), ['mia/dots']);
 
   // What Ava writes does not reach dots, even where she replies to it; an answer to her, to her agent, or a mention of her is refused.
@@ -277,6 +282,7 @@ test('only where its agent has something for me does its owner read, alone, that
 
 test('whoever had asked for a person in one chat, in an older version, keeps that agent away everywhere, and can undo it; the note its owner got is not shown any more', async (t) => {
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'writes'));
+  await woken(f.store, 'mia/dots', 'chat-mia'); // or it knows nothing of that chat
   // A block of the first version was a bare UID.
   f.store.state.agentBlocks = { ava: [{ uid: 'mia/dots', chatId: 'chat-studio', noteId: 'old' }, 'mia/dots'] };
   f.store.state.messages.push({ id: 'old', conversationId: 'chat-studio', senderId: 'mia/dots', privateTo: 'mia', asked: 'ava', text: 'Ava Chen asked for you in person.', mentions: [], attachments: [], replyToId: null, seq: 1, createdAt: new Date().toISOString() });

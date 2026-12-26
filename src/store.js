@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes } from './agents.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes, openGoals } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine, movesIt, onceMore } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -677,6 +677,12 @@ export class Store {
     return this.commitWritten('message.created', conversation, { mentions, text, attachments: cleanAttachments, replyToId: (goes && input.replyToId) || null, ...(linked && goes && { linked }), clientMessageId }, list?.id);
   }
 
+  // Whether what I am writing under the question of somebody's agent is for that agent: the box asks as I write, and nothing is kept of it.
+  isFor(id, { text, mentions }) {
+    const m = this.getMessage(id), c = this.getConversation(m.conversationId);
+    return Boolean(linksTo(this.state, c, m, this.viewer, { text: assertText(text, 'text', 4000), mentions: validateMentions(this, c, mentions) }));
+  }
+
   async editMessage(messageId, textInput, mentions) {
     const text = assertText(textInput, 'Message', 4000);
     const message = this.getMessage(messageId);
@@ -881,7 +887,7 @@ export class Store {
       return { by: me, uid: a.uid };
     });
     for (const c of s.conversations.filter((v) => v.memberIds.includes(me))) {
-      for (const m of this.goalsAsking(a, c).filter((v) => askedOf(v.assist).join() === me)) {
+      for (const m of openGoals(s, c, a).filter((v) => c.type === 'direct' || askedOf(v.assist)?.join() === me)) { // in our own chat also one with which it was yet to ask me
         if (m.assist.negotiationId) change('message.updated', () => this.endGoal(m, 'returned')); // the card of the talk says so
         else this.sendBack(change, m);
       }
@@ -1027,10 +1033,10 @@ export class Store {
   }
 
   // Whoever wrote the message a goal is about would rather have its owner than the agent: the goal ends there, and its owner is told
-  // privately, in their language. Called inside commitAll.
+  // privately, in their language. Called inside commitAll by whoever that is.
   sendBack(change, request) {
     const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId } = request.assist, owner = request.privateTo;
-    const asker = calledIn(this.state, c, askedOf(request.assist)[0]);
+    const asker = calledIn(this.state, c, this.viewer);
     change('message.updated', () => this.endGoal(request, 'returned'));
     change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId,
       text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想听你自己说。`.replace(/(?<=\p{sc=Han}) /u, '') : `${asker} would rather hear it from you.` }));
@@ -1435,12 +1441,14 @@ export class Store {
     const before = input.messageId == null ? null : s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && m.privateTo === me && [m.senderId, m.assist?.agentUid].includes(a.uid));
     const first = before && (before.assist ? before : s.messages.find((m) => m.id === before.replyToId && m.assist));
     const last = before && !before.assist ? s.messages.findLast((m) => m.assist && m.replyToId === before.id && !m.deleted) ?? first : first; // a question answered twice, on two devices
-    const about = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), lost = about && lostTo(s, a.uid, about), topic = lost || about?.system || about?.call ? null : about, text = typeof input.text === 'string' ? input.text.trim() : '';
+    const about = this.sharedMessage(c, before ? first?.assist.targetId ?? first?.assist.about ?? before.replyToId : input.messageId), lost = about && lostTo(s, a.uid, about), topic = lost || about?.system || about?.call ? null : about, text = typeof input.text === 'string' ? input.text.trim() : '';
     // Whoever wrote it keeps this agent away: it gets the message by no hand. What I say on what stands between the two of us it still gets, for me alone.
     if (lost && !before) throw new HttpError(403, HEAR_FROM_YOU);
     if (![undefined, null, false].includes(input.messageId) && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
     const { since, upTo, alone = lost || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
+    // In a chat of two with somebody who keeps it away it asks nobody. What it thinks of for me alone it still may.
+    if (c.type === 'direct' && !alone && !before && keptAway(s, c.memberIds.find((uid) => uid !== me), a.uid)) throw new HttpError(403, HEAR_FROM_YOU);
     if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
     for (const [name, n] of Object.entries({ since, upTo })) if (n != null && !(Number.isSafeInteger(n) && n >= 0 && n <= (c.lastSeq || 0))) throw new HttpError(400, `Invalid ${name}`);
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
@@ -1466,6 +1474,10 @@ export class Store {
     const itsOwn = topic?.senderId === a.uid && hearing(s, c, a).findLast((m) => m.assist.asked && m.assist.targetId === topic.id);
     const mine = !alone && (itsOwn ? itsOwn.assist : c.type !== 'direct' && topic?.senderId === me && questionOf(s, c, topic.id, me, undefined, a.uid));
     const q = mine && mine.asked.length > 0 && mine; // before anybody has come it asks nobody
+    // What I wrote there myself and that asks nothing only belongs to my wish (`about`): 我周六要晚点到, and 问问谁能先去占位. It is one without a message, for which the agent may ask everybody.
+    const own = !q && !alone && c.type === 'group' && topic?.senderId === me;
+    if (own && !text) throw new HttpError(400, 'text (1-500) is required: this message of yours asks nothing');
+    if (own) Object.assign(goal, { about: topic.id }) && delete goal.targetId;
     // Nobody to ask when the answer is for me alone, about my own words, nor someone who left, or who wants me and not my agent;
     // nor a second talk where I am in one about this message or left it: it may still be going on, unseen by me, and its people would be asked twice.
     const nobody = alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a.uid) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
@@ -1475,7 +1487,7 @@ export class Store {
     const live = ({ assist }) => !assist.ended && (!assist.negotiationId || LIVE.includes(negotiationOf(c, assist.negotiationId).status));
     // One that came without a message is about what the agent has asked for it since; once somebody has answered that, or a talk on it has
     // begun, the same words are for the next thing.
-    const sameTerms = (m, { assist } = m) => (!topic ? !assist.targetId || (s.messages.find((v) => v.id === assist.targetId)?.senderId === a.uid && !assist.negotiationId && questionBehind(s, m)?.missing.length === assist.asked?.length)
+    const sameTerms = (m, { assist } = m) => (!topic || own ? assist.about === goal.about && (!assist.targetId || (s.messages.find((v) => v.id === assist.targetId)?.senderId === a.uid && !assist.negotiationId && questionBehind(s, m)?.missing.length === assist.asked?.length))
       : assist.targetId === topic.id && (assist.negotiationId || (!assist.asked === !q && assist.with === (q || nobody || theirs ? undefined : by)))) && !assist.alone === !alone && !assist.ownerSends === !ownerSends && (assist.targetId === null) === (goal.targetId === null) && assist.since === goal.since;
     const one = s.messages.findLast((m) => m.assist?.agentUid === a.uid && m.conversationId === c.id && !m.deleted && m.text === text && m.replyToId === (before?.id ?? null) &&
       Date.parse(m.createdAt) > Date.now() - 2 * MINUTE && live(m) && sameTerms(m) && (until == null || Date.parse(until) === Date.parse(m.assist.deadline)));
@@ -1498,7 +1510,7 @@ export class Store {
     }
     // Without a message it may ask everybody here: until when, and when it reminds them, counts from its question on (asksAround).
     const kept = !until && last && !last.assist.ended ? last.assist : {};
-    if (!topic && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
+    if ((!topic || own) && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
     let made;
     if (nobody) {
       // What I want to say myself my agent does not take up by my setting either, once ten minutes are over; where I named no message it can be any.
