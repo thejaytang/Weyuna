@@ -1318,7 +1318,7 @@ function tapCard({ target }) {
     else void once(target, () => api(`/api/messages/${encodeURIComponent(note.id)}/self`, { method: 'POST' }), 'That did not work. Try again');
   }
   const show = target.closest('[data-show]')?.dataset.show;
-  if (show) void once(target, async () => { await api(`/api/messages/${encodeURIComponent(show)}/show`, { method: 'POST' }); await refresh(); }, 'That did not work. Try again');
+  if (show) void once(target, async () => { await api(`/api/messages/${encodeURIComponent(show)}/show`, { method: 'POST', body: { upTo: conversationById(messageById(show).conversationId).lastSeq } }); await refresh(); }, 'That did not work. Try again');
   const act = result || talk || again || stop || show, v = act && !show && matterOf(result?.outcomeId ?? talk?.negotiationId ?? again?.again ?? stop.stop);
   if (v) void once(target, async () => {
     if (result) await patch(chat(v.c, `outcomes/${encodeURIComponent(result.outcomeId)}`), result.outcomeAction, { ...(result.people && { people: result.people.split(',') }), ...(result.line && { messageId: result.line }) });

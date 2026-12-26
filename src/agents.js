@@ -495,12 +495,16 @@ function withAnswers(s, c, q, goal, agentUid = goal?.assist.agentUid) {
   })), missing = q.asked.filter((uid) => !answers[uid].at);
   return { ...q, answers, missing, silent: missing.filter((uid) => !since.some((m) => m.senderId === uid)) };
 }
-// How a line stands to a question, by its words but for what it asks itself: it answers it (true), it says nothing, as a greeting or 我看看 does (false), or nobody can tell, and so of a picture (null).
-const placed = (question, m) => (m.attachments?.length ? null : answersUnder(question, m.text.split(/(?<=[?？!！。.;；，,\n])|(?<=[\p{sc=Han}\p{Extended_Pictographic}])(?= )/u).filter((v) => !asksSomething(v)).join(''))); // 我可以，你们呢？ answers; 周六行吗？ only asks
+// How a line stands to a question, by its words but for what it asks itself: it answers it (true), it says nothing, as a greeting or 我看看 does (false), or nobody can tell, and so of a picture (null). 我可以，你们呢？ answers; 周六行吗？ only
+// asks, and so does 米粒，你还好吗？ In Chinese a space parts the two as well: 行 几点.
+function placed(s, c, question, m) {
+  const says = m.text.split(/(?<=[?？!！。.;；，,\n])|(?<=[\p{sc=Han}\p{Extended_Pictographic}])(?= )/u).filter((v) => !asksSomething(v)).join('');
+  return m.attachments?.length ? null : answersUnder(question, says !== m.text && !/[\p{L}\p{N}]/u.test(says.replace(calling(s, c, c.memberIds)?.first ?? '', '')) ? '' : says);
+}
 // What this person has written since that may be meant for whoever asked: not what says nothing, what they say to somebody else, nor what they only passed on. In the open chat no words tell more than that.
 function wroteSince(s, c, { lines: asks }, uid, since) {
   const owner = ownerOf(s, asks[0].senderId), text = asks.map((m) => m.text).join('\n');
-  return since.filter((m) => m.senderId === uid && !m.declines && !m.forwardedFrom && (!m.replyToId || asks.some((v) => v.id === m.replyToId)) && !toAnother(s, c, owner, uid, m) && !calls(s, c, owner, uid, m) && placed(text, m) !== false);
+  return since.filter((m) => m.senderId === uid && !m.declines && !m.forwardedFrom && (!m.replyToId || asks.some((v) => v.id === m.replyToId)) && !toAnother(s, c, owner, uid, m) && !calls(s, c, owner, uid, m) && placed(s, c, text, m) !== false);
 }
 // What this person has answered to it, themselves or through an agent, by the words as they stand now. Every reply to one of its lines, or to what its agent wrote for it (`goal`); and where a person asked for a
 // day, an hour or a yes (`when`), the first line that gives one, with what they add to it (`turnedTo`) in the two minutes after it, as people write in pieces. `at` is when: a greeting, a laugh, 我看看 and what only asks back is no answer.
@@ -512,7 +516,7 @@ function answersOf(s, c, { lines: asks }, uid, since, goal) {
     (m.mentions?.length ? m.mentions.includes(uid) : m.replyToId === first.id || theirs.some((v) => v.id === m.replyToId)));
   let answer;
   const lines = theirs.filter((m) => {
-    const under = (question) => placed(question, m), counts = () => { if (!(last && m.seq < last.seq)) answer ??= m; return true; };
+    const under = (question) => placed(s, c, question, m), counts = () => { if (!(last && m.seq < last.seq)) answer ??= m; return true; };
     if ((!itsOwn && asks.some((v) => v.id === m.replyToId) && !toAnother(s, c, owner, uid, m)) || (goal && answersGoal(s, goal, m))) return under(last ? last.text : text) === false || counts();
     if (!when || m.senderId !== uid || m.replyToId || toAnother(s, c, owner, uid, m)) return false;
     if (!answer) return under(when) === true && !confides(m.text) && counts();
