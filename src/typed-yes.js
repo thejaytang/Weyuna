@@ -117,7 +117,8 @@ const named = (question, v) => { for (let n = v.length; n > 1; n--) for (const p
 export const yesTo = (question, answer, about = {}) => saysYes(question, oneOffer(question, about), answer, about);
 // Nobody can list all the ways to spend something either. Under a card, where no question has said what it may be about, what is bought, treated,
 // shared out or lent waits for the tap, and so does every number of two digits that is no hour and no date; a key, a night, and any place of hers.
-const COSTS = /买|订(?!正)|请客|请(?:大家)?[吃喝]|请(?=$|[\s，,。!！])|卖给|[一二三四五六七八九\d]折|结账|垫(?!子)|凑(?!齐|热闹|合)|份子|借|欠|还给|退款|(?<!出)租|押|充值|汇(?!合|总|报)|打款|[分平均]摊|人均|[一每]人|各出|出一半|费|票|账|预算|贷款|\d{2}|[十百千万](?!一)|(?<![a-z])aa(?![a-z])|\b(?:cover(?:s|ing)? (?:the|dinner|lunch|drinks|it|for)|bill|tab|split|halves|chip(?:s|ping)? in|treats?|each|apiece|per (?:head|person)|costs?|price|fees?|fare|tickets?|deposit|rent|lends?|lent|borrows?|loan|buys?|buying|bought|orders?|book(?:s|ing)? (?:a|the|our|two|three|\d)|venmo|paypal|transfers?|wires?|refund|donates?|invests?|(?:twen|thir|for|fif)ty|hundred|(?:is|are) on (?:me|you|him|her|us))\b/i;
+const MONEY = /买单|请客|请(?:大家)?[吃喝]|请(?=$|[\s，,。!！])|[一二三四五六七八九\d]折|结账|垫(?!子)|凑(?!齐|热闹|合)|份子|借|欠|还给|退款|(?<!出)租|押|充值|汇(?!合|总|报)|打款|[分平均]摊|人均|[一每]人|各出|出一半|费|票|账|预算|贷款|(?<![a-z])aa(?![a-z])|\b(?:bill|tab|split|halves|chip(?:s|ping)? in|treats?|apiece|per (?:head|person)|costs?|price|fees?|fare|tickets?|deposit|rent|lends?|lent|borrows?|loan|venmo|paypal|transfers?|wires?|refund|donates?|invests?|(?:is|are) on (?:me|you|him|her|us))\b/i;
+const COSTS = new RegExp(`${MONEY.source}|买|订(?!正)|卖给|\\d{2}|[十百千万](?!一)|\\b(?:cover(?:s|ing)? (?:the|dinner|lunch|drinks|it|for)|each|buys?|buying|bought|orders?|book(?:s|ing)? (?:a|the|our|two|three|\\d)|(?:twen|thir|for|fif)ty|hundred)\\b`, 'i');
 const NIGHTS = /钥匙|门禁|密码|给.{0,4}开门|过夜|留宿|(?<![记站忍抓靠守拦顶])住(?!院)|宿舍|公寓|[你她我]楼|\b(?:keys?|codes?|sleep(?:s|ing)?|stay(?:s|ing)?|hosts?|hosting|flat|apartment|dorm|(?:at|to) (?:mine|yours|theirs|hers|his|her place))\b/i;
 const DATE = /\d{4}\s*年(?=\s*\d{1,2}\s*月)|\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}|(?:\d{1,2}|[一二三四五六七八九十]+)\s*月(?:\s*(?:\d{1,2}|[一二三四五六七八九十]+)[号日]?)?|\d{1,2}\s*[号日]|\b(?:\d{1,2}(?:st|nd|rd|th)? )?(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?(?: \d{1,2}(?:st|nd|rd|th)?\b)?/gi;
 const placesOf = (names = []) => new RegExp(names.filter(Boolean).map((n) => n.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')) // no other sign may be escaped with the flag u
@@ -126,6 +127,10 @@ export const waitsForTap = (card, { names, hers } = {}) => { const c = card.repl
   return placesOf(hers).test(c) || PRIVATE.test(rest) || NIGHTS.test(rest) || COSTS.test(rest.replace(TIME, ' ').replace(DATE, ' ').replace(DAY, ' ')); };
 // Under a list what somebody brings is a line of their own, and no yes to the others'.
 export const yesUnder = (card, answer, about = {}) => !(card.includes('\n') && /带|拿|\bbring/i.test(answer)) && !waitsForTap(card, about) && saysYes(card, timesIn(plain(card, about.names), about.asked, about.zone), answer, about);
+// A list in which somebody is to pay, lend or owe is agreed to: a row about that which speaks of one of these (`uids`).
+export const costsThem = (list, uids, names) => { const all = Object.values(names).flat(); return list.split('\n').slice(1).some((row) => MONEY.test(swap(row, all)) && [...uids].some((uid) => speaksOf(row, uid, names))); };
+// Under a list that is only looked over the card itself has asked: 提到你的那行，对吗？ Nothing is settled by it, but what costs, and a home of theirs, waits for the tap there too. "Yeah, right" is a no.
+export const isRight = (card, answer, about = {}) => !waitsForTap(card, about) && !asksSomething(answer) && !unhappy(answer) && !TRAILS.test(answer) && /^[^\p{L}\p{N}]*(?!yeah\W+right)(?:(?:[嗯恩哦噢][\s,，]*)*(?:对+|没错|是)[的哒呀啊哦哈]*|(?:(?:yes|yep|yeah|that'?s|it'?s|all)[\s,]+)*(?:right|correct))[^\p{L}\p{N}]*$/iu.test(answer);
 function saysYes(question, offer, answer, { names, asker, asked, typed, zone }) {
   const said = swap(swap(answer, asker), names, '\ue001').replaceAll('@', ' ').trim(); // another's name stays, and waits
   if (!offer || !said || said.length > 80 || PRIVATE.test(said) || unhappy(said) || IF.test(said) || TRAILS.test(said) || THRICE.test(said)) return false;
@@ -362,21 +367,23 @@ export const speaksOf = (text, uid, names, called = names[uid]) => {
   return called.some((name) => swap(rest, [name]) !== rest); // Leo and Leo's, not a leopard
 };
 // What of a list speaks of everybody.
+const TO_EACH = /^\s*(?:大家|所有人|每(?:个人|人|位)|你们|我们|咱们?|every(?:body|one)|all|each)\s*[:：]/i; // a row for all by its name, where 其他：纸巾 is about things
 const EVERYBODY = /大家|每(?:个人|人|位)|人均|所有|全[体员部]|各[自人位]|你们|咱|我们|其[他它余]|剩下|没(?:来|说|带)的|都[要得由归]|\b(?:every(?:body|one)|each|all|we|us|our|you|others?|the rest|whoever)\b/i;
 // Word for word, but for signs and laughs: a question stays one, and a doubtful face too.
 const sameWords = (said, text) => wordsIn(said) === wordsIn(text) && /[?？]/.test(said) === /[?？]/.test(text) && unhappy(said) === unhappy(text);
 const quotes = (lines = [], text) => Boolean(wordsIn(text)) && [lines.join('\n'), ...lines].some((v) => sameWords(v, text));
 // Whom a list asks for a yes, by its rows: whoever's row is not a quotation of what they typed, and everybody whom such a row names; nobody else. Null is everybody: where such a row
-// speaks of all, of money or of a home, or where the line on top is not the question as it was asked. Somebody's own words ask nobody, whatever they say, and nor does a row that
+// speaks of all, of money or of a home, unless it says whose, or where the line on top is not the question as it was asked. Somebody's own words ask nobody, whatever they say, and nor does a row that
 // says that they have said nothing yet. `written`: whose first row is what they wrote for it themselves (withLine).
 export function nodders(list, question, wrote, names, written = []) {
-  const [head, ...rows] = list.split('\n').filter((v) => v.trim()), nods = new Set(), had = new Set();
+  const [head, ...rows] = list.split('\n').filter((v) => v.trim()), nods = new Set(), had = new Set(), all = Object.values(names).flat(), homes = placesOf(all);
   if (!wordsIn(head) || wordsIn(head) !== wordsIn(question.replace(FOR, ''))) return null;
   for (const row of rows) {
     const { uid, text } = rowOf(row, names), own = uid && ((written.includes(uid) && !had.has(uid)) || quotes(wrote[uid]?.lines, text) || UNSAID.test(text));
     had.add(uid);
     if (own) continue;
-    if (PRIVATE.test(row) || NIGHTS.test(row) || EVERYBODY.test(text)) return null;
+    const rest = row.replace(homes, ' '); // 阿乐家 asks Leo alone, whom the row speaks of, where nothing beside it costs: 阿乐家吃火锅，AA
+    if (PRIVATE.test(rest) || NIGHTS.test(rest) || TO_EACH.test(row) || EVERYBODY.test(text || row) || (rest !== row && waitsForTap(row, { names: all }))) return null;
     for (const who of Object.keys(names)) if (who === uid || speaksOf(row, who, names)) nods.add(who);
   }
   return nods;

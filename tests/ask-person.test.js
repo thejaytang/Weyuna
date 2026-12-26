@@ -86,13 +86,17 @@ test('an agent I keep away reaches me in no chat until I undo it, and toward eve
   const secret = (await (await f.ava('/conversations/chat-studio/goals', 'POST', { agentUid: 'ava/pip', text: 'What did I miss?', alone: true })).json()).message;
   const hidden = await text(await post(dots, 'chat-studio', { text: 'About that.', replyToId: secret.id }), 400);
 
-  // What it was yet to ask her in their own chat goes back to Mia, with a word.
+  // It has asked Mia something in their own chat. What it was yet to ask Ava there goes back to Mia, with a word.
+  const wish = async (body) => f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', ...body }), dinner = (await (await wish({ text: 'Find an evening for dinner' })).json()).message;
+  const which = (await (await post(dots, 'chat-mia', { text: 'This week or next?', replyToId: dinner.id, private: true })).json()).message;
   const errand = await woken(f.store, 'mia/dots', 'chat-mia');
   assert.equal((await keep(f, 'ava', 'mia/dots')).status, 200);
   await keep(f, 'ava', 'mia/dots'); // twice, on two devices, is once
   assert.deepEqual([f.store.state.messages.find((m) => m.id === errand.id).assist.ended, f.store.state.messages.at(-1).text, f.store.state.messages.at(-1).privateTo], ['returned', 'Ava would rather hear it from you.', 'mia']);
   assert.equal(await text(await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'Ask her when' }), 403), 'They would rather hear it from you.');
   assert.equal((await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'How do I say no?', alone: true })).status, 201);
+  // Nor has it anybody to ask with Mia's answer: that is between the two of them now.
+  assert.deepEqual([(await (await wish({ text: 'Next week', messageId: which.id })).json()).message.assist.alone, (await wish({ text: 'Next week', messageId: which.id, alone: false })).status], [true, 403]);
   assert.deepEqual(await kept(f, 'ava'), ['mia/dots']);
 
   // What Ava writes does not reach dots, even where she replies to it; an answer to her, to her agent, or a mention of her is refused.

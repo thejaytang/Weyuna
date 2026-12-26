@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksOthers, asksSomething, asksTheSame, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, sharedFirst, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from '../public/chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asksTheSame, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, sharedFirst, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames, justYes } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -325,6 +325,11 @@ test('what I have heard stays heard, however much I listen to, and what I have n
 test('a question of mine that stands in the box is what I want asked, and one about a friend\'s words needs them', () => {
   for (const text of ['周六谁带什么？', '几点集合', '大家周六几点到', '这周六有空吗', '这次谁开车', '你们几点回来？', '帮我问问大家周六几点到', '问问大家周六带什么', 'ask everyone what they bring', 'Who brings what on Saturday?', 'What time do we meet this Saturday?', 'can you all make Friday?']) assert.equal(asksOthers(text), true, text);
   for (const text of ['这是什么意思？', '怎么回？', '怎么说好？', '帮我想想怎么回', '他说的是什么？', '这个行吗', '那是哪天？', '帮我回一下', '问问大家这个行不行', 'What does this mean?', 'How do I answer that?', 'should I say yes?', '跟她说我周三来不了', '周二晚上或周三五点后', '']) assert.equal(asksOthers(text), false, text);
+});
+
+test('a yes and nothing else is known however it is said, and one that says more is not', () => {
+  for (const text of ['可以', '可以的', '可以呀！', '可以可以', '行吧', '好嘞', '嗯', '嗯嗯。', '对', '是的', '没问题', '挺好的', '就这样吧', '就这么定了', '发吧', '好的，发吧', '👍🏻', 'OK', 'Yes.', 'yes please', 'yep', 'sounds good', 'works for me', 'ok, send it']) assert.equal(justYes(text), true, text);
+  for (const text of ['', '可以吗', '可以？', '不可以', '不行', '可以晚一点吗', '可以7点', '好，八点', '好的，改成八点', '嗯，加上椅子', '行程改一下', '发给谁', 'ok?', 'not ok', 'ok but later', 'fine, at eight', 'yesterday', 'Send it to Sora too', `${'嗯'.repeat(499)}呢`]) assert.equal(justYes(text), false, text);
 });
 
 test('the head of a sheet is parted where it pauses, each stretch with its mark, and says the same', () => {

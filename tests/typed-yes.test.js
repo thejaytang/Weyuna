@@ -1,7 +1,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agentSend, concludeNegotiation, has, upgrade } from '../src/agents.js';
+import { agentSend, concludeNegotiation, has, upgrade, isLook } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
 import { aboutCard, answersUnder, brings, isThing, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
@@ -510,6 +510,13 @@ test('a line is a yes to a list of nothing but such rows: what costs her besides
   assert.deepEqual([h.o.confirmedBy.toSorted(), h.may('ava').includes('confirm'), h.may('leo').includes('confirm')], [['ava', 'mia'], false, true]);
 });
 
+test('a row for all asks everybody, whether it has a colon or not, and one for other things does not', async () => {
+  for (const [row, all] of [['Everyone: own cups', true], ['everybody brings a cup', true], ['大家：自带杯子', true], ['所有人：自带杯子', true], ['大家自己带杯子', true], ['每人一把椅子', true], ['Others: tape and rope', false], ['其他：纸巾', false], ['Start: at seven', false]]) {
+    const f = await missing({ list: (Q) => `${Q}\nLeo: the table\nAva: stickers\n${row}`, before: (v) => v.say('ava', 'stickers', asReply(v)) });
+    assert.deepEqual(['leo', 'ava'].filter((uid) => f.may(uid).includes('confirm')), all ? ['leo', 'ava'] : [], row);
+  }
+});
+
 test('what somebody writes into their own row asks nobody else, whatever it says of them, of everybody or of money: it stands under their name, and nothing is settled by it', async () => {
   const f = await missing();
   await f.line('stickers');
@@ -522,27 +529,53 @@ test('what somebody writes into their own row asks nobody else, whatever it says
 
 test('whose row is in other words than their own says yes to it, and so does everybody whom it names, asked or not; nobody else, unless it speaks of all, of money or of a home', async () => {
   const asks = (f) => ['leo', 'ava', 'sora'].filter((uid) => f.may(uid).includes('confirm')), list = (row, more) => missing({ list: (Q) => `${Q}\nLeo: the table\n${row}`, before: (v) => v.say('ava', 'stickers', asReply(v)), ...more });
-  for (const [row, who] of [['Ava: the stickers for the stall', ['ava']], ['Ava: stickers, and Sora drives', ['ava', 'sora']], ["Lamps: Sora's", ['sora']], ['Lamps: nobody yet', []], ['Ava: stickers\nLamps: 20 euros', ['leo', 'ava']], ['Ava: stickers\nAlso: we meet at seven', ['leo', 'ava']], ['Ava: stickers', []]]) assert.deepEqual(asks(await list(row)), who, row);
+  // What names whom it asks is looked over, and nothing is settled by it (`look`): Leo's place asks Leo. A home of nobody's, money and what is about all stay something to agree to.
+  for (const [row, who, look] of [['Ava: the stickers for the stall', ['ava'], true], ['Ava: stickers, and Sora drives', ['ava', 'sora'], true], ["Lamps: Sora's", ['sora'], true], ['Lamps: nobody yet', [], true], ["Ava: the stickers, at Leo's place", ['leo', 'ava'], true], ['Ava: stickers', [], true],
+    ['Ava: stickers\nLamps: 20 euros', ['leo', 'ava']], ['Ava: stickers\nAlso: we meet at seven', ['leo', 'ava']], ['Ava: the stickers, at my place', ['leo', 'ava']], ['Ava: gets the tickets', ['ava']], ['Ava: a loan from Leo', ['leo', 'ava']],
+    // Beside the home whose name it says a row may speak of money or of all.
+    ["Ava: the stickers, at Leo's place, and it is 20 a head", ['leo', 'ava']], ["Ava: stickers\nHot pot at Leo's place, split the bill", ['leo', 'ava']], ["Ava: stickers\nLeo's place, everybody brings a cup", ['leo', 'ava']]]) { const f = await list(row); assert.deepEqual([asks(f), f.card('leo').look], [who, look], row); }
   // The line on top is not the question as she asked it.
-  assert.deepEqual(asks(await list('Ava: stickers', { list: () => 'Saturday\nLeo: the table\nAva: stickers' })), ['leo', 'ava']);
+  const other = await list('Ava: stickers', { list: () => 'Saturday\nLeo: the table\nAva: stickers' });
+  assert.deepEqual([asks(other), other.card('leo').look], [['leo', 'ava'], undefined]);
+  // Whom it asks and says nothing of has nothing there to look over.
+  const f = await list('Ava: stickers'), asked = (more) => isLook(f.s, f.c, new Set(), { ...f.o, required: [...f.o.required, 'sora'], ...more });
+  assert.deepEqual([asked(), asked({ unsaid: ['sora'] }), asked({ text: `${f.o.text}\nLamps: Sora` }), asked({ unsaid: ['sora'], due: f.o.at })], [false, true, true, false]);
 });
 
-test('whoever nodded to a row in the words of an agent is asked again once somebody writes of them, of everybody or of money into their own; whoever typed theirs is not', async () => {
+test('whoever looked over a row in the words of an agent is asked again once somebody writes of them into their own, and whoever agreed to a list also once it is about everybody or money; whoever typed theirs is not', async () => {
   const f = await missing({ list: (Q) => `${Q}\nLeo: table, 9:00\nAva: not said yet`, quote: false }), said = () => [f.o.status, f.o.confirmedBy.toSorted()];
   await f.yes('leo', f.o);
   await f.line('stickers');
   assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']]);
   const mine = f.s.messages.at(-1).id, edit = (text) => f.as('ava', () => f.store.editMessage(mine, text));
-  for (const text of ['stickers, and Leo pays the van', 'stickers, everybody else cooks', 'stickers, 20 euros each']) {
-    await edit(text);
-    assert.deepEqual([said(), f.may('leo').includes('confirm')], [['proposed', ['ava', 'mia']], true], text);
-    await f.yes('leo', f.o);
-    await edit('stickers and tape');
-    assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']], text);
-  }
+  await edit('stickers, and Leo pays the van');
+  assert.deepEqual([said(), f.may('leo').includes('confirm')], [['proposed', ['ava', 'mia']], true]);
+  await f.yes('leo', f.o);
+  for (const text of ['stickers and tape', 'stickers, everybody else cooks', 'stickers, 20 euros each']) { await edit(text); assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']], text); }
+  const all = await missing({ list: (Q) => `${Q}\nLeo: the table\nAva: not said yet\nAlso: we meet at seven` });
+  await all.yes('leo', all.o); await all.line('stickers'); await all.yes('ava', all.o);
+  assert.equal(all.o.status, 'agreed');
+  for (const text of ['stickers, everybody else cooks', 'stickers, 20 euros each']) { await all.as('ava', () => all.store.editMessage(all.s.messages.at(-1).id, text)); assert.deepEqual([all.o.status, all.may('leo').includes('confirm')], ['proposed', true], text); await all.yes('leo', all.o); }
   const own = await missing(); // Leo's row is what he typed: nothing is settled by such a list, and nobody nods to it
   await own.line('stickers, and Leo pays the van');
   assert.deepEqual([own.o.status, own.o.confirmedBy.toSorted()], ['agreed', ['ava', 'leo', 'mia']]);
+});
+
+test('under a list that asks only them to look it over 对的 is what it asks for, and nothing else with it; where they agree to something it is no yes', async () => {
+  const under = async (text, { row = '', all = Boolean(row), between } = {}) => {
+    const f = await missing({ list: (Q) => `${Q}\nLeo: table, 9:00\nAva: stickers${row}`, quote: false, before: (v) => v.say('ava', 'stickers', asReply(v)) });
+    if (all) await f.yes('ava', f.o);
+    if (between) await f.say('ava', between);
+    await f.say('leo', text);
+    return f.o.confirmedBy.includes('leo');
+  };
+  for (const text of ['对', '对的', '嗯 对', '没错', '是的', "that's right", 'Correct', 'yep', '可以']) assert.equal(await under(text), true, text);
+  for (const text of ['对，不过灯是苏苏带', '不对', '对吗？', 'right now I have no table']) assert.equal(await under(text), false, text);
+  assert.equal(await under('对的', { between: 'Leo, is it cold out there?' }), false);
+  assert.equal(await under('对的', { row: '\nAlso: we meet at seven' }), false);
+  // Not to what costs, nor to his home: there he taps, as under any card. Nor with a face or in a tone that says otherwise.
+  for (const row of ['\nThe van: Leo covers the bill', '\nTickets: Leo', "\nWhere: Leo's place"]) for (const text of ['对', "that's right"]) assert.equal(await under(text, { row, all: false }), false, `${text} under ${row}`);
+  for (const text of ['对👎', '对❌', '对…', 'Yeah, right.']) assert.equal(await under(text), false, text);
 });
 
 test('somebody puts another line in the place of theirs, or takes it back: the row follows, and nobody nods to it', async () => {

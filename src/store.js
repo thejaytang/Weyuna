@@ -7,8 +7,8 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes, openGoals } from './agents.js';
-import { concerns, isZone, unsaidIn, withLine, movesIt, onceMore } from './typed-yes.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes, openGoals, isLook } from './agents.js';
+import { concerns, isZone, unsaidIn, withLine, movesIt, onceMore, speaksOf } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1446,11 +1446,13 @@ export class Store {
     if (lost && !before) throw new HttpError(403, HEAR_FROM_YOU);
     if (![undefined, null, false].includes(input.messageId) && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
-    const { since, upTo, alone = lost || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
-    // In a chat of two with somebody who keeps it away it asks nobody. What it thinks of for me alone it still may.
-    if (c.type === 'direct' && !alone && !before && keptAway(s, c.memberIds.find((uid) => uid !== me), a.uid)) throw new HttpError(403, HEAR_FROM_YOU);
+    // In a chat of two with somebody who keeps it away it asks nobody. What it thinks of for me alone it still may, and so my answer to what it had asked me before is that now.
+    const away = c.type === 'direct' && keptAway(s, c.memberIds.find((uid) => uid !== me), a.uid);
+    const { since, upTo, along, alone = lost || (away && Boolean(before)) || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
+    if (away && !alone) throw new HttpError(403, HEAR_FROM_YOU);
     if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
     for (const [name, n] of Object.entries({ since, upTo })) if (n != null && !(Number.isSafeInteger(n) && n >= 0 && n <= (c.lastSeq || 0))) throw new HttpError(400, `Invalid ${name}`);
+    if (along != null && !Array.isArray(along)) throw new HttpError(400, 'along must be the IDs of the lines that go along');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     if (ownerSends != null && (typeof ownerSends !== 'boolean' || (ownerSends && !(alone && c.type === 'direct')))) throw new HttpError(400, 'ownerSends goes with alone, in a chat of two');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
@@ -1498,8 +1500,8 @@ export class Store {
     if (q) {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
-      // With my question goes what people have written since, no more of it than my box said (`upTo`).
-      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => m.seq <= (upTo ?? c.lastSeq)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
+      // With my question goes what people have written since: just the lines that my box had (`along`), and none that came, or moved up for one taken back, in the moment before my tap.
+      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => !along || along.includes(m.id)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
       const given = await this.commit('message.created', () => {
         for (const m of was) this.endGoal(m, 'continued');
         return ask({ ...goal, asked: q.asked, ...(q.lines && { lines: q.lines.map((m) => m.id) }), ...(Object.keys(shown).length && { shown }), deadline: runs ? runs.assist.deadline : deadline, ...(runs && runs.assist.asksAt === null ? { asksAt: null } : remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt)), ...(list && { outcomeId: list }) });
@@ -1533,9 +1535,10 @@ export class Store {
     return clone(made);
   }
 
-  // What people have written since a goal of mine asked them, and nobody gave my agent: I give it that, and nothing that came after what my card said (`upTo`).
-  async show(id, upTo = Infinity) {
-    const s = this.state, goal = s.messages.find((m) => m.id === id && m.privateTo === this.viewer && m.assist && !m.deleted), lines = goal && hears(s, goal) ? unseenBy(s, goal).filter((m) => m.seq <= upTo) : [];
+  // What people have written since a goal of mine asked them, and nobody gave my agent: I give it that, just the lines that my card had (`ids`).
+  async show(id, ids) {
+    if (!Array.isArray(ids)) throw new HttpError(400, 'lines must be the IDs of the lines to give');
+    const s = this.state, goal = s.messages.find((m) => m.id === id && m.privateTo === this.viewer && m.assist && !m.deleted), lines = goal && hears(s, goal) ? unseenBy(s, goal).filter((m) => ids.includes(m.id)) : [];
     if (!goal) throw new HttpError(404, 'Message not found');
     if (lines.length) await this.commit('message.given', () => {
       goal.assist.shown = { ...goal.assist.shown, ...Object.fromEntries(lines.map((m) => [m.id, new Date().toISOString()])) };
@@ -1591,9 +1594,9 @@ export class Store {
     const asked = handed?.assist?.asked?.filter((uid) => humans.includes(uid) && !keptAway(s, uid, agent.uid)) ?? [], silent = asked.length ? questionBehind(s, handed).missing.filter((uid) => people.includes(uid)) : [];
     const unsaid = text.includes('\n') ? unsaidIn(text, namesIn(s, c), silent).filter((uid) => (agent ? [proposer, ...people, ...asked] : [...people, ...asked].filter((v) => v !== proposer)).includes(uid) && !own[uid]) : [];
     // Whoever such a list names in other words than their own says yes to it, also where the agent did not say so.
-    const named = agent && text.includes('\n') ? [...(asksToNod(s, c, handed, { text, sourceId: source.id }) ?? [])] : [];
+    const nods = agent && text.includes('\n') ? asksToNod(s, c, handed, { text, sourceId: source.id }) : null;
     // Whoever wrote the message a goal is about confirms what the agent proposes on it, whoever else it names.
-    const required = [...new Set([proposer, ...people, ...(old?.required ?? []).filter((uid) => humans.includes(uid)), ...Object.keys(said), ...unsaid, ...named, handed?.assist.with].filter(Boolean))];
+    const required = [...new Set([proposer, ...people, ...(old?.required ?? []).filter((uid) => humans.includes(uid)), ...Object.keys(said), ...unsaid, ...(nods ?? []), handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, uid, agent);
@@ -1611,6 +1614,7 @@ export class Store {
         const o = { id: randomUUID(), text, sourceId: source.id, proposedBy: by, required,
           confirmedBy: agent ? Object.keys(own) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(own).length && { typed: own }), ...(unsaid.length && { unsaid }), status: 'proposed', at, seq: c.lastSeq || 0,
           ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
+        if (isLook(s, c, nods, o)) o.look = true;
         c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
         if (!agent && was) this.giveWay(was, was.wish, at);
         if (!agent) this.confirm(c, o, [], at, [proposer]); // it may be at the time that one of them has asked for
@@ -1840,7 +1844,7 @@ export class Store {
     const nods = asksToNod(s, c, s.messages.findLast((v) => v.assist?.outcomeId === o.id), o);
     // Own words ask nobody, for nothing is settled by them. But whoever has nodded to a row that an agent wrote has nodded to the list as it stood: what is in it about them only
     // now, or about everybody or money, they are asked about again.
-    for (const who of rest(o.confirmedBy).filter((v) => !o.typed?.[v] && (!nods || nods.has(v)) && concerns(this.lineOf(lines), v, namesIn(s, c)))) {
+    for (const who of rest(o.confirmedBy).filter((v) => !o.typed?.[v] && (!nods || nods.has(v)) && (o.look ? speaksOf : concerns)(this.lineOf(lines), v, namesIn(s, c)))) {
       this.withoutYes(c, o, who);
       this.bump(c, who);
     }

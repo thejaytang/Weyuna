@@ -486,6 +486,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip-open small { display: -webkit-box; overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 /* A list is what one says yes to: a long row goes on in a second line, set in from the rows around it. */
 .slip-row { display: -webkit-box; padding-left: 1em; overflow: hidden; font-size: var(--type-note); line-height: 1.5; text-indent: -1em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.slip-row.is-one { -webkit-line-clamp: 1; }
 div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens no sheet that says the rest */
 .slip-state { padding: 0 0 10px; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; word-break: keep-all; overflow-wrap: anywhere; } /* it breaks where it pauses */
 .slip:has(.slip-words) :is(.slip-state, .slip-mine), .slip-state:has(+ .slip-mine) { padding-bottom: 0; }
