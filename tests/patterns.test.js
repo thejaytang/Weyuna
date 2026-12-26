@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as view from '../public/chat-view.js';
 import * as typed from '../src/typed-yes.js';
-import { sensitive } from '../src/agents.js';
+import { questionOf, sensitive } from '../src/agents.js';
+import { Store } from './world.js';
 
 // Where a pattern has a + within a +, each further letter of a line that fits it almost doubles the time: thirty-five times 啊, or x, and the server answers nobody for minutes, and again for every page that
 // shows the line. So everything that reads people's words is given a line of each word, letter and sign that stands in the patterns, over and over, with an end that does not fit.
@@ -24,4 +25,18 @@ test('no line made of one piece over and over keeps anybody waiting', () => {
     const line = `${piece.repeat(24)}好a`;
     if (time(read, line) > 100) assert.ok(Math.min(time(read, line), time(read, line)) < 100, `${name} takes too long for ${JSON.stringify(line)}`); // twice more: the machine may have been busy
   }
+});
+
+test('somebody changes their name in a group of forty: their name is looked for anew, once, and not with the names of all the others for each of them', () => {
+  const store = new Store({ demoReplies: false }), s = store.state, c = { id: 'crowd', type: 'group', memberIds: [], outcomes: [], lastSeq: 40 }, whole = globalThis.RegExp;
+  for (let i = 0; i < 40; i++) { s.users.push({ id: `guest-${i}`, name: `Friend${i} Somebody`, username: `guest-${i}` }); c.memberIds.push(`guest-${i}`); }
+  s.conversations.push(c);
+  c.memberIds.forEach((senderId, i) => s.messages.push({ id: `c${i}`, conversationId: c.id, senderId, seq: i + 1, text: i ? 'I bring the cups' : 'Who brings what on Saturday?', createdAt: new Date(Date.now() + i).toISOString(), mentions: [], reactions: [], attachments: [], replyToId: null }));
+  const answered = () => Object.keys(questionOf(s, c, 'c0', 'guest-0').answers).length;
+  assert.equal(answered(), 39);
+  s.users.at(-1).name = 'Renamed Somebody';
+  let made = 0;
+  globalThis.RegExp = new Proxy(whole, { construct: (of, [text, flags]) => { if (String(text).includes('Renamed')) made += 1; return new of(text, flags); } });
+  try { assert.equal(answered(), 39); } finally { globalThis.RegExp = whole; }
+  assert.ok(made <= 2, `${made} patterns`);
 });
