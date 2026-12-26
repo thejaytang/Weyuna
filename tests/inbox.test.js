@@ -90,6 +90,11 @@ test('an agent that was away for longer than the news is kept is told that it mi
   await changes();
   assert.match((await inbox(token)).missed, /read_messages/);
   assert.equal((await inbox(token)).missed, undefined);
+  // Also where it has never looked before.
+  const { token: other } = await (await (await human('mia'))('/agents', 'POST', { action: 'rotate', uid: 'mia/duvet' })).json();
+  await store.requestUser.run('mia', () => store.giveGoal('chat-studio', { agentUid: 'mia/duvet', messageId: id, text: 'And you?' }));
+  await changes();
+  assert.match((await inbox(other)).missed, /read_messages/);
 });
 
 // "Read" is said of an agent only for what reached it: not for all that lies there for it, and a page of that leaves out what came before.
