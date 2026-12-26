@@ -3919,10 +3919,13 @@ async function forwardMessage(messageId, conversationId) {
   say(t('Message forwarded'));
 }
 
+// As high as my words, up to five rows, or two of very large letters. Longer than that it shows whole rows, and always the one I write in.
 function resizeComposer() {
   syncSendSlot(); // first: a button that comes with my words takes room from them
-  elements.messageInput.style.height = 'auto';
-  elements.messageInput.style.height = `${Math.min(elements.messageInput.scrollHeight, 130)}px`;
+  const box = elements.messageInput, { lineHeight, paddingTop } = getComputedStyle(box), row = parseFloat(lineHeight), pad = parseFloat(paddingTop), up = box.scrollTop;
+  box.style.height = 'auto';
+  box.style.height = `${Math.min(box.scrollHeight, Math.max(2, Math.floor(130 / row)) * row + pad + 2)}px`;
+  if (box.scrollHeight - box.clientHeight > 4) box.scrollTop = box.selectionEnd === box.value.length ? box.scrollHeight : up && Math.round(up / row) * row + pad / 2;
 }
 
 const lastOfMine = (c) => conversationMessages(c.id).findLast((m) => m.senderId === app.data.currentUserId);

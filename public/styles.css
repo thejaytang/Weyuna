@@ -1078,7 +1078,7 @@ summary.face-row { cursor: pointer; }
 }
 @media (max-height: 300px) {
   .chat-pane:has(:is(.chat-search-bar, .message-scroller, .composer-wrap):focus-within) :is(.chat-notice, .chat-tab) { display: none; }
-  .composer textarea { max-height: 72px; }
+  .composer textarea { max-height: calc(3em + 9px); } /* two whole rows, as resizeComposer counts them */
 }
 
 /* ---- What people ask of their system ---- */
