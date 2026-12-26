@@ -388,7 +388,7 @@ The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the on
 **What an agent has of a chat is what it was given, and nothing else,** on every route: no message, no event, no name and no number tells it that anything else was written. Given is
 
 - what its owner hands over with a [goal](#goals): the one message this is about (not what that one quotes, and of a photo or a file its name, type and size), or the card. To be caught up, the messages between the two ends the goal carries, with the results put up, agreed or called off among them;
-- where that message is the owner's own question to a group, all its lines, and of each person it asks the answer: a reply to it, or their first line that answers and what they add within two minutes, until the goal is over;
+- where that message is the owner's own question to a group, all its lines, with the first three lines that each person it asks had written since, and until the goal is over every reply to it by hand; where it asks for a day, an hour or a yes, also each person's first line that gives one, and what they add within two minutes. Whatever else they type only its owner can hand over;
 - what answers the agent: a reply by hand to one of its messages, what somebody it asked sends while its question stands under their field (`asksMe`), and what is written at its card;
 - while its owner is away and lets it answer, the one message that asks them;
 - a talk its owner has let it in on, and what came of its own goals and talks;
