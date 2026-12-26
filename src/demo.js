@@ -294,7 +294,7 @@ const BRING = {
     sora: [both('30 candles, plenty 😂 and some bags. there at nine', '蜡烛够了😂 袋子也带 九点到'), both('candles, bags, 9:00', '蜡烛、袋子，9:00')],
     ava: [both("I'll bring the stickers, chalkboard too. there at nine", '贴纸来得及 小黑板也带 九点到'), both('stickers, chalkboard, 9:00', '贴纸、小黑板，9:00')] },
   'chat-birthday': { leo: [both("the place is booked. I'll get flowers too, there at half past six", '位子订好了 我再买束花 六点半到'), both('flowers, 18:30', '花，18:30')],
-    sora: [both("I'll bring candles, obviously. there at seven", '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both("I'll bring the cake, and a card you all have to sign. there at half past six", '蛋糕我带 还有卡片 你们都要签名 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
+    sora: [both("I'll bring candles, obviously. there at seven", '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both("I'll bring the cake and a card. there at half past six", '蛋糕我带 还有卡片 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
     noah: [both("I'll bring a speaker. there at half past six", '音箱我带 六点半'), both('speaker, 18:30', '音箱，18:30')] },
   'chat-ski': { leo: [both('snow chains and the big pan. we leave at seven', '防滑链和大锅 七点出发'), both('snow chains, big pan, 7:00', '防滑链、大锅，7:00')],
     sora: [both("I'll bring snacks for the whole way 😋 seven is fine", '零食我包了😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both("I'll bring a first-aid kit and cards. wake me at half past six", '药箱和扑克 六点半叫醒我'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },

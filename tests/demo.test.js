@@ -546,7 +546,7 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
   await d.as('mia', () => d.store.respondOutcome('chat-stall', late.plan.id, { action: 'decline', text: '九点半集合吧' }));
   assert.equal((await d.until('the row', () => late.c.outcomes.find((o) => o.text.includes('另外')))).text.split('\n').at(-1), '另外：九点半');
   // In the other groups, once dots reads them; and an hour she adds is asked at once.
-  assert.equal((await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '周五谁带啥？', 5, '', 'chat-birthday')).plan.text, '周五谁带啥？\n方舟：音箱我带 六点半\n阿乐：位子订好了 我再买束花 六点半到\n苏苏：蜡烛当然归我 七点到\n小雅：蛋糕我带 还有卡片 你们都要签名 六点半');
+  assert.equal((await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '周五谁带啥？', 5, '', 'chat-birthday')).plan.text, '周五谁带啥？\n方舟：音箱我带 六点半\n阿乐：位子订好了 我再买束花 六点半到\n苏苏：蜡烛当然归我 七点到\n小雅：蛋糕我带 还有卡片 六点半');
   for (const [adds, asked] of [['七点出发吧', '帮米粒问一下：@ava @leo 带什么？七点行吗？'], ['有没有车', '帮米粒问一下：@ava @leo 带什么？']]) {
     const more = await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '都带什么呀？', 5, adds, 'chat-ski');
     assert.deepEqual([more.asks.text, more.plan.text.split('\n')[0]], [asked, '都带什么呀？']);
