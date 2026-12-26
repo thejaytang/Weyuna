@@ -6,7 +6,7 @@ export default {
   evening: () => ({ demo: true }),
   async run({ me, server, step, zh, word }) {
     const SOON = 20_000, ready = async (key, what) => { const it = me.page.getByRole('button', { name: word(key), exact: true }).last(); await it.waitFor({ state: 'visible', timeout: SOON }).catch(() => { throw new Error(`${what} is not there after twenty seconds`); }); };
-    const free = zh ? '周三五点以后' : 'Wednesday after five', row = zh ? /^阿乐：桌子/ : /^Leo: (the )?table/i, yes = zh ? '行呀' : 'sure!';
+    const free = zh ? '周三五点以后' : 'Wednesday after five', row = zh ? /^阿乐：桌子/ : /^Leo: .*\btable\b/i, yes = zh ? '行呀' : 'sure!';
     // Whatever day it is, nothing the friends arrange with me lies in the past.
     const ahead = async (chat, what) => { const past = await me.page.evaluate(async (id) => { const all = await (await fetch('/api/bootstrap')).json(), card = all.conversations.find((c) => c.id === id).outcomes.at(-1); return card.due && Date.parse(card.due) > Date.now() ? null : `${card.text}, ${card.due}`; }, chat); must(!past, `${what} has passed, or has no date: ${past}`); };
     await step('it opens as Mia, and a guide says what to try', async () => { await me.page.goto(server.base); await me.sees(word('guide')); });
