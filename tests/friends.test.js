@@ -55,7 +55,7 @@ test('begun with --friends a server has them after every start, in the language 
   assert.deepEqual([title(first), first.settings.language, first.users.map((u) => [u.name, !!u.madeUp])], ['摆摊小分队', 'zh-CN',
     [['米粒', false], ['阿乐', true], ['苏苏', true], ['小雅', true], ['娜娜', true], ['方舟', true]]]);
   // Nothing of the owner's is scripted: no agent yet, and what dots did in the night she did herself.
-  assert.deepEqual(first.agents.map((a) => a.uid), ['leo/muse', 'sora/duet']);
+  assert.deepEqual(first.agents.map((a) => a.uid), ['leo/muse']); // the one that has written to her
   assert.deepEqual(first.messages.filter((m) => m.conversationId === 'chat-leo').at(-2).senderId, 'mia');
   assert.ok(!JSON.stringify(first).includes('mia/dots') && !JSON.stringify(first).includes('demoHint'));
   await api('/conversations/chat-nina/messages', { text: '明天见', clientMessageId: 'x1' });

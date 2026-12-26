@@ -57,8 +57,9 @@ test('Mia finds six chats among friends, with what waits for her, who has read w
   assert.deepEqual(['mia', 'leo', 'sora'].map((uid) => of(uid).agents.filter((a) => a.mayShare).map((a) => a.uid)), [['mia/dots'], ['leo/muse'], ['sora/duet']]);
   // Leo's agent has waited for twenty minutes, so it cannot be that hers would answer after ten: it is Mia who answers.
   assert.equal(mia.settings.agentTalks, 'ask');
-  // The three agents that can be connected, each its person's one.
-  assert.deepEqual(mia.agents.map((a) => a.uid), ['mia/dots', 'leo/muse', 'sora/duet']);
+  // Each of the three that can be connected is its person's one, and Mia knows of Leo's because it has written to her: of Sora's nobody has told her.
+  assert.deepEqual(mia.agents.map((a) => a.uid), ['mia/dots', 'leo/muse']);
+  assert.ok(!JSON.stringify(mia).includes('duet'));
   // Each step of the guide leads whoever it is for into a chat of theirs.
   const steps = [...(await readFile(new URL('../public/app.js', import.meta.url), 'utf8')).matchAll(/\{ as: '(\w+)', chat: '([\w-]+)', title: /g)];
   assert.ok(steps.length >= 3 && steps.every(([, uid, chat]) => of(uid).conversations.some((c) => c.id === chat)));
