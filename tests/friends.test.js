@@ -125,7 +125,7 @@ test('a friend says no to a day that does not suit them, and what would', async 
   const { store, s, as, chat, lastOf, duet, speak } = await friends(), propose = (text, more) => as('mia', () => store.proposeOutcome('chat-ava', { text, sourceId: 'a5', required: ['ava', 'mia'], ...more }));
   const answered = async (text, more) => { const { id } = await propose(text, more), o = chat('chat-ava').outcomes.find((v) => v.id === id); await until(text, () => o.status === 'declined' || o.confirmedBy.includes('ava')); return o.status; };
   assert.equal(await answered('周四 15:00 看贴纸'), 'declined');
-  await until('what would suit her', () => lastOf('chat-ava', 'ava') === '那天不行 周五上午可以吗');
+  await until('what would suit her', () => lastOf('chat-ava', 'ava') === '那天不行 周五上午十点可以吗');
   assert.equal(await answered('周五 10:00 看贴纸'), 'agreed'); // Mia proposed it herself, so hers was the other yes
   assert.equal(await answered('周四下午或周五上午看贴纸'), 'agreed');
   assert.equal(await answered('在小雅家看贴纸'), 'agreed');
@@ -188,8 +188,8 @@ test('once a day, at an hour of the day that nobody announces, one of them start
 
 test('what an agent of the owner asks the whole chat each of them answers once, for that agent to hear, and nothing it only says', async () => {
   for (const [language, ask, each, day, no] of [
-    ['zh-CN', '帮米粒问一下：大家哪天有空？', ['周三晚上或者周五', '周三六点以后 周五也行', '我只有周五上午'], '帮米粒问一下：周二晚上七点大家行吗？', ['周二我不行 周三晚上呢', '周二不行 周三六点以后呢', '那天不行 周五上午可以吗']],
-    ['en', 'Asking for Mia: when are you all free?', ['Wednesday evening or Friday', 'Wednesday after six, or Friday', 'only Friday morning for me'], 'Asking for Mia: would Friday at ten suit you?', ['fine with me', 'sure!', 'no objections']],
+    ['zh-CN', '帮米粒问一下：大家哪天有空？', ['周三晚上或者周五', '周三六点以后 周五也行', '我只有周五上午 十点吧'], '帮米粒问一下：周二晚上七点大家行吗？', ['周二我不行 周三晚上呢', '周二不行 周三六点以后呢', '那天不行 周五上午十点可以吗']],
+    ['en', 'Asking for Mia: when are you all free?', ['Wednesday evening or Friday', 'Wednesday after six, or Friday', 'only Friday morning for me, say ten'], 'Asking for Mia: would Friday at ten suit you?', ['fine with me', 'sure!', 'no objections']],
   ]) {
     const { store, said, speak, duet } = await friends(language);
     for (const [text, answers, mentions] of [[ask, each], [day, no], [`${ask} @sora`, [each[1]], ['sora']], [language === 'en' ? 'Mia will be late on Saturday.' : '米粒周六晚点到。', []]]) {
