@@ -109,7 +109,7 @@ function passOn(s, c) {
     const { agentUid, shown = {} } = goal.assist, q = isNow(s.agents.find((a) => a.uid === agentUid), goal) && behind(s, goal), own = q?.lines[0].senderId === goal.privateTo;
     if (!q) continue;
     if (own) for (const m of q.lines) give(s, agentUid, m, 'question');
-    for (const m of own ? Object.values(q.answers).flatMap((v) => v.told) : []) give(s, agentUid, m, 'answer'); // held back, for good
+    for (const m of own ? Object.values(q.answers).flatMap((v) => v.told) : []) if (confides(m.text)) give(s, agentUid, m, 'answer'); // which holds it back, for good; what they had tapped its question away for goes nowhere
     for (const m of s.messages) if (shown[m.id]) give(s, agentUid, m, 'answer');
   }
 }

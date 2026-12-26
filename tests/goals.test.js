@@ -245,16 +245,24 @@ test('of what she writes to my agent\'s question in a chat of two my card asks m
   assert.deepEqual([f.store.state.given['mia/dots'][yes.id], await card()], [undefined, [[], [mum.id, yes.id], undefined, undefined]], 'edited into an answer it does not go by itself');
 });
 
+test('a line for which somebody took the question of an agent away reaches it by no other way, also where it collects answers to a question of its owner as well', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-trip', ask = await f.say('mia', chat, { text: 'Who brings what on Saturday?' }), { message: own } = await f.goal({ messageId: ask.id }, chat), { message: goal } = await f.goal({ text: 'Ask who has a lamp' }, chat);
+  const { message: q } = await dots.write(chat, { text: 'Asking for Mia: who brings the lamps?', goalId: goal.id });
+  await dots.news();
+  const line = (await f.ava(`/conversations/${chat}/messages`, 'POST', { text: 'I bring two lamps', passed: q.id })).message, card = async (id) => { const { unseen, confided } = (await f.view('mia')).messages.find((m) => m.id === id).assist; return [unseen, confided]; };
+  assert.deepEqual([f.store.state.given['mia/dots'][line.id], await dots.news(), await card(goal.id), await card(own.id)], [undefined, [], [undefined, ['ava']], [undefined, ['ava']]]);
+});
+
 test('while the question of an agent waits for somebody nothing they write goes to whoever answers for a friend who is away', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-mia', { message: goal } = await f.goal({ text: 'Find a day for the stickers' });
   await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/dots' });
   await dots.write(chat, { text: 'Asking for Mia: Sunday, does that work?', goalId: goal.id });
   f.store.connections.delete('mia');
   const page = async () => (await f.view('ava')).conversations.find((c) => c.id === chat), bakery = (await f.ava(`/conversations/${chat}/messages`, 'POST', { text: 'Is that bakery open on weekends?' })).message;
-  assert.deepEqual([(await page()).awayFirst, f.store.state.given['mia/dots'][bakery.id]], [undefined, undefined]);
+  assert.deepEqual([(await page()).asksMe.length, f.store.state.given['mia/dots'][bakery.id]], [1, undefined]);
   await f.mia(`/messages/${goal.id}`, 'DELETE');
   const again = (await f.ava(`/conversations/${chat}/messages`, 'POST', { text: 'Is that bakery open on weekends?' })).message;
-  assert.deepEqual([(await page()).awayFirst, f.store.state.given['mia/dots'][again.id]], [['mia'], 'away']);
+  assert.deepEqual([(await page()).asksMe, (await page()).awayFirst, f.store.state.given['mia/dots'][again.id]], [undefined, ['mia'], 'away']);
 });
 
 test('what I tell my agent at its card reaches it, and with no other question of mine, also once I have taken back the question the card is about', async (t) => {

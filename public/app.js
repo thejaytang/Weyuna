@@ -1,5 +1,5 @@
 import { calling, goes, once as remembered } from './answers.js';
-import { agoText, asksByName, asksOthers, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, justYes, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, justYes, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1659,6 +1659,7 @@ function strip(away) {
   app.past = !goesTo(app.linkedTo);
   if (was !== [app.linkedTo, app.saysOf].join() || !elements.replyBanner.hidden) renderComposerBanner();
 }
+const waitsHere = (c) => Boolean(c?.asksMe?.some(({ until }) => !(Date.parse(until) <= serverNow())));
 // Whether my line as it stands goes to the agent that asks me this: what the server decides by the same judge, on what I have here (isPlain in src/agents.js).
 const called = remembered();
 function goesTo(id) {
@@ -1668,16 +1669,19 @@ function goesTo(id) {
   const others = [...new Set([...c.memberIds, ...said.map((m) => ownerOf(m.senderId))])].filter((uid) => ![me, owner].includes(uid)).map((uid) => { const name = personName(uid); return called(`${uid}\0${name}`, () => calling([name, firstName(name), uid])); });
   return !mentions.some((uid) => uid !== owner) && goes(asks.text, text, { since: since.filter((m) => m.senderId !== asks.senderId && m.replyToId !== id).map((m) => ({ text: m.text, attachments: m.attachments, own: m.senderId === me })), others, soon: serverNow() - Date.parse(went?.createdAt) <= 120_000 });
 }
-// Asked with each letter, at once, for what I send before the strip stood does not go; not within a word that is still being put together from pinyin.
-function checkStrip() {
+// Asked with each letter, at once, for what I send before the strip stood does not go; not within a word that is still being put together from pinyin. Within a word of Latin letters it does not go for a moment, or it would blink: Thursday w.
+function checkStrip(now) {
+  const { value, selectionStart } = elements.messageInput;
+  clearTimeout(app.stripTimer);
   if (!app.linkedTo || app.composing || app.past === !goesTo(app.linkedTo)) return;
+  if (!app.past && now !== true && /[a-z'’]$/i.test(value.slice(0, selectionStart))) return void (app.stripTimer = setTimeout(checkStrip, 400, true));
   app.past = !app.past;
   renderComposerBanner();
   if (!app.past) say(elements.replyText.textContent);
 }
 // The place that was kept is free with the next letter, unless an agent's question waits here still: then it stays for this line. And the words may name somebody now, or nobody any more.
 function saysWho() {
-  const c = activeConversation(), says = app.linkedTo ? null : answersFirst(c), kept = app.placeKept && Boolean(c?.asksMe?.some(({ until }) => !(Date.parse(until) <= serverNow())));
+  const c = activeConversation(), says = app.linkedTo ? null : answersFirst(c), kept = Boolean(app.placeKept) && waitsHere(c);
   if (Boolean(app.placeKept) === kept && says === app.saysOf) return;
   Object.assign(app, { placeKept: kept, saysOf: says });
   renderComposerBanner();
@@ -1685,8 +1689,8 @@ function saysWho() {
 // The question I have tapped away for the line I am writing: the message says so, for whoever sent that agent is told that it got nothing.
 const tappedAway = (c) => app.forThem && saidIn(c).find((m) => m.seq === app.forThem && m.senderId.includes('/'))?.id;
 const fieldFree = () => !app.goal && !app.replyToId && !app.editingMessageId && !app.attachment && !app.recording;
-// While somebody is away their AI gets the line that asks them something and answers first. Whoever writes to them reads that in the place of a strip before they send: in a chat of two with every line, in a group once they name them.
-const answersFirst = (c) => (c?.awayFirst && fieldFree() && c.awayFirst.find((uid) => c.type === 'direct' || mentionsIn(elements.messageInput.value, mentionable(c)).mentions.includes(uid))) || null;
+// While somebody is away their AI gets the line that asks them something and answers first. Whoever writes to them reads that in the place of a strip before they send: in a chat of two with every line, in a group once they name them. Not while the question of an agent waits for them here: then no line goes that way.
+const answersFirst = (c) => (c?.awayFirst && !waitsHere(c) && fieldFree() && c.awayFirst.find((uid) => c.type === 'direct' || mentionsIn(elements.messageInput.value, mentionable(c)).mentions.includes(uid))) || null;
 
 // The empty box says to my agent what it wants to know; in the chat it says nothing.
 function syncComposerHint() {
