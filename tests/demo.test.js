@@ -493,6 +493,25 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
   }
 });
 
+test('handed over before the first friend has written, dots asks him as well, and he answers under that; what somebody types on Ava\'s phone it does not see until Mia shows it that, before the list or after', async () => {
+  const FULL = '出摊谁带什么？\n阿乐：桌子有 灯也拿上 九点到\n苏苏：蜡烛够了😂 袋子也带 九点到\n小雅：贴纸来得及 小黑板也带 九点到';
+  for (const shows of [null, 'before', 'after']) {
+    const { store, s, as, chat, said, until } = await demo({ chinese: true, replyDelay: UNHURRIED }), c = chat('chat-stall'), list = (text) => () => c.outcomes?.find((o) => o.sourceId === q.id && o.status === 'proposed' && o.text === text);
+    const q = await as('mia', () => store.sendMessage('chat-stall', { text: '出摊谁带什么？' })), full = shows ? FULL.replace(/小雅：.*/, '小雅：贴纸我带') : FULL;
+    const goal = await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/dots', messageId: q.id, text: '', until: new Date(Date.now() + 5 * 36e5).toISOString() })), unseen = () => store.snapshot('mia').messages.find((m) => m.id === goal.id).assist.unseen;
+    if (shows) {
+      const typed = await as('ava', () => store.sendMessage('chat-stall', { text: '贴纸我带' }));
+      assert.deepEqual([mayRead(s, c, typed, 'mia/dots'), unseen()], [false, ['ava']]);
+      if (shows === 'after') await until('the list without her', list(full.replace(/小雅：.*/, '小雅：还没说'))); // a row that the app does not show while something of hers is unseen
+      await as('mia', () => store.show(goal.id));
+      assert.deepEqual([mayRead(s, c, typed, 'mia/dots'), unseen()], [true, undefined]);
+    }
+    assert.equal((await until('the whole list', list(full))).heldFor, 'mia', shows);
+    assert.deepEqual([c.outcomes.length, said('chat-stall').filter(([uid]) => uid === 'mia/dots').map(([, text]) => text)], [1, [`帮米粒问一下：@leo @sora${shows ? '' : ' @ava'} 出摊谁带什么？`]], 'who has written is not reminded');
+    assert.ok(s.messages.filter((m) => m.conversationId === c.id && m.seq > q.seq && ['leo', 'sora'].includes(m.senderId)).every((m) => m.linked && mayRead(s, c, m, 'mia/dots')));
+  }
+});
+
 test('of a list dots takes out and writes in what Mia says, word for word, and names whatever it can do nothing with', async () => {
   const LIST = ['出摊谁带什么？', '阿乐：桌子有 灯也拿上 九点到', '苏苏：蜡烛够了😂 袋子也带 九点到', '小雅：贴纸来得及 小黑板也带 九点到'], [Q, leo, sora, ava] = LIST;
   for (const [wish, rows, refused] of [['把“灯也拿上”和“袋子也带”去掉，再加上 米粒：桌布和零钱盒', [Q, '阿乐：桌子有 九点到', '苏苏：蜡烛够了😂 九点到', ava, '米粒：桌布和零钱盒']], ['加一条 记得带充电宝', [...LIST, '另外：记得带充电宝']], ['加上 小雅：饮料，谢谢', [Q, leo, sora, `${ava}、饮料`]],
@@ -593,7 +612,7 @@ test('and to a question of another kind each of them says something of their own
     [true, '大家几点到啊？', '帮米粒问一下：@sora @ava 大家几点到啊？', '大家几点到啊？\n阿乐：九点到\n苏苏：九点到\n小雅：九点到'],
     [true, '谁去过那家店', '帮米粒问一下：@sora @ava 谁去过那家店？', '谁去过那家店\n阿乐：去过一次 排队排到怀疑人生\n苏苏：没去过 想去\n小雅：路过好多次 没进去过'],
     [true, '周六中午吃什么？', '帮米粒问一下：@sora @ava 周六中午吃什么？', '周六中午吃什么？\n阿乐：火锅 永远是火锅\n苏苏：都行 别太辣\n小雅：想吃面'],
-    [true, '周六会下雨吗？', '帮米粒问一下：@sora @ava 周六会下雨吗？', '周六会下雨吗？\n阿乐：我想想\n苏苏：问住我了😂\n小雅：不知道诶'],
+    [true, '周六会下雨吗？', '帮米粒问一下：@sora @ava 周六会下雨吗？', '周六会下雨吗？\n阿乐：还没说\n苏苏：问住我了😂\n小雅：不知道诶'], // 我想想 says nothing yet
     [false, 'Should we bring chairs?', 'Asking for Mia: @sora @ava, should we bring chairs?', 'Should we bring chairs?\nLeo: fine with me\nSora: sure!\nAva: no objections'],
     // When everybody is free there is one time that suits them all.
     [true, '你们哪天有空？', '帮米粒问一下：@sora @ava 你们哪天有空？', '周五 10:00 碰个面'],

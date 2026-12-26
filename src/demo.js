@@ -349,7 +349,7 @@ function invites(text) {
 }
 const JOINS = { leo: both('sure, what time', '行 几点'), sora: both("I'm in", '可以呀'), ava: both('I can', '我可以'), noah: both('ok', '好'), nina: both('yes!!', '要要要') };
 const FORGOT = both("oh, forgot! I'll say it in the group", '忘了回😂 群里说');
-const kindOfQuestion = (text) => QUESTIONS.findIndex(([words]) => words.test(text)), SMALL_TALK = [0, 1, 2]; // whether they are there, what they are doing, whether they have arrived: the first three
+const kindOfQuestion = (text) => QUESTIONS.findIndex(([words]) => words.test(text));
 const sameQuestion = (one, other) => (kindOfQuestion(other) < 0 ? tidy(one, '').includes(tidy(other, '')) : kindOfQuestion(one) === kindOfQuestion(other));
 const UNSURE = { leo: both('let me think', '我想想'), sora: both('you got me there 😂', '问住我了😂'), ava: both('no idea', '不知道诶'), noah: both('not sure', '不清楚'), nina: both('why do you ask 😏', '怎么突然问这个😏') };
 
@@ -409,9 +409,9 @@ export function simulate(store) {
   // opens as Ava too), nor when its writer has written more: that gets the answer.
   const byHand = new Map(); // person and chat: when somebody last typed there as them
   let typing = false, turns = 0, typed = new Set(); // person and chat: an answer that is on its way
-  // What an agent has asked stands in the box of whom it asked, and what they send under it is linked to it (`to`): only that reaches the agent. A question that somebody puts to
-  // the whole group they answer by a reply (`reply`), or whoever collects the answers would not have it.
-  const answer = (c, uid, m, text, { seconds = 3 + m.text.length % 6, to = m.senderId.includes('/') && m.id, reply } = {}) => {
+  // What an agent has asked stands in the box of whom it asked, and what they send under it is linked to it (`to`): only that reaches the agent. So it does where the agent of
+  // whoever wrote `m` has asked them the same in the meantime.
+  const answer = (c, uid, m, text, { seconds = 3 + m.text.length % 6, to = m.senderId.includes('/') && m.id } = {}) => {
     const s = store.state;
     const free = () => !m.deleted && Date.now() - (byHand.get(`${uid} ${c.id}`) ?? 0) > 5_000 &&
       !s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && [uid, m.senderId].includes(v.senderId) && !v.privateTo && !v.negotiationId);
@@ -423,7 +423,8 @@ export function simulate(store) {
     });
     const write = async () => {
       const line = (typeof text === 'function' ? text() : text) ?? saysBack(m, turns++), said = voice(s, uid, m.text).say(line);
-      if (free()) await as(uid, () => store.sendMessage(c.id, { text: AHEAD.has(line) ? inStretch(said, m.text, s.friends?.offset) ?? ahead(said, s.friends?.offset) : said, clientMessageId: `demo:${m.id}`, ...(reply ? { replyToId: reply } : to && { replyToId: to, linked: true }) }));
+      const under = s.messages.findLast((v) => v.conversationId === c.id && v.seq > m.seq && v.senderId.includes('/') && ownerOf(s, v.senderId) === m.senderId && v.mentions?.includes(uid))?.id ?? to;
+      if (free()) await as(uid, () => store.sendMessage(c.id, { text: AHEAD.has(line) ? inStretch(said, m.text, s.friends?.offset) ?? ahead(said, s.friends?.offset) : said, clientMessageId: `demo:${m.id}`, ...(under && { replyToId: under, linked: true }) }));
     };
     const mine = typed, key = `${uid} ${c.id}`;
     mine.add(key);
@@ -536,7 +537,6 @@ export function simulate(store) {
     }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), open = q?.missing?.includes(one), about = open ? q.lines.map((v) => v.text).join('\n') : m.text;
-    const reply = c.type === 'group' && !by && !SMALL_TALK.includes(kindOfQuestion(about)) && (open ? q.lines.at(-1).id : asks(m.text) && m.id);
     // A card that waits for its writer (`under`). A yes that has not counted by the time a friend answers, whoever put the card up says so; not
     // while it may yet count, once the others have said theirs, nor where they have said no to it since. A no gets no cheer. Under one with a
     // time nothing but a yes gets one, or it would sound agreed: another time they are told where to tap for, else they are asked which day.
@@ -564,7 +564,7 @@ export function simulate(store) {
       return saysBack(m, turns++, true);
     });
     // About the day on the card no invitation is meant: "周三我得接娃，能带着一起去吗". And nobody says yes to another time while the card stays.
-    else if (who) answer(c, who, m, suited || (asks(about) ? timed && (namesOther(under, about) || (!invites(about) && (namesOther(under, about, true) || inWeekdays(about).search(DATES) >= 0))) ? whereToTap(s, c, under, ANOTHER) : ofRun || saysTo(c, who, timed && daysIn(about, weekday(s.friends?.offset)).join() === day ? about.replace(dayWord(about), '') : about) : has(c, who) ?? undefined), { reply });
+    else if (who) answer(c, who, m, suited || (asks(about) ? timed && (namesOther(under, about) || (!invites(about) && (namesOther(under, about, true) || inWeekdays(about).search(DATES) >= 0))) ? whereToTap(s, c, under, ANOTHER) : ofRun || saysTo(c, who, timed && daysIn(about, weekday(s.friends?.offset)).join() === day ? about.replace(dayWord(about), '') : about) : has(c, who) ?? undefined));
   };
 
   // What a friend says to a question, whoever asks it: whether the day it names suits them, what they think of what one of them started here,
@@ -610,6 +610,11 @@ export function simulate(store) {
     if (goal.assist.asksAt === null) return undefined;
     await jump(store, c, a, remindAt(new Date(q.lines.at(-1).createdAt), goal.assist.deadline));
     return store.remind(s.messages.find((m) => m.id === goal.id));
+  };
+  // What people have written since, and its owner gives it now ("给它看"), goes into the list like any answer.
+  const given = ({ id, uid }) => {
+    const s = store.state, a = scripted(uid), c = s.conversations.find((v) => v.id === s.messages.find((m) => m.id === id).conversationId);
+    for (const goal of a ? hearing(s, c, a).filter((v) => v.assist.asked) : []) later(2, () => collect(c, goal), `${goal.id} is given more`);
   };
   const collecting = new Set(); // goals whose list is being saved: a second one would come after its owner's answer to the first
   const collect = async (c, { id, assist }, now) => {
@@ -739,6 +744,7 @@ export function simulate(store) {
       if (what === 'message.created' && v.assist) asked(c, v);
       else if (what === 'message.updated' && v.assist?.with && !v.assist.ended) asked(c, v); // whoever was asked said no: the goal is open again
       else if (what === 'message.created' && !v.privateTo && !v.negotiationId && !v.call && !v.system) heard(c, v);
+      else if (what === 'message.given') given(v);
       else if (what === 'outcome.changed') confirm(c, v.id);
       else if (what === 'negotiation.changed') confirm(c, v.outcomeId);
     }
