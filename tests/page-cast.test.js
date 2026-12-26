@@ -238,7 +238,6 @@ test('an agent that was removed and comes back as a stand-in has its script agai
   t.after(await enter(store, { json: async (prompt) => { prompts.push(prompt); return { do: 'note', text: 'From Claude.' }; } }, { known: (uid) => KNOWN[uid], tell() {} }));
   await manageAgent(store, 'mia', { action: 'revoke', uid: 'mia/dots' });
   await standIn(store, 'mia', 'dots');
-  await as(() => store.setAccess('chat-stall', { openAgents: ['mia/dots'] }));
   const goal = await as(() => store.giveGoal('chat-stall', { agentUid: 'mia/dots', text: 'Which band plays tonight', alone: true }));
   const answers = () => store.state.messages.filter((m) => m.replyToId === goal.id);
   for (let i = 0; i < 200 && !answers().length; i++) await new Promise((r) => setTimeout(r, 5));
