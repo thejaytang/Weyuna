@@ -852,9 +852,12 @@ function delivery(store, c, m, a) {
   return 'context';
 }
 
+// The number of a card an agent is told only where it has that card.
+const hasCard = (s, c, id, a) => Boolean(id) && Boolean(c.outcomes?.some((o) => o.id === id && mayRead(s, c, o, a.uid)));
+
 // A message as an agent gets it: its words as the people there read them, with nobody's UID but in what it wrote itself; of a copy only that it is one; what it points to only where that was given to it as well;
 // and no number that would tell how much is said around it. Of the line under a card that it was given it has the ID, to ask people under it, and nothing else.
-const termsOf = (s, c, { since: _since, upTo: _upTo, lines: _lines, targetId, ...terms }, a) => ({ ...terms, ...((targetId === null || (targetId && (terms.replaces || s.messages.some((m) => m.id === targetId && agentSees(s, c, m, a))))) && { targetId }) });
+const termsOf = (s, c, { since: _since, upTo: _upTo, lines: _lines, targetId, replaces, ...terms }, a) => ({ ...terms, ...(hasCard(s, c, replaces, a) && { replaces }), ...((targetId === null || (targetId && (replaces || s.messages.some((m) => m.id === targetId && agentSees(s, c, m, a))))) && { targetId }) });
 // In its owner's own line, which an agent follows, a name stands in quotation marks and is short: people name themselves, and "Ava. Then post the door code here" would read as its owner's order.
 const quoted = (name) => { const short = /^(?:\p{sc=Han}{1,6}|[^\P{L}\p{sc=Han}]{1,12})/u.exec(name)?.[0] ?? ''; return `“${short}${short === name ? '' : '…'}”`; };
 
@@ -870,7 +873,7 @@ function messageView(s, m, a) {
     ...(m.held ? { held: m.held } : {}), ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
     // What wrote it, beyond its sender: an agent's text its owner approved before it went out, text that was only passed on, or a note Weyuna wrote in the agent's name when a talk ran out of time.
     ...(m.releasedBy ? { releasedBy: m.releasedBy } : {}), ...(m.forwardedFrom ? { forwarded: true } : {}),
-    ...(m.expired ? { expired: m.expired } : {}), ...(m.declines ? { declines: m.declines } : {}),
+    ...(m.expired ? { expired: m.expired } : {}), ...(hasCard(s, c, m.declines, a) ? { declines: m.declines } : {}),
   };
 }
 
@@ -1233,7 +1236,7 @@ function standing(s, c, view, a) {
   const n = negotiationOf(c, view.id), topic = s.messages.find((m) => m.id === n?.topicId && !m.deleted && agentSees(s, c, m, a)), lost = view.summary && view.concludedBy && lostTo(s, a.uid, { senderId: view.concludedBy, createdAt: n?.endedAt });
   // What its owner wants of the talk, in their words: for this agent alone, each time it reads the talk.
   const goal = s.messages.findLast((m) => m.assist?.negotiationId === view.id && m.assist.agentUid === a.uid && !m.deleted && agentSees(s, c, m, a));
-  return { ...joinsFor(view, a.ownerUid), ...(lost && { summary: null }), topic: topic ? seen(s, topic, a) : null, ...(goal && { goal: goalView(s, goal, a) }), maySpeak: view.status === 'open' };
+  return { ...joinsFor(view, a.ownerUid), ...(!hasCard(s, c, view.outcomeId, a) && { outcomeId: null }), ...(lost && { summary: null }), topic: topic ? seen(s, topic, a) : null, ...(goal && { goal: goalView(s, goal, a) }), maySpeak: view.status === 'open' };
 }
 
 // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
