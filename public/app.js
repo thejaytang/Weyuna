@@ -1598,6 +1598,13 @@ function strip(away) {
   app.placeKept = false;
   if (was !== [app.linkedTo, app.saysOf].join() || !elements.replyBanner.hidden) renderComposerBanner();
 }
+// The place that was kept is free with the next letter, and the words may name somebody now, or nobody any more.
+function saysWho() {
+  const says = app.linkedTo ? null : answersFirst(activeConversation());
+  if (!app.placeKept && says === app.saysOf) return;
+  Object.assign(app, { placeKept: false, saysOf: says });
+  renderComposerBanner();
+}
 const fieldFree = () => !app.goal && !app.replyToId && !app.editingMessageId && !app.attachment && !app.recording;
 // While somebody is away their AI gets the line that asks them something and answers first. Whoever writes to them reads that in the place of a strip before they send: in a chat of two with every line, in a group once they name them.
 const answersFirst = (c) => (c?.awayFirst && fieldFree() && c.awayFirst.find((uid) => c.type === 'direct' || mentionsIn(elements.messageInput.value, mentionable(c)).mentions.includes(uid))) || null;
@@ -4040,6 +4047,7 @@ function pickMention(uid) {
   hideMentionPicker();
   resizeComposer();
   if (mine) return wake(uid);
+  saysWho();
   input.focus();
 }
 
@@ -4954,7 +4962,7 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('input', () => {
     const typed = Boolean(elements.messageInput.value.trim());
     if (typed && !app.begun) strip();
-    else if (app.placeKept || (!app.linkedTo && app.saysOf !== answersFirst(activeConversation()))) { Object.assign(app, { placeKept: false, saysOf: app.linkedTo ? null : answersFirst(activeConversation()) }); renderComposerBanner(); }
+    else saysWho();
     app.begun = typed;
   });
   const keyboard = matchMedia('(hover: none)').matches; // one that comes and goes with the cursor
