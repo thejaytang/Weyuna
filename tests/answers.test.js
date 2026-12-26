@@ -14,11 +14,14 @@ test('only what is plainly an answer goes to the agent that asked; what may be o
 
 test('which questions of an agent ask for a day or an hour, for who brings what, or for a yes or a no; to any other nothing goes by itself', () => {
   for (const [kind, ...questions] of [
-    ['when', '周四晚上六点以后试摆，哪个点行？', '出摊前先来阿乐家试摆一次？一小时就够，@米粒 @苏苏 哪天有空', '什么时间方便？', '周四和周五哪个更合适？', '周四还是周五？', '周四下午三点可以？', '周日见面方便？', '周六大家能来吗？', '周五晚上聚餐，能来的说一声', 'what time suits you?', 'which works better, Thursday or Friday?', 'Sunday at three at the usual place?', 'can you make it on Sunday?', '米粒周日下午都有空，想约你见面看贴纸～你那天方便不？', '时间你定，你啥时候方便呀？📞', 'I would love dinner sometime this week. Any day work for you?', "I'm free any time Sunday afternoon. Want to come over?"],
-    ['things', '出摊谁带什么？', '桌子谁带？', 'who can bring lamps?', '露营还缺灯和桌子，你们谁有呀？', '周六摆摊，大家有没有能带的东西？', 'we still need lamps and a table. Anyone got one to spare?'], ['yes', '能借推车吗？', '蛋糕订好了没？', 'may Mia use your ladder?', '你带伞不？', '今天要不要带伞呀？', '方便的话能顺路接一下米粒不？', 'should she bring an umbrella?', 'any chance you could give Mia a lift?'],
-    [null, '蛋糕要什么口味？', '贴纸要圆的还是方的？', '在哪里见？', '周六吃火锅还是烤肉？', '周六谁来？', 'where shall we meet on Sunday?', 'how many are you?'],
+    ['when', '周四晚上六点以后试摆，哪个点行？', '出摊前先来阿乐家试摆一次？一小时就够，@米粒 @苏苏 哪天有空', '什么时间方便？', '周四和周五哪个更合适？', '周四还是周五？', '搬桌子是周六上午方便，还是周日上午？', '谁有空周六来帮忙？', '有没有人有空？', '周四下午三点可以？', '周日见面方便？', '周六大家能来吗？', '周五晚上聚餐，能来的说一声', 'what time suits you?', 'which works better, Thursday or Friday?', 'Sunday at three at the usual place?', 'can you make it on Sunday?', '米粒周日下午都有空，想约你见面看贴纸～你那天方便不？', '时间你定，你啥时候方便呀？📞', 'I would love dinner sometime this week. Any day work for you?', "I'm free any time Sunday afternoon. Want to come over?"],
+    ['things', '出摊谁带什么？', '桌子谁带？', 'who can bring lamps?', 'what should Mia bring on Saturday?', '露营还缺灯和桌子，你们谁有呀？', '周六摆摊，大家有没有能带的东西？', 'we still need lamps and a table. Anyone got one to spare?'], ['yes', '能借推车吗？', '蛋糕订好了没？', 'may Mia use your ladder?', '你带伞不？', '今天要不要带伞呀？', '方便的话能顺路接一下米粒不？', 'should she bring an umbrella?', '你有没有带钥匙？', 'any chance you could give Mia a lift?'],
+    [null, '谁有过敏？', '谁有意见？', '周六你们都干嘛？', '周六你打算干吗？', '周六吃火锅，还是烤肉？', '蛋糕要什么口味？', '贴纸要圆的还是方的？', '在哪里见？', '周六吃火锅还是烤肉？', '周六谁来？', 'where shall we meet on Sunday?', 'how many are you?'],
   ]) for (const question of questions) assert.equal(asksFor(`${/[a-z]{3}/i.test(question) ? 'Asking for Mia: ' : '帮米粒问一下：'}${question}`), kind, question);
   assert.equal(goes('帮米粒问一下：周四晚上六点以后试摆，哪个点行？', '七点吧'), true);
+  // A bare 我有 is as bare as a yes: once 米粒 or somebody else has written it may be for that. And a day may be for what 米粒 asks since, however she asks it.
+  for (const [question, line, text, own, is] of [['谁有折叠桌？', '我有', '我没带伞', { owner: true }, false], ['谁有折叠桌？', '我有', '我手机没电了', {}, false], ['谁有折叠桌？', '我有', '哈哈', {}, true], ['谁有折叠桌？', '我有', '我有两张折叠桌', {}, true],
+    ['这周哪天有空？', '周六可以', '还是你周六陪我去医院？', { owner: true }, false], ['这周哪天有空？', '周六可以', '周六谁来？', {}, false], ['这周哪天有空？', '周六可以', '蛋糕要草莓的还是巧克力的？', {}, true]]) assert.equal(goes(`帮米粒问一下：${question}`, line, { since: [{ text, attachments: [], ...own }] }), is, text);
   for (const [question, yes, no] of [['帮米粒问一下：谁有折叠桌？', ['我有', '我家有', '有一个', '我有折叠桌'], ['我有肝炎', '没有吧']], ['Asking for Mia: does anyone have a tent?', ['I do', "I've got one"], ['I have a date']]]) assert.deepEqual([yes.filter((v) => !goes(question, v)), no.filter((v) => goes(question, v))], [[], []], question);
 });
 

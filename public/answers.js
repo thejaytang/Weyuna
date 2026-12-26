@@ -53,16 +53,16 @@ const timed = (v, soon) => { const w = marked(v), n = w.replace(NUMBER, T); retu
 
 // What is asked: who brings what (or has it), when it suits (also 周六来吃饭吗, for 周日可以 answers it), or a yes or a no to something. Null for anything else, 蛋糕要什么口味？ or 你家还是我家？: to that nothing goes by itself.
 // An agent writes more than its question: only the sentences that ask count, and the day may stand before them. 方便不？ is 方便吗？.
-const WHO_HAS = /谁(?:那[儿边里]?|家)?(?:也|还)?有|有没有(?:人|谁).{0,4}[有带]|有没有.{0,4}(?:能|可以)?带|\b(?:any(?:one|body)|who)\b.{0,16}\b(?:got|have|has|spare)\b/i, TO_BRING = /(?:要不要|用不用|需不需要|需要|要|用)带(?!什么|啥|点什么)|[你他她]带[^谁什么啥]{1,8}吗|\b(?:should|shall|does|need) (?!i\b|we\b|you\b|any|every)[a-z]+ (?:need to )?bring\b|\bif (?:she|he|they) (?:should|needs? to) bring\b/i;
+const WHO_HAS = /(?:谁(?:那[儿边里]?|家)?(?:也|还)?|有没有(?:人|谁).{0,4})有(?!空|时间|意见|兴趣|想法|问题|过敏|忌口)|有没有(?:人|谁|.{0,4}能|.{0,4}可以).{0,4}带|\b(?:any(?:one|body)|who)\b.{0,16}\b(?:got|have|has|spare)\b(?! (?:an? |any )?(?:time|question|problem|allerg|objection|idea))/i, TO_BRING = /(?:要不要|用不用|需不需要|需要|要|用)带(?!什么|啥|点什么)|[你他她]带[^谁什么啥]{1,8}吗|\b(?:should|shall|does|need) (?!i\b|we\b|you\b|any|every)[a-z]+ (?:need to )?bring\b|\bif (?:she|he|they) (?:should|needs? to) bring\b/i;
 const YES_OR_NO = /吗|没有?\s*[?？]|(.)[不没]\1|(?:方便|可以)的话|\b(?:can|could|may|do|does|is|are|will|would|shall|should|any chance|want to|wanna|fancy) /i, ELSE = /还是|\b(?:or|what|which|who|whose|where|why|how)\b/i;
-const WHICH_HOUR = /哪个?(?:点|时间|时候|时段|日子)|什么(?:时间|日子)|\bany (?:day|time|evening|afternoon|night)\b/i, NOT_WHEN = /谁|什么|啥|怎么|多少|还是|或者|哪(?!天|个(?:更|最|比较)?(?:合适|方便|好|行|可以))|几(?![点号])|\b(?:who|what|where|why|how|or|which)\b/i, SUITS_YOU = /方便|有空|有时间|[行可以来]吗|合适|\b(?:free|works?|suits?|ok(?:ay)?|make it|come (?:over|along|by|round))\b/i;
-const asksWhich = (v) => /还是|\bor\b/i.test(v) && !/吗|几点|哪天|什么时候|[行好可]不|\b(?:when|time|day|ok|okay|all right|works?|suits?|free)\b/i.test(v) && !/[\ue000-\ue003][^，,。]{0,8}(?:还是|\bor\b)[^，,。]{0,8}[\ue000-\ue003]/iu.test(marked(v)); // 吃火锅还是烤肉
+const WHICH_HOUR = /[谁人]有(?:空|时间)|\b(?:has|have|got) time\b|哪个?(?:点|时间|时候|时段|日子)|什么(?:时间|日子)|\bany (?:day|time|evening|afternoon|night)\b/i, NOT_WHEN = /谁|什么|啥|干[嘛吗]|怎么|多少|还是|或者|哪(?!天|个(?:更|最|比较)?(?:合适|方便|好|行|可以))|几(?![点号])|\b(?:who|what|where|why|how|or|which)\b/i, SUITS_YOU = /方便|有空|有时间|[行可以来]吗|合适|\b(?:free|works?|suits?|ok(?:ay)?|make it|come (?:over|along|by|round))\b/i;
+const asksWhich = (v) => /还是|\bor\b/i.test(v) && !/吗|几点|哪天|什么时候|[行好可]不|\b(?:when|time|day|ok|okay|all right|works?|suits?|free)\b/i.test(v) && !/[\ue000-\ue003].*(?:还是|\bor\b)[^，,。]{0,8}[\ue000-\ue003]/iu.test(marked(v)); // 周六吃火锅还是烤肉, but not 周六上午方便，还是周日上午
 // Nobody's line keeps the others waiting: of a longer one only so much is read, and by itself it goes nowhere.
 const LONG = 300, kinds = once();
-export const asksFor = (whole) => kinds(whole.slice(0, LONG), () => kindOf(whole.slice(0, LONG).replaceAll('啥时', '什么时').replace(/(?<=\p{sc=Han})不(?=\s*(?:[?？～~。!！]|\p{Extended_Pictographic}|$))/gu, '吗')));
+export const asksFor = (whole) => kinds(whole.slice(0, LONG), () => kindOf(whole.slice(0, LONG).replaceAll('啥时', '什么时').replaceAll('干吗', '干嘛').replace(/(?<=\p{sc=Han})不(?=\s*(?:[?？～~。!！]|\p{Extended_Pictographic}|$))/gu, '吗')));
 function kindOf(all) {
   const asks = all.split(/(?<=[?？!！。.～~\n])/).filter((v) => /[?？]\s*$/.test(v) || asksWhen(v) || BRINGS.test(v)).join('') || all, day = (v) => DAYS.test(marked(v));
-  if (TO_BRING.test(asks) && !/谁/.test(asks)) return 'yes';
+  if (TO_BRING.test(asks) && !/谁|\b(?:what|who|which)\b[^,，.?!]*\bbring/i.test(asks)) return 'yes';
   if (BRINGS.test(asks) || WHO_HAS.test(asks)) return 'things';
   if (asksWhich(asks)) return null;
   if (asksWhen(asks) || WHICH_HOUR.test(asks) || (day(asks) && /[?？]\s*$|能来的|有空的/.test(asks) && !NOT_WHEN.test(asks)) || (day(all) && SUITS_YOU.test(asks))) return 'when';
@@ -120,7 +120,7 @@ const HAS = [`^${LEAD}${MINE}${ALSO}(?:有|做|烤)(.+?)${TAIL}`, `^${LEAD}(.+?)
 const KNOWN = new RegExp('(?:灯|桌[子布椅]?|椅子?|凳子?|垫子?|布|伞|棚|帐篷|[推小拖]车|车|锅|炉子?|烤架|音[箱响]|喇叭|插[排座]|插线板|线|充电宝|电池|电源|胶[带水布]?|贴纸|剪刀|[纸笔杯盘碗筷勺刀叉瓶袋盒箱桶篮筐]子?|冰[块袋]?|水|饮料|可乐|汽水|啤?酒|茶|咖啡|奶茶?|果汁?|水果|零食|饼干?|面包|蛋糕|糖|薯片|瓜子|坚果|肉|菜|饭团?|寿司|三明治|沙拉|汤|点心|甜品|毯子?|相机|拍立得|相纸|三脚架|投影仪?|幕布|麦|话筒|琴|吉他|扑克|牌|桌游|球|球?拍|网|绳子?|钉子?|锤子?|工具箱?|梯子|架子?|招牌|海报|传单|黑板|价[签目]表?|收款码|零钱|蜡烛|打火机|气球|彩[带旗]|花|礼物|口罩|创可贴|药箱|急救包|雨[衣披]|手套|帽子?|暖宝宝|扇子?|风扇|纸巾|湿巾)$' +
   '|\\b(?:lamps?|lights?|tables?|chairs?|stools?|(?:table)?cloths?|umbrellas?|tents?|cart|trolley|car|van|pots?|pans?|stove|grill|bbq|speakers?|cords?|leads?|cables?|power ?bank|chargers?|batteries|tape|glue|stickers?|scissors|paper|pens?|markers?|cups?|glasses|plates?|bowls?|forks?|knives|spoons?|cutlery|napkins?|bags?|box(?:es)?|cooler|ice|water|drinks?|soda|coke|beers?|wine|juice|tea|coffee|milk|snacks?|crisps|chips|dip|bread|cakes?|cookies|brownies|sandwiches|fruit|salad|cheese|meat|food|blankets?|mats?|cushions?|camera|tripod|projector|screen|mic|guitar|cards|board games?|balls?|rackets?|nets?|ropes?|tools?|hammer|ladder|signs?|board|chalkboard|tags|change|candles?|lighter|balloons?|flowers?|kit|gloves|raincoats?)$', 'iu');
 const isKnown = (v) => { const bare = counted(v).trim().replace(LOTS, '').replace(/好?[吃喝用玩]的/gu, '零食').replace(/\s*[\d一二两三四五六七八九十几半]+\s*[个把张条盏瓶箱袋包盒杯套件块只根副台桶]$/u, ''); return isObject(v) && KNOWN.test(bare); };
-// To 谁有折叠桌？ a bare 我有 is as plain as the thing.
+// To 谁有折叠桌？ a bare 我有 is an answer, and as bare as a yes.
 const I_HAVE = /^我?们?(?:这[边儿里]?|那[边儿]?|家里?)?[也都就还]*有(?:[的啊呀哦呢哈]|[一两三几]?[个把台盏张件套副])*$|^(?:i |we )?(?:do|have|got|have got)(?: one| two| some| both| a few)?$|^(?:i|we)'ve got(?: one| two| some| both| a few)?$/iu;
 const NOTHING = /(?<!别|不要|不能)空[着]?手|两手空空|(?:什么|啥)[也都]?带不了|(?:什么|啥|东西)[也都就]?(?:不|没[法有]?)[可能]?带|不带(?:东西|什么|啥)?了?$|没(?:什么|啥|东西|(?:什么|啥)东西)[可能]*带|缺(?:什么|啥)我?[带补买拿]|\b(?:nothing (?:from (?:me|us)|to bring|sorry)|(?:got|have) nothing$|empty[- ]handed|(?:can'?t|cannot|won'?t|not) bring(?:ing)? (?:anything|much|stuff)|bring whatever|fill the gaps|i(?:'?ll| can| will) drive)\b/iu;
 const TWO_THINGS = /[和、+＋&]|[\d一二两三四五六七八九十]\s*[个把张条盏瓶箱袋包盒根副台桶]|\b(?:and|two|three|four|five|some|a few|\d+)\b/i; // 灯和桌布, 折叠椅两把; one bare word may be how somebody feels: 困
@@ -157,7 +157,7 @@ const read = (asks, whole, soon = false) => words(`${asks.slice(0, LONG)}\0${who
   const kind = asksFor(question), [, asker] = /帮\s*(\S{1,12}?)\s*问一下|asking for ([^:：]{1,24})/iu.exec(question)?.filter((v, i) => !i || v) ?? [], said = spoken((asker ? line.replaceAll(asker, /\p{sc=Han}/u.test(line) ? '你' : 'you') : line).replace(OPENS, '').replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' ').replace(PICTURE, ' ').replace(/\bgood (?:night|morning|evening|afternoon)\b/gi, ' ').replace(/(?<![ap]\.?m)\.(?=\s|$)/gi, '。');
   let after = soon; // Thursday works, say seven
   const of = (v) => {
-    const by = kind === 'when' ? timely(v, after) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && !aboutIt(v) && (bringsIt(v) || (WHO_HAS.test(question) && I_HAVE.test(bareOf(v))) || (after && /\b(?:too|as well)\b/i.test(v) && isObject(tidy(v)))) && 'says'; // I'll bring stickers, chalkboard too
+    const by = kind === 'when' ? timely(v, after) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && WHO_HAS.test(question) && I_HAVE.test(bareOf(v)) ? 'yes' : kind === 'things' && !aboutIt(v) && (bringsIt(v) || (after && /\b(?:too|as well)\b/i.test(v) && isObject(tidy(v)))) && 'says'; // I'll bring stickers, chalkboard too
     after ||= Boolean(by);
     return by || (NEW_TOPIC.test(v) && !v.replace(NEW_TOPIC, '') ? 'topic' : aboutIt(v) ? 'about' : NOT_KNOWN.test(v) || STILL_THINKS.test(v) ? 'off' : asksSomething(v) ? 'asks' : besideIt(v, kind === 'things') ? 'beside' : 'other');
   };
@@ -191,7 +191,8 @@ export function goes(question, line, { since = [], others = [], soon = false } =
   const is = line.length <= LONG && answer(question, line, soon);
   if (!is || asksThem(line, others) || callsThem(line, others)) return false;
   const open = since.filter((m) => m.attachments?.length || m.text.length > LONG || (/[\p{L}\p{N}]/u.test(m.text.replace(LAUGH, '')) && (m.owner || !answer(question, m.text)) && (!m.own || read(question, m.text).some((v) => ['asks', 'topic'].includes(v.is)))));
-  return is === 'yes' ? !open.length : !open.some((m) => !m.own && asksSomething(m.text.slice(0, LONG)) && answer(m.text, line));
+  // A question of somebody else is read widely: 还是你周六陪我去？ and 周六谁来？ are answered by a day as well.
+  return is === 'yes' ? !open.length : !open.some((m) => !m.own && asksSomething(m.text.slice(0, LONG)) && [m.text, m.text.slice(0, LONG).replace(/还是|谁|\b(?:or|who)\b/giu, ' ')].some((v) => answer(v, line)));
 }
 // Whether the card of whoever sent the agent asks about a line that did not go: one with a trace of an answer in it, or a question about the matter; to a question whose answers no words tell, `first`, the first one they write. Never a hello, a laugh or a
 // put-off, nor what only asks or speaks of something else.
