@@ -77,7 +77,7 @@ const said = {
   'hang-up': (device, { n }) => { device.streams.get(n)?.(); device.streams.delete(n); },
   keep(device, { area, key, value }) { if (value === undefined) delete device[area][key]; else device[area][key] = value; },
   load: (device, { href }) => load(device, href),
-  opened: () => { delete root.dataset.first; }, // a chat, on a phone
+  opened: (device) => { delete root.dataset[device.id === 'ava' ? 'firstAva' : 'first']; }, // a chat, on a phone
   other(device, { href }) {
     const next = devices[device.id === 'ava' ? 0 : 1];
     load(next, href);
@@ -125,12 +125,14 @@ async function start() {
   for (const device of devices) hangUp(Object.assign(device, { streams: device.streams ?? new Map() }));
   store = new Store({ typedYes: true }); // as `npm run demo` has it
   store.shown = (uid) => devices.some((v) => v.as === uid && v.frame?.getClientRects().length); // one phone or both, by the width
+  // Whose phone is in the viewer's hands: the one that is seen, or of the two the one they touched last. What stands on it in that person's name they write themselves.
+  store.used = (uid) => { const seen = devices.filter((v) => v.frame?.getClientRects().length); return seen.some((v) => v.as === uid && (seen.length < 2 || v.frame === document.activeElement)); };
   server = await createApp({ demo: true, store });
   for (const device of devices) {
     Object.assign(device, { cookie: '', local: { 'weyuna.demoGuideSeen': '1' }, session: {} });
     await load(device, `/api/demo-login?as=${device.as}&lang=zh-CN`);
   }
-  root.dataset.first = ''; // no chat has been opened yet
+  root.dataset.first = root.dataset.firstAva = ''; // no chat has been opened yet, on either phone
   tick();
   if (leave) await play();
 }
