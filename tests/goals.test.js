@@ -1817,6 +1817,18 @@ test('at the hour I was told whoever keeps my agent away is left to me, and ever
   assert.deepEqual(outcome.required, ['mia', 'leo', 'sora']);
 });
 
+test('of a card whose message is gone my agent may ask whoever is still there and does not keep it away, and has their names', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-trip', { id: sourceId } = await f.say('leo', 'chat-trip', { text: 'When do we go?' });
+  const { outcome: card } = await f.leo(`${chat}/outcomes`, 'POST', { text: 'We go on Saturday at nine', sourceId, people: ['mia', 'ava', 'sora'] });
+  await f.leo(`/messages/${sourceId}`, 'DELETE');
+  assert.equal((await f.mia(`${chat}/outcomes/${card.id}`, 'PATCH', { action: 'decline', text: 'Rather on Sunday', goesTo: 'mia/dots' })).status, 200);
+  assert.deepEqual((await dots.news()).at(-1).message.names, { leo: 'Leo', ava: 'Ava', sora: 'Sora' });
+  await f.ava('/blocks', 'POST', { uid: 'mia/dots' });
+  await f.store.requestUser.run('sora', () => f.store.leaveConversation('chat-trip'));
+  const [event] = (await dots('/sync?cursor=u0')).events.filter((e) => e.message?.assist?.among);
+  assert.deepEqual([event.message.assist.among, event.message.names], [['leo'], { leo: 'Leo' }]);
+});
+
 test('a goal without a message: my agent asks everybody here once, whoever says nothing is reminded once, and it brings me what they said', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), hours = (n) => new Date(Date.now() + n * 36e5).toISOString(), chat = 'chat-trip';
   const asks = async () => (await dots.news()).filter((e) => e.delivery !== 'context'), duty = async () => (await dots('/sync?duty=test')).waiting.map((w) => w.messageId);

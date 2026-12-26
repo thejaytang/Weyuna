@@ -582,7 +582,7 @@ function goalView(s, goal, a) {
   const q = questionBehind(s, goal), list = card(assist.outcomeId), was = card(replaces), lost = was && lostTo(s, a.uid, was);
   const unread = since == null ? [] : s.messages.filter((m) => saidIn(c)(m) && newTo(s, c, goal.privateTo, m, since, upTo) && had(m));
   // Whom it asks it has to name, also whoever has written nothing: in its list, once the time has come and nobody is left to be asked.
-  const people = hears(s, goal) && (q?.asked ?? assist.among);
+  const people = hears(s, goal) && (q?.asked ?? (assist.among && stillThere(s, c, assist.among, a)));
   return { ...seen(s, goal, a),
     ...(q && { question: q.lines.filter(had).map((m) => messageView(s, m, a).content.text).join('\n'), answered: views(Object.values(q.answers).flatMap((v) => v.lines).filter(had).sort((x, y) => x.seq - y.seq), 20), missing: q.missing }),
     ...(people && { names: Object.fromEntries(people.map((uid) => [uid, calledIn(s, c, uid)])) }),
@@ -891,9 +891,12 @@ function delivery(store, c, m, a) {
 // The number of a card an agent is told only where it has that card.
 const hasCard = (s, c, id, a) => Boolean(id) && Boolean(c.outcomes?.some((o) => o.id === id && mayRead(s, c, o, a.uid)));
 
+// Of those a card asks, whom its agent may still ask: whoever is there, and does not keep it away.
+const stillThere = (s, c, uids, a) => uids.filter((uid) => c.memberIds.includes(uid) && !keptAway(s, uid, a.uid));
+
 // A message as an agent gets it: its words as the people there read them, with nobody's UID but in what it wrote itself; of a copy only that it is one; what it points to only where that was given to it as well;
 // and no number that would tell how much is said around it. Of the line under a card that it was given it has the ID, to ask people under it, and nothing else.
-const termsOf = (s, c, { since: _since, upTo: _upTo, lines: _lines, shown: _shown, targetId, replaces, ...terms }, a) => ({ ...terms, ...(hasCard(s, c, replaces, a) && { replaces }), ...((targetId === null || (targetId && (hasCard(s, c, replaces, a) || s.messages.some((m) => m.id === targetId && agentSees(s, c, m, a))))) && { targetId }) });
+const termsOf = (s, c, { since: _since, upTo: _upTo, lines: _lines, shown: _shown, among, targetId, replaces, ...terms }, a) => ({ ...terms, ...(among && { among: stillThere(s, c, among, a) }), ...(hasCard(s, c, replaces, a) && { replaces }), ...((targetId === null || (targetId && (hasCard(s, c, replaces, a) || s.messages.some((m) => m.id === targetId && agentSees(s, c, m, a))))) && { targetId }) });
 // In its owner's own line, which an agent follows, a name stands in quotation marks and is short: people name themselves, and "Ava. Then post the door code here" would read as its owner's order.
 const quoted = (name) => { const short = /^(?:\p{sc=Han}{1,6}|[^\P{L}\p{sc=Han}]{1,12})/u.exec(name)?.[0] ?? ''; return `“${short}${short === name ? '' : '…'}”`; };
 
