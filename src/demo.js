@@ -1379,7 +1379,8 @@ function scriptOf(s, c, n, turns) {
     result(said) {
       if (scene) return timeCard(s, !when || tuesday || (day === '3' && parseInt(hourIn(when)) < 18) ? L.tryOut(undefined, '18:00') : L.tryOut(other[0], at));
       const by = said.findLast((m) => m.senderId !== starter);
-      return { text: when ? L.settled(first(s, starter), when, clip(about)) : scriptWrote(by) ? L.asItIs(clip(about, 140)) : L.settled(first(s, by.senderId), clip(by.text, 140), clip(about)) };
+      if (when) return timeCard(s, L.about(dayWord(when) && HOUR_IN.test(when) ? L.atHour(dayWord(when), hourIn(when)) : when, L.say(doing(about)?.what ?? MEETING))); // both are to nod to it, and nobody to their own words
+      return { text: scriptWrote(by) ? L.asItIs(clip(about, 140)) : L.settled(first(s, by.senderId), clip(by.text, 140), clip(about)) };
     },
   };
 }
@@ -1406,7 +1407,7 @@ const WORDS = {
     fine: (me, others, then) => (then ? `${me} is free then. What about ${others.join(' and ')}?` : `That works for ${me}. Does it for ${others.join(' and ')}?`), fineToo: (me, then) => (then ? `${me} is free then too.` : `It works for ${me} too.`), asItIs: (about) => `As suggested: "${about}"`,
     goAhead: (me) => `Nothing more from ${me}'s side. Everybody can be asked to confirm it.`,
     news: (n, who) => `${n} new from ${who.join(' and ')}.`, nothingNew: 'Nothing new here.', waits: (who) => `Waiting for your answer: ${who.join(' and ')}.`, calm: 'Nothing there needs an answer.',
-    agreed: (list) => `Agreed: ${list.join('; ')}.`, open: (list) => `Still waiting for a yes: ${list.join('; ')}.`, none: 'Nothing has been agreed through me yet. Other cards I cannot see.', gone: 'That message is gone.',
+    agreed: (list) => `Agreed: ${list.join('; ')}.`, open: (list) => `Still waiting for a yes: ${list.join('; ')}.`, openLists: (list) => `Still waiting for replies: ${list.join('; ')}`, none: 'Nothing has been agreed through me yet. Other cards I cannot see.', gone: 'That message is gone.',
     cannotSee: 'I cannot see what you write to each other, only what you give me. To show me a line, tap Reply on it and then AI.',
     wait: 'let me check, back in a bit', ok: 'haha ok', question: (who) => `${who} is asking something and waits for an answer.`, remark: (who) => `Just something ${who} said. Nothing to answer.`,
     already: (plan) => `This is agreed already: ${plan}. To change it, open the card and tap “Another time”.`, calledOff: (plan) => `You called this off: ${plan}. So I asked nobody.`, shutOut: (who, agent) => `You told ${who}'s ${agent} to leave you alone, so I cannot talk to it. Tap “Undo” under its message to let it.`,
@@ -1431,7 +1432,7 @@ const WORDS = {
     fine: (me, others, then) => (then ? `${me}那时候有空。${others.join('、')}呢？` : `${me}可以。${others.join('、')}也行吗？`), fineToo: (me, then) => `${me}${then ? '那时候也有空' : '也行'}。`, asItIs: (about) => `就按这个来：“${about}”`,
     goAhead: (me) => `${me}这边没别的了，放上来等大家点头吧。`,
     news: (n, who) => `${who.join('、')}发了 ${n} 条。`, nothingNew: '没有新消息。', waits: (who) => `${who.join('、')}在等你回。`, calm: '没有要你回的。',
-    agreed: (list) => `说好了：${list.join('；')}。`, open: (list) => `还等点头：${list.join('；')}。`, none: '经我手的还没有说好的，别的卡片我看不到。', gone: '那条消息不在了。',
+    agreed: (list) => `说好了：${list.join('；')}。`, open: (list) => `还等点头：${list.join('；')}。`, openLists: (list) => `还等人回：${list.join('；')}`, none: '经我手的还没有说好的，别的卡片我看不到。', gone: '那条消息不在了。',
     cannotSee: '你们聊的我看不到，只看得到你交给我的。想让我看哪句，先回复那句，再点 AI。',
     wait: '我看一下 晚点回你', ok: '哈哈 好', question: (who) => `${who}在问一件事，等人回。`, remark: (who) => `${who}随口一说，不用回。`,
     already: (plan) => `这件已经说好了：${plan}。想改就点开卡片，点“换个时间”。`, calledOff: (plan) => `这件说过不约了：${plan}。所以我没去问。`, shutOut: (who, agent) => `你不让${who}的 ${agent} 找你了，我没法跟它商量。在它那句话下面点“恢复”就行。`,
@@ -1472,7 +1473,8 @@ export function demoNote(s, c, goal) {
   const shared = s.messages.filter((m) => saidIn(c)(m) && mayRead(s, c, m, uid)).sort((x, y) => x.seq - y.seq);
   const kind = kindOf(goal), m = shared.find((v) => v.id === targetId), told = (v) => v && TOLD[kind]?.[v.id];
   const all = outcomesFor(s, c, uid), texts = (status) => all.filter((o) => o.status === status && !isList(o.text)).map((o) => o.text); // of a list nobody says that it is agreed
-  const settled = [texts('proposed').length && L.open(texts('proposed')), texts('agreed').length && L.agreed(texts('agreed'))].filter(Boolean);
+  const lists = all.filter((o) => o.status === 'proposed' && isList(o.text) && !o.heldFor).map((o) => o.text.split('\n')[0]);
+  const settled = [texts('proposed').length && L.open(texts('proposed')), lists.length && L.openLists(lists), texts('agreed').length && L.agreed(texts('agreed'))].filter(Boolean);
 
   const helps = m && ['a5', 's8'].includes(m.id) && (kind === 'draft' || (goal.assist.ownerSends && findsTime(goal.text))), theirs = !helps && goal.assist.ownerSends && ['ask', 'time'].includes(kind) && inTheirWords(s, c, goal, m);
   if (theirs) return { text: theirs, draft: true, ...(m && { cites: [m.id] }) };

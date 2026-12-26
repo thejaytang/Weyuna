@@ -665,6 +665,22 @@ test('to 几点好？ Mia names the hour and has the card, or leaves it to dots;
   assert.equal((await v.until('the card', () => v.c.outcomes?.[0])).text, '周四下午四点，看贴纸');
 });
 
+test('what two agents settle is a time and no quotation, and of a list that is still out dots says that it waits for replies', async () => {
+  const { store, s, as, chat, until, goal } = await demo({ chinese: true });
+  store.connections.set('mia', 1);
+  await as('leo', () => store.giveGoal('chat-leo', { agentUid: 'leo/muse', text: '问问米粒哪天有空一起拍张合照' }));
+  const q = await until('muse to ask', () => s.messages.find((m) => m.conversationId === 'chat-leo' && m.senderId === 'leo/muse' && !m.privateTo));
+  await as('mia', () => store.giveGoal('chat-leo', { agentUid: 'mia/dots', messageId: q.id, text: '周三六点以后可以' }));
+  assert.equal((await until('the card', () => chat('chat-leo').outcomes?.[0])).text, '周三晚上六点，碰个面');
+  const mine = await as('mia', () => store.sendMessage('chat-stall', { text: '出摊谁带什么？' }));
+  await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/dots', messageId: mine.id, text: '', until: new Date(Date.now() + 5 * 36e5).toISOString() }));
+  const list = await until('the list', () => chat('chat-stall').outcomes?.find((o) => o.sourceId === mine.id)), says = async () => { const { id } = await goal('chat-stall', undefined, '说好了什么？', { alone: true }); return (await until('dots', () => s.messages.find((m) => m.replyToId === id && m.senderId === 'mia/dots'))).text; };
+  assert.equal(await says(), '经我手的还没有说好的，别的卡片我看不到。'); // she has yet to send it
+  store.connections.set('ava', 1); // whose nod it waits for
+  await as('mia', () => store.respondOutcome('chat-stall', list.id, { action: 'confirm' }));
+  assert.equal(await says(), '还等人回：出摊谁带什么？');
+});
+
 test('in a group a plan has the hour that the first friend who can names with their yes, or the one 小雅 names; a no stands in the list', async () => {
   for (const [says, card] of [['好呀', '周日 10:00 一起打球'], ['可以 下午三点吧', '周日 15:00 一起打球'], ['我去不了', '周日一起打球，行吗？\n阿乐：可以 十点吧\n苏苏：行呀\n小雅：我去不了']]) {
     const { store, s, as, chat, until } = await demo({ chinese: true });
