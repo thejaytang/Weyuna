@@ -177,6 +177,6 @@ const TRACE = any(`(?:可以|不?行|不能|没问题|好|[有没])${END}`, '[�
 // Null: nobody can place it. False: it says nothing here.
 export function mayAnswer(question, line, first = false) {
   const kind = asksFor(question), all = read(question, line), topic = all.findIndex((v) => v.is === 'topic'), till = topic < 0 ? all : all.slice(0, topic);
-  const traces = till.some(({ v, is }) => ['says', 'alone', 'yes', 'about'].includes(is) || (['other', 'beside'].includes(is) && (kind === 'things' ? brings(v) || ((isThing(v) || isObject(v)) && !PASSES.test(v)) || LACKS.test(v) || COMES.test(v) : kind ? !NO_YES.test(v) && (has(v, TRACE) || (kind === 'when' && (/[\ue000\ue002\ue003]/.test(marked(v)) || timely(v, true)))) : first)));
+  const traces = till.some(({ v, is }) => ['says', 'alone', 'yes', 'about'].includes(is) || (['other', 'beside'].includes(is) && (kind === 'things' ? brings(v) || ((isThing(tidy(v)) || isObject(tidy(v))) && !PASSES.test(v)) || LACKS.test(v) || COMES.test(v) : kind ? !NO_YES.test(v) && (has(v, TRACE) || (kind === 'when' && (/[\ue000\ue002\ue003]/.test(marked(v)) || timely(v, true)))) : first)));
   return traces || (till.some(({ is }) => ['other', 'beside'].includes(is)) ? null : false);
 }
