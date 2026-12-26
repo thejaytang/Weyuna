@@ -64,10 +64,13 @@ test('what the working card promises is what the rule does: the moment my words 
 test('a card says that it is not on the day or at the time I had told my agent, only where my words gave one and it is another', () => {
   const about = { names, typed: '2026-12-28T04:00:00Z', zone: 'Asia/Shanghai', due: '2026-12-30T18:00:00+08:00' }, card = '周三 18:00 在阿乐家试摆一次', en = "Wednesday 18:00, trying the stall out at Leo's"; // told on a Monday, and the card is for Wednesday at six
   for (const [want, ...lines] of [
-    ['tue', '周二', '周二可以', '周二晚上七点以后', '那就周二吧', '约周二试摆', '周二晚上都行', '周二下午三点，行吗？', 'Tuesday', 'Tuesday evening works for me', 'find a time on Tuesday'],
+    ['tue', '周二', '周二可以', '周二晚上七点以后', '那就周二吧', '约周二试摆', '周二晚上都行', '周二下午三点，行吗？', '周二晚上可以，周三不行', '周三有课，周二晚上可以', '周二晚上可以，周四也行', '周二晚上可以，别周三', '周二晚上可以，不行就周四', '吃什么都行，周二晚上', '除了周三都行，周二最好', "Tuesday evening works, I can't on Wednesday", 'Tuesday evening works, never Wednesday', 'Tuesday', 'Tuesday evening works for me', 'find a time on Tuesday'],
     // Another hour, several days and none of them, or a day not called by its weekday.
     ['time', '周三八点', '周三早上', '周三上午都行', '周三七点以后', '六点半', '周二或者周四', '周二 周四都可以', '明天', '1月5号', '下周三', 'Wednesday after seven', 'Tuesday or Thursday'],
-    [null, '周三', '周三六点', '周三五点以后', '周三可以，五点以后', '周三晚上', '六点以后都行', '周二不行 周三六点以后可以', '周二或者周三', '周二到周四都行', '周二以后都行', '哪天都行', '随便', '12月30号', '后天晚上', 'Wednesday from five', 'Wednesday evening', 'any day after five'],
+    [null, '周三', '周三六点', '周三五点以后', '周三可以，五点以后', '周三晚上', '六点以后都行', '周二不行 周三六点以后可以', '周二或者周三', '周二到周四都行', '周二以后都行', '哪天都行', '随便', '12月30号', '后天晚上', 'Wednesday from five', 'Wednesday evening', 'any day after five',
+      // One of the days I named, or it may be: what it cannot read of the card's own day keeps it quiet.
+      '周二晚上可以，周三下午也行', '周二可以，周三也可以', '周二晚上可以，12月30号也行', '周二晚上最好，哪天都行', '周二晚上可以，周三以后都行', '周二晚上可以，周三到周五也行', '周二晚上可以，不行就周三', '周二晚上可以，周三也不是不行', '周二最好，除了周四都行', '这几天都行，周二晚上最好',
+      'Tuesday evening works, Wednesday afternoon too', 'Tuesday evening, if not Wednesday', 'Tuesday evening, or Wednesday if we must', 'Tuesday is best, any day works', 'any day but Friday, Tuesday is best', "Tuesday evening works, I'm not busy on Wednesday"],
     // No time for this in them: that of the stall itself, a limit, or none at all.
     [undefined, '周六出摊，提前约个时间试摆', '问问大家哪天有空', '周六前先试一次', '别太早', '帮我约一下', 'before Saturday', 'ask them when they are free']]) for (const said of lines) assert.equal(notAsSaid(said, /[a-z]/i.test(said) ? en : card, about), want, said);
 });
