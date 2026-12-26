@@ -1341,7 +1341,7 @@ function openChange(id) {
   const asked = o.heldFor ? [] : o.required.filter((uid) => uid !== app.data.currentUserId && !o.unsaid?.includes(uid)), names = peopleIn(asked);
   const field = `<textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${asks}" placeholder="${escapeHtml(messageById(o.sourceId)?.demoHint ?? '')}" aria-describedby="change-note"></textarea>`;
   openDialog(`<h2>${asks}</h2>
-    <form id="change-form" data-outcome="${escapeHtml(id)}" data-goes-to="${escapeHtml(o.goesTo ?? '')}">
+    <form id="change-form" data-outcome="${escapeHtml(id)}" data-goes-to="${escapeHtml(o.goesTo ?? '')}" data-says="${escapeHtml(friend ? calledBy(friend) : '')}">
       ${agent ? `<div class="to-agent"><span>@${escapeHtml(agent)}</span>${field}</div>` : field}
       <p class="dialog-subtitle" id="change-note"${agent ? '' : ' hidden'}>${agent ? wholeWords(sentences(seesIt(agent), asked.length > 0 && t(asked.length > 1 ? '{names} are asked again.' : '{name} is asked again.', { name: names, names }))) : ''}</p>
       <div class="change-end">${o.heldFor ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button>`}<button class="primary-button" type="submit">${agent ? t('Tell it') : toWhom(c)}</button></div>
@@ -1354,7 +1354,8 @@ function openChange(id) {
 }
 
 function sendChange(form) {
-  const [c, o] = outcomeById(form.dataset.outcome), goesTo = form.dataset.goesTo || null, text = form.elements.text.value.trim(), send = form.querySelector('[type="submit"]');
+  const [c, o] = outcomeById(form.dataset.outcome), { says } = form.dataset, goesTo = form.dataset.goesTo || null, typed = form.elements.text.value.trim(), send = form.querySelector('[type="submit"]');
+  const text = says && typed && !typed.includes(says) ? t('{name}: {text}', { name: says, text: typed }).slice(0, 500) : typed; // my agent has to know whose words they are
   if (!text || !o || send.disabled) return;
   send.disabled = true;
   void safely(async () => {

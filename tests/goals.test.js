@@ -597,6 +597,14 @@ test('a talk goes on only with everyone\'s agent as it was: one removed or kept 
   assert.equal(await goesTo(), undefined);
 });
 
+test('what I put up by hand about a message my agent has no more to settle; what it was only to explain to me it still does', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), { id } = await f.say('ava', 'chat-mia', { text: 'Dinner on Friday?' }), give = async (body) => (await f.goal({ messageId: id, ...body })).message.id;
+  const asks = await give({ text: 'Find an hour' }), alone = await give({ text: 'What does this mean?', alone: true });
+  assert.equal((await f.mia('/conversations/chat-mia/outcomes', 'POST', { text: 'Dinner on Friday at seven', sourceId: id })).status, 201);
+  assert.deepEqual([asks, alone].map((v) => f.live(v).assist.ended), ['self', undefined]);
+  assert.equal((await dots.write('chat-mia', { text: 'Asking for Mia: at seven?', replyToId: id })).status, 403);
+});
+
 test('at the sheet of a card I write to my agent alone, whoever put the card up and also once all have agreed to it; without one that can come, or that somebody asked for it keeps away, into the chat', async (t) => {
   const f = await fixture(t), chat = '/conversations/chat-mia', c = f.store.state.conversations.find((v) => v.id === 'chat-mia'), dots = await f.agent('mia/dots');
   await f.mia('/agents', 'POST', { action: 'revoke', uid: 'mia/duvet' });

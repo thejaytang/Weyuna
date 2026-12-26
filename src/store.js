@@ -1598,6 +1598,8 @@ export class Store {
         return { ...o, conversationId: c.id };
       });
       if (handed) change('message.updated', () => this.endGoal(handed, 'proposed', { outcomeId: made.id }));
+      // What I put up myself about a message an agent of mine has no more to settle for me.
+      if (!agent) for (const m of this.goalsAsking(null, c).filter((v) => v.privateTo === proposer && v.assist.targetId === source.id && !v.assist.negotiationId)) change('message.updated', () => this.endGoal(m, 'self'));
     });
     return agent ? { held: true, outcome: clone(made), notice: 'Your owner has it first, and nobody else: if they send it, that is their yes and the others are asked; if they want it otherwise, their words come to you as a goal. ' +
       'Do not send it again, and tell nobody that you proposed it' + (tapped.length ? `. ${tapped.join(', ')} will be asked to confirm. A line counts as somebody's yes only where the list is nothing but quotations: ` +
