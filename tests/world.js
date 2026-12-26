@@ -112,7 +112,8 @@ export async function forGoal(store, uid, chatId, body) {
   if (!uids?.has(uid) || !accessible(c, a) || !body || typeof body !== 'object' || body.private || body.negotiationId != null || body.goalId) return body;
   if (store.state.messages.find((m) => m.id === body.replyToId)?.privateTo === a.ownerUid) return body;
   hand(store, uid, body.replyToId, body.sourceId, ...(Array.isArray(body.cites) ? body.cites : []));
-  const goalId = (body.clientMessageId && goals.get(key)) || (await woken(store, uid, chatId)).id; // a retry is the same message
+  const goalId = (body.clientMessageId && goals.get(key)) || (await woken(store, uid, chatId).catch(() => null))?.id; // a retry is the same message
+  if (!goalId) return body; // the other keeps it away: then its owner can send it to nobody
   goals.set(key, goalId);
   return { ...body, goalId };
 }

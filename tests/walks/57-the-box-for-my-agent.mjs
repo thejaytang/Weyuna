@@ -16,7 +16,7 @@ export default {
     const brings = zh ? '周六谁带什么？' : 'Who brings what on Saturday?', all = { names: zh ? '阿乐、苏苏、小雅' : 'Leo, Sora, and Ava', time: zh ? '今晚 7 点' : '7 tonight' }, my = zh ? `你：${brings}` : `You: ${brings}`, ends = [word('tapTime'), word('tonight'), word('noon')];
     await step('under a question of my own: whom dots reminds, when and in whose words, and the first time who dots is; with more words, that it asks those now; and I may want no reminder', async () => {
       await me.open('stall'); await me.say(brings); await me.tap('agent'); await stands('@dots', my, word('remindsFirst', { ...all, ...who }), word('noReminder'), ...ends);
-      await toMe.fill(more); await stands('@dots', word('start'), my, `${word('firstSees', who)}${zh ? '' : ' '}${word('asksNow', all)}`, word('noReminder'), ...ends); await toMe.fill('');
+      await toMe.fill(more); await stands('@dots', word('start'), my, word('asksNow', { ...who, ...all }), word('noReminder'), ...ends); await toMe.fill('');
       await me.tap('noReminder'); await stands('@dots', my, word('remindsNobody'), word('remindOnce'), ...ends); await me.tap('remindOnce'); await stands('@dots', my, word('remindsFirst', { ...all, ...who }), word('noReminder'), ...ends); await me.tap('typing');
     });
     await step('for the first time in a chat of two: @dots stands in the field where my words begin, nothing above it, and the line below says who that is, and that it sees nothing else of this chat', async () => {
