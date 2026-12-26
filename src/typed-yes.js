@@ -140,7 +140,7 @@ function saysYes(question, offer, answer, { names, asker, asked, typed, zone }) 
 
 // Whether what somebody typed under a card that waits for them is a no, or names another day or hour than the card has. Nothing comes of it but
 // a line on the card, for them alone, that it still waits and what to tap; so, other than a yes, it may be wrong now and then. Read clause by
-// clause, and what asks something is neither: 周三不行，周五行吗？ is a no by its first half. Once it is agreed (`settled`) only a no to that day is one: friends talk of other days then.
+// clause, and what asks something is no no: 周三不行，周五行吗？ is one by its first half. Once it is agreed (`settled`) only a no to that day is one: friends talk of other days then.
 const NO = /不(?:行|可以|能|去|来|想|方便|合适|太|在|到|成|约|参加)|不了|没(?:空|时间|法|戏)|(?<!没)有(?:事(?!没)|课|约了|安排)|加班|上班|出差|冲突|改(?:天|期|个|到|成|一?下)|换(?:个|到|成|一?[天下])|取消|算了|推(?:迟|到)|延[后期]|下次|👎|\b(?:can(?:'|no)?t|cannot|won'?t|doesn'?t|don'?t|not|no|nope|busy|another|instead|reschedul\w*|postpone|cancel|unable)\b/iu;
 const NOT_NO = /不(?:好意思|见不散|客气|错|用谢|知道|过|能再|太好|得了|上班|加班)|没(?:问题|关系|毛病|错)|\b(?:(?:oh|no),? no\b|no (?:problem|worries)|not (?:bad|at all)|can'?t wait|why not|don'?t worry)\b/gi;
 const CLAUSES = /(?:(?!\p{sc=Han}\s+\p{sc=Han}|\p{Extended_Pictographic})[^，,。！!？?；;\n])+(?:\p{sc=Han}(?=\s))?[？?]*|\p{sc=Han}(?=\s)|👎/gu; // one letter by itself too: 他 周五七点有空
@@ -151,7 +151,7 @@ const offCard = (card, { names, asked, typed, zone, due }) => {
 };
 export function otherwise(card, answer, { settled, ...about } = {}) {
   const off = offCard(card, about);
-  return (plain(answer, about.names).match(CLAUSES) ?? []).some((v) => { const no = NO.test(v.replace(NOT_NO, ' ')); return !asksSomething(v) && (settled ? no && !off(v) : off(v) || no); });
+  return (plain(answer, about.names).match(CLAUSES) ?? []).some((v) => { const no = !asksSomething(v) && NO.test(v.replace(NOT_NO, ' ')); return settled ? no && !off(v) : no || off(v); });
 }
 
 // Whether the card that came in place of another (`was`) stands at the very moment whoever wanted that otherwise had named, day and hour, and is the
