@@ -937,7 +937,6 @@ function fromThen(text, offset, now) {
 // On a card stands the day of the week, never "tomorrow" or "next", and beside it the moment, which the app shows as a date.
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 function timeCard(s, text) {
-  if (/^.{1,40}说“.*”（关于“.*”）$|^.{1,40}: ".*" \(about ".*"\)$/s.test(text)) return { text }; // somebody's words, as they wrote them
   const offset = s.friends?.offset, part = (word) => (/晚|night/i.test(word) ? 1 : /早/.test(word) ? 2 : 0);
   const named = (word) => { const at = daysIn(word, weekday(offset))[0]; return isZh(word) ? `周${'日一二三四五六'[at]}${['', '晚上', '早上'][part(word)]}` : `${WEEKDAYS[at]}${part(word) ? ' evening' : ''}`; };
   return { text: text.replace(RELATIVE, named).replace(WHOSE_WEEK, '').replace(/(?:星期|礼拜)(?=[一二三四五六日天])/, '周').replace('周天', '周日').replace(/^[a-z]/, (v) => v.toUpperCase()), due: momentIn(text.match(/^.+? \d+:\d\d/)?.[0] ?? text, offset) };
