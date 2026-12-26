@@ -133,7 +133,7 @@ export const zh = {
   'For {name}': '交给 {name}', 'Back to typing': '回到打字', 'Leave this message out': '不带这条消息', 'Leave this card out': '不带这张卡片',
   'When a new time comes, {names} are asked again.': '新的时间来了，{names}要重新点头。', 'When a new time comes, {name} is asked again.': '新的时间来了，{name}要重新点头。',
   'Once it has changed, {names} are asked again.': '改好后，{names}要重新点头。', 'Once it has changed, {name} is asked again.': '改好后，{name}要重新点头。',
-  'Only {agent} sees what you write here.': '这里写的只有它看得到。', 'Only {agent} sees this, and it asks you before anything is settled.': '只有 {agent} 看得到，定下来之前先问你。', 'Only {agent} sees this.': '只有 {agent} 看得到。',
+  'Only {agent} sees this, and it asks you before anything is settled.': '只有 {agent} 看得到，定下来之前先问你。', 'Only {agent} sees this.': '只有 {agent} 看得到。',
   'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.': '只有你的 AI 助手 {agent} 看得到，定下来之前先问你。',
   'Only {agent}, your AI assistant, sees this.': '只有你的 AI 助手 {agent} 看得到。', 'It writes, you send.': '它写好，你来发。',
   'It asks the others, and asks you before anything is settled.': '它去问大家，定下来之前先问你。', 'It asks {name}, and asks you before anything is settled.': '它去问{name}，定下来之前先问你。', 'It answers {name} for you, and asks you before anything is settled.': '它会替你回{name}，定下来之前先问你。',
@@ -159,7 +159,7 @@ export const zh = {
   'You asked for another time': '你想换个时间', '{name} asks for another time': '{name}想换个时间', 'You asked for a change': '你想改一下', '{name} asks for a change': '{name}想改一下',
   'You called it off': '你说不约了', '{name} called it off': '{name}说不约了', 'It has changed. Waiting for {names} again': '改过了，等{names}重新点头', 'It has changed. {state}': '改过了，{state}', '{state}. If you cannot make it, open this card': '{state}。去不了就点开这张卡片', 'Not the time you said. {state}': '不是你说的时间，{state}', 'Not the {day} you said. {state}': '不是你说的{day}，{state}',
   'Works for me': '可以', 'Another time': '换个时间', 'When instead?': '换到什么时候？', 'Change it': '改一下', 'What should change?': '哪里要改？',
-  'What you write goes into the chat.': '你写的会发到聊天里。', '{names} are asked again.': '{names}要重新点头。', '{name} is asked again.': '{name}要重新点头。', 'Leave me out this time': '这次我不参加', 'They went ahead. Say so if you want to come': '他们先定了，想来就说一声', 'They went ahead': '他们先定了', 'Not taking part: {names}': '这次不参加：{names}',
+  '{names} are asked again.': '{names}要重新点头。', '{name} is asked again.': '{name}要重新点头。', 'Leave me out this time': '这次我不参加', 'They went ahead. Say so if you want to come': '他们先定了，想来就说一声', 'They went ahead': '他们先定了', 'Not taking part: {names}': '这次不参加：{names}',
   'Call it off': '不约了', 'Call it off?': '不约了？', '{names} will see it, and it no longer counts.': '{names}都会看到，这件事就不算了。', '{name} will see it, and it no longer counts.': '{name}会看到，这件事就不算了。', 'Keep it': '再想想',
   // What my agent has in hand, holds back or tells me: the same card, for me alone.
   'You said: {text}': '你说：{text}', 'You answered: {text}': '你答：{text}', 'about to write': '马上去说', 'Say more': '再说一句', '{agent} is on it…': '{agent} 在办…', '{agent} asked {names} and waits for an answer': '{agent} 问了{names}，等{names}回',

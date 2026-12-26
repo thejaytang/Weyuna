@@ -763,8 +763,14 @@ summary.face-row { cursor: pointer; }
 .dialog-content > .slip-ready { margin: 0; }
 .dialog-content > .slip-ready + .slip-words { margin-top: 0; border-top: 0; }
 .dialog-content > .cells { margin: 8px 0 0; background: none; }
+/* What only my agent reads looks here as at the box: dashed, its name where my words begin. */
+.to-agent { position: relative; }
+.to-agent > span { position: absolute; top: 11px; left: 15px; color: var(--accent); font-size: var(--type-body); line-height: 1.45; pointer-events: none; }
+.to-agent > .form-textarea { text-indent: calc(var(--named) + 5px); border: 1px dashed var(--field-edge); box-shadow: none; }
+.to-agent > .form-textarea:focus, .to-agent > .form-textarea:focus-visible { border-color: var(--text-soft); outline: 0; box-shadow: none; }
+#change-note[hidden] + .change-end { margin-top: 16px; }
 .change-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.change-end > :only-child { margin-inline-start: auto; }
+.change-end > :last-child { margin-inline-start: auto; } /* also where it stands alone, or below the other */
 .plans .cell { padding: 10px 0; }
 .plans .cell > span { display: grid; gap: 2px; }
 .plans .cell::before { left: 0; }

@@ -597,6 +597,28 @@ test('a talk goes on only with everyone\'s agent as it was: one removed or kept 
   assert.equal(await goesTo(), undefined);
 });
 
+test('at the sheet of a card I write to my agent alone, whoever put the card up and also once all have agreed to it; without one that can come, or that somebody asked for it keeps away, into the chat', async (t) => {
+  const f = await fixture(t), chat = '/conversations/chat-mia', c = f.store.state.conversations.find((v) => v.id === 'chat-mia'), dots = await f.agent('mia/dots');
+  await f.mia('/agents', 'POST', { action: 'revoke', uid: 'mia/duvet' });
+  const { id: sourceId } = await f.say('ava', 'chat-mia', { text: 'Where do we eat on Friday?' }), made = async (text) => (await f.ava(`${chat}/outcomes`, 'POST', { text, sourceId })).outcome.id;
+  const of = async (who, id) => (await f.view(who)).conversations.find((v) => v.id === 'chat-mia').outcomes.find((o) => o.id === id), wish = (id, body) => f.mia(`${chat}/outcomes/${id}`, 'PATCH', { action: 'decline', ...body });
+  const first = await made('Friday at the harbour');
+  assert.deepEqual([(await of('mia', first)).goesTo, (await of('ava', first)).goesTo], ['mia/dots', undefined]);
+  await f.mia(`${chat}/outcomes/${first}`, 'PATCH', { action: 'confirm' });
+  assert.deepEqual([(await of('mia', first)).status, (await of('mia', first)).goesTo], ['agreed', 'mia/dots']);
+  await dots.news();
+  assert.equal((await wish(first, { text: 'Somewhere closer, my knee hurts', goesTo: 'mia/dots' })).status, 200);
+  const [{ message }] = (await dots.news()).filter((e) => e.delivery === 'assist');
+  assert.deepEqual([message.content.text, message.refused.text, JSON.stringify(await f.view('ava')).includes('knee')], ['Somewhere closer, my knee hurts', 'Friday at the harbour', false]);
+  // What I wrote for it never goes to the chat in its place, and what I wrote for the chat never to it.
+  const second = await made('Saturday at the harbour'), said = () => f.store.state.messages.filter((m) => m.conversationId === 'chat-mia' && !m.privateTo).length, before = said();
+  assert.equal((await wish(second, { text: 'Rather Sunday', goesTo: null })).status, 409);
+  await f.ava('/blocks', 'POST', { uid: 'mia/dots' });
+  assert.equal((await of('mia', second)).goesTo, undefined);
+  assert.deepEqual([(await wish(second, { text: 'Rather Sunday', goesTo: 'mia/dots' })).status, said()], [409, before]);
+  assert.deepEqual([(await wish(second, { text: 'Rather Sunday', goesTo: null })).status, said(), c.outcomes.find((o) => o.id === second).status], [200, before + 1, 'declined']);
+});
+
 test('what an agent had held for its owner before the result does not hold up the talk that goes on', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), chat = '/conversations/chat-studio';
   await woken(f.store, 'leo/muse', 'chat-studio');

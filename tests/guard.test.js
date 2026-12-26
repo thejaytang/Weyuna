@@ -195,6 +195,7 @@ test('what an agent proposes its owner has first, and nobody else, not even an a
   const others = async () => JSON.stringify([await f.sees('mia'), await f.sees('ava'), await f.sees('sora')]);
   const reads = async (a) => JSON.stringify(await Promise.all([a.api('/sync?cursor=u0'), a.api(path), a.tool('check_inbox'), a.api('/conversations/chat-trip/messages')]));
   const mine = async (id) => (await f.leo('/bootstrap')).conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === id);
+  for (const a of [muse, pip, echo]) await a.api('/sync'); // that they are there people may know
   const answer = (who, id, body) => f[who](`${path}/${id}`, 'PATCH', body), before = await others();
   const body = { text: 'Dinner at the hut on Friday at 19:00.', sourceId: 'm-trip-ask', people: ['mia'], due: '2099-01-09T19:00:00.000Z' };
   const first = await muse.api(path, 'POST', body);
