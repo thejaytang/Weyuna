@@ -2013,6 +2013,7 @@ function wake(uid, about, asked) {
   const c = activeConversation(), a = ownedAgents().find((v) => v.uid === uid);
   if (!a || !reachable(a)) return openConnect(true);
   if (app.editingMessageId) cancelComposerContext();
+  app.along = null; // nobody tells me when somebody has begun to keep it away
   syncDraft();
   const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal, called = asked ? undefined : calledAgent(draft.text, [uid])?.words;
   if (was?.leaving) delete was.aside;
@@ -2198,7 +2199,7 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
   if (given && now?.goal === goal) delete now.goal;
   if (app.goal !== goal) return saveDrafts();
   if (given) Object.assign(app, { sentAt: Date.now(), turned: null });
-  else stays(goal);
+  else { stays(goal); app.along = null; } // it may have been refused for what the box did not know
   restoreBox(now);
   boxChanged();
 }
