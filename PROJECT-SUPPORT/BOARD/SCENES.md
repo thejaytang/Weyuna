@@ -191,7 +191,7 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 
 **While 哪天有空 is open**, a line that names one day and says that you can, but with more to it, is asked back by a friend with that day: 我周日晚上有空鸭 → 周日你行吗？ / Sunday works for you? A yes to that (行, 可以, 嗯) brings the card for that day, at the hour you had named. 那你哪天行 is for a line with a no, with two days or with none, and for a day with something else on it, 周日我要去爬山.
 
-**On the evening of Nina's dinner**, Friday from six on, nobody comes to anything else while it is agreed: 周五晚上娜娜生日呀 换一天？ / that's Nina's birthday. another day?, in the group, under a waiting card, which stays as it is, and from Ava. dots asks you alone: 那晚你有约。你还有哪天有空？ / You have something on that evening. Which other day are you free? An hour before that is free, and 周五 without an hour is three o'clock, with Ava ten in the morning.
+**On the evening of Nina's dinner**, Friday from six on, nobody comes to anything else while it is agreed: 周五晚上娜娜生日呀 换一天？ / that's Nina's birthday. another day?, in the group, under a waiting card, which stays as it is, and from Ava, when you write to her. dots, told of that evening for the group or for Ava, asks neither and says to you alone: 那晚你有约。你还有哪天有空？ / You have something on that evening. Which other day are you free? An hour before that is free, and 周五 without an hour is three o'clock, with Ava ten in the morning.
 
 **After the plan is agreed** no typed word moves it. To 改到周日吧, 我去不了了 or 周六不行了 a friend says 那你点开卡片“换个时间”呀😂 / then open the card and tap “Another time” 😂.
 

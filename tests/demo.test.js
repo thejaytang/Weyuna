@@ -881,6 +881,19 @@ test('a day around the new year is the day it is, however it is named: by its we
   } finally { itIs('2027-01-04T10:00'); }
 });
 
+test('handed the card that waits for Mia, dots has that and not the line under it: it asks for the time she says, and what it is about it takes from the card', async () => {
+  for (const [chinese, under, words, asks, text] of [[true, true, '周三晚上七点', '帮米粒问一下：周三晚上七点，行吗？', '周三 19:00 在阿乐家试摆一次'], [true, false, '晚一小时', '帮米粒问一下：周四晚上七点，行吗？', '周四 19:00 在阿乐家试摆一次'],
+    [false, true, 'an hour later', 'Asking for Mia: Thursday at 7 pm, would that work?', "Thursday 19:00, trying the stall out at Leo's"]]) {
+    const { store, as, said, strip, s, waiting, first } = await demo({ chinese });
+    await as('mia', () => store.sendMessage('chat-stall', { text: chinese ? '周四可以' : 'Thursday works', ...(under && strip('chat-stall')) }));
+    const card = await waiting('chat-stall');
+    await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'decline', text: words, agentUid: 'mia/dots' }));
+    const next = await first('chat-stall');
+    assert.deepEqual([next.text, next.required.toSorted(), said('chat-stall').at(-2)], [text, ['leo', 'mia', 'sora'], ['mia/dots', asks]]);
+    assert.deepEqual(['s8', card.id].map((id) => s.given['mia/dots'][id]), [undefined, 'hand']);
+  }
+});
+
 test('told a time once the practice run is settled, called off or its agent shut out, dots says that this is why, and not that it follows a script', async () => {
   for (const chinese of [true, false]) {
     const say = (en, zh) => (chinese ? zh : en), { store, as, goal, answer, waiting } = await demo({ chinese }), told = async (text) => (await answer(await goal('chat-stall', undefined, text))).text;
@@ -927,13 +940,14 @@ test('on the evening of Nina\'s dinner nobody comes to anything else: a friend s
   const bare = await talk();
   await bare.say('周五可以');
   assert.equal(await bare.card(), '周五 15:00 在阿乐家试摆一次');
-  // Told to dots it asks for another day, for Mia alone; and Ava, asked by it, says the same as a friend.
+  // Told to dots it asks for another day, for Mia alone, and nobody else is bothered: that the evening is taken she has told it.
   const dots = await demo({ chinese: true });
-  await dots.goal('chat-stall', 's8', '周五晚上可以');
-  await dots.until('dots', () => dots.s.messages.some((m) => m.senderId === 'mia/dots' && m.privateTo === 'mia' && m.text === '那晚你有约。你还有哪天有空？'));
-  assert.equal(dots.chat('chat-stall').outcomes, undefined);
-  await dots.goal('chat-ava', 'a5', '周五晚上');
-  await dots.until('Ava', () => dots.said('chat-ava').at(-1).join() === `ava,${PARTY}`);
+  for (const [id, about] of [['chat-stall', 's8'], ['chat-ava', 'a5']]) {
+    const had = dots.said(id).length;
+    await dots.goal(id, about, '周五晚上可以');
+    await dots.until('dots', () => dots.s.messages.some((m) => m.conversationId === id && m.senderId === 'mia/dots' && m.privateTo === 'mia' && m.text === '那晚你有约。你还有哪天有空？'));
+    assert.deepEqual([dots.chat(id).outcomes, dots.said(id).length], [undefined, had]);
+  }
   // Once the dinner is called off, the evening is free.
   const off = await talk();
   await off.as('mia', () => off.store.respondOutcome('chat-birthday', 'o-birthday', { action: 'cancel' }));
