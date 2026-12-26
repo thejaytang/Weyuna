@@ -531,7 +531,7 @@ export function simulate(store) {
       const whom = friends.filter((uid) => uid !== ownerOf(s, m.senderId) && (!m.mentions.length || m.mentions.includes(uid)) && uid !== quiet(c, m)), says = whom.map((uid) => saysTo(c, uid, m.text));
       // Where all can and it named no hour, the first of them does: nobody's hour stands on no card.
       const said = offered(m.text), it = said && !HOUR_IN.test(said) && doing(said), names = it && says.every((v, i) => [SURE, AGREE[whom[i]]].includes(v)) ? whom.findIndex((uid) => !held(uid)) : -1;
-      whom.forEach((uid, i) => answer(c, uid, m, i === names ? withHour(says[i], hourFor(said, it)) : says[i], { seconds: 3 + 2 * i })); // soon after each other: what waits for 给它看 is one tap
+      whom.forEach((uid, i) => answer(c, uid, m, i === names ? withHour(says[i], hourFor(said, it)) : says[i], { seconds: 3 + 3 * i }));
       return;
     }
     if (!friends.length) return; // Ava writes to Mia, and for her nobody answers
