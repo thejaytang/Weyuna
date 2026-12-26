@@ -2136,7 +2136,7 @@ function cardSays(card) {
     : t(many ? 'Once it has changed, {names} are asked again.' : 'Once it has changed, {name} is asked again.', { name: names, names });
 }
 // The first time a line of a chat goes to one of mine it says as well that the rest does not. My own question says that already, with its answers beside it.
-const goalNote = (text) => sentences(noteOf(text), !boxAsks() && !app.data.agents.some((a) => a.handed) && t('It sees nothing else of this chat.'));
+const goalNote = (text) => sentences(noteOf(text), !boxAsks() && !app.goal.bare && !app.data.agents.some((a) => a.handed) && t('It sees nothing else of this chat.'));
 function noteOf(text) {
   const about = brought(), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
   const and = (then) => sentences(seesIt(agent), then);
