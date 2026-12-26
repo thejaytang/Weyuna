@@ -322,7 +322,7 @@ const AGENT_ROUTES = routes([
   ['GET', '/conversations/:id/messages', 200, 0, ({ store, a, id, url }) => history(store, a, agentConversation(store, a, id), url.searchParams)],
   ['POST', '/conversations/:id/messages', (sent) => (sent.replay ? 200 : 201), 32_000, ({ store, a, id, body }) =>
     agentSend(store, a, body.negotiationId != null ? store.state.conversations.find((c) => c.id === id) : agentConversation(store, a, id), body)],
-  ['GET', '/conversations/:id/participants', 200, 0, ({ store, a, id, url }) => participants(store, agentConversation(store, a, id), url.searchParams)],
+  ['GET', '/conversations/:id/participants', 200, 0, ({ store, a, id, url }) => participants(store, agentConversation(store, a, id), url.searchParams, a)],
   ['GET', '/conversations/:id/negotiations/:nid', 200, 0, ({ store, a, id, nid }) => readNegotiation(store, a, id, nid)],
   // 202: its owner has it first. The talk stays open, or nobody else has the outcome, until they send it.
   ['POST', '/conversations/:id/negotiations/:nid/conclude', (made) => (made.held ? 202 : 200), 4096, ({ store, a, id, nid, body }) => concludeNegotiation(store, a, id, nid, body)],
