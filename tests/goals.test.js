@@ -144,11 +144,14 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   // Nor does what is no plain answer: a hello, a put-off, a day in something else, or a photo with a day beside it. The question stands there still.
   for (const text of ['good morning', 'let me check, @mia', 'By the way, is that bakery open on Thursday?', 'I lost my job, by the way', 'Leo, Friday works too']) assert.deepEqual(await link('ava', { text, mentions: text.includes('@mia') ? ['mia'] : [] }), none, text);
   assert.deepEqual([await link('ava', { text: 'Thursday', attachments: [{ name: 'a.png', type: 'image/png', size: 68, url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }] }), await asks('ava'), await heard()], [none, [{ id: q.id }], []]);
-  // A bare yes is for whoever wrote last; a day is not.
+  // A bare yes is for whoever wrote last, also where that quotes the question; a day is not.
+  const quoted = await send('leo', { text: 'I cannot. Could you bring me some food, Ava?', replyToId: q.id });
+  assert.deepEqual(await link('ava', { text: 'sure' }), none);
+  f.live(quoted.id).deleted = true;
   await send('mia', { text: 'I am in the shower' });
   assert.deepEqual([await link('ava', { text: 'Works for me' }), await heard()], [none, []]);
   f.live(f.store.state.messages.findLast((m) => m.text === 'I am in the shower').id).deleted = true;
-  for (const m of f.store.state.messages) if (m.seq > f.live(q.id).seq && m.conversationId === chat && ['ava', 'leo'].includes(m.senderId)) m.deleted = true;
+  for (const m of f.store.state.messages) if (m.seq > f.live(q.id).seq && m.conversationId === chat && ['ava', 'leo', 'mia'].includes(m.senderId) && !m.privateTo) m.deleted = true;
   const yes = await send('ava', { ...under, text: 'Works for me' }), [{ until }] = await asks('ava');
   assert.equal(Date.parse(until) - Date.parse(yes.createdAt), 120_000);
   await send('ava', { ...under, text: 'but not before three' });

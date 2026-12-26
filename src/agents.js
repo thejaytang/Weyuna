@@ -453,7 +453,7 @@ const turnedTo = (s, c, owner, uid, v) => ownerOf(s, v.senderId) === owner || (v
 // Whether a line that this person sends with such a question under their field is for its agent: only what is plainly an answer to it (`goes` in public/answers.js), as the chat stood when it was written, and said to nobody else.
 export function isPlain(s, c, asks, uid, m) {
   const at = Date.parse(m.createdAt ?? new Date()), owner = ownerOf(s, asks.senderId), since = s.messages.filter((v) => v.seq > asks.seq && !(v.seq >= m.seq) && saidIn(c)(v)), went = since.findLast((v) => v.linked && v.replyToId === asks.id && v.senderId === uid);
-  return !m.attachments?.length && !m.forwardedFrom && !m.mentions?.some((who) => who !== owner) && goes(asks.text, m.text, { since: since.filter((v) => v.senderId !== asks.senderId && v.replyToId !== asks.id).map(({ text, attachments, senderId }) => ({ text, attachments, own: senderId === uid })), others: calling(s, others(s, c, owner, uid)), soon: at - Date.parse(went?.createdAt) <= 120_000 });
+  return !m.attachments?.length && !m.forwardedFrom && !m.mentions?.some((who) => who !== owner) && goes(asks.text, m.text, { since: since.filter((v) => v.senderId !== asks.senderId && !(v.linked && v.replyToId === asks.id)).map(({ text, attachments, senderId }) => ({ text, attachments, own: senderId === uid, owner: senderId === owner })), others: calling(s, others(s, c, owner, uid)), soon: at - Date.parse(went?.createdAt) <= 120_000 });
 }
 export const linksTo = (s, c, asks, uid, m) => Boolean(stillAsks(s, c, asks, uid)) && isPlain(s, c, asks, uid, m);
 // The question this person put to a group last, or the one that this line of theirs belongs to: its lines, whom it asks, and what those have answered.

@@ -17,6 +17,8 @@ test('what others have written since decides too: a bare yes may be for any of i
   for (const since of [[], ['哈哈哈'], ['周四可以'], ['可以呀', '😂']]) assert.deepEqual([after('好', ...since), after('周六可以', ...since)], [true, true], since.join());
   for (const since of [['我先去洗澡了'], ['[photo]'], ['周四可以', '你们看这个']]) assert.deepEqual([after('好', ...since), after('👌', ...since), after('周六可以', ...since)], [false, false, true], since.join());
   assert.deepEqual([after('周六可以', '周六去爬山吗？'), after('周六可以', '你吃饭了吗？'), goes('帮米粒问一下：出摊谁带什么？', '我带灯', { since: [{ text: '露营谁带什么？' }] })], [false, true, false]);
+  // Whoever sent the agent answers no question of it: what they write is for the friend, and a yes after it for them.
+  assert.deepEqual([goes(SUNDAY, '好', { since: [{ text: '那就周日' }] }), goes(SUNDAY, '好', { since: [{ text: '那就周日', owner: true }] })], [true, false]);
   // What they wrote themselves meanwhile holds a bare yes only where it asks for something else, or shows it. And right after an answer of theirs a number is an hour.
   const own = (line, ...since) => goes(SUNDAY, line, { since: since.map((text) => ({ text, own: true, ...(text === '[photo]' && { attachments: [{}] }) })) });
   assert.deepEqual([own('可以', '刚下班 累死'), own('可以', '我看看'), own('可以', '你吃饭了吗'), own('可以', '[photo]'), own('周六可以', '你吃饭了吗')], [true, true, false, false, true]);

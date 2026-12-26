@@ -162,13 +162,13 @@ export function calling(names) {
 export const asksThem = (text, called) => text.split(/(?<=[?？!！。\n])/).some((v) => asksSomething(v) && called.some(({ asked }) => asked.test(v.trim())));
 export const callsThem = (text, called) => called.some(({ first }) => first.test(text));
 
-// Whether this line goes to the agent whose question it is written under. `since`: what was written there since that question, but for replies to it; `own` is what they wrote themselves. A bare yes may be for any of
-// that, 我先去洗澡了 or a photo, unless it answers the question too or is a laugh, and of their own for what they have asked; a day or a thing only for what somebody has asked that it would answer as well,
+// Whether this line goes to the agent whose question it is written under. `since`: what was written there since that question, but for what went to its agent under it; `own` is what they wrote themselves, `owner` what whoever sent the agent did. A bare yes may be for any of
+// that, 我先去洗澡了 or a photo, unless it answers the question too, as the owner's own words never do, or is a laugh, and of their own for what they have asked; a day or a thing only for what somebody has asked that it would answer as well,
 // 周六去爬山吗？ `others`: how those are called (`calling`) to whom it would not be for the agent. `soon`: within two minutes of a line of theirs that went.
 export function goes(question, line, { since = [], others = [], soon = false } = {}) {
   const is = answer(question, line, soon);
   if (!is || asksThem(line, others) || callsThem(line, others)) return false;
-  const open = since.filter((m) => m.attachments?.length || (/[\p{L}\p{N}]/u.test(m.text.replace(LAUGH, '')) && !answer(question, m.text) && (!m.own || read(question, m.text).some((v) => ['asks', 'topic'].includes(v.is)))));
+  const open = since.filter((m) => m.attachments?.length || (/[\p{L}\p{N}]/u.test(m.text.replace(LAUGH, '')) && (m.owner || !answer(question, m.text)) && (!m.own || read(question, m.text).some((v) => ['asks', 'topic'].includes(v.is)))));
   return is === 'yes' ? !open.length : !open.some((m) => !m.own && asksSomething(m.text) && answer(m.text, line));
 }
 // Whether the card of whoever sent the agent asks about a line that did not go: one with a trace of an answer in it, or a question about the matter; to a question whose answers no words tell, `first`, the first one they write. Never a hello, a laugh or a
