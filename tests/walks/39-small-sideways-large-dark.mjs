@@ -16,7 +16,13 @@ const LOOK = () => {
 const PIECE = (words) => {
   const box = document.querySelector('#message-input'), typed = () => { box.dispatchEvent(new Event('input', { bubbles: true })); return box.style.height; };
   const low = [...words].map((_, n) => { box.value = ''; typed(); box.value = words.slice(0, n + 1); return typed() !== typed(); }).indexOf(true); box.value = ''; typed();
-  return low < 0 ? [] : [`the box hides words that come in one piece, such as "${words.slice(0, low + 1)}"`];
+  if (low >= 0) return [`the box hides words that come in one piece, such as "${words.slice(0, low + 1)}"`];
+  // Longer than the box is high, the row I write in is seen whole, and so is the one at its top.
+  box.value = `${words} `.repeat(4); box.setSelectionRange(box.value.length, box.value.length); typed();
+  const look = getComputedStyle(box), row = parseFloat(look.lineHeight), half = (row - parseFloat(look.fontSize)) / 2, pad = parseFloat(look.paddingTop), rows = Math.round((box.scrollHeight - 2 * pad) / row), cut = [];
+  for (let k = 0; k < rows; k++) for (const edge of [box.scrollTop, box.scrollTop + box.clientHeight]) if (pad + k * row + half + 1 < edge && edge < pad + (k + 1) * row - half - 1) cut.push(k + 1);
+  const end = pad + rows * row - half <= box.scrollTop + box.clientHeight + 1; box.value = ''; typed();
+  return [...(end ? [] : ['the end of a long text is out of sight as I write it']), ...(cut.length ? [`row ${cut[0]} of ${rows} of a long text is cut at the edge of the box`] : [])];
 };
 const SCREENS = [['small', { width: 320, height: 568 }], ['sideways', { width: 740, height: 360 }], ['with letters twice as large', { width: 390, height: 800 }, '200%'], ['dark', { width: 390, height: 800 }, '100%', 'dark']];
 export default {
