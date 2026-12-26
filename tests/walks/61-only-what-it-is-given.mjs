@@ -6,7 +6,7 @@ export default {
   n: 61, title: 'My agent sees the line I give it and what it is answered, and nothing else of the chat; nobody has to let it in, and my friend can read that and keep it away', home: ['zh', 'phone'],
   evening: (lang) => ({ agents: { mia: ['dots'] }, open: { stall: [], ava: [], leo: [], sora: [] }, said: lang === 'zh' ? [['ava', 'ava', '我妈周六过生日', 90], ['ava', 'mia', '那我画张卡片', 85], ['ava', 'ava', '贴纸画好了 周日给你看行吗？', 20], ['stall', 'sora', '蜡烛做好了', 60]] : [['ava', 'ava', "It is my mum's birthday on Saturday", 90], ['ava', 'mia', 'I will draw a card', 85], ['ava', 'ava', 'The stickers are done, may I show you on Sunday?', 20], ['stall', 'sora', 'The candles are done', 60]] }),
   async run({ me, also, friend, agent, step, zh, word }) {
-    const { page } = me, dots = agent('mia/dots'), hers = zh ? '贴纸画好了 周日给你看行吗？' : 'The stickers are done, may I show you on Sunday?', wish = zh ? '约个时间，周日下午我都行' : 'find a time, any hour on Sunday afternoon', name = word('mia'), full = (key) => word(key, { agent: 'dots', name }).replaceAll('{name}', name), whose = full('whoseIsIt'); let seen = '', ava;
+    const { page } = me, dots = agent('mia/dots'), hers = zh ? '贴纸画好了 周日给你看行吗？' : 'The stickers are done, may I show you on Sunday?', wish = zh ? '约个时间，周日下午我都行' : 'find a time, any hour on Sunday afternoon', name = word('mia'), full = (key) => word(key, { agent: 'dots', name }).replaceAll('{name}', name), whose = full('itHasYours'); let seen = '', ava;
     // Everything dots can come across, by every way its app has to look, also what an earlier look brought.
     const look = async () => { const all = [await dots.inbox(), await dots.call('list_chats')]; for (const chatId of ['ava', 'stall', 'leo', 'sora']) for (const tool of ['read_messages', 'read_outcomes', 'list_participants']) all.push(await dots.call(tool, { chatId }).catch((e) => e.message)); seen += JSON.stringify(all); return seen; };
     const sees = async (...words) => { const all = await look(); for (const v of words) must(all.includes(v), `dots does not see "${v}", and was given it`); }, seesNone = async (...words) => { const all = await look(); for (const v of words) must(!all.includes(v), `dots comes across "${v}", and nobody gave it that`); };
@@ -19,7 +19,7 @@ export default {
     await step('I tell it what I want: it has her line, which stood there, and my words, and nothing else that was said', async () => {
       await me.field(word('forAgent', { name: 'dots' })).fill(wish); await me.tap('goAsk', { name: word('ava') }); goal = await dots.goal(); await sees(hers, wish); await seesNone(...others);
     });
-    await step('it asks her: on her own phone one small line under that says whose it is and what it sees; on mine there is none', async () => {
+    await step('it asks her: on her own phone one small line under that says whose it is and what it sees, the line above it for one; on mine there is none', async () => {
       ava = await also('ava'); await dots.asks('ava', goal, first); await ava.open('mia'); await ava.sees(first); await ava.sees(whose); await me.sees(first); must(!await times(me, whose), 'It stands on my own phone as well');
     });
     await step('she answers it, and we two go on talking: dots has her answer, and not a word of the rest; what it writes next has no such line any more', async () => {

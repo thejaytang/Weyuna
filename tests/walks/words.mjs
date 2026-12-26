@@ -18,10 +18,14 @@ export const WORDS = {
   // while my agent's question to me waits: the field is its own by itself, and one for my friends says on its button who gets it
   yourAnswer: ['你的回答', 'Your answer'], toGroup: ['发到群里', 'To group'], toFriend: ['发给{name}', 'To {name}'], toChat: ['发到聊天', 'To chat'], asksUnder: ['{name}的 AI：{text}', "{name}'s AI: {text}"], notToIt: ['不是回它的', 'Not an answer to it'],
   // An agent sees only what it is given: where that stands.
-  nothingElse: ['聊天里别的话，它看不到。', 'It sees nothing else of this chat.'], whoseIsIt: ['{agent} 是{name}的 AI 助手，只看得到{name}交给它的，和你回它的。', "{agent} is {name}'s AI assistant. It sees only what {name} gives it and what you answer it."],
+  nothingElse: ['聊天里别的话，它看不到。', 'It sees nothing else of this chat.'], whoseIsIt: ['{agent} 是{name}的 AI 助手，只看得到{name}交给它的，和你回它的。', "{agent} is {name}'s AI assistant. It sees only what {name} gives it and what you answer it."], itHasYours: ['{agent} 是{name}的 AI 助手，只看得到{name}交给它的，比如你上面那句，和你回它的。', "{agent} is {name}'s AI assistant. It sees only what {name} gives it, such as your line above, and what you answer it."],
   gaveIt: ['{name}交给它的', 'Given to it by {name}'], answeredIt: ['你回它的', 'Your answer to it'], hasOne: ['{name}有自己的 AI 助手，只看得到{name}交给它的那几句。', '{name} has an AI assistant, which sees only the lines {name} gives it.'],
   keptFrom: ['{name}的 {agent} 不会再找你，也看不到你写的。', "{name}'s {agent} will not contact you again, and does not get what you write."], fromYou: ['{name}想听你自己说', '{name} would rather hear it from you'], tellThem: ['想跟{name}说什么？', 'What do you want to tell {name}?'],
   onlyGiven: ['只看得到你交给它的，和别人回它的', 'Sees only what you give it and what people answer it'],
+  youAsked: ['你：{text}', 'You: {text}'], answersToo: ['和 {count} 句回答', 'and {count} answers'], answerToo: ['和 1 句回答', 'and 1 answer'], keptAnswer: ['{name}回了。这句没给 {agent}，你来回吧。', '{name} has answered. {agent} was not given this one: it is better coming from you.'],
+  leftOut: ['有 {count} 条没给它看', '{count} of them were not given to it'], readMyself: ['自己读一下', 'Read them yourself'], bothHave: ['{names}有自己的 AI 助手，只看得到他们交给它的那几句。', '{names} have AI assistants of their own, which see only the lines the two give them.'], twoOf: ['{one}和{two}', '{one} and {two}'],
+  behindIt: ['它和它背后的公司只看得到你交给它的，和别人回它的。', 'It and the company behind it see only what you give it and what people answer it.'], friendsSee: ['朋友会看到你有一个 AI 助手。', 'Your friends see that you have an AI assistant.'], theOneYouTap: ['点哪个，就是接上哪个。', 'The one you tap is the one you connect.'],
+  isIn: ['{agent} 接上了，只看得到你交给它的', '{agent} is connected and sees only what you give it'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], keepIt: ['别说，接着约', "Don't say why, go on"], tellIt: ['告诉它', 'Tell it'],
   tonight: ['今晚 10 点', '10 tonight'], noon: ['明天中午', 'Tomorrow at noon'], noonToday: ['今天中午', 'Noon'], tomorrowNight: ['明晚 10 点', '10 tomorrow night'],
   // a message
