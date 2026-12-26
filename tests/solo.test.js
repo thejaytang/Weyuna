@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, asAgent, asTool, hand, letWrite, woken } from './world.js';
+import { Store, asAgent, asTool, hand, letWrite, meet, woken } from './world.js';
 import { createApp } from '../server.js';
 
 // Most people have no agent. When one of them asks me, my agent settles it with the person: it asks them in the chat, they
@@ -254,6 +254,7 @@ test('whoever keeps an agent away is asked nothing by it: no goal is given on wh
   const notes = () => f.store.state.messages.filter((m) => m.privateTo === 'mia' && !m.assist && !m.deleted && m.conversationId === 'chat-studio').map((m) => [m.senderId, m.replyToId, m.text]);
   const ask = await f.say('ava', 'Mia, who presents on Friday?', ['mia'], 'chat-studio');
   await f.give('mia', ask.id, 'mia/dots', 'chat-studio');
+  await meet(f.store, 'mia/dots', 'chat-studio');
   // It goes back, and Mia reads the one sentence, about it.
   assert.equal((await f.ava('/blocks', 'POST', { uid: 'mia/dots' })).status, 200);
   assert.equal(f.requestFor(ask.id).assist.ended, 'returned');
@@ -269,46 +270,20 @@ test('whoever keeps an agent away is asked nothing by it: no goal is given on wh
   assert.deepEqual([f.requestFor(now.id).assist.with, (await f.give('mia', next.id, 'mia/dots', 'chat-studio')).status, (await f.give('mia', ask.id, 'mia/dots', 'chat-studio')).status, (await f.view('ava')).agentBlocks], ['ava', 403, 403, []]);
 });
 
-test('a no for good to one that asks to read our chat ends what it had to ask me in another', async (t) => {
-  const f = await fixture(t);
-  const ask = await f.say('ava', 'Mia, who presents on Friday?', ['mia'], 'chat-studio');
-  await f.give('mia', ask.id, 'mia/dots', 'chat-studio');
-  // Blocking is an answer to a request to join a direct chat: dots leaves that chat and asks again.
-  await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: ['mia/duvet'] });
-  await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: ['mia/duvet', 'mia/dots'] });
-  assert.equal((await f.ava('/conversations/chat-mia/request', 'PATCH', { uid: 'mia/dots', decision: 'block' })).status, 200);
-  assert.equal(f.requestFor(ask.id).assist.ended, 'returned');
-});
-
-test('taking my agent out of a chat ends what it was to settle there, as revoking it does, and nothing in another chat', async (t) => {
-  const f = await fixture(t);
-  const here = await f.say('ava', 'Mia, who presents on Friday?', ['mia'], 'chat-studio'), there = await f.say('ava', 'Mia, lunch on Friday?', ['mia']);
-  await f.give('mia', here.id, 'mia/dots', 'chat-studio');
-  await f.give('mia', there.id);
-  assert.equal((await f.mia('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['mia/duvet'] })).status, 200);
-  assert.deepEqual([f.requestFor(here.id).assist.ended, f.requestFor(there.id).assist.ended], ['stopped', undefined]);
-  // Mia may give it to the agent that is still there.
-  assert.equal((await f.give('mia', here.id, 'mia/duvet', 'chat-studio')).status, 201);
-});
-
 test('a line the chat keeps itself is neither a request nor an answer, and nor is a call', async (t) => {
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
-  await f.ava('/agents', 'POST', { action: 'create', name: 'pip' });
-  await f.ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['ava/pip'] });
-  await f.ava('/agents', 'POST', { action: 'revoke', uid: 'ava/pip' });
+  await f.ava('/conversations/chat-studio', 'PATCH', { title: 'Studio 2' });
   const line = f.store.state.messages.at(-1);
-  assert.deepEqual([line.system, line.senderId], [{ kind: 'left', uid: 'ava/pip' }, 'ava']);
+  assert.deepEqual([line.system, line.senderId], [{ kind: 'named', title: 'Studio 2' }, 'ava']);
   assert.equal((await f.give('mia', line.id, 'mia/dots', 'chat-studio')).status, 400, 'nor can an agent be handed one');
-  // dots asked, and Ava has not written: a line about her agent and a call she makes leave it waiting.
+  // dots asked, and Ava has not written: the group's new name and a call she makes leave it waiting.
   const ask = await f.say('ava', 'Mia, who presents on Friday?', ['mia'], 'chat-studio');
   await f.give('mia', ask.id, 'mia/dots', 'chat-studio');
   assert.equal((await post(dots, 'chat-studio', { text: 'Would you like to, Ava?', replyToId: ask.id, clientMessageId: 'q1' })).status, 201);
-  await f.ava('/agents', 'POST', { action: 'create', name: 'pop' });
-  await f.ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['ava/pop'] });
-  await f.ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: [] });
+  await f.ava('/conversations/chat-studio', 'PATCH', { title: 'Studio 3' });
   const call = await f.store.requestUser.run('ava', () => f.store.startCall('chat-studio', 'voice'));
   await f.store.requestUser.run('ava', () => f.store.endCall(call.id));
-  assert.deepEqual(f.store.state.messages.filter((m) => m.senderId === 'ava' && (m.system || m.call)).slice(-2).map((m) => m.system?.uid ?? 'a call'), ['ava/pop', 'a call']);
+  assert.deepEqual(f.store.state.messages.filter((m) => m.senderId === 'ava' && (m.system || m.call)).slice(-2).map((m) => m.system?.title ?? 'a call'), ['Studio 3', 'a call']);
   assert.equal((await post(dots, 'chat-studio', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q2' })).status, 409);
 });
 
@@ -333,8 +308,6 @@ test('a goal nobody settled comes back at its deadline with the note a talk leav
 
 test('the agent is told what it needs in one event, and nobody else is told anything', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'mia/dots'), duvet = await f.token('mia', 'mia/duvet');
-  await f.leo('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['leo/muse'] });
-  await f.ava('/conversations/chat-studio/request', 'PATCH', { uid: 'leo/muse', decision: 'accept' });
   const muse = await f.token('leo', 'leo/muse');
   // Something of Mia's that dots was never sent: her question to duvet.
   await f.mia('/conversations/chat-studio/goals', 'POST', { agentUid: 'mia/duvet', text: 'What is my budget for Friday?', alone: true });

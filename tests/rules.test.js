@@ -88,23 +88,6 @@ test('a revoked agent leaves a talk that goes on without it: its owner is out as
   assert.equal((await f.decide('sora', m.id, 'approve')).status, 404);
 });
 
-test('an agent taken out of a chat leaves its talk there; one it has in another chat goes on', async (t) => {
-  const f = await fixture(t), kit = await f.create('sora', 'kit');
-  f.store.haveTalked = () => true;
-  await f.settings({ mia: 'now', sora: 'now' });
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' });
-  const ask = await f.say('sora', 'Mia, do you have the map?', ['mia']);
-  const n = (await (await f.askFor('mia', ask.id, 'mia/dots')).json()).negotiation;
-  assert.deepEqual([n.status, await turn(f, kit, n.id, 'It is in the car.')], ['open', 201]);
-  const other = f.store.state.conversations.find((c) => c.id !== 'chat-trip' && c.memberIds.includes('sora'));
-  (other.negotiations ||= []).push({ ...structuredClone(f.talk(n.id)), id: 'n-elsewhere', topicId: null });
-  assert.equal((await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: [] })).status, 200);
-  assert.deepEqual([f.talk(n.id).status, f.talk(n.id).stoppedBy, f.talk('n-elsewhere', other.id).status], ['stopped', 'sora', 'open']);
-  // It is told that it is out, and reads nothing more of the talk either.
-  assert.equal(await turn(f, kit, n.id, 'Still here?'), 404);
-});
-
 test('revoking an agent ends a talk nobody else could carry on, and one its owner asked for; a talk that already ended is left as it is', async (t) => {
   const f = await fixture(t), kit = await f.create('sora', 'kit');
   f.store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
@@ -280,7 +263,6 @@ test('an agent answers one message at most three times; notes to its owner and a
   const f = await fixture(t);
   // Ava's pip asks for her in her own group. Mia replies to it.
   const pip = await f.create('ava', 'pip'), api = f.agent(pip);
-  await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
   const post = (client, body) => client('/conversations/chat-trip/messages', 'POST', body);
   const reply = (to, text, extra = {}) => post(api, { text, clientMessageId: text, replyToId: to, ...extra });
   const { id: goalId } = await woken(f.store, 'ava/pip'), asked = (await (await post(api, { text: 'Asking for Ava: when do you come?', clientMessageId: 'q', goalId })).json()).message;
@@ -327,9 +309,6 @@ test('whoever steps out of a talk that goes on begins no second one on the same 
   await f.settings({ leo: 'now', mia: 'ask', sora: 'ask', ava: 'ask' }); // while muse asks, or their agents would have it at once
   const muse = await f.token('leo', 'leo/muse', 'writes'), dots = await f.token('mia', 'mia/dots');
   const post = (secret, body) => f.agent(secret)('/conversations/chat-trip/messages', 'POST', body);
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
-  assert.equal((await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] })).status, 200);
   // muse asks Mia, Sora and Ava. Mia wants a talk on it: muse, dots and kit join, and Ava's pip is invited.
   const ask = (await (await post(muse, { text: 'Who brings what to the cabin?', mentions: ['mia', 'sora', 'ava'], clientMessageId: 'cabin' })).json()).message;
   await f.settings({ sora: 'now' });
@@ -376,8 +355,6 @@ test('a decline that ends the talk leaves the message with everyone, and a talk 
   await f.create('sora', 'kit');
   await f.settings({ leo: 'ask', mia: 'now', sora: 'ask' });
   const muse = await f.token('leo', 'leo/muse', 'writes');
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const begins = async (messageId) => !!(await (await f.sora('/conversations/chat-trip/goals', 'POST', { messageId, agentUid: 'sora/kit' })).json()).message.assist.negotiationId;
   const ask = (await (await f.agent(muse)('/conversations/chat-trip/messages', 'POST', { text: 'Who drives on Saturday?', mentions: ['mia', 'sora'], clientMessageId: 'drive' })).json()).message;
   const n = (await (await f.askFor('mia', ask.id, 'mia/dots')).json()).negotiation;

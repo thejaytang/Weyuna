@@ -45,8 +45,6 @@ async function fixture(t) {
 // Sora's own agent, let into Alpine Weekend by Ava, who owns the group. Returns its token.
 async function soraAgent(f) {
   const { token } = await (await f.sora('/agents', 'POST', { action: 'create', name: 'kit' })).json();
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   return token;
 }
 

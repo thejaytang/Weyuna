@@ -24,7 +24,7 @@ async function stage(t, answer) {
 }
 
 test('two agents settle what somebody asked, and neither is told what the other knows', async (t) => {
-  const { store, prompts, talk } = await stage(t, (p) => (p.startsWith('You are dots') && p.includes('\nLeo Martin\'s agent muse: ') ? { do: 'settle', text: 'Mia pays €120 on Thursday.' } : { do: 'turn', text: 'Thursday?' }));
+  const { store, prompts, talk } = await stage(t, (p) => (p.startsWith('You are dots') && p.split('<talk')[1].includes('\nLeo Martin\'s agent muse: ') ? { do: 'settle', text: 'Mia pays €120 on Thursday.' } : { do: 'turn', text: 'Thursday?' }));
   assert.equal(talk.status, 'concluded');
   const [result] = store.state.conversations.find((c) => c.id === 'chat-trip').outcomes.filter((o) => o.text === 'Mia pays €120 on Thursday.');
   assert.equal(result.status, 'proposed'); // the people still say yes
@@ -137,7 +137,7 @@ test('a question Mia asked the group herself: dots reads it, asks only whoever h
     prompts.push(prompt);
     await new Promise((r) => setTimeout(r, 10));
     const who = prompt.match(/^You play (\S+),/)?.[1];
-    if (who) return { text: LINES[who] };
+    if (who) return { text: prompt.includes('几点到？') ? '九点到' : LINES[who] };
     if (prompt.includes('Nothing yet from') && !prompt.includes('What they answered:')) return { do: 'ask', text: '帮米粒问一下：@阿乐 @小雅 周六带什么？有没有车？' };
     return { do: 'list', text: `周六带什么\n${prompt.includes('桌子我来带吧') ? '阿乐：灯\n米粒：桌布、桌子' : '阿乐：桌子、灯\n米粒：桌布'}\n苏苏：蜡烛、袋子\n小雅：贴纸` };
   } }, { known: (uid) => KNOWN[uid], tell() {} }));
@@ -165,22 +165,32 @@ test('a question Mia asked the group herself: dots reads it, asks only whoever h
   await give(other.id);
   assert.equal((await list(second.id)).sourceId, other.id);
   assert.ok(!said().some((m) => m.senderId === 'mia/dots' && m.seq > other.seq));
+  // Nothing to add, and two are silent: the app reminds them in her words, no Claude has to, and the list quotes what they answered.
+  const third = await as('mia', () => store.sendMessage(c.id, { text: '谁带相机？' })), had = said().length, asks = prompts.length;
+  await until('one friend', () => said().length === had + 1);
+  await give(third.id);
+  const quoted = await until('the list', () => c.outcomes?.find((o) => o.sourceId === third.id)), reminder = said().find((m) => m.reminds);
+  assert.deepEqual([reminder.senderId, reminder.replyToId, reminder.mentions.length, reminder.text.includes('谁带相机')], ['mia/dots', third.id, 2, true]);
+  assert.deepEqual([quoted.text.split('\n').length, /还没说/.test(quoted.text), prompts.slice(asks).every((p) => p.startsWith('You play'))], [4, false, true]);
 });
 
-test('Mia answers what muse asked the group, Sora does too, and muse puts up a time for them; to anything else it says nothing', async (t) => {
-  for (const [text, comes] of [['周三晚上可以', '周三 18:00 在阿乐家试摆一次'], ['哈哈', undefined]]) {
+test('Mia answers what muse asked the group, Sora does too, and muse puts up a time for them; what she says to her friends it does not hear', async (t) => {
+  for (const [text, comes, under] of [['周三晚上可以', '周三 18:00 在阿乐家试摆一次', true], ['哈哈', undefined, true], ['周三晚上可以', undefined, false], ['苏苏，周三去看电影吗', undefined, false]]) {
     const store = new Friends({ replyDelay: 2 }), prompts = [], s = store.state, c = s.conversations.find((v) => v.id === 'chat-stall');
     await createApp({ demo: true, store });
     await speakChinese(store);
     store.connections.set('mia', 1);
     const leave = await enter(store, { json: async (prompt) => {
       prompts.push(prompt);
-      return prompt.startsWith('You play') ? { text: comes ? '周三六点以后可以' : '哈哈哈' } : prompt.startsWith('You are muse') && prompt.includes('苏苏: 周三六点以后可以') ? { do: 'list', text: comes } : { do: 'pass' };
+      return prompt.startsWith('You play') ? { text: comes ? '周三六点以后可以' : '哈哈哈' } : prompt.startsWith('You are muse') && comes && prompt.includes(`What they answered:\n米粒: ${text}\n苏苏: 周三六点以后可以`) ? { do: 'list', text: comes } : { do: 'pass' };
     } }, { known: (uid) => KNOWN[uid], tell() {} });
     t.after(leave);
-    await store.requestUser.run('mia', () => store.sendMessage('chat-stall', { text }));
-    for (let i = 0; i < 200 && !(comes ? c.outcomes?.[0]?.confirmedBy.length === 2 : prompts.length === 2); i++) await new Promise((r) => setTimeout(r, 5));
-    assert.deepEqual([c.outcomes?.map((o) => [o.text, o.proposedBy, o.sourceId, o.required.toSorted().join()]), prompts.length], [comes && [[comes, 'leo/muse', 's8', 'leo,mia,sora']], 2]);
+    // Under the strip in her box, or without it, once she has tapped that away: then a friend answers her, whom she names if she names one, and no agent is asked anything.
+    await store.requestUser.run('mia', () => store.sendMessage('chat-stall', { text, ...(under && { replyToId: 's8', linked: true }) }));
+    for (let i = 0; i < 200 && !(comes ? c.outcomes?.[0]?.confirmedBy.length === 2 : prompts.length === (under ? 2 : 1)); i++) await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 40));
+    assert.deepEqual([c.outcomes?.map((o) => [o.text, o.proposedBy, o.sourceId, o.required.toSorted().join()]), prompts.length], [comes && [[comes, 'leo/muse', 's8', 'leo,mia,sora']], under ? 2 : 1], text);
+    assert.match(prompts[0], /^You play 苏苏,/);
   }
 });
 
@@ -193,7 +203,7 @@ test('before it tells anybody why, dots asks Mia alone, with answers to tap, and
   t.after(await enter(store, { json: async (prompt) => {
     prompts.push(prompt);
     if (prompt.startsWith('You play')) return { text: '没事吧' };
-    if (prompt.includes('answered you about')) return { do: 'propose', text: '周五 10:00 看贴纸' };
+    if (prompt.includes('answered you on it')) return { do: 'propose', text: '周五 10:00 看贴纸' };
     return prompt.includes('"别说，接着约"') ? { do: 'say', text: '帮米粒问一下：周四下午三点，行吗？' } : { do: 'check', text: '周三去医院，可以告诉小雅吗？', answers: ['别说，接着约', '可以说', 7] };
   } }, { known: (uid) => KNOWN[uid], tell() {} }));
   const start = s.messages.length, written = (of) => s.messages.slice(start).filter((m) => m.conversationId === 'chat-ava' && of(m)), give = (messageId, text) => as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', messageId, text }));
@@ -207,13 +217,28 @@ test('before it tells anybody why, dots asks Mia alone, with answers to tap, and
   assert.equal(prompts.length, 4);
 });
 
+test('handed a card that waits for Mia, dots is told that card, and not the line it stands on', async (t) => {
+  const store = new Friends({ replyDelay: 2, typedYes: true }), prompts = [], s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
+  await createApp({ demo: true, store });
+  await speakChinese(store);
+  store.connections.set('mia', 1);
+  t.after(await enter(store, { json: async (prompt) => { prompts.push(prompt); return { do: 'say', text: '帮米粒问一下：周三晚上七点，行吗？' }; } }, { known: (uid) => KNOWN[uid], tell() {} }));
+  const c = s.conversations.find((v) => v.id === 'chat-stall'), line = s.messages.find((m) => m.id === 's6');
+  const card = await as('leo', () => store.proposeOutcome(c.id, { text: '周四 18:00 在阿乐家试摆一次', sourceId: line.id, people: ['mia'] }));
+  await as('mia', () => store.respondOutcome(c.id, card.id, { action: 'decline', text: '周三晚上七点', agentUid: 'mia/dots' }));
+  for (let i = 0; i < 200 && !s.messages.some((m) => m.senderId === 'mia/dots' && m.replyToId === line.id); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(s.messages.findLast((m) => m.senderId === 'mia/dots').text, '帮米粒问一下：周三晚上七点，行吗？'); // it asks under that line all the same
+  const [told] = prompts.filter((p) => p.startsWith('You are dots'));
+  assert.ok(told.includes(card.text) && told.includes('"周三晚上七点"') && !told.includes(line.text), told);
+});
+
 test('an agent that was removed and comes back as a stand-in has its script again, while Claude plays the others', async (t) => {
   const store = new Friends({ replyDelay: 2 }), prompts = [], as = (work) => store.requestUser.run('mia', work);
   await createApp({ demo: true, store });
   t.after(await enter(store, { json: async (prompt) => { prompts.push(prompt); return { do: 'note', text: 'From Claude.' }; } }, { known: (uid) => KNOWN[uid], tell() {} }));
   await manageAgent(store, 'mia', { action: 'revoke', uid: 'mia/dots' });
   await standIn(store, 'mia', 'dots');
-  await as(() => store.setAccess('chat-stall', { openAgents: ['mia/dots'] }));
+  await new Promise((r) => setTimeout(r, 2)); // what it is given in the very moment in which it came back is not told from what was before
   const goal = await as(() => store.giveGoal('chat-stall', { agentUid: 'mia/dots', text: 'Which band plays tonight', alone: true }));
   const answers = () => store.state.messages.filter((m) => m.replyToId === goal.id);
   for (let i = 0; i < 200 && !answers().length; i++) await new Promise((r) => setTimeout(r, 5));

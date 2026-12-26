@@ -385,7 +385,7 @@ const chat = (store, a, args) => agentConversation(store, a, args.chatId);
 const ACTIONABLE = ['mentioned', 'assist', 'delegation_candidate', 'negotiation'];
 // A result of a talk, or of this agent's own proposal, is news for it once people settled it; each owner's single confirm is not.
 // So is what its owner decided about something of its own that was held: sent, or discarded; and that they do themselves what it asked them about.
-const isNews = (a, e) => ACTIONABLE.includes(e.delivery) || (e.type !== 'message.created' && (['access.changed', 'negotiation.changed'].includes(e.type) || ((e.outcome?.negotiationId || e.outcome?.proposedBy === a.uid) && e.outcome.status !== 'proposed') ||
+const isNews = (a, e) => ACTIONABLE.includes(e.delivery) || (e.type !== 'message.created' && (e.type === 'negotiation.changed' || ((e.outcome?.negotiationId || e.outcome?.proposedBy === a.uid) && e.outcome.status !== 'proposed') ||
     (e.type === 'message.deleted' && e.message?.held?.decision && e.message.sender.uid === a.uid) || (e.message?.assist ?? e.message)?.ended === 'self'));
 
 // How to word what others read, and how to go about a goal with people to ask. It comes when there is something to write, in what check_inbox

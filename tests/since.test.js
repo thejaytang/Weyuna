@@ -14,13 +14,8 @@ async function world() {
   await store.init();
   const s = store.state, as = (uid, work) => store.requestUser.run(uid, work), c = s.conversations.find((v) => v.id === CHAT);
   const agent = (uid) => s.agents.find((a) => a.uid === uid), join = async (name = 'Kim Berg', by = 'mia') => store.acceptInvite((await as(by, () => store.createInvite(CHAT))).token, null, name);
-  const letIn = async (owner, name) => {
-    await manageAgent(store, owner, { action: 'create', name });
-    await as(owner, () => store.setAccess(CHAT, { openAgents: [`${owner}/${name}`] }));
-    await as(c.ownerUid, () => store.answerRequest(CHAT, { uid: `${owner}/${name}`, decision: 'accept' }));
-    return agent(`${owner}/${name}`);
-  };
-  return { store, s, c, as, agent, join, letIn };
+  const comes = async (owner, name) => { await manageAgent(store, owner, { action: 'create', name }); return agent(`${owner}/${name}`); };
+  return { store, s, c, as, agent, join, comes };
 }
 
 test('what was written, sent, agreed and called before is in nothing that reaches them', async () => {
@@ -63,9 +58,9 @@ test('what was written, sent, agreed and called before is in nothing that reache
 });
 
 test('nor in anything that reaches an agent that comes with them, by any of its ways, not even handed to it; and one it talks with hears of it only what it is asked about', async () => {
-  const { store, s, c, as, agent, join, letIn } = await world(), [before, other] = await as('leo', async () => [await store.sendMessage(CHAT, { text: 'EARLIER words' }), await store.sendMessage(CHAT, { text: 'EARLIER, too' })]);
+  const { store, s, c, as, agent, join, comes } = await world(), [before, other] = await as('leo', async () => [await store.sendMessage(CHAT, { text: 'EARLIER words' }), await store.sendMessage(CHAT, { text: 'EARLIER, too' })]);
   const old = await as('leo', () => store.proposeOutcome(CHAT, { text: 'EARLIER plan', sourceId: other.id, people: ['mia'] }));
-  const { uid } = await join(), kit = await letIn(uid, 'kit'), read = () => JSON.stringify([history(store, kit, c, new URLSearchParams()), delta(store, kit, 0), forOwner(s, kit, 'https://weyuna.example')]);
+  const { uid } = await join(), kit = await comes(uid, 'kit'), read = () => JSON.stringify([history(store, kit, c, new URLSearchParams()), delta(store, kit, 0), forOwner(s, kit, 'https://weyuna.example')]);
   // Nobody can hand it what they do not read themselves; were it done all the same, it would have nothing of it.
   await fails(() => as(uid, () => store.giveGoal(CHAT, { agentUid: kit.uid, messageId: before.id })), 400);
   give(s, kit.uid, before, 'hand');
@@ -96,11 +91,10 @@ test('two agents that talk about something in a chat have of it what they were g
   const { store, s, c, as, agent } = await world(), muse = agent('leo/muse'), talk = () => c.negotiations.at(-1);
   for (const owner of ['leo', 'mia']) await manageAgent(store, owner, { action: 'create', name: 'spare' });
   const spare = agent('mia/spare'), reads = (a) => JSON.stringify([readNegotiation(store, a, CHAT, talk().id), delta(store, a, 0), forOwner(s, a, 'https://weyuna.example')]), words = (a) => [...new Set(reads(a).match(/FIRST|ELSE|REPLY/g))].sort();
-  // One that was never let in is given no goal there, and asks nothing.
-  await fails(() => woken(store, 'leo/spare', CHAT), 400);
+  // One that was given no goal asks nothing.
   await fails(() => agentSend(store, agent('leo/spare'), c, { text: 'When?', clientMessageId: 'a1' }), 404);
   const { id: goalId } = await woken(store, muse.uid, CHAT), { message: question } = await agentSend(store, muse, c, { text: 'Mia, when do you come on Friday?', goalId, mentions: ['mia'], clientMessageId: 'a2' });
-  // Mia has one of hers talk about it that does not read the chat, and writes there herself.
+  // Mia has one of hers talk about it, and writes in the chat herself.
   await talkOn(store, 'mia', CHAT, { messageId: question.id, agentUid: spare.uid });
   await as('leo', () => store.updateNegotiation(CHAT, talk().id, { action: 'approve' }));
   const began = Date.now(), writes = async (text, minutes, more) => {
@@ -133,8 +127,6 @@ test('what a group\'s maker wrote before anybody had come is for all who come, o
   assert.deepEqual([thereAt(c, asks), openQuestion(s.messages.filter((m) => m.conversationId === id && !m.system), 'mia', [kim, lee, pat], { since: c.since, alone: c.alone }).missing], [['mia', kim, lee, pat], [pat]]);
   // An agent of theirs has of it what they give it.
   await manageAgent(store, pat, { action: 'create', name: 'pip' });
-  await as(pat, () => store.setAccess(id, { openAgents: [`${pat}/pip`] }));
-  await as('mia', () => store.answerRequest(id, { uid: `${pat}/pip`, decision: 'accept' }));
   const pip = s.agents.find((a) => a.uid === `${pat}/pip`), given = () => history(store, pip, c, new URLSearchParams()).messages.filter((m) => !m.system && !m.private).map((m) => m.content.text);
   assert.deepEqual(given(), []);
   await as(pat, () => store.giveGoal(id, { agentUid: pip.uid, messageId: asks.id, text: 'What is this about?' }));
@@ -173,13 +165,13 @@ test('they are asked nothing by a question of before, and are none of those who 
 });
 
 test('of twenty messages an agent has the one its owner gives it a goal about, and none of the others by any tool', async () => {
-  const { store, s, c, as, agent, letIn } = await world(), old = [];
+  const { store, s, c, as, agent, comes } = await world(), old = [];
   // The seventh, Leo's, quotes the third. A plan that waits for Mia and a talk her other agent is in are about two others.
   for (let i = 1; i <= 20; i++) old.push(await as(['mia', 'sora', 'ava', 'leo'][i % 4], () => store.sendMessage(CHAT, { text: `OLD ${i}.`, ...(i === 7 && { replyToId: old[2].id }) })));
   await as('sora', () => store.proposeOutcome(CHAT, { text: 'OLD plan', sourceId: old[4].id, people: ['mia'] }));
   hand(store, 'leo/muse', old[5].id);
   await store.agentRequestTalk(agent('leo/muse'), c, { people: ['mia'], messageId: old[5].id });
-  const pal = await letIn('mia', 'pal'), texts = (v) => [...new Set(JSON.stringify(v).match(/OLD[^"\\]*/g))];
+  const pal = await comes('mia', 'pal'), texts = (v) => [...new Set(JSON.stringify(v).match(/OLD[^"\\]*/g))];
   const { id: goalId } = await woken(store, 'mia/pal', CHAT);
   const tool = async (name, args) => (name === 'request_talk' ? store.agentRequestTalk(pal, c, args).then(() => ({ isError: false }), (error) => ({ isError: true, content: error.message })) : (await handleMcp(store, pal, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { ...args } } }, 'https://weyuna.example')).result);
   const readsAll = async () => {
@@ -210,7 +202,7 @@ test('of twenty messages an agent has the one its owner gives it a goal about, a
 });
 
 test('with a question of its owner to the group it is given the lines that ask and the answers, and nothing else those they asked said, or anybody', async () => {
-  const { store, s, c, as, letIn } = await world();
+  const { store, s, c, as, comes } = await world();
   const say = async (uid, minutes, text, more) => {
     const m = await as(uid, () => store.sendMessage(CHAT, { text, ...more }));
     s.messages.find((v) => v.id === m.id).createdAt = new Date(Date.now() - minutes * 60_000).toISOString();
@@ -227,7 +219,7 @@ test('with a question of its owner to the group it is given the lines that ask a
   const reply = await say('leo', 20, 'The big tent', { replyToId: last });
   await say('leo', 19, '@sora is it yours?', { replyToId: last, mentions: ['sora'] });
   const sora = await say('sora', 10, 'Not on Saturday, sorry');
-  const pal = await letIn('mia', 'pal'), reads = () => history(store, pal, c, new URLSearchParams()).messages.filter((m) => !m.private).map((m) => m.id);
+  const pal = await comes('mia', 'pal'), reads = () => history(store, pal, c, new URLSearchParams()).messages.filter((m) => !m.private).map((m) => m.id);
   assert.deepEqual([reads(), chatsOf(s, pal)], [[], []]);
   const goal = await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/pal', messageId: last }));
   assert.deepEqual([goal.assist.asked, goal.assist.lines], [['leo', 'sora'], [first, last]]);
@@ -265,7 +257,7 @@ test('what somebody adds within two minutes of their answer is part of it, until
 });
 
 test('my question is what stood there as I handed it over: a line that goes from between makes it no longer; the words as they stand now decide what answers it', async () => {
-  const { store, s, c, as, letIn } = await world(), say = (uid, text, more) => as(uid, () => store.sendMessage(CHAT, { text, ...more })), pal = await letIn('mia', 'pal'), goalOf = () => s.messages.findLast((m) => m.assist?.agentUid === 'mia/pal').assist;
+  const { store, s, c, as, comes } = await world(), say = (uid, text, more) => as(uid, () => store.sendMessage(CHAT, { text, ...more })), pal = await comes('mia', 'pal'), goalOf = () => s.messages.findLast((m) => m.assist?.agentUid === 'mia/pal').assist;
   const reads = () => history(store, pal, c, new URLSearchParams()).messages.filter((m) => !m.private).map((m) => m.content.text);
   await say('mia', 'Can you come on Friday?');
   const between = await say('leo', 'What a day');
@@ -288,7 +280,7 @@ test('my question is what stood there as I handed it over: a line that goes from
 });
 
 test('what an agent was given ends as it is disconnected: whatever comes in under its name begins with nothing; a new key for one that is connected leaves it what it had', async () => {
-  const { store, s, c, as, agent, letIn } = await world(), say = (uid, text, more) => as(uid, () => store.sendMessage(CHAT, { text, ...more })), pal = await letIn('mia', 'pal'), later = () => new Promise((done) => setTimeout(done, 3));
+  const { store, s, c, as, agent, comes } = await world(), say = (uid, text, more) => as(uid, () => store.sendMessage(CHAT, { text, ...more })), pal = await comes('mia', 'pal'), later = () => new Promise((done) => setTimeout(done, 3));
   const reads = () => history(store, pal, c, new URLSearchParams()).messages.map((m) => m.content?.text), all = () => JSON.stringify([reads(), outcomesOf(store, pal, c), delta(store, pal, 0), chatsOf(s, pal), forOwner(s, pal, '')]);
   const one = await say('leo', 'ONE');
   await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/pal', messageId: one.id, text: 'Settle it' }));
@@ -300,7 +292,7 @@ test('what an agent was given ends as it is disconnected: whatever comes in unde
     await later();
     await manageAgent(store, 'mia', { action: 'disconnect', uid: 'mia/pal' });
     const { token } = await manageAgent(store, 'mia', { action: 'rotate', uid: 'mia/pal' });
-    assert.deepEqual([reads(), outcomesOf(store, pal, c).outcomes, delta(store, pal, 0).events.filter((e) => e.type !== 'access.changed'), chatsOf(s, pal), forOwner(s, pal, '')], [[], [], [], [], []]);
+    assert.deepEqual([reads(), outcomesOf(store, pal, c).outcomes, delta(store, pal, 0).events, chatsOf(s, pal), forOwner(s, pal, '')], [[], [], [], [], []]);
     assert.deepEqual((await sync(store, `Bearer ${token}`, new URLSearchParams({ duty: 'x' }), new AbortController().signal)).waiting, []);
     assert.equal(s.messages.findLast((m) => m.text === 'OPEN still').assist.ended, 'stopped');
     // What I hand to that one it has, also a line of before.

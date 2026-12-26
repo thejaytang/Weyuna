@@ -14,9 +14,7 @@ export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id
 // A talk that somebody's setting is to bring about (takeUp in src/store.js) and nobody has begun. Its asker has the question in the chat and
 // no more: how those asked have set that is theirs alone to know.
 export const waitsUnbegun = (n) => n.bySetting && !n.openedAt;
-const party = (s, c, n, a) => !!n && mayRead(s, c, n, a.uid) && !takenOut(s, c, n, a.uid) && !(waitsUnbegun(n) && n.askedBy === a.uid);
-// An agent can be in a talk without being in the chat. One that was taken out of the chat since is out of what it had begun there as well.
-const takenOut = (s, c, n, uid) => !!n && !c.openAgents?.includes(uid) && s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === uid && m.createdAt > n.at);
+const party = (s, c, n, a) => !!n && mayRead(s, c, n, a.uid) && !(waitsUnbegun(n) && n.askedBy === a.uid);
 export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
 // A person's saved setting.
 export const settingOf = (s, uid, key) => (uid === s.currentUserId ? s.settings : s.preferences?.[uid])?.[key];
@@ -342,13 +340,12 @@ export function offeredLine(s, c, o, uid) {
 }
 
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
-// A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or gone with its owner, or kept away from this person or by them.
+// A talk goes on only with everyone's agent as it was: none removed since, or gone with its owner, or kept away from this person or by them.
 // Where there is none, their words are for the people.
 export function takesOn(s, c, o, uid) {
   const n = negotiationOf(c, o.negotiationId), agents = s.agents.filter((v) => (n ? n.parties.includes(v.uid) && o.required.includes(v.ownerUid) : v.uid === o.proposedBy));
   const a = agents.find((v) => !n || v.ownerUid === uid), apart = (who, v) => who !== v.ownerUid && keptAway(s, who, v.uid);
-  // One that was never in the chat has its owner's yes to the talk.
-  const out = (v) => v.revoked || !mayRead(s, c, o, v.uid) || (!accessible(c, v) && (!n || takenOut(s, c, n, v.uid)));
+  const out = (v) => !accessible(c, v) || !mayRead(s, c, o, v.uid);
   return a && !agents.some((v) => out(v) || apart(uid, v)) && !(a.ownerUid === uid && o.required.some((who) => apart(who, a))) ? a : null;
 }
 // Only those who approve join a talk: their agents take turns. A party whose owner has not approved yet is only invited, and
@@ -608,7 +605,6 @@ export function upgrade(state) {
     delete m.savedBy;
     delete m.handedTo;
     // An agent that was in already counts from the line that says so, too. Without one it has been there from the beginning.
-    if (m.system?.kind === 'reads') (state.conversations.find((c) => c.id === m.conversationId).agentSince ||= {})[m.system.uid] = m.seq;
     // The server asked agents for these around calls, which nobody saw. What they answered stays, a note as any other.
     if (['brief', 'recap'].includes(m.assist?.kind)) Object.assign(m, { text: '', deleted: true });
     // A hand-off and what the app offered ready-made were kinds of their own, with words the server put in: goals, as all is now that a person
@@ -636,6 +632,7 @@ export function upgrade(state) {
   for (const e of state.agentJournal || []) delete e.message;
   state.agents ??= [];
   if (!state.agentJournal) startJournal(state);
+  if (state.conversations.some((c) => c.openAgents)) noMoreLettingIn(state);
   if (!state.given) giveAnew(state);
 }
 // A new state, or one from before agents.
@@ -643,13 +640,34 @@ function startJournal(state) {
   state.delegates ??= {};
   Object.assign(state, { agentJournal: [], agentCursor: 0 });
   for (const c of state.conversations) {
-    c.openAgents ??= [];
     if (c.type === 'group') c.ownerUid = heir(state, c.memberIds);
     let seq = 0;
     for (const m of state.messages.filter((m) => m.conversationId === c.id)
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = m.negotiationId || m.privateTo ? seq : ++seq;
     c.lastSeq = seq;
   }
+}
+// Agents used to be let into a chat by whoever decided there. Who said no to one then, or took it out again, keeps it away from now on, unless they had let it in after that. What still waited for an answer asks
+// nothing any more, and is not unread.
+function noMoreLettingIn(s) {
+  const last = {}, note = (who, uid, says, at) => { if (!(last[`${who} ${uid}`]?.at > at)) last[`${who} ${uid}`] = { who, uid, says, at }; }, decides = (c, uid) => (c.type === 'direct' ? c.memberIds.find((id) => id !== ownerOf(s, uid)) : c.ownerUid);
+  for (const m of s.messages) if (['reads', 'left'].includes(m.system?.kind)) {
+    const { kind, uid } = m.system, c = s.conversations.find((v) => v.id === m.conversationId);
+    if (kind === 'reads') note(decides(c, uid), uid, 'yes', m.createdAt);
+    else if (m.senderId !== ownerOf(s, uid)) note(m.senderId, uid, 'no', m.createdAt);
+  }
+  for (const c of s.conversations) {
+    for (const r of c.agentRequests ?? []) {
+      const marks = r.approver === s.currentUserId ? c : c.preferences?.[r.approver];
+      if (r.status === 'declined') note(r.approver, r.uid, 'no', r.answeredAt ?? r.at);
+      else if (marks?.asked?.includes(r.uid) && marks.unread) marks.unread -= 1;
+    }
+    for (const marks of [c, ...Object.values(c.preferences ?? {})]) delete marks.asked;
+    delete c.openAgents;
+    delete c.agentSince;
+    delete c.agentRequests;
+  }
+  for (const { who, uid, says, at } of Object.values(last)) if (says === 'no' && !(s.agentLetBack?.[who]?.[uid] > at) && !keptAway(s, who, uid)) ((s.agentBlocks ||= {})[who] ||= []).push({ uid });
 }
 // Before there was a record an agent read the whole chat it was let into. It keeps what it would have been given under the rule of today: what its owner's goals were about, with the answers where one is still open,
 // what was said to it, the talks it is in, and what it had answered itself, as for its absent owner.
@@ -685,7 +703,7 @@ export function actor(state, uid) {
 export const selfOf = (s, a) => ({ ...actor(s, a.uid), ...(a.mayShare ? { mayShare: a.mayShare } : {}) });
 
 export function accessible(c, a) {
-  return c && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
+  return c && !a.revoked && c.memberIds.includes(a.ownerUid);
 }
 
 // A pasted token ends when it is not used for 30 days: a client that runs never notices, and a forgotten key stops being one.
@@ -759,8 +777,6 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
   if (!['rotate', 'revoke', 'delegate', 'undelegate', 'share', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
   if (body.action === 'share' && !(typeof body.mayShare === 'string' && body.mayShare.length <= 300)) throw new HttpError(400, 'mayShare must be text of at most 300 characters');
   const token = body.action === 'rotate' ? secret() : null;
-  // The chats a revoked agent could read until now: each keeps a line saying it no longer does.
-  const open = body.action === 'revoke' ? store.state.conversations.filter((c) => c.openAgents?.includes(a.uid)) : [];
   // Its owner ends it, or a new key comes where nothing acted as it any more. A new key for one that is still connected leaves it what it had.
   const anew = ['disconnect', 'revoke'].includes(body.action) || (token && !store.canCome(a));
   await store.commitAll((change) => {
@@ -773,10 +789,6 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
         delete a.hash;
         delete a.tokenUsedAt;
         delete a.lookedAt;
-        for (const c of s.conversations) {
-          c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
-          store.dropRequests(c, (r) => r.uid === a.uid);
-        }
       }
       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
       // Disconnecting ends every assistant connected to this agent over OAuth, and what was made before that would still let one in:
@@ -789,7 +801,6 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       if (body.action === 'disconnect' && !a.hash) { if (a.demo) a.demo = false; else giveBack(a); }
       return { uid: a.uid };
     });
-    for (const c of open) change('message.created', () => store.accessLine(c, a, 'left'));
     if (anew) {
       store.dropWork(change, a, store.state.conversations);
       forget(store.state, a); // last: what this ends is of before as well
@@ -939,8 +950,6 @@ export function recordChange(store, type, result) {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
     for (const a of s.agents) afterChange(s, c, outcome, a);
     event = { type, conversationId, outcome, audience: hearing(c, outcome.negotiationId).filter((a) => mayRead(s, c, outcome, a.uid)).map((a) => a.uid) };
-  } else if (type === 'access.changed') {
-    event = { type, ...result };
   }
   // What reaches no agent is not kept: an agent is told that it missed something (`rolled`) only where something of its own is gone.
   if (event?.audience.length) {
@@ -961,22 +970,15 @@ export function delta(store, a, cursor) {
   if (cursor < firstKept(a)) throw new HttpError(410, 'Cursor expired; sync again without a cursor and refresh history');
   const events = [], summaries = new Map(), tell = (e) => {
     const c = s.conversations.find((v) => v.id === e.conversationId), talk = e.negotiationId ?? e.outcome?.negotiationId;
-    const out = !!e.left?.includes(a.uid) || (!!c && !!talk && takenOut(s, c, negotiationOf(c, talk), a.uid));
-    if (!c) { // it went with its last member
-      if (e.type === 'access.changed') events.push({ type: e.type, conversationId: e.conversationId, accessible: false });
-      return;
-    }
-    const allowed = accessible(c, a) || party(s, c, negotiationOf(c, talk), a);
-    if (e.type === 'access.changed') {
-      events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
-    } else if (e.type === 'negotiation.changed') {
-      if (out) events.push({ type: e.type, conversationId: c.id, negotiation: { id: e.negotiationId, you: 'out' } });
+    if (!accessible(c, a)) return; // its owner has left, or the chat went with its last member
+    if (e.type === 'negotiation.changed') {
+      if (e.left?.includes(a.uid)) events.push({ type: e.type, conversationId: c.id, negotiation: { id: e.negotiationId, you: 'out' } });
       else if (party(s, c, negotiationOf(c, talk), a)) events.push({ type: e.type, conversationId: c.id, negotiation: standing(s, c, e.negotiation, a) }); // an audience is fixed when the event is recorded; who is in a talk is not
     } else if (e.type === 'outcome.changed') {
       // As it stood then. Only whether somebody wants it otherwise is read from the result as it is: what was to come for it may have come to nothing since.
       const w = e.outcome.status === 'proposed' && wishOn(s, c, c.outcomes?.find((o) => o.id === e.outcome.id) ?? e.outcome, a.ownerUid);
-      if (allowed && mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: forAgents(s, c, e.outcome, a, w) });
-    } else if (allowed) {
+      if (mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: forAgents(s, c, e.outcome, a, w) });
+    } else {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (!agentSees(s, c, m, a)) return;
       if (m.deleted && e.type !== 'message.deleted') return;
@@ -991,8 +993,7 @@ export function delta(store, a, cursor) {
       if (goal) event.goal = goalView(s, goal, a);
       events.push(event);
     }
-    // A talk can bring news from a chat that is not open to the agent: said here, or it reads the chat and is refused.
-    if (allowed && knows(s, c, a)) summaries.set(c.id, { ...summary(s, c, a), ...(!accessible(c, a) && { openToYou: false }) });
+    if (knows(s, c, a)) summaries.set(c.id, summary(s, c, a));
   };
   let end = cursor;
   for (const e of s.agentJournal) {
@@ -1563,11 +1564,8 @@ export async function agentSend(store, a, c, input) {
   return { message: messageView(store.state, message, a), replay: false, ...(heldFor ? { held: true, notice: heldNotice(store, a, message) } : {}) };
 }
 
-// The humans in a chat decide who joins it: the direct peer, or the group owner.
-export const approverOf = (c, ownerUid) => c.type === 'direct' ? c.memberIds.find((id) => id !== ownerUid) : c.ownerUid;
-
 // The agents a person keeps away from them: none of these answers them, mentions them, asks them or puts a card before them, in any
-// chat, nor joins a chat of two with them, until they undo it. Nobody is told that they did: the agent, and its owner once it has
+// chat, until they undo it. Nobody is told that they did: the agent, and its owner once it has
 // something for them, hear that they would rather hear it from that owner. An entry of an older version is a bare UID, or names one
 // chat in which its owner was asked for in person: it holds everywhere too.
 export const keptBy = (s, uid) => [...new Set((s.agentBlocks?.[uid] ?? []).map((h) => h.uid ?? h))];
@@ -1597,17 +1595,5 @@ export const goesOutTo = (s, c, v) => (v.required ?? [s.messages.find((m) => m.i
 export function wantsOwner(s, c, v) {
   const uid = v.proposedBy ?? v.senderId;
   return goesOutTo(s, c, v).find((who) => keptAway(s, who, uid)) ?? sentBack(s, v.required ? s.messages.find((m) => m.id === v.sourceId) : v, { uid });
-}
-
-// Called inside a commit, after keptAway was checked. Returns 'open' or 'pending'.
-export function requestJoin(c, a) {
-  const approver = approverOf(c, a.ownerUid);
-  c.agentRequests = (c.agentRequests || []).filter((r) => r.uid !== a.uid);
-  if (approver === a.ownerUid) {
-    c.openAgents = [...new Set([...(c.openAgents || []), a.uid])];
-    return 'open';
-  }
-  c.agentRequests.push({ uid: a.uid, approver, status: 'pending', at: new Date().toISOString() });
-  return 'pending';
 }
 

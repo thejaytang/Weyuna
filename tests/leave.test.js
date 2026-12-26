@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agentSend, concludeNegotiation, delta, forOwner, history, manageAgent, readNegotiation } from '../src/agents.js';
-import { Store } from './world.js';
+import { Store, woken } from './world.js';
 
 const CHAT = 'chat-trip', PICTURE = { name: 'a.png', type: 'image/png', url: 'data:image/png;base64,iVBORw0KGgo=' }, fails = (work, status) => assert.rejects(async () => work(), { status });
 
@@ -24,7 +24,7 @@ test('whoever leaves reads nothing of it, what they wrote stays, and a link brin
   const mine = sees('mia');
   assert.ok(!mine.conversations.some((v) => v.id === CHAT) && !JSON.stringify(mine).includes('EARLIER'));
   for (const work of [() => store.sendMessage(CHAT, { text: 'Still here?' }), () => store.toggleReaction(said.id, '🎉'), () => store.editMessage(said.id, 'x'), () => store.createInvite(CHAT), () => store.leaveConversation(CHAT)]) await fails(() => as('mia', work), 404);
-  assert.ok(!c.openAgents.includes('mia/dots') && !JSON.stringify([delta(store, dots, 0), forOwner(s, dots, '')]).includes('EARLIER'));
+  assert.ok(!JSON.stringify([delta(store, dots, 0), forOwner(s, dots, '')]).includes('EARLIER'));
   await fails(() => store.acceptInvite(token, null, 'Kim'), 404); // a link of theirs lets nobody in any more
   await fails(() => as('mia', () => store.fileFor(said.id, said.attachments[0].id)), 404);
   assert.ok(await as('leo', () => store.fileFor(said.id, said.attachments[0].id)));
@@ -76,22 +76,17 @@ test('a talk goes on without them, and their agent reads none of it, over or not
   };
   await none();
   await store.acceptInvite((await as('leo', () => store.createInvite(CHAT))).token, 'mia');
-  await as('mia', () => store.setAccess(CHAT, { openAgents: ['mia/dots'] }));
-  if (!c.openAgents.includes('mia/dots')) await as(c.ownerUid, () => store.answerRequest(CHAT, { uid: 'mia/dots', decision: 'accept' }));
   await none();
   assert.ok(!JSON.stringify([history(store, dots, c, new URLSearchParams()), as('mia', () => store.snapshot()).conversations.find((v) => v.id === CHAT)]).includes('EARLIER'));
 });
 
-test('the group is then whose has been there longest, who answers for its agents, and with the last one it is gone', async () => {
+test('the group is then whose has been there longest, and with the last one it is gone', async () => {
   const { store, s, c, as, sees } = await world(), owner = c.ownerUid, others = c.memberIds.filter((uid) => uid !== owner);
   await manageAgent(store, 'sora', { action: 'create', name: 'kit' });
-  await as('sora', () => store.setAccess(CHAT, { openAgents: ['sora/kit'] }));
   const file = await as('sora', () => store.sendMessage(CHAT, { text: '', attachments: [PICTURE] }));
-  assert.equal(c.agentRequests.find((r) => r.uid === 'sora/kit').approver, owner);
   await as(owner, () => store.leaveConversation(CHAT));
-  assert.deepEqual([c.ownerUid, s.messages.at(-1).system.owner, c.agentRequests.find((r) => r.uid === 'sora/kit').approver], [others[0], others[0], others[0]]);
-  await as(others[0], () => store.answerRequest(CHAT, { uid: 'sora/kit', decision: 'accept' }));
-  assert.ok(c.openAgents.includes('sora/kit'));
+  assert.deepEqual([c.ownerUid, s.messages.at(-1).system.owner], [others[0], others[0]]);
+  await woken(store, 'sora/kit', CHAT);
   // Two devices at once leave one line.
   const both = await Promise.allSettled([1, 2].map(() => as(others[0], () => store.leaveConversation(CHAT))));
   assert.deepEqual([both.map((v) => v.status).sort(), s.messages.filter((m) => m.system?.kind === 'gone' && m.senderId === others[0]).length], [['fulfilled', 'rejected'], 1]);
@@ -100,7 +95,7 @@ test('the group is then whose has been there longest, who answers for its agents
   for (const uid of [...c.memberIds]) await as(uid, () => store.leaveConversation(CHAT));
   assert.ok(!s.conversations.includes(c) && !s.messages.some((m) => m.conversationId === CHAT) && !s.calls.some((v) => v.conversationId === CHAT));
   assert.equal(await store.files.size(stored), null);
-  assert.deepEqual(delta(store, kit, 0).events.at(-1), { type: 'access.changed', conversationId: CHAT, accessible: false });
+  assert.deepEqual(delta(store, kit, 0).events, []); // what it was given there went with the chat
   assert.ok(sees('sora').conversations.length);
 });
 
@@ -121,7 +116,7 @@ test('whoever made a group takes somebody out: they and their agent read nothing
   assert.ok(!mine.conversations.some((v) => v.id === CHAT) && !JSON.stringify(mine).includes('EARLIER'));
   for (const work of [() => store.sendMessage(CHAT, { text: 'Still here?' }), () => store.toggleReaction(said.id, '🎉'), () => store.editMessage(said.id, 'x'), () => store.deleteMessage(said.id), () => store.forwardMessage(said.id, mine.conversations[0].id),
     () => store.updateConversation(CHAT, { title: 'Mine' }), () => store.createInvite(CHAT), () => store.leaveConversation(CHAT), () => store.fileFor(said.id, said.attachments[0].id)]) await fails(() => as('mia', work), 404);
-  assert.ok(!c.openAgents.includes('mia/dots') && !JSON.stringify([delta(store, dots, 0), forOwner(s, dots, '')]).includes('EARLIER'));
+  assert.ok(!JSON.stringify([delta(store, dots, 0), forOwner(s, dots, '')]).includes('EARLIER'));
   for (const { token } of links) for (const uid of [null, 'mia']) await fails(() => store.acceptInvite(token, uid, 'Kim'), 404);
   assert.ok((await store.acceptInvite(personal.token, null, 'Kim')).uid); // a link to one person is not the group's
   // Only whoever did it reads a line about it. What the other wrote stays, under their name.

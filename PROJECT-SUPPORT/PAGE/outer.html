@@ -65,7 +65,8 @@ iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
   .page,[data-show=desk] .page{display:flex;flex-direction:column;gap:0;padding:0;height:100dvh;min-height:0;align-items:stretch}
   .about{display:flex;align-items:center;gap:8px;padding:6px 10px;flex:none}
   .about>:not(.pick,.who,.more){display:none}
-  [data-first][data-show=mia] .about{flex-wrap:wrap}[data-first][data-show=mia] .first{display:block;flex:0 0 100%;padding:0 3px;font-size:13px;line-height:1.4}
+  [data-first][data-show=mia] .about,[data-first-ava][data-show=ava] .about{flex-wrap:wrap}.about>.first{flex:0 0 100%;padding:0 3px;font-size:13px;line-height:1.4}
+  [data-first][data-show=mia] .first:not(.hers),[data-first-ava][data-show=ava] .hers{display:block}
   .who{margin-inline-start:auto;min-height:38px;padding:0 12px}.who:not([hidden])~.more{margin-inline-start:0}
   .pick [data-choose=desk]{display:none}
   .stage,[data-show=desk] .stage{flex:1;min-height:0;display:block}
@@ -95,7 +96,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
   <section class="about">
     <h1>Weyuna</h1>
     <p>和朋友聊天。约时间这类事，各自的 Agent 先商量，你点头才算。</p>
-    <p class="soft">你是米粒，你的 AI 助手（在这里叫 Agent）是 ChatGPT 的 dots。阿乐用 Meta 的 muse，苏苏用 Claude 的 duet，小雅还没有。这里都是替身，照着稿子说话。</p>
+    <p class="soft">你是米粒，你的 AI 助手（在这里叫 Agent）是 ChatGPT 的 dots。阿乐用 Meta 的 muse，苏苏用 Claude 的 duet，小雅还没有。这里都是替身，照着稿子说话。你拿着小雅的手机时，她就是你。</p>
     <div class="pick" role="group" aria-label="看哪台设备">
       <button type="button" data-choose="mia" aria-pressed="true"><span class="one">米粒</span><span class="both">手机</span></button>
       <button type="button" data-choose="ava" aria-pressed="false">小雅</button>
@@ -107,6 +108,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
     <button type="button" class="again" id="again" data-again>从头再来</button>
     <button type="button" class="more" id="more">试什么</button>
     <p class="first soft">演示：你是米粒，朋友都是替身。约时间就点 AI。</p>
+    <p class="first hers soft">演示：你是小雅，朋友都是替身。你不拿着时，她也是。</p>
     <p class="soft">你写的只留在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像和聊天里的照片是 Flickr 上的真照片（CC BY 2.0，裁剪过），作者：<!--AUTHORS-->。</p>
   </section>
   <section class="stage">
@@ -116,7 +118,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
   </section>
 </main>
 <dialog id="sheet"><form method="dialog">
-  <p>你是米粒，你的 AI 助手（在这里叫 Agent）是 ChatGPT 的 dots。阿乐用 Meta 的 muse，苏苏用 Claude 的 duet，小雅还没有。这里都是替身，照着稿子说话。<span class="one">最上面能换到小雅的手机。</span><span class="both">点最上面的“手机”，就能看到小雅的手机。</span></p>
+  <p>你是米粒，你的 AI 助手（在这里叫 Agent）是 ChatGPT 的 dots。阿乐用 Meta 的 muse，苏苏用 Claude 的 duet，小雅还没有。这里都是替身，照着稿子说话。<span class="one">最上面能换到小雅的手机。</span><span class="both">点最上面的“手机”，就能看到小雅的手机。</span>你拿着它时，她就是你。</p>
   <h2>先试这几步</h2>
   <!--STEPS-->
   <div class="row"><button class="quiet" data-again>从头再来</button><button class="go">知道了</button></div>

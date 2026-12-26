@@ -210,7 +210,7 @@ const perEvent = new WeakMap();
 function stateEvent(store, uid, event) {
   const state = { ...store.snapshot(uid), sync: { n: store.eventCount(uid) } };
   // The line a chat keeps when an agent starts or stops reading it, or somebody leaves, is only a refresh: people see it there, and nothing rings.
-  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => ['message.created', 'message.forwarded'].includes(v?.type) && !['reads', 'left', 'gone'].includes(v.payload?.system?.kind))
+  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => ['message.created', 'message.forwarded'].includes(v?.type) && v.payload?.system?.kind !== 'gone')
     .map((v) => v.payload?.id);
   const m = created.length ? state.messages.findLast((v) => created.includes(v.id)) : null;
   return `event: state\ndata: ${JSON.stringify({ type: m ? 'message.created' : 'refresh', state,
@@ -479,8 +479,6 @@ const PERSON_ROUTES = routes([
 
   ['GET', '/api/agents', 200, 0, ({ store }) => ({ agents: lastUse(store.state, store.viewer) })],
   ['POST', '/api/agents', 200, 4096, ({ store, body }) => manageAgent(store, store.viewer, body)],
-  ['PATCH', '/api/conversations/:id/agents', 200, 16_384, async ({ store, id, body }) => { await store.setAccess(id, body); }],
-  ['PATCH', '/api/conversations/:id/request', 200, 1024, async ({ store, id, body }) => { await store.answerRequest(id, body); }],
   ['POST', '/api/blocks', 200, 1024, ({ store, body }) => store.keepAway(body.uid)],
   ['DELETE', '/api/blocks/:uid', 200, 0, ({ store, uid }) => store.unblock(uid)],
   ['POST', '/api/connect', 201, 0, ({ store, origin, agentOrigin, demo }) => (demo ? { agents: [], seconds: 900, standIn: true } : waysIn(store, store.viewer, agentOrigin ?? origin, !!agentOrigin))],

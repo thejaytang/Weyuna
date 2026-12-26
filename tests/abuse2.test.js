@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { upgrade } from '../src/agents.js';
-import { Store, asAgent, asTool, askTalk, hand, handAll, letWrite, talkVia, woken } from './world.js';
+import { Store, asAgent, asTool, askTalk, hand, handAll, letWrite, meet, talkVia, woken } from './world.js';
 import { createApp } from '../server.js';
 
 // The second round of attempts, on what was promised since tests/abuse.test.js: someone hostile, careless or just quick, with
@@ -93,8 +93,6 @@ test('a turn in a talk lets no agent speak outside it: the other side\'s turn be
   const f = await fixture(t);
   const dots = await f.token('mia', 'dots'), muse = await f.token('leo', 'muse');
   await f.now('mia', 'leo');
-  await f.mia('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['mia/dots'] });
-  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'mia/dots', decision: 'accept' });
   const talk = (await talkVia(f.store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).body.negotiation;
   const turn = (await f.post(muse, 'chat-trip', { negotiationId: talk.id, text: 'Leo asks for 120 euros.' })).body.message;
   // Without replyToId the server looks at the latest message; a hidden turn is none that the chat has.
@@ -123,6 +121,7 @@ test('what is held goes out once, however often its owner clicks and on however 
 test('whoever keeps an agent away is not reached by what it wrote before that: held for its owner, it can then only be discarded', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'dots', 'writes');
   const phone = 'on 555 123 4567.';
+  await meet(f.store, 'mia/dots', 'chat-studio');
   const held = async (cid, body) => { const r = (await f.post(dots, cid, body)).body; assert.equal(r.held, true); return r.message.id; };
   const toAva = [await held('chat-studio', { text: `Ava, call Mia ${phone}`, mentions: ['ava'] }), await held('chat-studio', { text: `Call her ${phone}`, replyToId: 'm-studio-3' }),
     await held('chat-mia', { text: `Mia is ${phone}` })];
@@ -134,7 +133,7 @@ test('whoever keeps an agent away is not reached by what it wrote before that: h
     // Its owner reads the refusal, so it is worded for her.
     assert.deepEqual([refused.status, refused.body.error], [403, 'They would rather hear it from you.']);
   }
-  assert.deepEqual([f.posted('mia/dots', 'chat-studio'), f.posted('mia/dots', 'chat-mia'), f.unread('ava', 'chat-studio'), (await f.view('ava')).messages.some((m) => m.text.includes('555'))], [[], [], unread, false]);
+  assert.deepEqual([f.posted('mia/dots', 'chat-studio').length, f.posted('mia/dots', 'chat-mia'), f.unread('ava', 'chat-studio'), (await f.view('ava')).messages.some((m) => m.text.includes('555'))], [1, [], unread, false]);
   // What it wrote to someone else goes out as before, and hers can be discarded.
   assert.deepEqual([(await send(toLeo)).status, (await send(toAva[0], 'discard')).status], [200, 200]);
 });
@@ -165,8 +164,6 @@ test('only the owner\'s own words reach their agent as the owner\'s: a name some
   const link = (await f.ava('/invites', 'POST', { conversationId: 'chat-trip' })).body.token;
   const kim = f.as((await f.send(`/api/invites/${link}/accept`, 'POST', { name: 'Kim Park' })).cookie), me = (await kim('/bootstrap')).body.currentUserId;
   const secret = (await kim('/agents', 'POST', { action: 'create', name: 'pal' })).body.token;
-  await kim('/conversations/chat-trip/agents', 'PATCH', { openAgents: [`${me}/pal`] });
-  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: `${me}/pal`, decision: 'accept' });
   const asks = (await kim('/conversations/chat-trip/messages', 'POST', { text: '@ava when do you come?', mentions: ['ava'] })).body.message;
   handAll(f.store, `${me}/pal`, 'chat-trip');
   const { messages } = (await f.agent(secret)('/conversations/chat-trip/messages')).body;
@@ -200,51 +197,9 @@ test('what went back to me as its writer kept my agent away stays with me once t
   assert.deepEqual(f.chat('chat-studio').negotiations.map((n) => n.topicId), [undefined]);
 });
 
-test('an agent someone keeps away does not come back into their chat: taken out, its owner cannot ask for it until they undo it', async (t) => {
-  const f = await fixture(t);
-  await f.away('ava', 'mia/dots');
-  await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: [] });
-  const unread = f.unread('ava', 'chat-mia'), knock = () => f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: ['mia/dots'] }), waits = () => f.chat('chat-mia').agentRequests?.some((r) => r.uid === 'mia/dots' && r.status === 'pending') ?? false;
-  assert.deepEqual([(await knock()).status, waits(), f.unread('ava', 'chat-mia')], [403, false, unread]);
-  // Once she undoes it, its owner may ask, and Ava decides as before.
-  await f.undo('ava', 'mia/dots');
-  assert.deepEqual([(await knock()).status, waits()], [200, true]);
-});
-
-test('nobody\'s unread count grows without something to read: asking to let an agent in counts once, and not at all once it is taken back', async (t) => {
-  const f = await fixture(t);
-  const agents = (cid, ...openAgents) => f.mia(`/conversations/${cid}/agents`, 'PATCH', { openAgents });
-  const loops = [
-    // Mia asks Ava, who approves for the group, to let dots in, and takes it back.
-    ['ava', 'chat-trip', { unread: 1, mentions: 0 }, () => agents('chat-trip', 'mia/dots'), () => agents('chat-trip')],
-    // The same in a chat of two.
-    ['sora', (await f.mia('/conversations', 'POST', { type: 'direct', title: 'Sora Kim', memberIds: ['sora'] })).body.conversation.id, { unread: 1, mentions: 0 },
-      (cid) => agents(cid, 'mia/dots'), (cid) => agents(cid)],
-  ];
-  for (const [who, cid, once, ask, back] of loops) {
-    const grown = (from) => { const now = f.unread(who, cid); return { unread: now.unread - from.unread, mentions: now.mentions - from.mentions }; };
-    const before = f.unread(who, cid), none = { unread: 0, mentions: 0 };
-    for (let i = 0; i < 3; i++) {
-      await ask(cid);
-      assert.deepEqual(grown(before), once, `${who} in ${cid}`);
-      await back(cid);
-      assert.deepEqual(grown(before), none, `${who} in ${cid}, taken back`);
-    }
-    // Taken back after they read of it: what is unread by then is something else, and stays.
-    await ask(cid);
-    await f[who](`/conversations/${cid}`, 'PATCH', { read: true });
-    const c = f.store.state.conversations.find((v) => v.id === cid);
-    f.store.bump(c, who);
-    await back(cid);
-    assert.equal(f.unread(who, cid).unread, 1);
-  }
-});
-
 test('an agent\'s sync cursor says nothing of what is not its own: it stays put through a hidden talk, private notes and other chats, and neither skips nor repeats what is', async (t) => {
   const f = await fixture(t), kit = f.agent(await f.token('sora', 'kit')), muse = await f.token('leo', 'muse'), dots = await f.token('mia', 'dots');
   await f.now('mia', 'leo');
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' });
   const sync = async (cursor) => (await kit(`/sync${cursor ? `?cursor=${cursor}` : ''}`)).body, start = (await sync()).nextCursor;
   const next = `u${Number(start.slice(1)) + 1}`, ahead = async () => (await kit(`/sync?cursor=${next}`)).status;
   assert.equal(await ahead(), 400);
@@ -322,7 +277,7 @@ test('a message deleted while someone forwards it is not passed on: no copy of i
 test('what one person\'s mark on a chat looks like to others is nothing, to the letter: keeping their agent away, pinning it, or deleting twice moves nobody else\'s view or event count', async (t) => {
   const f = await fixture(t);
   await f.token('ava', 'pip');
-  await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
+  await meet(f.store, 'ava/pip', 'chat-trip');
   const said = await f.say('leo', 'chat-trip', 'Never mind');
   await f.leo(`/messages/${said.id}`, 'DELETE');
   // Ava's own marks are kept with the chat itself (the old state's current user), so hers are the ones that could show.

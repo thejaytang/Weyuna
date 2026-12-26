@@ -328,7 +328,6 @@ test('a data folder from a computer that knew another time zone opens here: nobo
 // Mia's question to the group, what comes after it in the chat ([who, what]), as replies unless somebody only typed it, and the list her dots puts up in the words it was given.
 async function quoted(after, list, { due, question = 'Who brings what on Saturday?', people = ['leo'], told, then } = {}) {
   const f = await asked({ chat: 'chat-trip', typedYes: false, saidYes: true });
-  f.c.openAgents.push('mia/dots');
   const ask = await f.say('mia', question), sent = [];
   const goal = await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id }));
   for (const [uid, text, more] of after) if (uid === 'dots') await f.store.remind(f.s.messages.find((m) => m.id === goal.id));
@@ -414,7 +413,6 @@ const asReply = (v) => ({ replyToId: v.s.messages.findLast((m) => m.senderId ===
 async function missing({ list = (Q) => `${Q}\nLeo: the table\nAva: not said yet`, question = 'Who brings what on Saturday?', people = ['ava', 'leo'], quote = true, reminds, before, named, ...switches } = {}) {
   const f = await asked({ chat: 'chat-trip', typedYes: true, saidYes: true, ...switches });
   if (named) await f.as('ava', () => f.store.updateProfile({ name: named }));
-  f.c.openAgents.push('mia/dots');
   const ask = await f.say('mia', question);
   await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id }));
   const table = await f.say('leo', 'the table', { replyToId: ask.id });
@@ -610,7 +608,6 @@ test('a line that came between the list and its sending is in it; a row that the
   assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', 'Ava: stickers']]);
   // An agent that calls her silent although she has written: her line is in the list as it goes out, and Leo's own words stay his yes.
   const wrong = await asked({ chat: 'chat-trip', saidYes: true });
-  wrong.c.openAgents.push('mia/dots');
   const q = await wrong.say('mia', 'Who brings what on Saturday?');
   await wrong.as('mia', () => wrong.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: q.id }));
   const [leo] = [await wrong.say('leo', 'the table', { replyToId: q.id }), await wrong.say('ava', 'stickers', { replyToId: q.id })];
@@ -683,7 +680,6 @@ test('"sure, Leo" is a yes to the one Leo there is; with a second one there it w
 
 test('what each typed for a list is their yes to it, if they typed it themselves after they were asked', async () => {
   const f = await asked({ chat: 'chat-trip', typedYes: false, saidYes: true });
-  f.c.openAgents.push('mia/dots');
   const early = await f.say('leo', 'I have a table'), ask = await f.say('mia', 'Who brings what on Saturday?', { mentions: [] });
   await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id }));
   const [table, stickers] = [await f.say('leo', 'the table', { replyToId: ask.id }), await f.say('ava', 'stickers', { replyToId: ask.id })], list = (said) => f.propose({ text: 'Who brings what on Saturday?\nLeo: The table\nAva: stickers', sourceId: ask.id, people: ['ava', 'leo'], said });

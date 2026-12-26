@@ -4,12 +4,12 @@ import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store } from './world.js';
+import { Store, meet } from './world.js';
 import { createApp } from '../server.js';
 
 const jpeg = Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), Buffer.from('on the hill')]);
 
-test('the door: a link says whose chat it is and whose agents read there, shows their faces to whoever holds it and nobody else, and lets no second person in under a name that is there', async (t) => {
+test('the door: a link says whose chat it is and whose agents have written there, shows their faces to whoever holds it and nobody else, and lets no second person in under a name that is there', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-door-'));
   const server = await createApp({ store: new Store({ demoReplies: false, dataFile: join(dir, 'state.json') }) }), { store } = server;
   server.listen(0, '127.0.0.1');
@@ -21,6 +21,8 @@ test('the door: a link says whose chat it is and whose agents read there, shows 
   const [group, mine, hers] = [await link('ava', 'chat-studio'), await link('ava', null), await link('mia', null)];
 
   await as('mia', () => store.setPhoto(jpeg));
+  assert.deepEqual((await door(group)).chat.readers, []);
+  await meet(store, 'mia/dots', 'chat-studio');
   const { by, chat } = await door(group), [face] = chat.faces.filter((f) => f.picture.startsWith('/api/'));
   assert.deepEqual([by.name, chat.title, chat.people, chat.faces.length, chat.readers], ['Ava Chen', 'Product Studio', 5, 5, ['Mia Laurent']]);
   // Whoever is only at the door learns nobody's username and nobody's ID.

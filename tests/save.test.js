@@ -368,7 +368,7 @@ test('everything the timer finds due is one save and one event, and each talk st
     : [label(s.messages.find((m) => m.id === e.messageId).expired), 'note', e.audience]), [
     ['talk', 'open', ['leo/muse', 'mia/dots']],
     ['bothLate', 'open', ['leo/muse', 'mia/dots']], ['bothLate', 'expired', ['leo/muse', 'mia/dots']], ['bothLate', 'note', ['leo/muse']],
-    ['openLate', 'expired', ['mia/duvet', 'leo/muse']], ['unanswered', 'note', ['leo/muse']]]);
+    ['openLate', 'expired', ['mia/duvet', 'leo/muse']], ['openLate', 'note', ['mia/duvet']], ['unanswered', 'note', ['leo/muse']]]);
 
   // Nothing due: nothing saved, nobody told. One thing due is announced as itself, as before.
   clear();

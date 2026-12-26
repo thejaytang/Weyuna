@@ -7,7 +7,7 @@ import { Store } from './world.js';
 test('demo notes treat a Chinese ？ as a question', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-studio');
   const last = s.messages.findLast((m) => m.conversationId === c.id);
-  const say = (id, text) => { s.messages.push({ ...last, id, senderId: 'leo', text, replyToId: null, mentions: [], seq: ++c.lastSeq }); };
+  const say = (id, text) => { s.messages.push({ ...last, id, senderId: 'leo', text, replyToId: null, mentions: [], seq: ++c.lastSeq }); (s.given['mia/dots'] ??= {})[id] = 'hand'; };
   say('zh-q', '周五可以吗？');
   const note = (text, assist) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'goal', ...assist } }).text;
   store.preferences('mia').language = 'zh-CN';
@@ -16,5 +16,5 @@ test('demo notes treat a Chinese ？ as a question', () => {
   assert.equal(note('跟上新消息', { since: c.lastSeq - 1 }), 'Leo发了 1 条。\nLeo在等你回。');
   say('zh-after', '我先订了车票。');
   assert.equal(note('这是什么意思？', { targetId: 'zh-after' }), 'Leo随口一说，不用回。');
-  assert.match(note('我错过了什么？'), /在等你回/);
+  assert.match(note('我错过了什么', { since: 0 }), /在等你回/);
 });

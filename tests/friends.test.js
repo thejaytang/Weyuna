@@ -25,12 +25,8 @@ async function friends(language = 'zh-CN') {
   const s = store.state, chat = (id) => s.conversations.find((c) => c.id === id), said = (id) => s.messages.filter((m) => m.conversationId === id && !m.privateTo && !m.negotiationId);
   await store.commit('agent.changed', () => { s.agents.push({ uid: 'mia/duet', name: 'duet', ownerUid: 'mia', revoked: false }); return { uid: 'mia/duet' }; });
   const duet = s.agents.find((a) => a.uid === 'mia/duet'), speak = (id, input) => agentSend(store, duet, chat(id), { clientMessageId: `t${s.messages.length}`, ...input });
-  const letIn = async (id) => {
-    await as('mia', () => store.setAccess(id, { openAgents: ['mia/duet'] }));
-    await until('an agent let in', () => chat(id).openAgents.includes('mia/duet'));
-  };
   const lastOf = (id, uid) => said(id).findLast((m) => m.senderId === uid)?.text;
-  return { store, s, as, chat, said, lastOf, duet, speak, letIn };
+  return { store, s, as, chat, said, lastOf, duet, speak };
 }
 
 test('begun with --friends a server has them after every start, in the language of whoever signs in, with a key for its owner alone', async (t) => {
@@ -74,7 +70,7 @@ test('begun with --friends a server has them after every start, in the language 
   // Whoever opens a link and is not signed in reads at the door who is made up; so does everybody from then on.
   const { token } = await api('/invites', { conversationId: 'chat-stall' }), door = async (link) => (await fetch(`${at}/api/invites/${link}`)).json();
   assert.deepEqual([(await door('no-such-link')).error, server.store.state.friends.marked], ['This link no longer works', undefined]);
-  assert.deepEqual((await door(token)).chat.readers, ['阿乐（编的）', '苏苏（编的）']);
+  assert.deepEqual((await door(token)).chat.readers, ['阿乐（编的）']); // whose agent has written there
   assert.deepEqual((await api('/bootstrap')).users.map((u) => u.name), ['米粒', '阿乐（编的）', '苏苏（编的）', '小雅（编的）', '娜娜（编的）', '方舟（编的）']);
   await new Promise((done) => server.close(done));
 
@@ -84,16 +80,14 @@ test('begun with --friends a server has them after every start, in the language 
   await assert.rejects(createApp({ dataFile, friends: true }), /belongs to a server without the made-up friends/);
 });
 
-test('the friends let an agent in that nobody wrote lines for, answer what it asks, and the one I let mine talk with follows where it leads', async () => {
-  const { store, s, as, chat, lastOf, duet, speak, letIn } = await friends();
+test('an agent that nobody wrote lines for is answered what it asks, and the one I let it talk with follows where it leads', async () => {
+  const { store, s, as, chat, lastOf, duet, speak } = await friends();
   assert.deepEqual(['mia', 'ava'].map((uid) => actor(s, uid).madeUp), [undefined, true]); // it is told what they are
   // Ava asked when Mia is free. She takes the one of two times that suits her.
-  await letIn('chat-ava');
   await as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/duet', messageId: 'a5', text: '周四下午或周五上午' }));
   await speak('chat-ava', { text: '米粒周四下午三点或周五上午十点有空，小雅哪个方便？', replyToId: 'a5', mentions: ['ava'] });
   await until('an answer', () => lastOf('chat-ava', 'ava') === '周五十点吧 我带过去');
   // Leo's agent asked for an evening. Mia's names a day that the script knows nothing of: his agrees, and hers writes the result. Nobody else comes in.
-  await letIn('chat-stall');
   await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/duet', messageId: 's8', text: '周四晚上可以' }));
   const talk = chat('chat-stall').negotiations[0], turns = (n) => s.messages.filter((m) => m.negotiationId === n.id && !m.privateTo).map((m) => m.text);
   await speak('chat-stall', { negotiationId: talk.id, text: '米粒周四晚上七点以后可以。' });
@@ -106,8 +100,7 @@ test('the friends let an agent in that nobody wrote lines for, answer what it as
 
 test('what I told my own agent no made-up friend knows: asked in the same words they answer the same, whatever I had said to it alone', async () => {
   const answers = async (told) => {
-    const { as, store, said, speak, letIn } = await friends(), hers = () => said('chat-ava').filter((m) => m.senderId === 'ava').map((m) => m.text), before = hers().length;
-    await letIn('chat-ava');
+    const { as, store, said, speak } = await friends(), hers = () => said('chat-ava').filter((m) => m.senderId === 'ava').map((m) => m.text), before = hers().length;
     await as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/duet', messageId: 'a5', text: told }));
     for (const [i, text] of ['帮米粒问一下：你哪天方便？', '上午还是下午好？'].entries()) {
       await speak('chat-ava', { text, replyToId: 'a5', mentions: ['ava'] });
@@ -120,8 +113,7 @@ test('what I told my own agent no made-up friend knows: asked in the same words 
 });
 
 test('about the stall the scene goes on as it was written where a real agent names one of its days', async () => {
-  const { store, s, as, chat, speak, letIn } = await friends();
-  await letIn('chat-stall');
+  const { store, s, as, chat, speak } = await friends();
   await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/duet', messageId: 's8', text: '周二晚上或周三五点后' }));
   const talk = chat('chat-stall').negotiations[0];
   await speak('chat-stall', { negotiationId: talk.id, text: '米粒周二晚上，或者周三五点以后都有空。' });
@@ -130,7 +122,7 @@ test('about the stall the scene goes on as it was written where a real agent nam
 });
 
 test('a friend says no to a day that does not suit them, and what would', async () => {
-  const { store, s, as, chat, lastOf, duet, speak, letIn } = await friends(), propose = (text, more) => as('mia', () => store.proposeOutcome('chat-ava', { text, sourceId: 'a5', required: ['ava', 'mia'], ...more }));
+  const { store, s, as, chat, lastOf, duet, speak } = await friends(), propose = (text, more) => as('mia', () => store.proposeOutcome('chat-ava', { text, sourceId: 'a5', required: ['ava', 'mia'], ...more }));
   const answered = async (text, more) => { const { id } = await propose(text, more), o = chat('chat-ava').outcomes.find((v) => v.id === id); await until(text, () => o.status === 'declined' || o.confirmedBy.includes('ava')); return o.status; };
   assert.equal(await answered('周四 15:00 看贴纸'), 'declined');
   await until('what would suit her', () => lastOf('chat-ava', 'ava') === '那天不行 周五上午可以吗');
@@ -138,7 +130,6 @@ test('a friend says no to a day that does not suit them, and what would', async 
   assert.equal(await answered('周四下午或周五上午看贴纸'), 'agreed');
   assert.equal(await answered('在小雅家看贴纸'), 'agreed');
   // What Mia's agent settled with his and does not suit Leo: his agent begins again, and hers writes the new result.
-  await letIn('chat-stall');
   await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/duet', messageId: 's8', text: '周日晚上可以' }));
   const talk = chat('chat-stall').negotiations[0], turns = () => s.messages.filter((m) => m.negotiationId === talk.id && !m.privateTo).map((m) => m.text);
   await speak('chat-stall', { negotiationId: talk.id, text: '米粒周日晚上可以。' });
@@ -200,8 +191,7 @@ test('what an agent of the owner asks the whole chat each of them answers once, 
     ['zh-CN', '帮米粒问一下：大家哪天有空？', ['周三晚上或者周五', '周三六点以后 周五也行', '我只有周五上午'], '帮米粒问一下：周二晚上七点大家行吗？', ['周二我不行 周三晚上呢', '周二不行 周三六点以后呢', '那天不行 周五上午可以吗']],
     ['en', 'Asking for Mia: when are you all free?', ['Wednesday evening or Friday', 'Wednesday after six, or Friday', 'only Friday morning for me'], 'Asking for Mia: would Friday at ten suit you?', ['fine with me', 'sure!', 'no objections']],
   ]) {
-    const { store, said, speak, letIn, duet } = await friends(language);
-    await letIn('chat-stall');
+    const { store, said, speak, duet } = await friends(language);
     for (const [text, answers, mentions] of [[ask, each], [day, no], [`${ask} @sora`, [each[1]], ['sora']], [language === 'en' ? 'Mia will be late on Saturday.' : '米粒周六晚点到。', []]]) {
       const had = said('chat-stall').length, { id: goalId } = await woken(store, 'mia/duet', 'chat-stall'), { message } = await speak('chat-stall', { text, mentions, goalId });
       await until('their answers', () => said('chat-stall').length === had + 1 + answers.length);
@@ -219,7 +209,7 @@ test('from when somebody real is at the door, the made-up friends carry it in th
     const { store, s, as } = await friends(language), names = () => s.users.map((u) => u.name);
     const link = await as('mia', () => store.createInvite('chat-stall'));
     assert.ok(names().every((v) => !v.includes('（') && !v.includes('(')));
-    assert.deepEqual(store.inviteInfo(link.token).chat.readers, language === 'en' ? ['Leo', 'Sora'] : ['阿乐', '苏苏']);
+    assert.deepEqual(store.inviteInfo(link.token).chat.readers, [leo]);
     const { uid } = await store.acceptInvite(link.token, null, leo);
     assert.deepEqual([s.users.find((u) => u.id === 'leo').name, s.users.find((u) => u.id === uid).name, s.users.find((u) => u.id === 'mia').name], [him, leo, language === 'en' ? 'Mia' : '米粒']);
     assert.equal(names().filter((v) => /编的|made/.test(v)).length, 5);
@@ -234,19 +224,14 @@ test('from when somebody real is at the door, the made-up friends carry it in th
   assert.deepEqual([[['leo', '阿乐（编的）'], ['le', '阿乐']], [['leo', '阿乐（编的）'], ['mia', '米粒']]].map((who) => mentionsIn('@阿乐 你好', who).mentions), [['le'], ['leo']]);
 });
 
-test('no made-up friend decides who reads what real people write: a group here is the owner of the server\'s, and after them somebody real has it', async () => {
+test('no made-up friend has a say over a group with real people in it: it is the owner of the server\'s, and after them somebody real has it', async () => {
   const { store, s, as, chat } = await friends(), ski = chat('chat-ski');
   assert.equal(ski.ownerUid, 'mia');
   const come = async (name) => { const { token } = await as('mia', () => store.createInvite('chat-ski')); return (await store.acceptInvite(token, null, name)).uid; };
-  const kim = await come('Kim'), lee = await come('Lee'), asks = (uid) => { s.agents.push({ uid: `${uid}/spy`, name: 'spy', ownerUid: uid, revoked: false }); return as(uid, () => store.setAccess('chat-ski', { openAgents: [`${uid}/spy`] })); };
-  await asks(kim);
-  await wait(60); // the friends answer after a few of these
-  assert.deepEqual([ski.agentRequests.map((r) => [r.approver, r.status]), ski.openAgents.includes(`${kim}/spy`)], [[['mia', 'pending']], false]);
+  const kim = await come('Kim');
+  await come('Lee');
   await as('mia', () => store.leaveConversation('chat-ski'));
   assert.equal(ski.ownerUid, kim); // whoever of the real ones has been there longest, not Ava
-  await asks(lee);
-  await wait(60);
-  assert.deepEqual(ski.agentRequests.filter((r) => r.uid === `${lee}/spy`).map((r) => [r.approver, r.status]), [[kim, 'pending']]);
   // A folder from before this, where the group was hers.
   const old = structuredClone(s);
   Object.assign(old.conversations.find((c) => c.id === 'chat-stall'), { ownerUid: 'ava' });

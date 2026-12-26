@@ -134,8 +134,7 @@ test('a talk\'s result reaches its agents, and nobody else\'s: not that of someo
     assert.deepEqual((await inbox(a)).results.map((o) => [o.status, o.text, o.confirmedBy]), [['agreed', 'Mia books the sauna for six.', ['leo', 'mia']]]);
     assert.equal((await a('read_negotiation', talk)).outcome.status, 'agreed');
   }
-  assert.equal((await muse('read_outcomes', { chatId: 'chat-trip' })).outcomes.at(-1).status, 'agreed');
-  assert.match((await dots('read_outcomes', { chatId: 'chat-trip' })).refused, /you were given nothing in this chat\. A talk you take part in there is read with read_negotiation and answered with its negotiationId; so is a private note/);
+  for (const a of [muse, dots]) assert.equal((await a('read_outcomes', { chatId: 'chat-trip' })).outcomes.at(-1).status, 'agreed');
 
   // Sora never answered, so the talk ended without her, and without kit hearing of it.
   const left = await kit('check_inbox');
