@@ -373,7 +373,7 @@ test('that someone else\'s agent gave it back gets mine no second question in', 
   assert.match((await says('Or Wednesday?')).content[0].text, /have no answer yet/);
 });
 
-test('the scripted agent plays it: one question to the person, their answer, then a proposal that quotes it', async (t) => {
+test('the scripted agent plays it: one question to the person, their answer, then a card with the day and the hour they named', async (t) => {
   const store = new Store({ demoReplies: true, replyDelay: 20 }), f = await fixture(t, store);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const shared = () => store.state.messages.filter((m) => m.conversationId === 'chat-mia' && !m.privateTo);
@@ -392,7 +392,7 @@ test('the scripted agent plays it: one question to the person, their answer, the
   await wait(80);
   const plan = store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1);
   assert.deepEqual([plan.text, plan.sourceId, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status],
-    [`Ava: "Friday at 10 works for me." (about "${ask.text}")`, ask.id, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
+    ['Friday at 10 am, meeting up', ask.id, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
   // The proposal is its answer: no canned reply beside it.
   assert.equal(shared().filter((m) => m.senderId === 'mia/dots' && m.createdAt >= question.createdAt).length, 1);
 });
@@ -405,9 +405,9 @@ test('the demo plays both sides: Nina, made up and without an agent, answers wha
   const before = said('nina').length;
   await f.give('mia', 'm-studio-nina', 'mia/dots', 'chat-studio');
   const plan = await ready(() => chat().outcomes?.find((o) => o.sourceId === 'm-studio-nina'));
-  // From Friday to Sunday the Friday she means is next week's, and the demo says so.
-  assert.match(plan?.text ?? '', /^Nina: "(next )?Friday morning works" \(about "/);
-  assert.ok(plan.text.endsWith(` (about "${store.state.messages.find((m) => m.id === 'm-studio-nina').text.slice(0, 79)}…")`), plan.text);
+  // The card has the day she named, and quotes nothing. From Friday to Sunday that is next week's Friday, and its date says so.
+  assert.equal(plan?.text, 'Friday at 10 am, meeting up');
+  assert.deepEqual([new Date(plan.due).getDay(), Date.parse(plan.due) > Date.now()], [5, true], plan.due);
   assert.deepEqual([[...plan.required].sort(), plan.confirmedBy, plan.heldFor, said('nina').length - before], [['mia', 'nina'], [], 'mia', 1]);
   await f.mia(`/conversations/chat-studio/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' });
   assert.ok(await ready(() => plan.status === 'agreed'));
