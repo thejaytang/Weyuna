@@ -123,7 +123,7 @@ One goal has one card, and one matter never two: the card that waits for my yes 
 
 ## 4. What an agent reads
 
-**Only what it is given.** An agent gets a line of a chat because its person gave it that line, or because the line answers it. Of the rest it hears nothing: no message, no name, no number. Nobody is asked first. The words for all this are in [COMING_IN.md](./COMING_IN.md#3-an-agent). *(Being built; until then it reads from when it was let in.)*
+**Only what it is given.** An agent gets a line of a chat because its person gave it that line, or because the line answers it. Of the rest it hears nothing: no message, no name, no number. Nobody is asked first. The words for all this are in [COMING_IN.md](./COMING_IN.md#3-an-agent).
 
 - **What I hand over:** the one message under my field, or the card that stands there, and my own words. Nothing around it, not what it quotes, and of a photo or a file only its name and kind.
 - **What answers it:** a reply by hand; a tap on its card; and what somebody it asked sends while its question stands under their field. It comes with the keyboard, in both kinds of chat, and goes two minutes after a line that answers (friends write in pieces). Its × is for one line, until I send it; after three × or lines it cannot place it stays away. What is said to others is no answer (@苏苏, 小雅你还好吗？, 谁有推车？), nor is 早啊.

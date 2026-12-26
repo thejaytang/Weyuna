@@ -1,6 +1,6 @@
 # Coming in: a friend, a second phone, an agent
 
-Every sentence for whoever is not in yet, in both languages. What the one sees who comes before all friends is in [FIRST_MINUTES.md](./FIRST_MINUTES.md), the rest of the words in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). Sections 1 and 2 stand in the app and were walked on phone-sized screens (23 and 24 December), on no real phone yet; section 3 was decided on 25 December and is being built.
+Every sentence for whoever is not in yet, in both languages. What the one sees who comes before all friends is in [FIRST_MINUTES.md](./FIRST_MINUTES.md), the rest of the words in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). Sections 1 and 2 were walked on phone-sized screens (23 and 24 December), on no real phone yet; section 3 is as the owner decided on 25 December.
 
 ## 1. A friend's link
 
