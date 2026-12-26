@@ -933,10 +933,10 @@ export function gave(store, a) {
   a.lookedAt = new Date().toISOString();
   if (first) store.commit('agent.looked', () => ({ uid: a.uid })).catch((error) => console.error('Could not save that an agent looked in:', error));
 }
-// Which agents have this line of a person's, for the sheet behind its tick, and no more than those there can know anyway: their own; one of a friend's that they answered with it (`answer`); and one that wrote about it in the chat, or
+// Which agents have this line of a person's, for the sheet behind its tick, and no more than those there can know anyway: their own; one of a friend's that they answered with it, at its card too (`answer`); and one that wrote about it in the chat, or
 // brought a list that everybody has with it in a row (`shown`). What a friend showed their agent for themselves nobody is told.
 export const whoHas = (s, c, m, uid, shown = []) => Object.fromEntries(s.agents.filter((a) => a.uid !== m.senderId && has(s, a.uid, m.id) && mayRead(s, c, m, a.uid)).flatMap((a) => {
-  const answer = a.ownerUid !== uid && ['reply', 'box'].includes(s.given[a.uid][m.id]);
+  const answer = a.ownerUid !== uid && ['reply', 'box', 'card'].includes(s.given[a.uid][m.id]);
   return answer || a.ownerUid === uid || shown.includes(a.uid) ? [[a.uid, answer ? 'answer' : 'given']] : [];
 }));
 

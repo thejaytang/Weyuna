@@ -129,6 +129,10 @@ test('behind the tick: my own agent, one that I answered, one that wrote about m
   assert.equal(await had(ava, four.id), undefined, 'nor by a list that only Mia has');
   c.outcomes = [list];
   assert.deepEqual(await had(ava, four.id), { 'mia/dots': 'given' });
+  // What Ava writes at its card, wanting it otherwise, it is told as well, and she knows.
+  assert.equal((await ava(`/conversations/${chat}/outcomes/o-list`, 'PATCH', { action: 'decline', text: 'Only the small lamp' })).status, 200);
+  const five = store.state.messages.findLast((m) => m.declines === 'o-list');
+  assert.deepEqual([await had(ava, five.id), await had(mia, five.id)], [{ 'mia/dots': 'answer' }, undefined]);
   // That somebody in a chat of mine has one that is connected, used here or not, is all that is said of the rest.
   await manageAgent(store, 'mia', { action: 'create', name: 'spare' }, { token: false });
   const agents = async () => Object.fromEntries((await json(ava('/bootstrap'))).agents.map((a) => [a.uid, a.comes ?? false]));
