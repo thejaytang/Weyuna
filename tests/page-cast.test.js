@@ -88,7 +88,7 @@ test('among the demo\'s friends: three agents find a time, a sentence for Mia st
 });
 
 test('what dots asks the chat each friend answers once, having read the one before, and dots brings what they said', async (t) => {
-  for (const [question, typedByAva] of [['帮米粒问一下：周六谁带什么？@阿乐 桌子你有吧 @苏苏 蜡烛够不够 @小雅 贴纸来得及吗'], ['帮米粒问一下：周六大家带什么？', '贴纸来得及']]) {
+  for (const [question, typedByAva] of [['帮米粒问一下：周六谁带什么？@阿乐 桌子你有吧 @苏苏 蜡烛够不够 @小雅 贴纸来得及吗'], ['帮米粒问一下：周六大家带什么？', '贴纸我带']]) {
     const store = new Friends({ replyDelay: 2, saidYes: true }), prompts = [], s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
     const until = async (what, done) => { for (let i = 0; i < 500; i++) { const v = done(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`Waited in vain: ${what}`); };
     await createApp({ demo: true, store });
@@ -121,7 +121,7 @@ test('what dots asks the chat each friend answers once, having read the one befo
     const { assist } = s.messages.find((m) => m.id === goal.id); // its card says whom it asked: no note says it twice
     assert.deepEqual([assist.targetId, assist.asked, s.messages.some((m) => m.replyToId === goal.id)], [asked.id, ['leo', 'sora', 'ava'], false]);
     assert.deepEqual(first.typed, typedByAva ? Object.fromEntries(answers.map((m) => [m.senderId, m.id])) : undefined); // only where the list quotes them it is their yes
-    assert.deepEqual([first.text, first.sourceId, first.required.toSorted()], [typedByAva ? '周六大家带什么？\n阿乐：桌子有 灯也拿上\n苏苏：30 个够了\n小雅：贴纸来得及' : '周六带什么\n阿乐：桌子、灯\n苏苏：蜡烛\n小雅：贴纸', asked.id, ['ava', 'leo', 'mia', 'sora']]);
+    assert.deepEqual([first.text, first.sourceId, first.required.toSorted()], [typedByAva ? '周六大家带什么？\n阿乐：桌子有 灯也拿上\n苏苏：30 个够了\n小雅：贴纸我带' : '周六带什么\n阿乐：桌子、灯\n苏苏：蜡烛\n小雅：贴纸', asked.id, ['ava', 'leo', 'mia', 'sora']]);
     // Mia wants it otherwise, and it comes back so.
     await as('mia', () => store.respondOutcome(c.id, first.id, { action: 'decline', text: '桌子我来带吧' }));
     const second = await result(first.id);
@@ -191,9 +191,9 @@ test('Mia answers what muse asked the group, Sora does too, and muse puts up a t
     t.after(leave);
     // Under the strip in her box, or without it, once she has tapped that away: then a friend answers her, whom she names if she names one, and no agent is asked anything.
     await store.requestUser.run('mia', () => store.sendMessage('chat-stall', { text, ...(under && { replyToId: 's8', linked: true }) }));
-    for (let i = 0; i < 200 && !(comes ? c.outcomes?.[0]?.confirmedBy.length === 2 : prompts.length === (under ? 2 : 1)); i++) await new Promise((r) => setTimeout(r, 5));
+    for (let i = 0; i < 200 && !(comes ? c.outcomes?.[0]?.confirmedBy.length === 2 : prompts.length === (comes ? 2 : 1)); i++) await new Promise((r) => setTimeout(r, 5));
     await new Promise((r) => setTimeout(r, 40));
-    assert.deepEqual([c.outcomes?.map((o) => [o.text, o.proposedBy, o.sourceId, o.required.toSorted().join()]), prompts.length], [comes && [[comes, 'leo/muse', 's8', 'leo,mia,sora']], under ? 2 : 1], text);
+    assert.deepEqual([c.outcomes?.map((o) => [o.text, o.proposedBy, o.sourceId, o.required.toSorted().join()]), prompts.length], [comes && [[comes, 'leo/muse', 's8', 'leo,mia,sora']], comes ? 2 : 1], text); // a laugh under the strip is no answer, and muse does not hear it
     assert.match(prompts[0], /^You play 苏苏,/);
   }
 });
