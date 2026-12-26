@@ -580,11 +580,15 @@ test('what Mia writes at the sheet of a card that a friend has put up goes to do
   }
 });
 
-test('a yes in words of one\'s own to a plan that dots asks about makes a card with its day, and with the hour that comes with the yes; anything else is quoted', async () => {
-  const YES = { '周日 15:00 一起喝咖啡': ['好呀', '可以呀 三点行吗', '行 几点', '嗯嗯', '走起', '可以 但我五点得走', '周日我都在'], '周日 16:00 一起喝咖啡': ['四点以后行'], '周日 10:00 一起喝咖啡': ['上午吧'], '周六 15:00 一起喝咖啡': ['周日不行 周六可以'] };
-  const cases = Object.entries(YES).flatMap(([card, all]) => all.map((text) => [text, card])).concat(['不行诶', '改天吧', '那天我得加班', '周日啊…我妈来', '看情况吧'].map((text) => [text, `小雅说“${text}”（关于“周日一起喝咖啡，行吗”）`]));
-  await Promise.all([...cases.map((v) => ['chat-ava', '约她周日喝咖啡', ...v]), ['chat-stall', '大家周日打球吧', '好呀', '周日 10:00 一起打球'], ['chat-stall', '大家周日打球吧', '可以 下午三点吧', '周日 15:00 一起打球'], ['chat-stall', '大家周日打球吧', '我去不了', '周日一起打球，行吗？\n阿乐：可以\n苏苏：行呀\n小雅：我去不了'],
-    ['chat-ava', 'coffee with Ava on Sunday', 'sure, three?', 'Sunday 15:00, coffee together'], ['chat-ava', 'coffee with Ava on Sunday', 'I have to work', 'Ava: "I have to work" (about "Sunday for coffee, would that work")']].map(async ([id, goal, says, card]) => {
+test('a yes in words of one\'s own to a plan that dots asks about makes a card with its day, and with the hour that comes with the yes; whatever is not plainly one is quoted as it stands', async () => {
+  const COFFEE = '约她周日喝咖啡', BALL = '大家周日打球吧', EN = 'coffee with Ava on Sunday', quote = (text) => `小雅说“${text}”（关于“周日一起喝咖啡，行吗”）`, quoteEn = (text) => `Ava: "${text}" (about "Sunday for coffee, would that work")`;
+  const YES = { '周日 15:00 一起喝咖啡': ['好呀', '可以呀 三点行吗', '行 几点', '嗯嗯', '走起', '可以 但我五点得走', '周日我都在', '周日有空！', '没问题 老地方见'], '周日 16:00 一起喝咖啡': ['四点以后行'], '周日 10:00 一起喝咖啡': ['上午吧'], '周六 15:00 一起喝咖啡': ['周日不行 周六可以', '行 那周六呢'] };
+  // The day is in them, or a yes stands in front, and yet they are none.
+  const NO = ['不行诶', '改天吧', '那天我得加班', '周日啊…我妈来', '看情况吧', '周日我得搬家', '周日啊 让我想想', '我周日跟苏苏约好了', '周日人好多的', '可以啊 等我发工资', '行吧 那算了', '好 我问一下室友', '周日？那天我不在', '你周日有空啊', '改下周行吗'];
+  const NO_EN = ['I have to work', "I'm flying home on Sunday", 'ok let me check with my flatmate', 'hmm Sunday is tricky', 'good question', 'yes I saw your message', "sounds good but I'm in Rome", 'Sunday works for Leo, not for me', 'yes, and pigs can fly', 'fine weather on Sunday they say'];
+  await Promise.all([...Object.entries(YES).flatMap(([card, all]) => all.map((text) => ['chat-ava', COFFEE, text, card])), ...NO.map((text) => ['chat-ava', COFFEE, text, quote(text)]), ...NO_EN.map((text) => ['chat-ava', EN, text, quoteEn(text)]),
+    ['chat-ava', EN, 'sure, three?', 'Sunday 15:00, coffee together'], ['chat-ava', EN, "yes, can't wait!", 'Sunday 15:00, coffee together'], ['chat-stall', BALL, '好呀', '周日 10:00 一起打球'], ['chat-stall', BALL, '可以 下午三点吧', '周日 15:00 一起打球'],
+    ...['我去不了', '周日我得搬家'].map((text) => ['chat-stall', BALL, text, `周日一起打球，行吗？\n阿乐：可以\n苏苏：行呀\n小雅：${text}`])].map(async ([id, goal, says, card]) => {
     const { store, s, as, chat, until } = await demo({ chinese: /\p{sc=Han}/u.test(goal) });
     store.connections.set('mia', 1);
     store.used = (uid) => uid === 'ava'; // her phone is in hand
