@@ -210,6 +210,14 @@ test('what the script lets out of words to an agent: a day and an hour, the ones
     ["what's the weather like today", ''], ["I'm tired today, will look later", ''], ["Friday is Nina's birthday", ''], ['leave at seven', 'at seven'], ['how about Thursday', 'Thursday'], ['Saturday would be nice', 'Saturday'], ['half past seven instead', 'half past seven']]) assert.equal(whenTold(words).when, when, words);
 });
 
+test('a day or an hour that Mia names is one she would like, whatever for and in either language, unless the line tells of something', () => {
+  const at = { 'Thursday at three': ['Ask Ava for Thursday at three to look at the stickers', 'Set up Thursday at three', 'Suggest Thursday at three', 'half an hour on Thursday at three', 'Please sort out Thursday at three with her', 'if she can, Thursday at three'],
+    Friday: ['pizza on Friday', 'postpone it to Friday', "I'm off on Friday", 'rather Friday', 'Can Ava bring them on Friday', 'Friday if possible', 'board games on Friday', 'Friday it is'], 'tonight at eight': ['meet up tonight at eight', 'tonight at eight'], tonight: ['dinner tonight'],
+    周四下午三点: ['约小雅周四下午三点看贴纸', '帮我安排周四下午三点', '周四下午三点，十五分钟', '周四下午三点楼下咖啡馆', '小雅周四下午三点把贴纸带来看看'], 周日: ['周日打球', '周日攀岩', '周日比较合适', '尽量周日', '周日休息', '周日家庭聚餐', '延期到周日'], 今晚: ['今晚吃火锅', '今晚有空'], 八点: ['八点集合别迟到', '八点在门口'],
+    '': ['today is so boring', "it's cold today", 'the concert was on Friday', 'the shop closes at six', 'there is a match on Friday night', "I'll let you know tomorrow", 'my train is at five', '今天好冷啊', '今天地铁好挤', '周六会下雨吗', '周末真短', '周五就要交稿了', '周三停电', '明天发工资', '周三再说', '今天的贴纸真好看', '周五快乐'] };
+  for (const [when, lines] of Object.entries(at)) for (const line of lines) assert.equal(whenTold(line).when, when, line);
+});
+
 // What Mia may write to dots under "only it sees what you write here", with something in it that is nobody else's business, and the day and the hour in it.
 const PRIVATE = /医院|别告诉|请假|手头紧|AA/, WRITES = [['周三要去医院别告诉她，周四下午可以', '周四下午'], ['约周四三点，别说我请假了', '周四三点'], ['跟她说改天吧，我最近手头紧'], ['问大家能不能AA，我手头紧别说是我'], ['周三要去医院，别告诉他们，周四晚上可以', '周四晚上'], ['今天天气怎么样'], ['我今天有点累 晚点再看']];
 test('nobody but Mia reads more of what she writes to dots than a day and an hour, wherever she writes it; with neither, nothing goes out and dots says so to her alone', async () => {
