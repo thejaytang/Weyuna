@@ -465,32 +465,33 @@ const forMe = (s, m, agentUid) => confides(m.text) || s.given[agentUid]?.[m.id] 
 // answer as a question is answered. Without an ID the last question within a day.
 export function askedGroup(s, c, uid, id, a) {
   const oldest = new Date(Date.now() - 2 * DAY).toISOString(), q = c.type === 'direct' ? null : questionOf(s, c, id, uid, id ? s.messages : s.messages.slice(s.messages.findLastIndex((m) => m.createdAt < oldest) + 1), a?.uid), there = (uids) => uids.filter((who) => !a || !keptAway(s, who, a.uid));
-  return q && { lines: q.lines.map((m) => m.id), asked: there(q.asked), missing: there(q.missing).filter((who) => !q.answers[who].wrote.length && !q.answers[who].told.length), silent: there(q.silent), open: there(q.missing).length > 0,
+  return q && { lines: q.lines.map((m) => m.id), asked: there(q.asked), missing: there(q.missing).filter((who) => ['wrote', 'told', 'sent'].every((v) => !q.answers[who][v].length)), silent: there(q.silent), open: there(q.missing).length > 0,
     along: goesWith(s, q, a?.uid).map((m) => m.id), upTo: c.lastSeq || 0 };
 }
-// Who has answered a goal, and when; who with nothing but a confidence (`confided`), which its agent did not get; and who has written something that nobody gave it (`unseen`). For the owner's page, which calls neither of them silent.
+// Who has answered a goal, and when; who with nothing but a confidence (`confided`), which its agent did not get; the lines of the others that nobody gave it (`unseen`), just those that `show` gives; and who has sent nothing but what has no words, which no agent opens (`wordless`). For the owner's page, which calls none of them silent.
 export function heardFrom(s, goal) {
   const { agentUid, with: person } = goal.assist, c = s.conversations.find((v) => v.id === goal.conversationId), given = (m) => s.given[agentUid]?.[m.id];
   const { answers } = questionBehind(s, goal) ?? { answers: person ? { [person]: { lines: s.messages.filter((m) => given(m) && ownerOf(s, m.senderId) === person && saidIn(c)(m) && answersGoal(s, goal, m)) } } : {} };
-  const of = Object.entries(answers), who = (is) => of.filter(([, v]) => is(v)).map(([uid]) => uid), unseen = who((v) => !v.at && v.wrote?.length);
+  const of = Object.entries(answers), who = (is) => of.filter(([, v]) => is(v)).map(([uid]) => uid), unseen = unseenIn(answers).map((m) => m.id), wordless = who((v) => !v.at && v.sent?.length && !v.wrote.length && !v.told.length);
   const confided = who((v) => (v.lines.some((m) => given(m) === 'held') && !v.lines.some((m) => has(s, agentUid, m.id))) || (!v.at && v.told?.length && !v.wrote.length));
-  return { answeredAt: Object.fromEntries(of.filter(([, v]) => v.at).map(([uid, v]) => [uid, v.at])), ...(confided.length && { confided }), ...(unseen.length && { unseen }) };
+  return { answeredAt: Object.fromEntries(of.filter(([, v]) => v.at).map(([uid, v]) => [uid, v.at])), ...(confided.length && { confided }), ...(unseen.length && { unseen }), ...(wordless.length && { wordless }) };
 }
-// The lines behind `unseen`, which its owner gives it with a tap.
-export const unseenBy = (s, goal) => Object.values(questionBehind(s, goal)?.answers ?? {}).flatMap((v) => (v.at ? [] : v.wrote)).sort((x, y) => x.seq - y.seq);
+// What of these answers its owner may give an agent with a tap: of each of whom it has nothing.
+const unseenIn = (answers = {}) => Object.values(answers).flatMap((v) => (v.at ? [] : v.wrote ?? [])).sort((x, y) => x.seq - y.seq);
+export const unseenBy = (s, goal) => unseenIn(questionBehind(s, goal)?.answers);
 // The question a goal is about, its owner's or what its agent asked for it. It asks those whom it asked as it was given (`asked`), with the lines that stood there then (`lines`), as far as they still ask.
 export function questionBehind(s, goal) {
   const { asked, targetId, lines: ids = [targetId], agentUid } = goal.assist, c = s.conversations.find((v) => v.id === goal.conversationId), lines = asked ? s.messages.filter((m) => ids.includes(m.id) && saidIn(c)(m) && (m.id === targetId || asksSomething(m.text))) : [];
   return lines.length ? withAnswers(s, c, { lines, asked: asked.filter((uid) => c.memberIds.includes(uid) && !keptAway(s, uid, agentUid)) }, goal) : null;
 }
-// `answers`: { uid: { at, lines, wrote, told } }. `lines`: what they have answered, and what of theirs its owner has given the agent, by a tap for this question (`shown`, with the time of it) or otherwise. `wrote`: the first three lines
-// besides that it could be given; `told`: those that confide something. `missing`: who has given no answer yet; `silent`: who of them has written nothing at all here since, for only they are reminded.
+// `answers`: { uid: { at, lines, wrote, told, sent } }. `lines`: what they have answered, and what of theirs its owner has given the agent, by a tap for this question (`shown`, with the time of it) or otherwise. `wrote`: the first three lines
+// besides that it could be given; `told`: those that confide something; `sent`: a photo, a voice message or a file by itself. `missing`: who has given no answer yet; `silent`: who of them has written nothing at all here since, for only they are reminded.
 function withAnswers(s, c, q, goal, agentUid = goal?.assist.agentUid) {
   const since = s.messages.filter((m) => m.seq > q.lines.at(-1).seq && saidIn(c)(m)), shown = goal?.assist.shown ?? {}, had = (m) => goal && has(s, agentUid, m.id);
   const answers = Object.fromEntries(q.asked.map((uid) => {
     const { at, lines } = answersOf(s, c, q, uid, since, goal), more = wroteSince(s, c, q, uid, since), given = more.filter((m) => shown[m.id] || (had(m) && s.given[agentUid][m.id] !== 'answer')); // that answered another question
     return [uid, { at: [at, ...given.map((m) => shown[m.id] ?? m.createdAt)].filter(Boolean).sort()[0], lines: since.filter((m) => lines.includes(m) || given.includes(m)),
-      wrote: more.filter((m) => !had(m) && !keptBack(s, m, agentUid)).slice(0, 3), told: more.filter((m) => forMe(s, m, agentUid)) }];
+      wrote: more.filter((m) => m.text && !had(m) && !keptBack(s, m, agentUid)).slice(0, 3), told: more.filter((m) => forMe(s, m, agentUid)), sent: more.filter((m) => !m.text) }];
   })), missing = q.asked.filter((uid) => !answers[uid].at);
   return { ...q, answers, missing, silent: missing.filter((uid) => !since.some((m) => m.senderId === uid)) };
 }

@@ -25,7 +25,7 @@ export default {
       await gets(cart, things, candles, cloth); await getsNone(home, `${idle} 5`, `${idle} 14`, zh ? '蜡烛做好了' : 'The candles are done');
     });
     await step('Leo writes what they bring only now: my agent does not have it, and my card does not call Leo silent, but says that they wrote; one tap gives it that line, and not the hello before it', async () => {
-      await leo.say('stall', table, { replyToId: null }); await me.sees(table); await getsNone(table); await me.sees(word('wroteUnseen', { names: word('leo'), agent: 'dots' })); await me.tap('showIt'); await me.page.waitForTimeout(500); await gets(table); await getsNone(home); await me.seesNot(word('wroteUnseen', { names: word('leo'), agent: 'dots' }));
+      await leo.say('stall', table, { replyToId: null }); await me.sees(table); await getsNone(table); await me.sees(word('wroteUnseen', { name: word('leo'), text: table.slice(0, 8) })); await me.tap('showIt'); await me.page.waitForTimeout(500); await gets(table); await getsNone(home); await me.seesNot(word('wroteUnseen', { name: word('leo'), text: table.slice(0, 8) }));
     });
     await step('I ask for a day: who named one goes along, who puts it off does not, and what sounds like a confidence stays with me', async () => {
       const sunday = zh ? '周日可以' : 'Sunday works', later2 = zh ? '我看看' : 'Let me check', told = zh ? '周日不行 我爸住院了 别跟别人说' : 'Not Sunday, my dad is in hospital, please keep it to yourself', id = await asked(day);

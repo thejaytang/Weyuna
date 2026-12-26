@@ -1654,14 +1654,14 @@ test('of my own question there goes with my tap what each has written since; lat
   const { along, upTo } = await page();
   assert.equal(along.length, 4);
   await say('sora', 'The cabin has a sauna'); // while my finger was on its way
-  const { message: goal } = await f.goal({ messageId: ask.id, until, asksAt: null, upTo }, chat), card = async () => { const { answeredAt, unseen, confided } = (await f.view('mia')).messages.find((m) => m.id === goal.id).assist; return [Object.keys(answeredAt), unseen, confided]; };
-  assert.deepEqual([await reads(), await card(), await duty()], [['The table', 'Candles', 'thirty of them', 'and change'], [['ava', 'leo'], ['sora'], undefined], []], 'exactly what the box said');
+  const { message: goal } = await f.goal({ messageId: ask.id, until, asksAt: null, upTo }, chat), card = async () => { const { messages } = await f.view('mia'), { answeredAt, unseen, confided } = messages.find((m) => m.id === goal.id).assist; return [Object.keys(answeredAt), unseen?.map((id) => messages.find((m) => m.id === id).text), confided]; };
+  assert.deepEqual([await reads(), await card(), await duty()], [['The table', 'Candles', 'thirty of them', 'and change'], [['ava', 'leo'], ['The cabin has a sauna'], undefined], []], 'exactly what the box said');
   // Sora says more; one line is for me alone, one says nothing, one is for Leo.
   for (const [text, more] of [['I lost my job, do not tell anyone'], ['good night'], ['@leo are you driving?', { mentions: ['leo'] }], ['Mulled wine']]) await say('sora', text, more);
   const before = soras();
   assert.equal((await f.ava(`/messages/${goal.id}/show`, 'POST')).status, 404, 'it is my goal');
   assert.equal((await f.mia(`/messages/${goal.id}/show`, 'POST', { upTo })).status, 200);
-  assert.deepEqual(await card(), [['ava', 'leo'], ['sora'], undefined], 'nothing that my card had not said');
+  assert.deepEqual(await card(), [['ava', 'leo'], ['The cabin has a sauna', 'Mulled wine'], undefined], 'nothing that my card had not said, and my card says just what the tap gives');
   for (let i = 0; i < 2; i += 1) assert.equal((await f.mia(`/messages/${goal.id}/show`, 'POST')).status, 200);
   assert.deepEqual([await reads(), await card(), await duty()], [['The table', 'Candles', 'thirty of them', 'and change', 'The cabin has a sauna', 'Mulled wine'], [['ava', 'leo', 'sora'], undefined, undefined], ['mentioned']], 'it is called once everybody has something there');
   assert.equal(soras(), before, 'nobody else hears of it');
@@ -1678,6 +1678,22 @@ test('of my own question there goes with my tap what each has written since; lat
   // Once held back it stays so, also when it is edited to harmless words.
   await f.ava(`/messages/${told.id}`, 'PATCH', { text: 'The big lamp' });
   assert.deepEqual([await of(), (await reads()).includes('The big lamp')], [[undefined, ['ava'], {}], false]);
+});
+
+test('a photo by itself no agent opens: it is neither given nor counted, nobody calls its sender silent or reminds them, and with words beside it the words go', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-trip', photo = { attachments: [{ name: 'a.png', type: 'image/png', size: 68, url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }] };
+  const ask = await f.say('mia', chat, { text: 'Who brings what on Saturday?' }), page = async () => (await f.view('mia')).conversations.find((c) => c.id === chat).myQuestion;
+  await f.say('ava', chat, { text: '', ...photo });
+  const { along, missing, silent } = await page();
+  assert.deepEqual([along, missing.includes('ava'), silent.includes('ava')], [[], false, false]);
+  const { message: goal } = await f.goal({ messageId: ask.id, until: new Date(Date.now() + 5 * 36e5).toISOString() }, chat), card = async () => { const { messages } = await f.view('mia'), { unseen, wordless } = messages.find((m) => m.id === goal.id).assist; return [unseen?.map((id) => messages.find((m) => m.id === id).text), wordless]; };
+  assert.deepEqual(await card(), [undefined, ['ava']]);
+  await f.store.remind(f.live(goal.id));
+  assert.deepEqual(f.store.state.messages.findLast((m) => m.reminds).mentions.toSorted(), ['leo', 'sora']);
+  await f.say('ava', chat, { text: 'Three of these', ...photo });
+  assert.deepEqual(await card(), [['Three of these'], undefined]);
+  await f.mia(`/messages/${goal.id}/show`, 'POST');
+  assert.deepEqual([await card(), (await dots(`/conversations/${chat}/messages`)).messages.filter((m) => m.sender.uid === 'ava').map((m) => m.content.text)], [[undefined, undefined], ['Three of these']]);
 });
 
 test('what I answer to a question of my own agent reaches it, also while the friend it has asked has not answered', async (t) => {
