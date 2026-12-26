@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, heardFrom, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas } from './agents.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, heardFrom, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -1445,7 +1445,7 @@ export class Store {
     // My own question to the group: it asks those I asked. What I add to it later, or answer it meanwhile, leaves the time I named as it is.
     // The same for what it asked them itself, for a goal that came without a message.
     const itsOwn = topic?.senderId === a.uid && hearing(s, c, a).findLast((m) => m.assist.asked && m.assist.targetId === topic.id);
-    const mine = !alone && (itsOwn ? itsOwn.assist : c.type !== 'direct' && topic?.senderId === me && questionOf(s, c, topic.id, me));
+    const mine = !alone && (itsOwn ? itsOwn.assist : c.type !== 'direct' && topic?.senderId === me && questionOf(s, c, topic.id, me, undefined, a.uid));
     const q = mine && mine.asked.length > 0 && mine; // before anybody has come it asks nobody
     // Nobody to ask when the answer is for me alone, about my own words, nor someone who left, or who wants me and not my agent;
     // nor a second talk where I am in one about this message or left it: it may still be going on, unseen by me, and its people would be asked twice.
@@ -1467,9 +1467,11 @@ export class Store {
     if (q) {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
+      // With my question goes what people have written since, no more of it than my box said (`upTo`).
+      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => m.seq <= (upTo ?? c.lastSeq)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
       const given = await this.commit('message.created', () => {
         for (const m of was) this.endGoal(m, 'continued');
-        return ask({ ...goal, asked: q.asked, ...(q.lines && { lines: q.lines.map((m) => m.id) }), deadline: runs ? runs.assist.deadline : deadline, ...(runs && runs.assist.asksAt === null ? { asksAt: null } : remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt)), ...(list && { outcomeId: list }) });
+        return ask({ ...goal, asked: q.asked, ...(q.lines && { lines: q.lines.map((m) => m.id) }), ...(Object.keys(shown).length && { shown }), deadline: runs ? runs.assist.deadline : deadline, ...(runs && runs.assist.asksAt === null ? { asksAt: null } : remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt)), ...(list && { outcomeId: list }) });
       });
       // The hour has come already: now. A script has a clock of its own, and with words of mine to ask it asks those.
       if (given.assist.asksAt === undefined && !text && !itsOwn && !this.quick(a)) await this.remind(s.messages.find((m) => m.id === given.id));
@@ -1498,6 +1500,16 @@ export class Store {
     await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: accessible(c, theirs) && onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
       (change, n) => { made = change('message.created', () => ask({ ...goal, negotiationId: n.id })); });
     return clone(made);
+  }
+
+  // What people have written since a goal of mine asked them, and nobody gave my agent: I give it that.
+  async show(id) {
+    const s = this.state, goal = s.messages.find((m) => m.id === id && m.privateTo === this.viewer && m.assist && !m.deleted), lines = goal && hears(s, goal) ? unseenBy(s, goal) : [];
+    if (!goal) throw new HttpError(404, 'Message not found');
+    if (lines.length) await this.commit('message.given', () => {
+      goal.assist.shown = { ...goal.assist.shown, ...Object.fromEntries(lines.map((m) => [m.id, new Date().toISOString()])) };
+      return { id: lines.at(-1).id, uid: goal.assist.agentUid };
+    });
   }
 
   request(c, a, assist, text, replyToId = null) {
