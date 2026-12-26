@@ -3,7 +3,7 @@
 // lets a talk between agents start at once (requestTalk in store.js). The same friends live on a server of one's own that was begun with
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
-import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, keptAway, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, takesOn, turnIn, wishOn } from './agents.js';
+import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, keptAway, namesIn, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, takesOn, turnIn, wishOn } from './agents.js';
 import { oneOffer, yesUnder } from './typed-yes.js';
 import { asksSomething, firstName, onClock, remindAt, withNames } from '../public/chat-view.js';
 
@@ -278,6 +278,33 @@ const BRING = {
     sora: [both('snacks for the whole way 😋 seven is fine', '一路的零食😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both('first-aid kit and cards. wake me at half past six', '药箱和扑克 六点半叫醒我'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },
 };
 
+// What is one friend's own in these chats: whoever asks about that hears it from them, named or not.
+const SPLIT = both("not much, we'll split it later", '不贵 回头再算'), PRICE = /多少钱|怎么卖|卖多少|[定什]么?价|贵|\b(price|cost|how much)\b/i;
+const OWN = [
+  ['sora', /蜡烛|\bcandles?\b/i, [PRICE, both('still torn between 25 and 30 😂', '25 还是 30 我还在纠结😂')], [/多少|几[个根支]|够|[做好完]了?[吗没么]|\b(how many|enough|done|ready|finished)\b/i, both('30 of them, that has to do', '30 个 应该够了')]],
+  ['ava', /贴纸|\bstickers?\b/i, [/多少|几[张个种]|来得及|[画做好完]了?[吗没么]|\b(how many|done|ready|finished)\b/i, both('all done!', '都画好啦')]],
+  ['leo', /摊位|\b(the|our) (stall|spot)\b/i, [PRICE, SPLIT], [/在哪|哪(里|儿)|位置|\bwhere\b/i, both('right by the entrance, you cannot miss it', '靠门口 一进去就看到')]],
+  ['leo', /木屋|\bcabin\b/i, [PRICE, SPLIT]],
+  ['ava', /蛋糕|\bcake\b/i, [/[订买好]了?[吗没么]|\b(ordered|bought|ready)\b/i, both('ordered! chestnut', '订好啦 栗子的')]],
+  ['leo', /位子|饭店|餐厅|\b(restaurant|the table)\b/i, [/[订好]了?[吗没么]|几点|\b(booked|when|what time)\b/i, both('booked, seven on Friday', '订好了 周五七点')]],
+];
+const ownOf = (text, uids) => { for (const [uid, thing, ...says] of OWN) if (uids.includes(uid) && thing.test(text)) for (const [words, line] of says) if (words.test(text)) return { uid, line }; return null; };
+// Whom of these a line names, the first of them: what is said to 苏苏 by name nobody else answers. `called`: only where it begins with the name or ends with it, "周三可以吗，苏苏？", not "看苏苏".
+function namedIn(s, c, text, uids, called) {
+  const all = namesIn(s, c), line = text.toLowerCase().replace(/^((hey|hi|hello)\b|哈喽|[哎诶欸喂嗨\P{L}])*|(?<=\p{L})\P{L}+$/gu, ''), at = (name) => { // a name in Latin letters is a word of its own
+    for (let i = line.indexOf(name); i >= 0; i = line.indexOf(name, i + 1)) {
+      const before = line[i - 1] ?? '', after = line[i + name.length] ?? '';
+      if ((!/^\w/.test(name) || !/\w/.test(before + after)) && (!called || !i || (!after && /[\P{L}吗呢吧啊呀]/u.test(before)))) return i;
+    }
+    return Infinity;
+  };
+  const found = uids.map((uid) => ({ uid, at: Math.min(...all[uid].map((name) => at(plainName(name)))) })).sort((x, y) => x.at - y.at)[0];
+  return found?.at < Infinity ? found.uid : null;
+}
+const plainName = (name) => name.replace(/（编的）|\s*\(made\sup\)/, '').toLowerCase(); // as people write it, whatever stands behind it on a server of one's own
+// "周三可以吗，苏苏？" asks what stands before the name.
+const unnamed = (s, c, uid, text) => namesIn(s, c)[uid].map(plainName).reduce((v, name) => { const i = v.toLowerCase().lastIndexOf(name), end = v.slice(i + name.length); return i > 0 && !/\p{L}/u.test(end) ? v.slice(0, i).replace(/[\s,，、]+$/, '') + end : v; }, text);
+
 // Anything else they are asked, by its words, the first that fits: what each of them says. When they come is in what they bring, and what
 // no line fits they do not know.
 const HOURS = { '7:00': both('seven', '七点到'), '9:00': both('nine', '九点到'), '18:30': both('half past six', '六点半到'), '19:00': both('seven', '七点到') };
@@ -288,6 +315,7 @@ const QUESTIONS = [
   [/^(有人)?在(吗|么|不|嘛|不在)[?？]?$|^有人吗|^(hey,? |hi,? )?(anyone|anybody|are you|you) (there|here|around)\b/i, { leo: both('here', '在'), sora: both("here! what's up", '在呢 怎么啦'), ava: both('yes?', '在的'), noah: both('here', '在'), nina: both('always 😏', '一直在😏') }],
   [/你(们)?(现在|都)*在(哪|干|做|忙)|在(干嘛|干什么|干啥|忙什么|忙啥)|\bwhere are you\b|\bwhat are you (doing|up to)\b/i, { leo: both('at home, why', '在家 怎么了'), sora: both('just got home', '刚到家'), ava: both('at home, drawing', '在家画画'), noah: both('still at work', '还在公司'), nina: both('in bed, not moving', '床上躺着') }],
   [/到(家)?了(吗|没|么)|到哪(儿|里)?了|\b(there yet|home yet)\b/i, { leo: both('nearly there', '快到了'), sora: both('just left, sorry 😂', '刚出门 等我一下😂'), ava: both('on my way', '在路上'), noah: both('there', '到了'), nina: both('two minutes!', '两分钟！') }],
+  [/你[也都]?[来去](吗|么|嘛|不)|\bare you (coming|going|in)\b/i, { leo: both('of course', '当然'), sora: both('of course I am', '肯定来呀'), ava: both("yes, I'll be a bit late though", '来 可能晚一点'), noah: both('yes', '来'), nina: both('obviously', '必须的') }],
   [/试(摆|一下|一次)|\bpractice\b|\btr(y|ying) (it|the stall) out\b/i, TRYOUT],
   [BRINGS, (c, uid) => BRING[c.id]?.[uid]?.[0]],
   [/(有人|有没有人|谁)(想?要|想[吃喝])(?!去|来)|\b(anyone|anybody|who) (wants?|fancies|fancy|needs?)\b/i, { leo: both('me!', '我要！'), sora: both('one for me too', '我也要'), ava: both('save me one', '给我留一份'), noah: both('plus one', '+1'), nina: both('me me me', '我要我要') }],
@@ -300,6 +328,7 @@ const QUESTIONS = [
   [/在哪|哪里|哪儿|去哪|\bwhere\b/i, { leo: both('my place? the living room is big enough', '来我家？客厅够大'), sora: both('anywhere close to the metro', '离地铁近点就行'), ava: both('send me the address and I find it', '发个定位 我能找到'), noah: both('the usual place', '老地方') }],
   [/(谁|有人|有没有人)(来|去|能|想?要|有空|在|一起|帮)|来不来|去不去|\bwho('s| is| can| wants?)?\b.{0,16}\b(come|coming|go|going|in|join|free|help)\b/i, { leo: both('I can', '我可以'), sora: both('count me in', '算我一个'), ava: both('me too', '我也来'), noah: both('in', '我在') }],
   [/哪(个|种|版|款|家|张|一)|选|\b(which|prefer|choose|pick)\b/i, { leo: DECIDE, sora: both('the first one', '第一个'), ava: both('I like them both', '都好看'), noah: DECIDE }],
+  [ARE_FREE, { leo: both('I am, why', '有 怎么了'), sora: both("I am! what's up", '有呀 干嘛'), ava: both('should be', '应该有'), noah: both('I am', '有'), nina: both('I am, why', '有 怎么了') }],
   [/(行|可以|好|成|怎么样|方便|有空)(吗|么|不)?\s*([?？]|$)|要不要|好不好|行不行|可不可以|\b(shall|should|can|could|would) (we|you|that|it)\b|\b(suits?|works?)\b|(what|how) about|\bok(ay)?\b/i, AGREE],
 ];
 // Somebody asks whether we do something on a day, and not whether it rains then. Whoever is free that day joins (saysTo).
@@ -474,7 +503,9 @@ export function simulate(store) {
     }
     const read = before.filter((v) => v.conversationId === c.id && !v.privateTo && !v.negotiationId);
     const called = [...m.mentions, read.find((v) => v.id === m.replyToId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid));
-    const one = called.length ? friends.find((uid) => called.includes(uid)) : read.map((v) => ownerOf(s, v.senderId)).findLast((uid) => friends.includes(uid)) ?? friends[0];
+    // Whom it is for: whoever it answers or names, or whose own it asks about; else whoever wrote last.
+    const by = called.length ? friends.find((uid) => called.includes(uid)) : namedIn(s, c, m.text, friends) ?? (asks(m.text) ? ownOf(m.text, friends)?.uid : null);
+    const one = called.length || by ? by : read.map((v) => ownerOf(s, v.senderId)).findLast((uid) => friends.includes(uid)) ?? friends[0];
     // Asked alone what they left unanswered in a group, they say it there, for everybody to read.
     const owed = c.type === 'direct' && one && s.conversations.filter((g) => g.type === 'group' && g.memberIds.includes(one)).map((g) => ({ g, q: questionOf(s, g, undefined, m.senderId) }))
       .find(({ q }) => q?.missing.includes(one) && sameQuestion(q.lines.map((v) => v.text).join('\n'), m.text));
@@ -493,7 +524,7 @@ export function simulate(store) {
     const timed = under && !isList(under.text), day = timed && daysIn(under.text, weekday(s.friends?.offset)).join(), back = read.some((v) => v.seq > under?.seq && v.senderId === m.senderId && refuses(v.text));
     const card = under && (no || (yes && !back) || (timed && !yes && !asks(text.replace(/^[^，。,.!！?？]{0,8}[?？]\s*(?=[^\s?？])/, '').replace(/(我[^，。,.!！?？你]*)呢\P{L}*$/u, '$1')))) && under; // "周三？我在外地呢" asks nothing
     // Whoever has a line of their own on a list that is not agreed yet writes nothing beside it, or it would be no quotation any more.
-    const bound = (uid) => c.outcomes?.some((o) => o.status === 'proposed' && o.typed?.[uid]), who = one && !called.length && !asks(about) && bound(one) ? friends.find((uid) => !bound(uid)) : one;
+    const bound = (uid) => c.outcomes?.some((o) => o.status === 'proposed' && o.typed?.[uid]), who = one && !by && !asks(about) && bound(one) ? friends.find((uid) => !bound(uid)) : one;
     const suited = read.at(-1)?.id === 'a5' && !invites(text) && (comesBy(s, one, text) ?? ((YES.test(text) || ANY_DAY.test(text) || (!asks(text) && whenTold(text).when)) && SURE)); // Ava asked which day: the last time in it is taken
     // A plan that is agreed no word moves: whoever wants it otherwise, or will not come after all, is told where to tap, and not cheered. The card
     // has no button any more, it is opened for that.
@@ -518,9 +549,12 @@ export function simulate(store) {
 
   // What a friend says to a question, whoever asks it: whether the day it names suits them, what they think of what one of them started here,
   // or what they know.
-  const saysTo = (c, uid, text) => {
+  const saysTo = (c, uid, words) => {
+    const text = unnamed(store.state, c, uid, words);
     if (!suits(uid, text) || (invites(text) && busyOn(uid, daysIn(text, weekday(store.state.friends?.offset))))) return BUSY[uid][1];
     if (offered(text)) return (c.type === 'group' && AGREE[uid]) || SURE;
+    const own = !BRINGS.test(text) && ownOf(text, [uid]);
+    if (own) return own.line;
     const [, says] = QUESTIONS.find(([v]) => v.test(text)) ?? [], known = typeof says === 'function' ? says(c, uid, text) : says?.[uid];
     return (says !== AGREE && known) || has(c, uid) || known || UNSURE[uid];
   };
@@ -708,7 +742,7 @@ const STARTS = 'demo:day:';
 const scriptWrote = (m) => !!m.clientMessageId?.startsWith('demo:');
 export const isZh = (text) => /[㐀-鿿]/.test(text ?? '');
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-const asks = (text) => asksSomething(text) || BRINGS.test(text) || /咋|几[楼号层]|了没$|[要行能用有带][^，,。\s]{0,6}不$/.test(text.trim());
+const asks = (text) => asksSomething(text) || BRINGS.test(text) || /咋|干[嘛啥]|([贵远难多大冷好行去来要会能])不\1|几[楼号层]|了没$|[要行能用有带][^，,。\s]{0,6}不$/.test(text.trim());
 export const forTime = (text) => WHEN.test(text) && !BRINGS.test(text);
 const namesDay = (text) => daysIn(inWeekdays(text), 0).length > 0, findsTime = (text) => TIME.test(text) && !namesDay(text), setsTime = (text) => /约/.test(text) && namesDay(text);
 // What an agent asks yes or no to in its owner's words (passOn), and any question it puts, without for whom and to whom.
@@ -877,6 +911,7 @@ const PARTY = /晚上?娜娜生日呀 换一天？$|^that's Nina's birthday\. an
 function typedDay(s, c, line) {
   const m = { ...line, text: inWeekdays(inFull(line.text)) }, was = c.outcomes?.findLast((o) => o.sourceId === 's8');
   if (c.id !== 'chat-stall' || m.senderId !== s.currentUserId || (was && was.status !== 'declined' && !wishOn(s, c, was, m.senderId)) || c.negotiations?.some((n) => n.topicId === 's8')) return null;
+  if (!m.replyToId && namedIn(s, c, m.text, c.memberIds.filter((uid) => ![m.senderId, 'leo'].includes(uid)), true)) return null; // "苏苏 周三你行吗？"
   const last = s.messages.findLast((v) => v.conversationId === c.id && v.seq < m.seq && !v.privateTo && !v.negotiationId), back = last?.senderId === 'leo' && last.text.match(ASKED_BACK), party = last?.senderId === 'leo' && PARTY.test(last.text), here = back || party || [m.replyToId, last?.id].includes('s8') || [STALL.typed.none, sayBefore(s.stallDay)].some((v) => isText(last?.text, v));
   const other = (text) => { const [word, at] = otherTime(was.text, text); return { says: 'other', word, at }; }, plain = m.text.trim().replace(/[吧。.！!]+$/, '');
   if (was && LATER.test(plain)) return other(plain);
