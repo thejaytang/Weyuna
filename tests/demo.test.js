@@ -599,6 +599,11 @@ test('what whoever runs the demo has looked at on a friend\'s phone is theirs to
   await not.as('mia', () => not.store.respondOutcome('chat-ava', card.id, { action: 'confirm' }));
   await wait(300);
   assert.equal(card.status, 'proposed');
+  // And what they write there as her nobody answers in Mia's name, who is them as well.
+  const at = not.s.messages.findLast((m) => m.conversationId === 'chat-ava').seq;
+  await not.as('ava', () => not.store.sendMessage('chat-ava', { text: '等下 周四我可能要加班 先别定' }));
+  await wait(300);
+  assert.deepEqual([not.s.messages.filter((m) => m.conversationId === 'chat-ava' && m.seq > at).map((m) => m.senderId), card.status], [['ava'], 'proposed']);
 });
 
 test('what is answered on her own phone to dots, who asked about her own message: a plain yes makes the card, a no asks Mia for another day, a put-off waits, and no card quotes her back at herself', async () => {

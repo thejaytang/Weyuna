@@ -532,6 +532,7 @@ export function simulate(store) {
         .forEach((uid, i) => answer(c, uid, m, saysTo(c, uid, m.text), { seconds: 3 + 3 * i }));
       return;
     }
+    if (!friends.length) return; // Ava writes to Mia, and for her nobody answers
     const read = before.filter((v) => v.conversationId === c.id && !v.privateTo && !v.negotiationId);
     const called = [...m.mentions, read.find((v) => v.id === m.replyToId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid));
     // Whom it is for: whoever it answers or names, or whose own it asks about; else whoever wrote last.
