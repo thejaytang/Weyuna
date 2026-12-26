@@ -23,7 +23,7 @@ export default {
       ava = await also('ava'); await dots.asks('ava', goal, first); await ava.open('mia'); await ava.sees(first); await ava.sees(whose); await me.sees(first); must(!await times(me, whose), 'It stands on my own phone as well');
     });
     await step('she answers it, and we two go on talking: dots has her answer, and not a word of the rest; what it writes next has no such line any more', async () => {
-      await friend('ava').say('ava', yes); await me.sees(yes); await sees(yes); await dots.asks('ava', goal, then); await ava.sees(then); must(await times(ava, whose) <= 1, `The line stands there ${await times(ava, whose)} times`);
+      await friend('ava').say('ava', yes); await me.sees(yes); await sees(yes); await dots.asks('ava', goal, then); await ava.sees(then); const small = zh ? /^dots 是米粒的 AI 助手/ : /^dots is Mia's AI assistant/, n = (await ava.page.getByText(small).all()).length; must(n === 1, `The small line stands there ${n} times`);
       await me.say(key); await ava.sees(key); await friend('ava').say('ava', cake, { replyToId: null }); await me.sees(cake); await seesNone(key, cake, ...others);
     });
     await step('behind the tick at her question she reads that I gave it to my agent, at her answer that she did, and at any other line that it sees only what it is given', async () => {
