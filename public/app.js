@@ -1112,8 +1112,8 @@ function resultCard(c, o) {
   // What a talk of agents came to is for those who took part, and the others in the group have no card.
   // Its sheet says so (`seen`), and the card itself does not: that kept people from asking the others.
   const parties = c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf) ?? [], seers = c.memberIds.filter((uid) => parties.includes(uid));
-  // What I send takes the place of a card of which I said nothing to my agent: I see that before the others lose their yes.
-  const lines = [whenOf(o), o.instead && t('Replaces: {text}', { text: o.instead }), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
+  // Another card was given up for this one, and nobody asks me again: I read which.
+  const lines = [whenOf(o), ...(o.instead ?? []).map((text) => t('Replaces: {text}', { text })), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
   const open = o.required.filter((uid) => uid !== me && !o.typed?.[uid] && !o.unsaid?.includes(uid)), then = first && open.length > 0 && peopleIn(open, { pair: true });
   // Whoever typed their yes taps nothing more: I read what they typed before my own, and later in the sheet. My own words that counted stay on
   // the card. A list has them in my row, and says so where not all of it is what each of us typed.
@@ -1303,6 +1303,17 @@ async function once(target, action, sorry) {
   underway.delete(what);
 }
 
+// My yes to a new card while another of the same people still waits: whether that one still stands no words tell, so I am asked. The green answer takes nothing from anybody, for a hasty finger
+// lands there; the quiet one costs whoever had said yes to the old card their yes, and I read who that is. Closed, nothing is sent. False where there is nothing to ask, also once that card is gone.
+function askStill(id) {
+  const [c, o] = outcomeById(id), old = o?.besides && c.outcomes.find((v) => v.id === o.besides);
+  if (!old) return false;
+  const yes = old.confirmedBy.filter((uid) => uid !== app.data.currentUserId), title = headOf(old).replace(/[\s?？!！。.，,:：]+$/, ''), most = language === 'zh-CN' ? 40 : 80, [full, tap] = [escapeHtml(o.id), 'type="button" data-outcome-action="confirm" data-outcome-id'];
+  openDialog(`<h2 class="still">${escapeHtml(t('{text}: still on?', { text: title.length > most ? `${title.slice(0, most - 2).trimEnd()}…` : title }))}</h2>
+    ${yes.length ? `<p class="dialog-subtitle">${escapeHtml(t(yes.length > 1 ? '{names} have said yes.' : '{name} has said yes.', { name: capital(peopleIn(yes)), names: capital(peopleIn(yes)) }))}</p>` : ''}
+    <div class="dialog-actions"><button class="secondary-button" ${tap}="${full}" data-instead="${escapeHtml(old.id)}" data-people="${escapeHtml(yes.join())}">${t('No, this one instead')}</button><button class="primary-button" ${tap}="${full}" data-both>${t('Both')}</button></div>`, () => askStill(id) !== false || closeDialog());
+}
+
 // A tap on what a card offers, in the chat or in its sheet, which then closes: the card says the rest. False where it was on none of it.
 function tapCard({ target }) {
   const on = (name) => target.closest(`[data-${name}]`)?.dataset, open = on('open-card'), change = on('change'), result = on('outcome-action'), talk = on('negotiation-action'), again = on('again'), stop = on('stop'), look = on('look-in'), alone = on('ask-alone'), line = on('say'), row = on('my-row');
@@ -1324,9 +1335,10 @@ function tapCard({ target }) {
     else if (told.messageAction === 'tell') wake(note.assist?.agentUid ?? note.senderId, note.id);
     else void once(target, () => api(`/api/messages/${encodeURIComponent(note.id)}/self`, { method: 'POST' }), 'That did not work. Try again');
   }
+  if (result?.outcomeAction === 'confirm' && !result.instead && result.both == null && askStill(result.outcomeId) !== false) return true;
   const act = result || talk || again || stop, v = act && matterOf(result?.outcomeId ?? talk?.negotiationId ?? again?.again ?? stop.stop);
   if (v) void once(target, async () => {
-    if (result) await patch(chat(v.c, `outcomes/${encodeURIComponent(result.outcomeId)}`), result.outcomeAction, { ...(result.people && { people: result.people.split(',') }), ...(result.line && { messageId: result.line }) });
+    if (result) await patch(chat(v.c, `outcomes/${encodeURIComponent(result.outcomeId)}`), result.outcomeAction, { ...(result.people && { people: result.people.split(',') }), ...(result.instead && { instead: result.instead, people: result.people.split(',').filter(Boolean) }), ...(result.line && { messageId: result.line }) });
     else if (talk || (stop && talkById(stop.stop))) await patch(chat(v.c, `negotiations/${encodeURIComponent(v.id)}`), talk?.negotiationAction ?? 'stop');
     else if (stop) await api(`/api/messages/${encodeURIComponent(v.id)}`, { method: 'DELETE' });
     else return void await giveGoal(v.c, v.again);
@@ -5203,7 +5215,8 @@ function bindStaticEvents() {
   // A click on the backdrop closes the dialog; one on the band behind the close button does not.
   elements.dialog.addEventListener('click', (event) => {
     const r = elements.dialog.getBoundingClientRect(), inside = event.clientY >= r.top && event.clientY <= r.bottom && event.clientX >= r.left && event.clientX <= r.right;
-    if (event.target === elements.dialog && !inside && !element('new-agent-token')) closeDialog(); // a token is shown once
+    // A token is shown once. And the second of two quick taps on what opened the sheet lands beside it: that one was not meant for it.
+    if (event.target === elements.dialog && !inside && !element('new-agent-token') && performance.now() - app.turnedAt > IN_PASSING) closeDialog();
   });
   elements.dialog.addEventListener('scroll', syncDialogBand, { passive: true });
   element('dialog-close').addEventListener('click', closeDialog);

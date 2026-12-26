@@ -3,7 +3,7 @@ import { must } from './walk.mjs';
 // A card waits for my yes, and I tell my agent something. Whatever it takes my words for, nobody's yes is gone, and nobody reads of it, before
 // something better stands in its place.
 export default {
-  n: 58, title: "What I tell my agent while a card waits for my yes takes nobody's yes away, be it an errand or a wish for another day: the old card goes when the new one comes, and there are never two", home: ['zh', 'phone'], clock: 15.1,
+  n: 58, title: "What I tell my agent while a card waits for my yes takes nobody's yes away, be it an errand or a wish for another day: the old card goes when the new one comes, or when I say that it is off", home: ['zh', 'phone'], clock: 15.1,
   evening: (lang) => ({ agents: { mia: ['dots'] }, said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60]] }),
   async run({ me, friend, agent, also, step, zh, word }) {
     const { page } = me, leo = friend('leo'), dots = agent('mia/dots'), box = me.field(word('forAgent', { name: 'dots' })), wants = word('wantsOther', { name: word('mia') }); let ask, sora;
@@ -15,7 +15,7 @@ export default {
     const put = async (question, what, more = []) => { ask = await leo.say('stall', question); await leo.ask('POST', '/api/conversations/stall/outcomes', { text: thursday(what), due: next(4), sourceId: ask.id, people: ['mia', 'sora', ...more] }); await friend('sora').answer(); await me.sees(thursday(what)); await only('At first', `${thursday(what)} (proposed: leo sora)`); };
     // I say it to dots with the card at the box, as it comes along. Answers its goal, and whether my words were taken for the card.
     const tell = async (words) => { await me.tap('agent'); await box.fill(words); await page.waitForTimeout(900); const heard = await page.getByRole('button', { name: word('tellIt'), exact: true }).isVisible(); await me.tap(heard ? 'tellIt' : 'start'); const goal = await dots.goal(); must(goal.content.text === words, `dots has "${goal.content.text}"`); return { goal, heard }; };
-    const brings = (what, goal) => dots.call('propose_outcome', { chatId: 'stall', text: sunday(what), due: next(0), sourceId: ask.id, goalId: goal.id });
+    const brings = (what, goal) => dots.call('propose_outcome', { chatId: 'stall', text: sunday(what), due: next(0), sourceId: ask.id, goalId: goal.id, people: ['leo', 'sora'] });
     await step('I give dots an errand of mine: whatever it takes that for, the card waits on with both yeses; once the errand is done, the card asks me as before', async () => {
       sora = await also('sora'); await sora.open('stall'); await me.open('stall'); await put(zh ? '哪天试摆？' : 'When do we try the stall out?', stall, ['ava']); const done = zh ? '挂好了，周六上午十点' : 'I will ask you tonight';
       const { goal } = await tell(zh ? '帮我挂个牙医号，周六上午的' : 'ooh not sure yet, ask me tonight'); await page.waitForTimeout(500); await only('After an errand', `${thursday(stall)} (proposed: leo sora)`); await sora.sees(thursday(stall)); await sora.seesNot(wants);
@@ -30,9 +30,17 @@ export default {
       await put(zh ? '那哪天去进货？' : 'And when do we buy the things?', buying); const { goal } = await tell(zh ? '周日吧' : 'Sunday instead'); await brings(buying, goal); await me.sees(sunday(buying)); await only('Before I send it', `${thursday(buying)} (proposed: leo sora)`); await sora.seesNot(sunday(buying));
       await me.tap('works'); await sora.sees(sunday(buying)); await sora.seesNot(thursday(buying)); await only('Once I sent it', `${sunday(buying)} (proposed: mia)`);
     });
-    await step('the last matter, and I say it in a roundabout way that nobody takes for the card: before I send what dots brings I read what it stands for, and then Sora has one card and not two', async () => {
-      await put(zh ? '照片哪天拍？' : 'And the photos?', photos); const { goal, heard } = await tell(zh ? '帮我跟他们说改周日吧' : 'is Sunday any good for them instead'); await only('After the roundabout wish', `${thursday(photos)} (proposed: leo sora)`); await brings(photos, goal); await me.sees(sunday(photos));
-      if (!heard) await me.sees(word('replaces', { text: thursday(photos) })); await me.tap('works'); await sora.sees(sunday(photos)); await sora.seesNot(thursday(photos)); await only('Once I sent the other day', `${sunday(photos)} (proposed: mia)`);
+    const yes = async (what) => { await me.look(); await page.locator('.slip', { hasText: what }).getByRole('button', { name: word('works'), exact: true }).click(); }; // of two cards that wait, this one
+    await step('the last matter, and I say it in a roundabout way that nobody takes for the card: as I send what dots brings I am asked whether the old one still stands; no, and Sora has one card and not two', async () => {
+      await put(zh ? '照片哪天拍？' : 'And the photos?', photos); const { goal, heard } = await tell(zh ? '帮我跟他们说改周日吧' : 'is Sunday any good for them instead'); await only('After the roundabout wish', `${thursday(photos)} (proposed: leo sora)`); await brings(photos, goal); await me.sees(sunday(photos)); await yes(sunday(photos));
+      if (!heard) { await me.sees(word('stillOn', { text: thursday(photos) })); await only('While I am asked', `${thursday(photos)} (proposed: leo sora)`); await me.tap('thisInstead'); }
+      await sora.sees(sunday(photos)); await sora.seesNot(thursday(photos)); await only('Once I sent the other day', `${sunday(photos)} (proposed: mia)`);
+    });
+    await step('Leo puts up two days himself, and Sora says yes to both: my yes asks about the first. Closed, nothing is sent; both, and each stands with every yes; this one instead, and it is settled at once, and Sora reads for what it stands', async () => {
+      const walk = zh ? '去散步' : 'a walk', film = zh ? '看电影' : 'the film', two = async (what) => { await put(zh ? `哪天${what}？` : `Which day for ${what}?`, what); await leo.ask('POST', '/api/conversations/stall/outcomes', { text: sunday(what), due: next(0), sourceId: ask.id, people: ['mia', 'sora'] }); await friend('sora').answer(); await me.sees(sunday(what)); await yes(sunday(what)); await me.sees(word('stillOn', { text: thursday(what) })); };
+      const old = (what) => `${thursday(what)} (proposed: leo sora)`; await two(walk); await page.keyboard.press('Escape'); await page.waitForTimeout(300); await only('Once I closed it', `${old(walk)}, ${sunday(walk)} (proposed: leo sora)`);
+      await yes(sunday(walk)); await me.tap('theBoth'); await only('With both', `${old(walk)}, ${sunday(walk)} (agreed: leo mia sora)`); await sora.sees(thursday(walk));
+      await two(film); await me.tap('thisInstead'); await only('With this one instead', `${sunday(film)} (agreed: leo mia sora)`); await sora.sees(word('replaces', { text: thursday(film) }));
     });
   },
 };
