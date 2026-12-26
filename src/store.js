@@ -4,11 +4,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { asksSomething, confides, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
+import { asksSomething, confides, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, heardFrom, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy } from './agents.js';
-import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes } from './agents.js';
+import { concerns, isZone, unsaidIn, withLine, movesIt, onceMore } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -497,7 +497,7 @@ export class Store {
     // Agents I may meet: senders I can read, the parties of talks I take part in, whoever put up a result I am sent, and any that is connected for somebody in one of my chats: people see of each other that they have one.
     // The agents I keep away are mine alone to see; I hold a row for each, so I can always undo that.
     const kept = keptBy(s, uid);
-    const used = new Set([...messages.map((m) => m.senderId), ...kept, ...s.agents.filter((a) => conversations.some((c) => accessible(c, a)) && this.canCome(a)).map((a) => a.uid), ...conversations.flatMap((c) => [
+    const used = new Set([...messages.map((m) => m.senderId), ...kept, ...s.agents.filter((a) => conversations.some((c) => accessible(c, a)) && this.comes(a)).map((a) => a.uid), ...conversations.flatMap((c) => [
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties), ...outcomesFor(s, c, uid).map((o) => o.proposedBy)])]);
     // The people I share a chat with, and whoever is named in one of mine: they have left it, or a message of theirs was
     // forwarded there. Anyone else is found by their exact username. What I hold is kept, for `holds`.
@@ -511,7 +511,7 @@ export class Store {
       host: uid === s.currentUserId ? null : s.users.find((u) => u.id === s.currentUserId)?.name,
       // `met`: this person has given that agent of theirs something to do before, also where it ended in a sentence of their own and is gone from their messages. `handed`: and that was more than a question of their own.
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({ ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid) && { met: true }), ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid && !m.assist.lines) && { handed: true }),
-        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, ...(a.ownerUid !== uid && !a.revoked && this.canCome(a) && { comes: true }), ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
+        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, ...(a.ownerUid !== uid && !a.revoked && this.comes(a) && { comes: true }), ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
@@ -998,7 +998,7 @@ export class Store {
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
       // With the message it was about gone there is nothing to ask them under: then it is a goal like one that came without a message, but for those the card asks (`among`), not for everybody here.
-      ...(n ? { negotiationId: n.id } : !source ? { among: o.required.filter((uid) => uid !== me) } : goal?.assist.asked ? { asked: goal.assist.asked, ...(goal.assist.lines && { lines: goal.assist.lines }) } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
+      ...(n ? { negotiationId: n.id } : !source ? { among: o.required.filter((uid) => uid !== me) } : goal?.assist.asked ? { asked: goal.assist.asked, ...(goal.assist.lines && { lines: goal.assist.lines }), ...(goal.assist.shown && { shown: goal.assist.shown }) } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
     // What an agent had held for its owner before the result would have the talk wait for that person.
     for (const m of n ? s.messages.filter((v) => v.negotiationId === n.id && v.held && !v.deleted) : []) change('message.deleted', () => this.dropHeld(m, 'discarded'));
     if (n) change('negotiation.changed', () => {
@@ -1125,6 +1125,8 @@ export class Store {
     return Boolean(a && accessible(c, a) && this.canCome(a) && !keptAway(this.state, uid, a.uid));
   }
   canCome(a) { return a.demo || connectionsOf(this.state, a.uid).length > 0 || (!!a.hash && !tokenEnded(a)); }
+  // What a friend is said to have is one that has been here: a key that nobody has used yet is no assistant.
+  comes(a) { return Boolean(a.demo || a.lookedAt) && this.canCome(a); }
 
   // What somebody's agent asks on its owner's word, by name or in a chat of two, goes to the agent of whoever chose that theirs takes it up
   // (`agentTalks`): a talk as any other, at once or after ten minutes. Only to one that reads the chat; without it nothing is promised. Two
@@ -1429,7 +1431,9 @@ export class Store {
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     if (ownerSends != null && (typeof ownerSends !== 'boolean' || (ownerSends && !(alone && c.type === 'direct')))) throw new HttpError(400, 'ownerSends goes with alone, in a chat of two');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
-    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(last?.assist.replaces && !last.assist.ended && { replaces: last.assist.replaces }), ...(since != null && { since, upTo: upTo ?? (c.lastSeq || 0) }), ...(alone && { alone }), ...(ownerSends && { ownerSends, ...((input.messageId === false || first?.assist.targetId === null) && { targetId: null }) }) }; // null: they took her message out, now or in the wish this goes on from
+    // I wanted a card otherwise, and say now that it stays, or yes where its agent asked me whether it does: then this is something besides.
+    const stays = onceMore(text) || (before && !before.assist && onceMore(before.text) && !movesIt(text));
+    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(last?.assist.replaces && !last.assist.ended && !stays && { replaces: last.assist.replaces }), ...(since != null && { since, upTo: upTo ?? (c.lastSeq || 0) }), ...(alone && { alone }), ...(ownerSends && { ownerSends, ...((input.messageId === false || first?.assist.targetId === null) && { targetId: null }) }) }; // null: they took her message out, now or in the wish this goes on from
     // In a chat of two there is one to ask, whichever of us wrote it.
     const by = topic && (c.type === 'direct' ? c.memberIds.find((uid) => uid !== me) : ownerOf(s, topic.senderId)), theirs = by && s.agents.find((v) => v.uid === topic.senderId && v.ownerUid !== me);
     // The earlier one, if the agent still has it, goes on as this one: it has one goal on the matter, not two.

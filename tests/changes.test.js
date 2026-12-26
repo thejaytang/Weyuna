@@ -196,16 +196,16 @@ test('agents: managing one reaches the chats its owner is in, a link nobody', as
   const kitCode = await code('sora', 'sora/kit');
   const exchange = (body) => token(store, new URLSearchParams({ client_id: client.client_id, ...body }).toString(), undefined, origin);
   const { result: grant } = await step('the app connects', () => exchange({ grant_type: 'authorization_code', code: kitCode, code_verifier: verifier }), { exactly: ['sora'] });
-  await step('it looks in for the first time', async () => gave(store, store.state.agents.find((a) => a.uid === 'sora/kit')), { exactly: ['sora'] });
+  await step('it looks in for the first time', async () => gave(store, store.state.agents.find((a) => a.uid === 'sora/kit')), { exactly: aroundSora }); // now people know that Sora has one
   await step('and again', async () => gave(store, store.state.agents.find((a) => a.uid === 'sora/kit')), { exactly: [], nothing: true });
   await step('and renews', () => exchange({ grant_type: 'refresh_token', refresh_token: grant.refresh_token }), { exactly: [], nothing: true });
   // Mia shares a chat with everyone: Product Studio holds all but Sora, and Alpine Weekend holds Sora.
   const { result: duvetCode } = await step('connecting a scripted agent ends its script', () => code('mia', 'mia/duvet'), { exactly: PEOPLE });
-  // A refresh token that comes back after it was replaced ends its connection: only its owner lists that, and whoever shares a chat with them learns that they have none any more.
+  // A refresh token that comes back after it was replaced ends its connection, which only its owner lists: this one had never looked in, so nobody else knew of it.
   const first = await exchange({ grant_type: 'authorization_code', code: duvetCode, code_verifier: verifier });
   authenticate(store, `Bearer ${(await exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token })).access_token}`);
   for (const v of store.state.oauth.tokens) if (v.replacedAt) v.replacedAt = new Date(Date.now() - 61_000).toISOString();
-  await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: PEOPLE });
+  await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: ['mia'] });
 
   // What an agent put up stays in the chat after it is gone, also for those who meet it nowhere else.
   const { id: sourceId } = await as('ava', () => store.sendMessage('chat-trip', { text: 'When do we leave?' }));
@@ -387,6 +387,11 @@ test('a goal on what a friend wrote is its owner\'s alone, at its start and at e
   const { result: question } = await step('the agent asks', () => say('mia/dots', 'chat-studio', { text: 'Would you like to present, Ava?', replyToId: first.id, mentions: ['ava'] }), { exactly: STUDIO });
   await step('whoever wrote it answers', () => as('ava', () => store.sendMessage('chat-studio', { text: 'I would rather not.', replyToId: question.message.id })), { exactly: STUDIO });
   await step('its owner takes the goal back', () => as('mia', () => store.deleteMessage(one.id)), { exactly: PAIR }); // its question goes from under Ava's field
+  // Her own question: what Leo has typed since she gives her agent with a tap, and only her own page changes.
+  const { result: hers } = await step('she asks the group', () => as('mia', () => store.sendMessage('chat-studio', { text: 'Who brings what on Friday?' })), { exactly: STUDIO });
+  const own = await give('chat-studio', hers);
+  await step('Leo writes', () => as('leo', () => store.sendMessage('chat-studio', { text: 'The table' })), { exactly: STUDIO });
+  await step('she shows it that', () => as('mia', () => store.show(own.id)), { exactly: ['mia'] });
 
   const second = await ask('chat-studio', 'Mia, and who takes notes?', STUDIO), two = await give('chat-studio', second);
   // A question with personal details is Mia's alone until she sends it; then the chat reads it as any other.

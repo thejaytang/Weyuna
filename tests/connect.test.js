@@ -209,7 +209,7 @@ test('an agent has looked in once it read or wrote something here, not when its 
   const before = Date.now();
   for (let i = 0; i < 2; i++) assert.equal((await f.post('/mcp', token)).status, 200);
   assert.ok(Date.parse(await looked()) >= before);
-  assert.deepEqual([await works(), heard], [true, [['agent.looked', ['mia']]]]); // the first time is news, to her alone
+  assert.deepEqual([await works(), heard.map(([type]) => type)], [true, ['agent.looked']]); // the first time is news, and once
   assert.ok(!/lookedAt/.test(await (await f.mia('/api/bootstrap')).text()));
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
   const again = await f.app(await f.tap('mia', 'duet'), COMPANIES.duet), next = await again.exchange((await again.open()).code);

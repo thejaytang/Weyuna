@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, asksOthers, asksSomething, asksWhen, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withNames, withoutForWhom } from '../public/chat-view.js';
-import { aboutCard, answersUnder, brings, isLine, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { aboutCard, answersUnder, brings, isLine, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder, movesIt, onceMore } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -170,9 +170,21 @@ export function onMatter(s, c, was, o, whole) {
 export function givesWay(s, c, o, me) {
   const was = c.outcomes.find((v) => v.id === o.replaces), asks = c.outcomes.filter((v) => v.status === 'proposed' && !v.heldFor && v.required.includes(me) && !v.required.some((uid) => keptAway(s, uid, o.proposedBy)));
   if (was) return asks.filter((v) => onMatter(s, c, was, v));
+  if (!o.due || o.text.includes('\n')) return [];
   // 能不能改到周二？ typed in the chat since that card came is about its matter: what is brought under those words of mine is as if brought under its own message.
-  const q = s.messages.find((m) => m.id === o.sourceId), source = (v) => (q?.senderId === me && q.createdAt > v.at && tellsCard(s, c, v, me, q.text) ? v.sourceId : o.sourceId);
-  return o.due && !o.text.includes('\n') ? asks.filter((v) => onMatter(s, c, v, { ...o, sourceId: source(v), heldFor: undefined }, true)) : [];
+  const q = s.messages.find((m) => m.id === o.sourceId), under = (v, sourceId) => onMatter(s, c, v, { ...o, sourceId, heldFor: undefined }, true), said = saidFor(s, c, o, q, me);
+  const same = asks.filter((v) => under(v, q?.senderId === me && q.createdAt > v.at && tellsCard(s, c, v, me, q.text) ? v.sourceId : o.sourceId));
+  return same.filter((v) => !said.again(v));
+}
+// What has been said for this card (`o`, on the message `q`) in the goal of which it came, from my first words on. `again(was)`: that it is once more, or besides that other one, which stays then: by one of us, on
+// the new card, or in so many words by whoever has written there since that message.
+function saidFor(s, c, o, q, me) {
+  const by = o.proposedBy, here = s.messages.filter((m) => m.conversationId === c.id && !m.deleted), goal = here.find((m) => m.assist?.outcomeId === o.id), ours = q?.senderId === by ? [q] : [];
+  // Each goal I gave it on that, back to its beginning. What it asked me counts, 周四那次还要吗？, but where I have said no to it.
+  for (const last of goal ? here.filter((m) => m === goal || (m.assist?.agentUid === by && m.assist.targetId && m.assist.targetId === goal.assist.targetId)) : []) for (let m = last, answer, n = 0; m?.privateTo === me && n < 50; answer = m, m = here.find((v) => v.id === m.replyToId), n += 1) if (m.senderId !== by || !answer || !movesIt(answer.text)) ours.push(m);
+  if (goal) ours.push(...linesFor(s, goal));
+  const since = here.slice(here.indexOf(q) + 1).filter((m) => !m.senderId.includes('/') && saidIn(c)(m)).slice(0, 100); // answers come soon
+  return { again: (was) => ours.some((m) => onceMore(m.text)) || (onceMore(o.text) && !onceMore(was.text)) || since.some((m) => onceMore(m.text, true)) };
 }
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
@@ -484,7 +496,7 @@ function withAnswers(s, c, q, goal, agentUid = goal?.assist.agentUid) {
   return { ...q, answers, missing, silent: missing.filter((uid) => !since.some((m) => m.senderId === uid)) };
 }
 // How a line stands to a question, by its words but for what it asks itself: it answers it (true), it says nothing, as a greeting or 我看看 does (false), or nobody can tell, and so of a picture (null).
-const placed = (question, m) => (m.attachments?.length ? null : answersUnder(question, m.text.split(/(?<=[?？!！。.;；，,\n])/).filter((v) => !asksSomething(v)).join(''))); // 我可以，你们呢？ answers; 周六行吗？ only asks
+const placed = (question, m) => (m.attachments?.length ? null : answersUnder(question, m.text.split(/(?<=[?？!！。.;；，,\n])|(?<=[\p{sc=Han}\p{Extended_Pictographic}])(?= )/u).filter((v) => !asksSomething(v)).join(''))); // 我可以，你们呢？ answers; 周六行吗？ only asks
 // What this person has written since that may be meant for whoever asked: not what says nothing, what they say to somebody else, nor what they only passed on. In the open chat no words tell more than that.
 function wroteSince(s, c, { lines: asks }, uid, since) {
   const owner = ownerOf(s, asks[0].senderId), text = asks.map((m) => m.text).join('\n');
@@ -901,10 +913,10 @@ function messageView(s, m, a) {
 }
 
 // Called with every answer that goes out to an agent: the moment it looked in (`lookedAt`), for its app renews a connection and asks what tools there are without it. Kept as a token's last use is (authenticate): in memory, and saved with
-// the next change. The first look since an app came in is a change of its own: only now does its owner know that it works (`looked`, see connectionsOf).
+// the next change. The first look since an app came in is a change of its own: only now does its owner know that it works (`looked`, see connectionsOf), and do their friends know that they have one (`comes`).
 export const notSeen = (t, a) => t.grantedAt > (a.lookedAt ?? '');
 export function gave(store, a) {
-  const first = store.state.oauth?.tokens.some((t) => t.agentUid === a.uid && notSeen(t, a));
+  const first = !a.lookedAt || store.state.oauth?.tokens.some((t) => t.agentUid === a.uid && notSeen(t, a));
   a.lookedAt = new Date().toISOString();
   if (first) store.commit('agent.looked', () => ({ uid: a.uid })).catch((error) => console.error('Could not save that an agent looked in:', error));
 }
@@ -1206,7 +1218,7 @@ export function participants(store, c, params, a) {
   const s = store.state, offset = integer(params.get('cursor') ?? '0', 0, Number.MAX_SAFE_INTEGER, 'cursor'), limit = pageSize(params);
   if (!openGoals(s, c, a).length) throw new HttpError(403, 'You see who is in a chat while your owner has given you a goal there with mayAsk. Of a message you were given you know who wrote it');
   const q = (params.get('q') || '').toLowerCase();
-  const rows = [...c.memberIds, ...s.agents.filter((v) => accessible(c, v) && store.canCome(v)).map((v) => v.uid)]
+  const rows = [...c.memberIds, ...s.agents.filter((v) => accessible(c, v) && store.comes(v)).map((v) => v.uid)]
     .map((uid) => actor(s, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
   return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, mentionable: v.type === 'human' })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
