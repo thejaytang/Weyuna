@@ -9,7 +9,7 @@ export default {
     const row = (uid, what) => (zh ? `${word(uid)}：${what}` : `${word(uid)}: ${what}`), hers = zh ? '30 个蜡烛 袋子也带' : 'thirty candles, and bags', stickers = zh ? '贴纸来得及' : 'the stickers will be ready', mine = zh ? '桌布我带 九点到' : 'I bring the tablecloth, there at nine';
     const missing = (name) => word('onlyMissing', { name }), you = zh ? '你' : 'you'; let sora, ask;
     await step('Leo asks the group, Sora and Ava answer, and his agent makes a list; he sends it', async () => {
-      ask = await leo.say('stall', question); await leo.ask('POST', '/api/conversations/stall/goals', { agentUid: 'leo/muse', messageId: ask.id }); await muse.goal();
+      ask = await leo.say('stall', question); await leo.ask('POST', '/api/conversations/stall/goals', { agentUid: 'leo/muse', messageId: ask.id }); // nobody calls it before all have answered
       const said = { sora: (await friend('sora').say('stall', hers)).id, ava: (await friend('ava').say('stall', stickers)).id };
       await muse.call('propose_outcome', { chatId: 'stall', text: [question, row('sora', hers), row('ava', stickers), row('mia', unsaid)].join('\n'), sourceId: ask.id, said }); await leo.answer();
     });
@@ -31,7 +31,7 @@ export default {
       const typed = `${zh ? '桌布还是我带' : "I'll bring the cloth after all"} @${word('leo')}`; await me.say(typed); await me.sees(word('offered', { text: typed })); await sora.sees(missing(mia)); must(!await friend('sora').comesAcross(/"offer"/), 'Sora can tell that something is offered to me'); await me.tap('addIt'); for (const one of [me, sora]) await one.sees(row('mia', typed));
     });
     await step('the next list has Sora in words that are not hers: she is asked for a yes, and does not read that only she is missing', async () => {
-      const next = zh ? '周日谁收摊？' : 'Who packs up on Sunday?', about = await leo.say('stall', next); await leo.ask('POST', '/api/conversations/stall/goals', { agentUid: 'leo/muse', messageId: about.id }); await muse.goal();
+      const next = zh ? '周日谁收摊？' : 'Who packs up on Sunday?', about = await leo.say('stall', next); await leo.ask('POST', '/api/conversations/stall/goals', { agentUid: 'leo/muse', messageId: about.id });
       await muse.call('propose_outcome', { chatId: 'stall', text: [next, row('sora', zh ? '收棚子' : 'the tent'), row('mia', unsaid)].join('\n'), sourceId: about.id }); await leo.answer();
       await sora.sees(zh ? `${word('leo')}可以，还等你点头` : `${word('leo')} said yes, waiting for you`);
     });
