@@ -145,6 +145,11 @@ class Me {
   async home() { const back = this.page.getByRole('button', { name: new RegExp(`^${this.word('back')}`) }); if (this.phone && await back.isVisible()) { this.taps += 1; await back.tap(); } }
   async open(chat) { await this.home(); this.taps += 1; const row = this.page.getByRole('button', { name: new RegExp(`^${this.word(chat)}( |$)`) }).first(); await (this.phone ? row.tap() : row.click()); await this.sees(this.word(chat)); }
   // A tap on something that is no button: a card opens.
+  // What the tick at a line of mine says, who has read it: the tick beside my own line, not beside a quote of it further down.
+  async behind(text) {
+    const line = this.page.getByText(text, { exact: true }).last(); await line.scrollIntoViewIfNeeded(); await sleep(300); const at = await line.boundingBox(), ticks = []; for (const one of await this.page.getByRole('button', { name: this.lang === 'zh' ? /看过/ : /has read it/ }).all()) { const box = await one.boundingBox(); if (box) ticks.push([Math.abs(box.y - at.y), one]); }
+    const [far, tick] = ticks.sort((a, b) => a[0] - b[0])[0] ?? []; if (!(far < 60)) throw new Error(`No tick stands at "${text}"`); this.taps += 1; await tick.click(); await sleep(500); const said = (await this.page.getByRole('dialog').last().innerText()).replace(/\s+/g, ' '); await this.tap('close'); await sleep(300); return said;
+  }
   async press(text) { await this.sees(text); await this.look(); this.taps += 1; const it = await this.inView(text); await (this.phone ? it.tap() : it.click()); }
   // A message's menu: a long press on a phone, the right button on a computer. Then the word in it.
   async menu(text, key) {

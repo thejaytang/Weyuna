@@ -27,12 +27,7 @@ export default {
       await me.say(key); await ava.sees(key); await friend('ava').say('ava', cake, { replyToId: null }); await me.sees(cake); await seesNone(key, cake, ...others);
     });
     await step('behind the tick at her question she reads that I gave it to my agent, at her answer that she did, and at any other line that it sees only what it is given', async () => {
-      // The tick beside her own line, not beside the quote of it under what dots wrote.
-      const behind = async (text) => {
-        const line = ava.page.getByText(text, { exact: true }).last(); await line.scrollIntoViewIfNeeded(); await ava.page.waitForTimeout(300); const at = await line.boundingBox(), ticks = []; for (const one of await ava.page.getByRole('button', { name: zh ? /看过/ : /has read it/ }).all()) { const box = await one.boundingBox(); if (box) ticks.push([Math.abs(box.y - at.y), one]); }
-        const [far, tick] = ticks.sort((a, b) => a[0] - b[0])[0] ?? []; must(far < 60, `No tick stands at "${text}"`); await tick.click(); await ava.page.waitForTimeout(500); const said = (await ava.page.getByRole('dialog').last().innerText()).replace(/\s+/g, ' '); await ava.tap('close'); await ava.page.waitForTimeout(300); return said;
-      };
-      const at = { question: await behind(hers), answer: await behind(yes), other: await behind(cake) };
+      const at = { question: await ava.behind(hers), answer: await ava.behind(yes), other: await ava.behind(cake) };
       must(at.question.includes(full('gaveIt')), `Her question: "${at.question}"`); must(at.answer.includes(word('answeredIt')), `Her answer: "${at.answer}"`); const bare = (v) => v.replace(/[\s\u2060]/g, ''), grey = bare(full('hasOne')), other = bare(at.other); must(other.includes(grey) && !other.replace(grey, '').includes(bare(full('gaveIt'))), `Another line: "${at.other}"`);
     });
     await step('a tap on the small line opens what the mark opens, and there she keeps it away: it has nothing of hers any more, by no way, and what she writes from now on does not reach it', async () => {
