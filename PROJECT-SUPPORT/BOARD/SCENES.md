@@ -193,7 +193,7 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 
 **While 哪天有空 is open**, a line that names one day and says that you can, but with more to it, is asked back by a friend with that day: 我周日晚上有空鸭 → 周日你行吗？ / Sunday works for you? A yes to that (行, 可以, 嗯) brings the card for that day, at the hour you had named. 那你哪天行 is for a line with a no, with two days or with none, and for a day with something else on it, 周日我要去爬山.
 
-**On the evening of Nina's dinner**, Friday from six on, nobody comes to anything else while it is agreed: 周五晚上娜娜生日呀 换一天？ / that's Nina's birthday. another day?, in the group, under a waiting card, which stays as it is, and from Ava, when you write to her. dots, told of that evening for the group or for Ava, asks neither and says to you alone: 那晚你有约。你还有哪天有空？ / You have something on that evening. Which other day are you free? An hour before that is free, and 周五 without an hour is three o'clock, with Ava ten in the morning.
+**On the evening of Nina's dinner**, Friday from six on, nobody comes to anything else while it is agreed: 周五晚上娜娜生日呀 换一天？ / that's Nina's birthday. another day?, in the group, under a waiting card, which stays as it is, and from Ava, when you write to her. Where Nina reads along they do not say why: 周五晚上我有事 换一天？ / I can't that evening. another day? dots knows of that evening from 关于我 alone. While that says so it asks nobody for it and says to you alone: 那晚你有约。你还有哪天有空？ / You have something on that evening. Which other day are you free? An hour before that is free, and 周五 without an hour is three o'clock, with Ava ten in the morning.
 
 **A card that came of a talk** only those in it can see. So that whoever else reads along in the group knows what is spoken of, the three lines name it there: 试摆的时间 你点下“可以”呀😂 · 试摆想换时间 就点下“换个时间”呀😂 · 试摆想改 就点开卡片“换个时间”呀😂 / for the practice run, tap “Works for me” 😂 · for another practice time, tap “Another time” 😂 · to change the practice run, open the card and tap “Another time” 😂.
 
@@ -213,7 +213,7 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 
 **What you add to a question, or want changed on a list,** dots takes only where it can do it as you wrote it: a time that you want (七点出发吧, not 今天天气怎么样), quoted words to take out (把“好嘞”去掉), a row to write in (再加上 米粒：桌布和零钱盒), what you bring yourself. For anything else it says for you alone which part it did not ask or write in. The days that you name for a dinner go along: 约阿乐这周末吃个饭 asks 阿乐这周末哪天晚上有空？一起吃个饭.
 
-**A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
+**A question of your own with a day in it,** 周日晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 
 **dots, on a message that has no scene,** asks: 帮米粒问一下：{name}什么时候方便？ / Asking for Mia: when would suit you, {name}? They answer 周五上午可以 / Friday morning works.
 

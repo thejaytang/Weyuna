@@ -309,7 +309,7 @@ test('told nothing of when Mia is free, or where something stands at that hour s
 
 test('Ava comes by when Mia says she can, whichever day that is and in whatever words', async () => {
   await Promise.all([['好呀 我周三五点以后有空', '周三五点吧 我带过去'], ['周四下午三点或者周五上午十点 你哪个方便', '周五十点吧 我带过去'], ['周四下午三点行吗', '周四三点吧 我带过去'], ['可以呀 我周四下午有空 你几点方便？', '周四三点吧 我带过去'], ['明天上午可以', '明天十点吧 我带过去'],
-    ['周四六点半', '周四六点半吧 我带过去'], ['周五六点半', '周五晚上娜娜生日呀 换一天？'], ['周五可以', '周五十点吧 我带过去'], ['周三要去医院，周四下午可以', '周四三点吧 我带过去'], ['都行', '行呀'], ['周末吧', '行呀'], ['这周都没空', '啊 那下次'], ['周五晚上火锅吗', '我可以'], ["sure! I'm free Wednesday after five", "Wednesday at five. I'll bring them over"], ['tomorrow morning works', "Tomorrow at ten. I'll bring them over"]].map(async ([text, reply]) => {
+    ['周四六点半', '周四六点半吧 我带过去'], ['周五六点半', '周五晚上娜娜生日呀 换一天？'], ['周五可以', '周五十点吧 我带过去'], ['周三要去医院，周四下午可以', '周四三点吧 我带过去'], ['都行', '行呀'], ['周末吧', '行呀'], ['这周都没空', '啊 那下次'], ['周五晚上火锅吗', '周五晚上娜娜生日呀 换一天？'], ["sure! I'm free Wednesday after five", "Wednesday at five. I'll bring them over"], ['tomorrow morning works', "Tomorrow at ten. I'll bring them over"]].map(async ([text, reply]) => {
     const { store, as, said, until } = await demo({ chinese: true });
     await as('mia', () => store.sendMessage('chat-ava', { text }));
     assert.equal(await until(`an answer to ${text}`, () => said('chat-ava').at(-1)[0] === 'ava' && said('chat-ava').at(-1)[1]), reply, text);
@@ -473,6 +473,16 @@ test('of the evening of Nina\'s dinner dots knows what stands under 关于我 in
   const { store, s, as, until } = await demo({ chinese: true });
   await as('mia', () => store.proposeOutcome('chat-ava', { text: '周五 19:00 一起吃饭', sourceId: 'a5', required: ['ava', 'mia'], due: s.conversations.find((c) => c.id === 'chat-birthday').outcomes[0].due }));
   await until('Ava to say no', () => s.messages.some((m) => m.conversationId === 'chat-ava' && m.senderId === 'ava' && m.text === PARTY));
+  // In front of Nina nobody says why.
+  for (const [way, line] of [['typed', '阿乐 周五晚上你行吗？'], ['typed', '周五晚上火锅吗'], ['card']]) {
+    const w = await demo({ chinese: true }), { id } = await w.as('mia', () => w.store.createConversation({ type: 'group', title: '火锅局', memberIds: ['leo', 'nina'] })), due = w.chat('chat-birthday').outcomes[0].due, said = () => w.s.messages.filter((m) => m.conversationId === id && m.senderId === 'leo').map((m) => m.text);
+    w.store.connections.set('mia', 1);
+    const m = await w.as('mia', () => w.store.sendMessage(id, { text: line ?? '一起吃个饭' }));
+    if (way === 'card') await w.as('mia', () => w.store.proposeOutcome(id, { text: '周五 19:00 一起吃饭', sourceId: m.id, people: ['leo', 'nina'], due }));
+    await w.until(`Leo on ${line ?? 'the card'}`, () => said().includes('周五晚上我有事 换一天？'));
+    await wait(40);
+    assert.ok(!w.s.messages.some((v) => v.conversationId === id && v.text.includes('生日')));
+  }
 });
 
 test('a plan with friends, written to dots with no message brought along, is asked of those it names, or of all, and says what for; what only tells of something nobody is asked', async () => {
@@ -837,13 +847,13 @@ test('what Ava answers belongs to the goal for which dots asked her, also when M
 test('a friend answers the line Mia writes, whatever stands above it: only a yes gets a yes, and a question of hers is no answer to that of Leo\'s agent', async () => {
   const leo = new Date().getDay() === 2 ? '周二我不行 周三晚上呢' : '行 几点'; // who has something else on Tuesday
   for (const [id, uid, lines] of [['chat-ava', 'ava', [['你在哪', '在家画画'], ['晚安', '晚安'], ['谢谢你', '客气啥'], ['在吗', '在的'], ['晚上吃什么', '想吃面'], ['好呀', '行呀'], ['都行', '行呀'], ['周四一起吃饭吗', '那天不行 周五上午可以吗']]],
-    ['chat-stall', 'leo', [['周五晚上火锅吗', '行 几点'], ['今晚打游戏吗', leo], ['周二晚上唱歌去吧？', '周二我不行 周三晚上呢'], ['周六会下雨吗', '我想想'], ['好冷啊', '是啊']]],
-    [null, 'leo', [['周五晚上火锅吗', '行 几点'], ['周五晚上七点火锅吗', '可以呀'], ['有人要奶茶吗', '我要！']]]]) for (const [text, reply] of lines) {
+    ['chat-stall', 'leo', [['周四晚上火锅吗', '行 几点'], ['周五晚上火锅吗', '周五晚上娜娜生日呀 换一天？'], ['周五晚上你有空吗', '周五晚上娜娜生日呀 换一天？'], ['周五晚上七点行吗', '周五晚上娜娜生日呀 换一天？'], ['今晚打游戏吗', leo], ['周二晚上唱歌去吧？', '周二我不行 周三晚上呢'], ['周六会下雨吗', '我想想'], ['好冷啊', '是啊']]],
+    [null, 'leo', [['周日晚上火锅吗', '行 几点'], ['周日晚上七点火锅吗', '可以呀'], ['有人要奶茶吗', '我要！']]]]) for (const [text, reply] of lines) {
     const d = await demo({ chinese: true }), { store, as, said, until, chat } = d, chatId = id ?? (await as('mia', () => store.createConversation({ type: 'group', title: '周末', memberIds: ['leo', 'ava'] }))).id, before = said(chatId).length;
     store.connections.set('mia', 1); // she is there, or dots would answer in her place
-    if (!id && text === '周五晚上火锅吗') {
+    if (!id && text === '周日晚上火锅吗') {
       // Dots asks the other one, and the list settles something.
-      assert.equal((await own(d, text, 5, '', chatId)).plan.text, '周五晚上火锅吗\n阿乐：行 几点\n小雅：我可以');
+      assert.equal((await own(d, text, 5, '', chatId)).plan.text, '周日晚上火锅吗\n阿乐：行 几点\n小雅：我可以');
       continue;
     }
     await as('mia', () => store.sendMessage(chatId, { text }));
@@ -903,7 +913,7 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
     ...['等我看下排班哈，晚上回你', '先别算我死的，明天给你准信', '我问下我对象，她那天好像也约了我', '周四再说', '明天再定吧', '晚点说', '我得再想想', '让我想想', '你们先摆，我晚点到', "I'll think about it", "I'll let you know tomorrow"].map((v) => [v, LATER]),
     ...['可以是可以，但我九点前得走🥲', '行啊 不过阿乐你家猫得关起来，我过敏😂', '我没问题，就是得有人来地铁站捞我一下', '可以但别指望我搬重的，腰还没好', '算我一个', '我都可以', '随便哪天', '周三晚上可以，我带桌布'].map((v) => [v, TAP]),
     ['2月20号可以吗', '试摆想换时间 就点下“换个时间”呀😂'], // a date too far off for the script: it says yes to none that the card does not have
-    ['试摆是要摆啥呀，我需要带东西不', '我家 人来就行'], ['大概要弄多久啊？', '我想想'], ['emmm周三我得接娃，能带着一起去吗', '我想想'], ['周五晚上火锅吗', '行 几点'], ['哈哈哈', '哈哈哈'],
+    ['试摆是要摆啥呀，我需要带东西不', '我家 人来就行'], ['大概要弄多久啊？', '我想想'], ['emmm周三我得接娃，能带着一起去吗', '我想想'], ['周五晚上火锅吗', '周五晚上娜娜生日呀 换一天？'], ['哈哈哈', '哈哈哈'],
     // A time with anything else in the line is none for the plan, and small talk is small talk.
     ['今天好冷啊', '是啊'], ['晚上好', '嗨'], ['别周三啊，周五下班我直接冲过去', WHICH], ['周日我要去爬山', WHICH], ['几点结束？', '我想想'],
     // What is asked of the plan is answered of the plan; of the stall, where it is named.
