@@ -36,7 +36,7 @@ export default {
     });
     await step('it asks again: a word to Sora by name goes past it, a reply to her as well, and the next line is my answer, without a quote in the chat', async () => {
       await asks(muse, 'stall', zh ? '那周四四点，在阿乐家？' : 'Thursday at four then, at home?'); await goIn(); await type(zh ? '苏苏你还好吗？' : 'Sora, are you all right?'); await send(null, muse);
-      await me.menu(zh ? '蜡烛做好了' : 'The candles are done', 'reply'); await type(zh ? '好看吗' : 'Are they pretty?'); await send(null); await type(zh ? '四点行' : 'Four is fine'); await send(muse); must(!await stands(muse, true), 'My answer stands in the chat with a quote');
+      const candles = zh ? '蜡烛做好了' : 'The candles are done'; await page.getByText(candles, { exact: true }).last().scrollIntoViewIfNeeded(); await me.menu(candles, 'reply'); await type(zh ? '好看吗' : 'Are they pretty?'); await send(null); await type(zh ? '四点行' : 'Four is fine'); await send(muse); must(!await stands(muse, true), 'My answer stands in the chat with a quote');
     });
     await step('three minutes later it no longer waits for more: what I write then is for the group', async () => { await sora.say('stall', hers); await later(3); await goIn(); await type(zh ? '我去洗澡了' : 'Off to the shower'); await send(null); });
     await step('I am writing to the group when it asks; I look up at the chat, and go on: my line stays for the group, and the next is the answer', async () => {
