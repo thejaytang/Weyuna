@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, asksWhen, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withoutForWhom } from '../public/chat-view.js';
-import { aboutCard, answersUnder, brings, isLine, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { aboutCard, answersUnder, brings, isLine, isThing, isZone, momentIn, movesIt, nodders, notAsSaid, onceMore, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -113,9 +113,21 @@ export function onMatter(s, c, was, o, whole) {
 export function givesWay(s, c, o, me) {
   const was = c.outcomes.find((v) => v.id === o.replaces), asks = c.outcomes.filter((v) => v.status === 'proposed' && !v.heldFor && v.required.includes(me) && !v.required.some((uid) => keptAway(s, uid, o.proposedBy)));
   if (was) return asks.filter((v) => onMatter(s, c, was, v));
+  if (!o.due || o.text.includes('\n')) return [];
   // 能不能改到周二？ typed in the chat since that card came is about its matter: what is brought under those words of mine is as if brought under its own message.
-  const q = s.messages.find((m) => m.id === o.sourceId), source = (v) => (q?.senderId === me && q.createdAt > v.at && tellsCard(s, c, v, me, q.text) ? v.sourceId : o.sourceId);
-  return o.due && !o.text.includes('\n') ? asks.filter((v) => onMatter(s, c, v, { ...o, sourceId: source(v), heldFor: undefined }, true)) : [];
+  const q = s.messages.find((m) => m.id === o.sourceId), under = (v, sourceId) => onMatter(s, c, v, { ...o, sourceId, heldFor: undefined }, true), said = saidFor(s, c, o, q, me);
+  const same = asks.filter((v) => under(v, q?.senderId === me && q.createdAt > v.at && tellsCard(s, c, v, me, q.text) ? v.sourceId : o.sourceId));
+  return same.filter((v) => !said.again(v));
+}
+// What has been said for this card (`o`, on the message `q`) in the goal of which it came, from my first words on. `again(was)`: that it is once more, or besides that other one, which stays then: by one of us, on
+// the new card, or in so many words by whoever has written there since that message.
+function saidFor(s, c, o, q, me) {
+  const by = o.proposedBy, here = s.messages.filter((m) => m.conversationId === c.id && !m.deleted), goal = here.find((m) => m.assist?.outcomeId === o.id), ours = q?.senderId === by ? [q] : [];
+  // Each goal I gave it on that, back to its beginning. What it asked me counts, 周四那次还要吗？, but where I have said no to it.
+  for (const last of goal ? here.filter((m) => m === goal || (m.assist?.agentUid === by && m.assist.targetId && m.assist.targetId === goal.assist.targetId)) : []) for (let m = last, answer, n = 0; m?.privateTo === me && n < 50; answer = m, m = here.find((v) => v.id === m.replyToId), n += 1) if (m.senderId !== by || !answer || !movesIt(answer.text)) ours.push(m);
+  if (goal) ours.push(...linesFor(s, goal));
+  const since = here.slice(here.indexOf(q) + 1).filter((m) => !m.senderId.includes('/') && saidIn(c)(m)).slice(0, 100); // answers come soon
+  return { again: (was) => ours.some((m) => onceMore(m.text)) || (onceMore(o.text) && !onceMore(was.text)) || since.some((m) => onceMore(m.text, true)) };
 }
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
