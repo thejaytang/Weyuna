@@ -1176,6 +1176,9 @@ export class Store {
 
   // A talk starts as a request; each owner approves by their setting, and it opens once two have. `also` changes more with it.
   async requestTalk(c, { parties, startedBy, askedBy, topicId, subject, approvedBy, within = 24, bySetting }, also) {
+    // Another time for a card is for everybody whom that one asks: where a talk would leave one of them out, they all answer in the chat, and what comes of it asks them all.
+    const card = bySetting && c.outcomes?.find((o) => o.id === this.goalOf({ topicId })?.assist.replaces);
+    if (card && card.required.some((uid) => c.memberIds.includes(uid) && !ownersOf(this.state, parties).includes(uid))) return null;
     // Nobody is put in a talk with an agent they keep away. What that agent asks for is refused, and a goal of its owner's asks nobody
     // (giveGoal). What anyone else asks for goes ahead, since refusing it would tell a third person what is not theirs to know: whoever
     // keeps the agent away then joins only by hand, whatever their setting, and so decides knowing it is there.

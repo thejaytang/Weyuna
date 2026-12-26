@@ -1197,24 +1197,34 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     const note = await store.commit('message.created', () => store.note(c, a.ownerUid, { senderId: a.uid, text: input.summary.trim(), negotiationId: n.id, held: { reason: heldFor, concludes: true, ...due } }));
     return { negotiation: standing(store.state, negotiationView(store.state, n), a), held: true, notice: heldNotice(store, a, note), message: messageView(store.state, note) };
   }
-  await store.commit('negotiation.changed', () => {
+  let gone;
+  const conclude = () => {
     Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
     // The summary is a proposal: it is agreed when every owner who joined confirms it. Anyone still only invited is left out.
-    const parties = joined(store.state, n), absent = n.parties.filter((uid) => !parties.includes(uid)), before = c.outcomes?.findLast((v) => v.negotiationId === n.id);
+    const parties = joined(store.state, n), absent = n.parties.filter((uid) => !parties.includes(uid)), goal = store.goalOf(n);
     Object.assign(n, { parties, approveAt: {}, ...(absent.length && { absent }) });
     const o = { id: randomUUID(), text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
-      required: ownersOf(store.state, n.parties), confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt, seq: c.lastSeq || 0, ...(before && { replaces: before.id }), ...due };
+      required: ownersOf(store.state, n.parties), confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt, seq: c.lastSeq || 0, ...due };
     if (approved) o.releasedBy = a.ownerUid; // held for its owner first, who sent it
-    store.giveWay(before, before?.wish, n.endedAt);
+    // It takes the place of what the talk had come to before; else of the card for which this goal was to bring another time, as the others have it, where all whom that one asks took part.
+    const find = (id) => c.outcomes?.find((v) => v.id === id), wanted = find(goal?.assist.replaces), card = wanted?.heldFor ? find(wanted.replaces) : wanted;
+    const before = c.outcomes?.findLast((v) => v.negotiationId === n.id) ?? (card && card.status !== 'agreed' && !card.required.some((uid) => c.memberIds.includes(uid) && !o.required.includes(uid)) ? card : null);
+    if (before) o.replaces = before.id;
+    gone = before === card && card?.status === 'proposed' && card;
+    store.giveWay(before, before?.wish ?? goal?.privateTo, n.endedAt);
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
     store.confirm(c, o, []); // it may be at the time that one of them has asked for
     // What came of it is the result of the goal it was asked for, or, where others were asked as well, the answer of those who took part.
-    const goal = store.goalOf(n), left = goal && askedOf(goal.assist).filter((uid) => !o.required.includes(uid));
+    const left = goal && askedOf(goal.assist).filter((uid) => !o.required.includes(uid));
     if (goal && !left.length) store.endGoal(goal, 'proposed', { outcomeId: o.id });
     else if (goal?.assist.asked) goal.assist.asked = left;
     for (const member of c.memberIds) if (takesPart(store.state, n, member)) store.bump(c, member);
     return { ...n, conversationId: c.id };
+  };
+  await store.commitAll((change) => {
+    change('negotiation.changed', conclude);
+    if (gone) change('outcome.changed', () => ({ ...gone, conversationId: c.id })); // which others in the chat read too
   });
   return { negotiation: standing(store.state, negotiationView(store.state, n), a) };
 }
