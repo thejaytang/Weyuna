@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, has, upgrade, isLook } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { aboutCard, answersUnder, brings, isThing, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { aboutCard, answersUnder, momentIn, notAsSaid, oneOffer, otherwise, ownLines, isLine, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { brings, isThing } from '../public/answers.js';
 import { Store } from './world.js';
 
 const under = JSON.parse(readFileSync(new URL('./fixtures/answers-under.json', import.meta.url), 'utf8'));

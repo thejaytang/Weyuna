@@ -1,7 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, asksOthers, asksSomething, asksWhen, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withNames, withoutForWhom } from '../public/chat-view.js';
-import { aboutCard, answersUnder, brings, costsThem, isLine, isRight, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { aboutCard, answersUnder, costsThem, isLine, isRight, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
+import { brings, isThing } from '../public/answers.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');

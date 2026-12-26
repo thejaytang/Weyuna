@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as view from '../public/chat-view.js';
+import * as answers from '../public/answers.js';
 import * as typed from '../src/typed-yes.js';
 import { questionOf, sensitive } from '../src/agents.js';
 import { Store } from './world.js';
@@ -11,14 +12,14 @@ import { Store } from './world.js';
 const names = { mia: ['米粒', 'Mia'], leo: ['阿乐', 'Leo'] }, day = '帮米粒问一下：周六下午两点，行吗？', things = '周六谁带什么？', card = '周六 14:00 试摆';
 const about = { names: ['米粒', 'Leo'], hers: ['米粒'], asker: ['Leo'], asked: '2026-12-25T10:00:00Z', typed: '2026-12-25T10:05:00Z', before: '2027-01-01T00:00:00Z', zone: 'Asia/Shanghai', due: '2026-12-26T06:00:00Z', matter: '' };
 const reads = {
-  answersUnder: (v) => typed.answersUnder(day, v), answersThings: (v) => typed.answersUnder(things, v), isLine: (v) => typed.isLine(v, things), brings: typed.brings, isThing: typed.isThing, otherwise: (v) => typed.otherwise(card, v, about),
+  answersUnder: (v) => typed.answersUnder(day, v), answersThings: (v) => typed.answersUnder(things, v), isLine: (v) => typed.isLine(v, things), brings: answers.brings, isThing: answers.isThing, goes: (v) => answers.goes(day, v, { since: [{ text: v }], others: [answers.calling(names.leo)] }), goesWhat: (v) => answers.goes(things, v), mayAnswer: (v) => answers.mayAnswer(v, v), otherwise: (v) => typed.otherwise(card, v, about),
   aboutCard: (v) => typed.aboutCard(v, card, about), onceMore: typed.onceMore, yesTo: (v) => typed.yesTo(day, v, about), yesUnder: (v) => typed.yesUnder(card, v, about), asQuestion: (v) => typed.yesTo(v, '可以', about), momentIn: (v) => typed.momentIn(v, about), notAsSaid: (v) => typed.notAsSaid(v, card, about),
   nodders: (v) => typed.nodders(`${things}\n阿乐：${v}`, things, {}, names), isAnswer: (v) => view.isAnswer({ text: v }, day), justYes: view.justYes, asksSomething: view.asksSomething, asksOthers: view.asksOthers, asksWhen: view.asksWhen, asksTheSame: (v) => view.asksTheSame(v, v), confides: view.confides, withoutForWhom: view.withoutForWhom, withoutNames: (v) => view.withoutNames(`hello ${v}`), sensitive,
 };
 
 test('no line made of one piece over and over keeps anybody waiting', () => {
   // The lines of the sources that hold a pattern: each letter in them, and each word of Latin letters.
-  const source = ['../public/chat-view.js', '../src/typed-yes.js'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8').split('\n').filter((line) => /[=(,] ?\/(?![/*]).*\/[gimsuy]*|RegExp\(/.test(line) && !line.startsWith('//')).join('\n')).join('\n');
+  const source = ['../public/chat-view.js', '../public/answers.js', '../src/typed-yes.js'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8').split('\n').filter((line) => /[=(,] ?\/(?![/*]).*\/[gimsuy]*|RegExp\(/.test(line) && !line.startsWith('//')).join('\n')).join('\n');
   const pieces = new Set([...source.match(/(?<![a-z])[a-z]{1,9}(?![a-z])/gi).map((v) => v.toLowerCase()), ...source.match(/\p{sc=Han}/gu), ...'abcdefghijklmnopqrstuvwxyz0123456789 \n\t,，.。!！?？:：;-~…@#&+/()（）"“']);
   const time = (read, line) => { const at = performance.now(); read(line); return performance.now() - at; };
   for (const piece of pieces) for (const [name, read] of Object.entries(reads)) {

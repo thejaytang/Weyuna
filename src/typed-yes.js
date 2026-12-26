@@ -33,16 +33,16 @@
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
 import { UNSAID, asksSomething, asksWhen, firstName, isAnswer } from '../public/chat-view.js';
+import { BRINGS, CLAUSES, DAY, EN_HOUR, HANDS, HELLO, HOURS, LAUGH, NOT_KNOWN, NUM, PARTS, PICTURE, SAID, SOME_DAY, TIME, ZH_HOUR, brings, isThing, spoken } from '../public/answers.js';
 
-const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
+const T = '\ue000';
 const number = (w) => { if (/^\d+$/.test(w)) return Number(w); if (HOURS.includes(w.toLowerCase())) return HOURS.indexOf(w.toLowerCase()) + 1; if (w === '两') return 2; const [tens, ones] = w.split('十'); return w.includes('十') ? (tens ? NUM.indexOf(tens) : 1) * 10 + (ones ? NUM.indexOf(ones) : 0) : NUM.indexOf(w); };
-const TIME = new RegExp(`(${ZH_HOUR})\\s*点(?:钟|整)?(半|一刻|三刻|(?:\\d{1,2}|[二三四五]?十[一二三四五六七八九]?)分?)?|(\\d{1,2})\\s*[:：]\\s*(\\d\\d)(?:\\s?[ap]\\.?m\\b)?|\\b(\\d{1,2}|${EN_HOUR})\\s?(?:[ap]\\.?m\\b\\.?|o'?clock\\b)|\\bat (\\d{1,2})\\b(?!\\s*[:：]|\\s?[ap]\\.?m\\b)`, 'gi');
 const BARE = new RegExp(`\\b(\\d{1,2}|${EN_HOUR})\\b`, 'gi'); // an hour only in an answer: "thursday 3 works"
 const minutes = (m) => (number(m[1] ?? m[3] ?? m[5] ?? m[6]) % 12) * 60 + ({ 半: 30, 一刻: 15, 三刻: 45 }[m[2]] ?? (m[2] ? number(m[2].replace('分', '')) : Number(m[4] ?? 0)));
 // 3 am is not 3 pm, where both are said.
 const halfOf = (m) => /([ap])\.?m\b/i.exec(m[0])?.[1].toLowerCase() ?? (number(m[1] ?? m[3] ?? m[5] ?? m[6]) > 12 ? 'p' : null), apart = (one, two) => Boolean(one && two && one !== two);
 // Thursday, thurs, 周四 and, on a Wednesday, 明天 are one day.
-const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], DAY = /(下下?|这|本|上)?(?:周|星期|礼拜)([一二三四五六日天末])|(大后|后|明|今)(?:天|日|儿|晚上?|早上?)|(\d{1,2})[号日](?![线楼门口馆厅院机车棚柜位]|桌(?!子))|\b(?:(next) |this )?(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b|\b(today|tonight|tomorrow|tmrw?)\b/gi;
+const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 // What the clock of whoever asks says at a moment; without a zone, this computer's.
 const clock = (at, timeZone) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(at)).map((v) => [v.type, v.value]));
   return { day: p.weekday.toLowerCase(), date: Number(p.day), days: Date.UTC(p.year, p.month - 1, p.day) / 864e5, half: p.hour < 12 ? 'a' : 'p', at: (p.hour % 12) * 60 + Number(p.minute) }; };
@@ -55,7 +55,7 @@ const isThat = ({ day, ahead, far }, on, asked) => { const days = on.days - aske
   if (ahead != null) return days === ahead;
   if (/^d/.test(day)) return on.date === Number(day.slice(1)) && days >= 0 && days <= 31;
   return on.day === day && (far ? (/^next/i.test(far) ? days > 0 && days < 14 : days - monday === (WEEK.indexOf(day) + 6) % 7 + 7 * (far.length - 1) && far[0] === '下') : days >= 0 && days <= 7); };
-const PARTS = /早上|早晨|上午|中午|下午|傍晚|晚上|(?<=[今明后])[早晚]|\b(?:morning|afternoon|evening|night|tonight|noon)\b/gi, partOf = (w) => (/早|上午|morning/i.test(w) ? 'morning' : /中午|noon$/i.test(w) && !/after/i.test(w) ? 'noon' : /下午|after/i.test(w) ? 'afternoon' : 'evening');
+const partOf = (w) => (/早|上午|morning/i.test(w) ? 'morning' : /中午|noon$/i.test(w) && !/after/i.test(w) ? 'noon' : /下午|after/i.test(w) ? 'afternoon' : 'evening');
 
 const swap = (text, names = [], put = ' ') => names.filter(Boolean).toSorted((a, b) => b.length - a.length).reduce((s, n) => s.replace(new RegExp(`(?<![a-z])${n.replace(/[^\p{L}\p{N}\s]/gu, '\\$&')}(?![a-z])`, 'gi'), put), text.replaceAll('’', "'"));
 const FOR = /^\s*(?:帮[^:：]{0,24}问一下|asking for [^:：]{0,40})[:：]/i, plain = (text, names) => swap(text.replace(FOR, ' '), names).replace(/@\S*/g, ' ');
@@ -105,7 +105,6 @@ function allYes(s) {
   }
   return false;
 }
-const PICTURE = /\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\u20e3]|[:;]-?[)DPp]+(?![a-z])/giu, LAUGH = /哈{2,}|嘿{2,}|嘻{2,}|\b(?:ha){1,4}h?\b|\blol\b/gi, HANDS = /👌|👍|🙆|🆗|✅/u;
 // The faces that go with a yes. Any other waits, 🙂 and 🙃 among them: nobody can list all the ways to look unhappy.
 const GLAD = /^(?:[😀😃😄😁😆😊☺😉😍🥰😘😗😙😚😋😎🤩🤗🥳😸😻😺😂🤣🙌👏🤝👋💪🙏✨⭐🌟💫🔥❤🧡💛💚💙💜🤎🖤🤍💕💖💗💓💞💘🎉🎊🥂🍻🍺☕🍵🧋🍰🎂🍪🍕🌸🌷🌹🌻☀🌞🌈👍👌🙆🆗✅💯♀♂]|[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\u20e3]|[:;])/u, unhappy = (text) => /[:;=]\s?['-]?[(（]/.test(text) || (text.match(PICTURE) ?? []).some((face) => !GLAD.test(face));
 const THRICE = /([行好成])\1\1|(?:可以){4}|(?<!哈)([嗯恩])\2\2|(\p{sc=Han}{2,3})\3\3|\b(ok|okay|yeah|yep|yes|sure|fine|great)\W+\4\b/iu, TRAILS = /…|\.\.|。。|、、|[—–-]\s*$/; // 行行行 and yeah yeah can be annoyed, "行…" is not sure
@@ -148,7 +147,6 @@ function saysYes(question, offer, answer, { names, asker, asked, typed, zone }) 
 // clause, and what asks something is no no: 周三不行，周五行吗？ is one by its first half. Once it is agreed (`settled`) only a no to that day is one: friends talk of other days then.
 const NO = /不(?:行|可以|能|去|来|想|方便|合适|太|在|到|成|约|参加)|不了|没(?:空|时间|法|戏)|(?<!没)有(?:事(?!没)|课|约了|安排)|加班|上班|出差|冲突|改(?:天|期|个|到|成|一?下)|换(?:个|到|成|一?[天下])|取消|算了|推(?:迟|到)|延[后期]|下次|👎|\b(?:can(?:'|no)?t|cannot|won'?t|doesn'?t|don'?t|not|no|nope|busy|another|instead|reschedul\w*|postpone|cancel|unable)\b/iu;
 const NOT_NO = /不(?:好意思|见不散|客气|错|用谢|知道|过|能再|太好|得了|上班|加班)|没(?:问题|关系|毛病|错)|\b(?:(?:oh|no),? no\b|no (?:problem|worries)|not (?:bad|at all)|can'?t wait|why not|don'?t worry)\b/gi;
-const CLAUSES = /(?:(?!\p{sc=Han}\s+\p{sc=Han}|\p{Extended_Pictographic})[^，,。！!？?；;\n])+(?:\p{sc=Han}(?=\s))?[？?]*|\p{sc=Han}(?=\s)|👎/gu; // one letter by itself too: 他 周五七点有空
 const offCard = (card, { names, asked, typed, zone, due }) => {
   const on = due && clock(due, zone), offer = timesIn(plain(card, names), asked, zone), at = offer.at ?? on?.at, half = offer.half ?? on?.half, now = typed ?? asked;
   const day = (d) => (on ? isThat(d, on, clock(now, zone)) : !offer.days.length || offer.days.some((v) => v.day === d.day && (!d.far || d.far === v.far))), part = (p) => (p === 'morning') === (half === 'a') && (!offer.parts.length || offer.parts.includes(p));
@@ -203,7 +201,7 @@ const NOT_THEN = ((ended, moved) => new RegExp([`不[行成](?:(?!\\s*${T})|(?<!
   '\\b(?:a (?:bit|little) )?(?:busy|tight|hard|full)\\b', '\\b(?:late )?(?:class|shift|meeting)\\b', '\\b(?:unable|work(?:ing)?|sick|ill|away|travell?ing|trip|exam|doctor|dentist|bad|terrible)\\b'].join('|'), 'giu'))(`(?=\\s*(?:[了啦嘞啊呀哈哦噢嘛诶欸哎唉呜]|${T}|$))`, `(?<=^|[\\s${T}要得都先了啊行我]|有事|突然|临时|那天|真的?)`);
 const LITTLE = new RegExp(`不好意思|抱歉|(?<=${T})'?s\\b|对不起|救命|我|那天|当天|那会儿?|那时候?|全天|整天|实在是?|真的?|确实|突然|临时|恐怕|估计|有点|已经|h{3,}|到(?=\\s*${T}|很晚)|很晚|[都又还得要会怕在和很了啦嘞啊呀哈哦噢嘛诶欸哎呀唉呜哇的]|\\b(?:i'?(?:m|ve|d|ll)|i|we|me|my|it'?s|it|is|the|an?|that|this|day|for|on|at|to|till?|got|gotta|have|has|need|study|stuck|so|and|really|pretty|very|quite|all|sorry|unfortunately|actually|hey|hmm|oh|nah|already)\\b`, 'giu');
 const notThen = (clause) => { const marked = clause.replace(PICTURE, ' ').replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(LAUGH, ' '), rest = marked.replace(NOT_THEN, ' '); return rest !== marked && !/要[是不没有]/.test(marked) && !left(rest, LITTLE); }; // 周三要不行 is an if
-const SAYS_NO = /🙅|❌|✖|✕|❎|🚫|⛔|👎|🤔|🙄|😒|😑|😐|🙃|🤷|😕|🫤|😬|🤨|😤|😡|😠|🤮|🥱|💔|[:;=]\s?['-]?[(（]/u, OTHERS = /(?<!其)[他她]|\b(?:s?he|they|h(?:im|er)|his|their)\b/i, SAID = /[\p{L}\p{N}\p{S}/%&*]/u; // a figure or a sign says something too: +1 brings somebody, 80% is not sure
+const SAYS_NO = /🙅|❌|✖|✕|❎|🚫|⛔|👎|🤔|🙄|😒|😑|😐|🙃|🤷|😕|🫤|😬|🤨|😤|😡|😠|🤮|🥱|💔|[:;=]\s?['-]?[(（]/u, OTHERS = /(?<!其)[他她]|\b(?:s?he|they|h(?:im|er)|his|their)\b/i;
 const left = (text, ...lists) => SAID.test(lists.reduce((v, list) => v.replace(list, ' '), text));
 // A face or a hand goes with my hour only if it is a glad one; that of 周三加班😭 looks at Wednesday.
 const FACES = /[\u{1F600}-\u{1F64F}\u{1F910}-\u{1F93E}\u{1F970}-\u{1F97A}\u{1FAE0}-\u{1FAE8}☹💀💩]/gu;
@@ -276,7 +274,6 @@ const GIVES = /帮我|帮忙|问[问下]?|一下|[约找定选挑]个?|安排|�
 const FREE = /哪天都|什么时候都|随便|都[行可好]|\b(?:any ?(?:day|time)|whenever|whatever)\b/i, ANY_DAY = /(?:哪天|什么时候|几天|工作日)[都也]|随便哪天|随时|\b(?:any ?(?:day|time)|whenever)\b/i, BUT_THAT = /除了|\b(?:except|day but)\b/i, SPAN = /[到至~～–-]|\b(?:to|until|till|through)\b/i, LATER = /以后|之后|后|(?<!一)起|\b(?:after|from|onwards?|or later)\b/i, SOONER = /以前|之前|前|\b(?:before|by|until|till)\b/i, ROUGHLY = /左右|大概|差不多|约|\b(?:around|about)\b/i;
 // 不行就周四 is a no to another day than Thursday, and 也不是不行 is none at all; 别周四 is one.
 const A_DAY = `(?:${DAY.source}|${DATE.source})`, NO_NO = new RegExp(`不[行成](?:的话)?[就那再]*(?=${A_DAY})|不是不(?:行|可以|能)|\\b(?:if not|not busy|no plans|don'?t mind)\\b`, 'gi'), NOT_ON = new RegExp(`(?:别|不要)(?=${A_DAY})|别[约来定选排]|\\bnever\\b`, 'i');
-const SPOKEN = new RegExp(`\\b(?!at \\d)(after|from|before|by|until|till|around|about|at|to) (${EN_HOUR}|\\d{1,2})\\b(?!\\s*(?:[:.]\\d|[ap]\\.?m|o'?clock))`, 'gi'), spoken = (text) => text.replace(SPOKEN, "$1 $2 o'clock"); // from five
 export function notAsSaid(words, card, { names, typed, zone, due }) {
   const on = clock(due, zone), from = clock(typed, zone), now = on.at + (on.half === 'p' ? 720 : 0), about = new Set(wordsOf(plain(card, names))), given = [], any = { times: [], days: [], parts: [], dates: [], any: true };
   const thatDay = (v) => v.any || v.days.some((d) => isThat(d, on, from)) || v.dates.some((w) => isDate(w, on));
@@ -402,24 +399,11 @@ export const unsaidIn = (list, names, silent = []) => [...new Set([...list.split
 // Whether an answer says something for such a row: not that they do not know yet, and to who brings what no bare yes. Read bit by bit: 桌子我带，灯还没想好 does.
 // shortcut: words and no sense, so it knows the ways of putting it off that somebody has written down, and of new ones not half; it is to refuse no real answer.
 // What it takes wrongly stands under their own name, and goes with the message.
-const NOT_KNOWN = /没(?:有)?(?:想好|想到|想|定(?!金)|决定|说|看|问(?!题))|不(?:知道|清楚|确定|一定|好说)|说不[好准]|得问|想一?想|看一?看|考虑|问一?问|问一?下|等我|等[等下会]|稍等|一会儿?(?:再|说|回)|晚(?:一?点|会儿?)(?:再|说|回|告诉|看)|待会|回头|到时候?(?:再|看|说)|再(?:说|看|想|定|议)|\b(?:not sure|no (?:idea|clue)|don'?t know|dunno|haven'?t (?:decided|thought|checked)|not (?:decided|said|yet)|let me (?:check|think|see|ask|get back)|(?:i'?ll|i will|will) (?:check|see|think|ask|let you know|tell you|get back)|later|tbd)\b/iu;
-const ONLY_YES = /^(?:(?:我?都|那|就)?(?:行|可以|好|成|没问题|ok(?:ay)?|[嗯恩]|收到|知道了|随便|无所谓|听你们?的|yes|yep|yeah|sure|fine|great|sounds good|works(?: for me)?|anything|whatever|got it|noted)[的呀啊哦噢哈啦嘞呢吧滴哒\s]*){1,6}$/iu, BRINGS = /谁.{0,6}[带拿买出做]|谁.{0,4}负责|[带拿买](?:点|些)?(?:什么|啥)|\bwho\b.{0,12}\b(?:bring|get|buy|do|make|cook|drive)|\bbring/i;
+const ONLY_YES = /^(?:(?:我?都|那|就)?(?:行|可以|好|成|没问题|ok(?:ay)?|[嗯恩]|收到|知道了|随便|无所谓|听你们?的|yes|yep|yeah|sure|fine|great|sounds good|works(?: for me)?|anything|whatever|got it|noted)[的呀啊哦噢哈啦嘞呢吧滴哒\s]*){1,6}$/iu;
 // To who brings what more says nothing: a question back (ASKS_BACK), and what puts it off in other words, is busy, or has somebody else bring something (PUTS_OFF).
 const ASKS_BACK = /(?:(?<![不也])[带拿买出做补][点些]?|[缺差少])(?:啥|什么)|[吗么]\s*\??\s*$|(?:行|好|可以|有|去)[不没]\s*\??\s*$|来着|\b(?:what|who|whose|which|how many|does any(?:one|body))\b|\?\s*$/iu;
 const PUTS_OFF = /在(?:忙|开会|上课|上班|路上|地铁)|忙着|太忙|准话|看(?:情况|天气|心情|着办)|容我|三思|别催|(?:急|慌|催)(?:啥|什么)|[不别]急|还早|猜猜|抓阄|(?:这个?|好)问题|你们?先|(?:下班|回家|到家|回去|今晚|晚上|明[天早]|周[一二三四五六日])(?:以?后)?再?(?:给你|回你|告诉|跟你|答复|说)|^(?:能不能|可以|要不|不如)?(?:让(?!我)|(?:叫|喊)(?!我).{1,8}(?:带|拿|买|出|来|做|弄|搞|负责|去)|找(?:个|别|其他)?(?:人|谁))|\b(?:depends|busy|guess|(?:hang|hold) on|(?:one|a|in a) (?:sec|minute|moment|bit)|get back to|text you|tell you|ask me|(?:need|have|got) to check|good question)\b/iu;
 const I_BRING = /我(?:这边|自己|[会能可也就都再去还]|可以|还是)?(?:来|带|拿|买|出|有|搬|扛|拎|背|做|写|包|管|负责|准备|打印|换|塞|揣|开|空手|不)|归我|交给我|\bi(?:'ll|'m|'ve| will| can| have| got)?\b.{0,16}\b(?:bring|take|get|got|have|do|make|buy|carry|cover|handle|own)/iu;
-// Whether somebody says in it what they bring or do themselves, or that they bring nothing. Narrower than I_BRING, for a line that nobody asked for: 他帮我拿进去了 and "I have so many questions" are none.
-const MY_PART = new RegExp('(?<![帮给替跟叫让陪和对把])我(?:这边|自己|家)?(?:[会能可也就都再去还先]|可以|还是|顺[路便]|早点|[今明]晚|[今明]天|周[一二三四五六日末]){0,4}(?:[带拿买搬扛拎端背做弄烤煮炒画写管送占]|出(?!来|去|门|发)|包(?!括)|有(?!点|时|种|人|事|课|空|没)' +
-  '|来(?=\\p{sc=Han}?(?:$|[\\s，,。！!吧呀啊的])|[订做弄搞换带拿买写画])|负责|准备|打印|下单|搞定|空手)|归我|交给我|算我的|包在我|我搞定|空手[去来到]|不带了|(?:啥|什么|东西)(?:也|都|就)?不带|一起[拎带]|顺便[带买]', 'u');
-const MY_PART_EN = new RegExp(["^(?:me|mine)\\s*[:：]", "\\b(?:i|we)(?:'ll| will|'d| can| could|'m (?:going to|gonna)| am going to)\\b.{0,16}\\b(?:bring|take|get|grab|do|make|bake|cook|buy|carry|cover|handle|own|pick up|order)", "^(?:ok(?:ay)?,? |so |uhh?,? |and )*(?:can|could|will|gonna|going to) (?:bring|grab|do|get|make|bake|buy|take)\\b", '\\bbringing\\b(?! (?:back|up|down))', '\\bbuying\\b', "\\b(?:nothing|something|\\w+) from (?:me|us|our side)\\b", '\\bput me down for\\b', '\\b(?:is|are) mine\\b', '\\bempty[- ]handed\\b', "\\b(?:can'?t|cannot|won'?t|not) (?:bring|have anything to bring)\\b", "\\bi'?m on (?:drinks|ice|snacks|food|dessert|music)\\b", "(?:^|[.!?,;] ?)(?:ok |so |uhh )*i(?:'ve got| have) (?!so |to |not |no |never |your |been |had |many )(?:(?:a|an|some|the|two|three|four|\\d+) )?[a-z-]+(?: [a-z-]+)?(?: and (?:(?:a|an|some|the|two|three|four|\\d+) )?[a-z-]+)?(?=$|[.!?,;])"].join('|'), 'i');
-export const brings = (text) => { const words = text.replaceAll('’', "'").replace(/\b(i|we)(ll|m|ve)\b/gi, "$1'$2").replace(/\b(ca|wo)nt\b/gi, "$1n't"); // ill bring the frisbee
-  return (MY_PART.test(words) && !/我不(?:太?行|能|去|想|来|可以)/.test(words)) || MY_PART_EN.test(words); };
-// 灯和桌布, 蜡烛 30 个, "two chairs": a thing or two, and nothing else.
-const NO_THING = /[被里上下去来说想看吃喝玩睡走跑要会能在有把给让从着过啥吗呢吧呀啊哦嗯哈了好不没这那是又太真很死我你他她它们都就也还再救命谁懂]/u, NO_THINGS = /\b(?:every|single|day|night|lol|with|to|up|down|out|me|you|he|she|it|we|they|i|so|why|what|when|where|how|is|was|are|am|be|no|not|yes|yeah|ok|okay|really|never|again|today|tonight|tomorrow|still|just|very|too|good|bad|nice|same|sorry|thanks|love|hate|this|that|hey|hi|wow|omg|haha|done|here|there|now|then|late|early|back|finally|exactly|true|help|please|pls|sure|maybe|tired|sleepy|bored|hungry|cold|hot|busy|sick|dead|crying)\b/i;
-// One letter by itself is mostly how somebody feels, 困. With an aside behind them it takes two, or a number: "cash box + change, I'll go to the bank Friday".
-const thing = (text) => { const bare = text.replace(PICTURE, ' ').replace(/[.!。！~～]+$/u, '').trim(); return /\p{sc=Han}/u.test(bare) ? bare.split(/[和、，,+＋\s]+/u).every((v) => /^[\d一二两三四五六七八九十几半]*[个把张条盏瓶箱袋包盒杯套件块只根副台桶]?(?:\p{sc=Han}{2,5}|[灯伞酒茶水米面糖冰锅碗鱼肉蛋盐醋布])[\d一二两三四五六七八九十几半]*[个把张条盏瓶箱袋包盒杯套件块只根副台桶]?$/u.test(v)) && !NO_THING.test(bare.replace(/[\d一二两三四五六七八九十几半]+[个把张条盏瓶箱袋包盒杯套件块只根副台桶]/gu, ''))
-  : bare.split(/\s*(?:,|&|\+|\band\b)\s*/i).every((v) => /^(?:\d+ |[a-z]+ ){0,3}[a-z-]{3,}$/i.test(v)) && !NO_THINGS.test(bare); };
-export const isThing = (text) => { const [first] = text.split(/[，,。.!！?？;；\n]/); return thing(text) || (/[和、+＋&\d]|[一二两三四五六七八九十][个把张条盏瓶箱袋包盒]|\b(?:and|two|three|four|five)\b/i.test(first) && thing(first)); };
 export function isLine(text, question) {
   const bits = text.replace(PICTURE, ' ').replace(LAUGH, ' ').split(/(?<=[?？])|[，,。.!！~～;；\n]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+|\s(?:but|and)\s/iu).map((v) => v.replace(/？/g, '?').replace(/^(?:[^\p{L}\p{N}]|(?:but|and)\s)+/iu, '').trim()).filter(Boolean); // what stands right after a question mark is no part of the next bit
   if (!BRINGS.test(question)) return bits.some((v) => !NOT_KNOWN.test(v));
@@ -430,11 +414,9 @@ export function isLine(text, question) {
 // Whether what somebody sent under a question answers it, in its own kind: where that wants a day or an hour, or a yes to one, with a day, an hour, a yes, a no or 随便; else with something they
 // say themselves (isLine). It is false for a greeting, a laugh, 我看看 and what only asks back; null for what no word here places, such as 今天好热.
 // shortcut: words and no sense, held to tests/fixtures/answers-under.json. What it takes wrongly takes the question from under their field too soon; what it misses leaves it there for three such lines (asksMe).
-const HELLO = /^(?:大家|各位|你们|哈喽|哈罗|嗨|嘿|hi+|hey+|hello|早(?:上好|安)?|(?:中午|下午|晚上)好|晚安|在(?:吗)?|回?来了|收到|[谢多]谢你?|生日快乐|新年快乐|我?刚刚?(?:下班|下课|到家?|醒|起床?|睡醒|忙完|看到|开完会|洗完澡|吃完饭?)|(?:good )?(?:morning|evening|night+|afternoon)|x|happy (?:birthday|new year)|thanks?(?: you)?|just (?:got|woke|saw|finished)\b.*|back|all|everyone|guys|[了的呀啊哇哦哈~\s])+$/iu;
 const WHICH = /[几哪谁啥]|什么|多[久少]|怎么|为何|\b(?:what|when|where|who|which|why|how)\b/i, OTHER_THAN_WHEN = /谁|什么(?!时候)|啥|哪(?![天晚])|多少|几(?![点号])|还是|\b(?:who|where|what(?! (?:time|day))|which(?! (?:time|day|evening|night))|how many|or)\b/i;
 const YES_FIRST = /^(?:那|就|我|都|也|哦|噢|啊|应该|当然)*(?:行|可以|好(?=$|[的呀啊哇哒滴啦嘞勒咧哦噢喔哟哈吧呢就那我\s])|成|妥|没问题|没毛病|[嗯恩]+|要得|算我一个|[看听随]你们?(?:方便|的)?|你们?定|都?有空|(?:[能会]?[来去到]|能|会|要|中|可|冲)(?=$|[的呀啊哇哒滴啦嘞咧哦噢喔哟吧呢\s])|(?:ok+a?y?|yes|yep|yeah|yup|sure|fine|great|works|perfect|sounds|deal|i can|i'?m (?:in|free)|count me)(?![a-z]))/iu;
 const A_TIME = '(?:(?:周|星期|礼拜)[一二三四五六日天末]|[今明后]天|[上下中]午|[早晚]上|[\\d一二两三四五六七八九十]+点?半?|\\w+day|to(?:day|night|morrow)|noon|morning|afternoon|evening|one|two|three|four|five|six|seven|eight|nine|ten)', TWO_TIMES = new RegExp(`${A_TIME}\\s*(?:还是|,? or)\\s*(?:(?:on|at) )?${A_TIME}|^or\\b`, 'giu'); // 周四还是周五 asks for nothing else than when
-const SOME_DAY = /下下?个?周|周末|(?<!根)[一二三四五六七八九十]{1,3}(?:号|月)|\b(?:next week|weekend|half past \w+|(?:do|make it) \d{1,2})\b/giu;
 const ONE_OF_TWO = /第[一二]个|[前后](?:者|一?[个天])|两[个天]都|\b(?:both|neither|whichever|whatever'?s|the (?:first|second|former|latter|other(?! (?:day|night|week))))\b/i; // to 周四还是周五？
 const AGREES = /(?<!有)没(?:有|啥|什么)?(?:问题|意见)|问题不大|约起|走起|\b(?:no problem|absolutely|definitely|of course|either|let's do (?:it|that))\b/i; // a yes wherever it stands: 周四没问题
 const AROUND = [LAUGH, TIME, DAY, PARTS, SOME_DAY, /有[课会事]|约了|休息|空着|不忙|左右|会儿|一点|估计|应该|可能|大概|[你我]家|算我一个|这周|真的?|满了|悬|[就都也只但不过得要会才还多半有点在呗]|\b(?:i'?m|out of town|whatever|any|time|you|class|have|really|bit)\b/giu, OFFERS, SOFT, SUITS, SORRY, VAGUE, new RegExp(`${AGREES.source}|${NO.source}`, 'giu')], MORE_NO = /^悬|满了|\bout of town\b/i;

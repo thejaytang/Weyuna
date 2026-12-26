@@ -1,7 +1,7 @@
 // Keeps the app shell (pages, scripts, styles, icons) available offline, so Weyuna opens like an installed app.
 // Nothing dynamic is cached: /api, /mcp and /oauth answers carry private messages and must be current.
 const CACHE = 'weyuna-shell-v1';
-const SHELL = ['/', '/styles.css', '/app.js', '/chat-view.js', '/i18n.js', '/platform.js', '/theme.js', '/manifest.webmanifest', '/assets/mark.svg'];
+const SHELL = ['/', '/styles.css', '/app.js', '/answers.js', '/chat-view.js', '/i18n.js', '/platform.js', '/theme.js', '/manifest.webmanifest', '/assets/mark.svg'];
 // Never anything under /api/, whatever its path ends in: a photo there must not outlive the right to see it.
 const isShell = (url) => !url.pathname.startsWith('/api/') && (url.pathname === '/' || /\.(html|js|css|svg|png|webmanifest)$/.test(url.pathname));
 

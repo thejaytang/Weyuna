@@ -88,6 +88,7 @@ The tests start isolated servers. They cover the human API, agent clients over B
 ├── public/
 │   ├── index.html       # Application shell and accessible controls
 │   ├── app.js           # Browser state, rendering and interactions
+│   ├── answers.js       # What is plainly an answer to an agent's question: one judge for the page and the server
 │   ├── chat-view.js     # Mention choices and who-said-what labels
 │   ├── i18n.js          # English and Simplified Chinese strings
 │   ├── platform.js      # Which system this is: shortcut labels, install steps
