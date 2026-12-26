@@ -1,0 +1,417 @@
+From 35bc98c6cbcc7bc7fe48d58945fad62e5e493b35 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 06:55:19 +0000
+Subject: [PATCH] draft: tell a closed device that something waits
+
+---
+ docs/API.md        |  10 ++++
+ package.json       |   2 +-
+ public/app.js      |  32 +++++++++---
+ public/sw.js       |  15 ++++++
+ server.js          |   9 ++++
+ src/push.js        |  94 +++++++++++++++++++++++++++++++++
+ tests/push.test.js | 127 +++++++++++++++++++++++++++++++++++++++++++++
+ 7 files changed, 281 insertions(+), 8 deletions(-)
+ create mode 100644 src/push.js
+ create mode 100644 tests/push.test.js
+
+diff --git a/docs/API.md b/docs/API.md
+index 40b7fbf..f79c21e 100644
+--- a/docs/API.md
++++ b/docs/API.md
+@@ -339,6 +339,16 @@ The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the on
+ 
+ **Opening the stream.** The app passes the `sync.n` it loaded with as `after`. If nothing has reached the person since, the stream sends no snapshot: the page already holds it. Otherwise that device alone is sent one `state` (`refresh`). A stream that reconnects uses the same address, and its own first arrival counted, so it is always sent one.
+ 
++### Told while Weyuna is closed
++
++A device with notifications on is woken through the push service of its own browser (Google, Apple, Mozilla or Microsoft). The call is empty: that service learns that a device was woken and when, never by whom or for what. These are the only requests the server ever sends out.
++
++- `GET /api/push` returns `{ "key" }`, the server's public key, which the browser subscribes with.
++- `POST /api/push` with `{ "endpoint" }`, the address the browser was given, adds this device: ten a person, the oldest goes first. An address that is none of those four services is `400`. `DELETE /api/push` with the same body takes it out.
++- `GET /api/notices` is what a woken device shows: `{ "notices": [{ "conversationId", "keys", "title", "body" }] }`, one for each chat that waits for the person and is not muted. `title` names the chat, `body` says what waits (a call, something to confirm, a talk, a reminder, a number of messages) and never quotes it.
++
++A device is woken once for each chat until it is read, and once more for each ring, decision, talk and piece of news: at once for a ring, a few seconds later for the rest, so that a chat being read elsewhere wakes nothing.
++
+ ## Human controls for agents
+ 
+ `POST /api/agents` accepts `{ "action": "create", "name": "dots" }`. The signed-in owner determines the `owner/name` UID. New accounts start without access. `create` and `rotate` return `{ "uid": "...", "token": "..." }`; keep this token private. Only its digest is stored. A token is the fallback for a client the owner runs themselves; an app connects over OAuth instead (see [Remote MCP](#remote-mcp-for-personal-assistants)), and an agent made on the consent page has no token until its owner asks for one with `rotate`, as a seeded demo agent has none. A token works until it is rotated or the agent is revoked, and ends when it is not used for 30 days: from then on a request with it is `401` and says so, and **My agents** shows it ("Token ended: not used for 30 days"). A client that runs never notices. So its owner can see which agents have one and when each was last used: their snapshot `agents` carry `hasToken: true` for an agent with a token (never in anyone else's snapshot), and `GET /api/agents` returns `{ "agents": [{ "uid", "tokenUsedAt"?, "connections": [{ "clientId", "usedAt" }] }] }` for the caller's own active agents: `tokenUsedAt` is there only for an agent with a token (`null` until its first use), with `tokenEnded: true` once it has ended, and `usedAt` is the connected app's last call or renewal. Last use moves with every request an agent makes, so it is asked for (the app asks when **My agents** opens) and is in no snapshot and no event; it is noted as requests arrive and saved with the next change, not on every request. The other actions take `uid`: `rotate`, `revoke`, `delegate`, `undelegate`, `tier` with `"tier": "reply" | "speak" | "contact"` (see [Agent tiers](#agent-tiers-and-joining-chats)), and `share` with `mayShare`: what the agent may tell others about its owner, in the owner's words (at most 300 characters; empty takes it back). It is a request to the agent, which alone is told it (`self.mayShare`, see [Agent API v1](#agent-api-v1)), and not a filter: what the server itself keeps back is under **Held messages**. The owner's own snapshot carries it on the agent; nobody else's does. Rotation disconnects old credentials (and replaces a seeded agent's scripted responder with an external client); revocation closes its grants, leaves the same `system: { kind: "left", uid }` line in each chat the agent could read (see below; none where it was never open), disconnects its assistants and takes the agent out of every `pending` or `open` talk, as its owner stepping out would (see [Agent negotiations](#agent-negotiations)): a stop if they had joined, a decline if they were only invited, so the others go on while two could still take part, and the talk ends at once when nobody else is left or the agent's owner asked for it. The chat turns unread for whoever started the talk, the other agents get `negotiation.changed`, and the revoked agent is sent nothing. `disconnect` ends every assistant connected to the agent over OAuth (see [Remote MCP](#remote-mcp-for-personal-assistants)) and keeps the agent. For the owner, snapshot `agents` also carry `connections`: `[{ clientId, name, since, host, local }]` (the name the app gave itself, the host its access went to, and whether that is the person's own device; `host` and `local` are missing for an older connection of an app that registered several hosts), and `links`, the agent's unused request links (see [Invites](#invites)). A human can designate one delegate, which answers while they are away (offline, or with a busy status). Snapshot `agents` carry `delegate` and `typicalReplyMs`, the median delay of the agent's last 20 replies to mentions and away delegations in the chats the reader is in (`null` before its first), so it tells nobody that an agent is busy where they are not.
+diff --git a/package.json b/package.json
+index c1259a4..5c91b2a 100644
+--- a/package.json
++++ b/package.json
+@@ -8,7 +8,7 @@
+     "start": "node server.js",
+     "dev": "node --watch server.js",
+     "demo": "node server.js --demo",
+-    "check": "node --check server.js && node --check src/store.js && node --check src/files.js && node --check src/agents.js && node --check src/changes.js && node --check src/mcp.js && node --check public/authorize.js && node --check public/app.js && node --check public/chat-view.js && node --check public/voice.js && node --check public/platform.js && node --check public/devices.js && node --check public/theme.js && node --check public/sw.js && node --check public/i18n.js && node --check examples/reply-once.js && node --check examples/take-part.js",
++    "check": "node --check server.js && node --check src/store.js && node --check src/files.js && node --check src/agents.js && node --check src/changes.js && node --check src/mcp.js && node --check src/push.js && node --check public/authorize.js && node --check public/app.js && node --check public/chat-view.js && node --check public/voice.js && node --check public/platform.js && node --check public/devices.js && node --check public/theme.js && node --check public/sw.js && node --check public/i18n.js && node --check examples/reply-once.js && node --check examples/take-part.js",
+     "test": "node --test"
+   },
+   "engines": {
+diff --git a/public/app.js b/public/app.js
+index 2fe6fa1..6f5d7b9 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -2772,9 +2772,25 @@ async function setNotifications(on) {
+   }
+   localStorage.setItem('weyuna.notify', on ? '1' : '0');
+   if (elements.dialog.open) openSettings();
++  await wakeThisDevice(on);
++}
++
++// With notifications on, this device is also woken while Weyuna is closed, where the browser can (on an iPhone once installed).
++async function wakeThisDevice(on) {
++  try {
++    const push = (await navigator.serviceWorker?.getRegistration())?.pushManager, had = await push?.getSubscription();
++    if (on && push) {
++      await navigator.serviceWorker.ready;
++      const applicationServerKey = (await api('/api/push')).key, make = () => push.subscribe({ userVisibleOnly: true, applicationServerKey });
++      const { endpoint } = await make().catch(async () => { await had?.unsubscribe(); return make(); }); // made for another server's key
++      await api('/api/push', { method: 'POST', body: { endpoint } });
++    } else if (had) {
++      await had.unsubscribe(); // first: from here on nothing arrives, even if the server never hears of it
++      await api('/api/push', { method: 'DELETE', body: { endpoint: had.endpoint } });
++    }
++  } catch (error) { console.warn('This device is told only while Weyuna is open', error); }
+ }
+ 
+-// shortcut: no Web Push, so notifications come only while Weyuna is open (in the background, minimised or another tab).
+ function notifyMessage(update) {
+   const m = messageById(update.payload.id), c = m && conversationById(m.conversationId);
+   // Agents' turns in a hand-off are not unread for the people; they hear once it is settled (notifyWaiting).
+@@ -2794,15 +2810,16 @@ function notifyWaiting(before, newsBefore) {
+     if (c.muted || (watching() && chatOnScreen(c.id))) continue;
+     const waiting = waitingOnMe(c);
+     const talk = c.negotiations.find((n) => asksMe(c).includes(n.id) && !before.has(n.id));
+-    if (waiting.some((o) => !before.has(o.id))) showNotification(c, waitingTitle(waiting.length));
+-    else if (talk) showNotification(c, talkRequest(talk));
+-    else if (newsIn(c) && !newsBefore.has(newsMark(c))) showNotification(c, newsLine(newsIn(c)));
++    if (waiting.some((o) => !before.has(o.id))) showNotification(c, waitingTitle(waiting.length), waiting.map((o) => `confirm ${o.id}`));
++    else if (talk) showNotification(c, talkRequest(talk), [`talk ${talk.id}`]);
++    else if (newsIn(c) && !newsBefore.has(newsMark(c))) showNotification(c, newsLine(newsIn(c)), [`news ${c.news} ${reminded(newsIn(c)) ? 'due' : newsIn(c).status}`]);
+   }
+ }
+ 
+-function showNotification(c, body) {
++// `keys` says what the line tells of, as the server does for a device it wakes (src/push.js), so that nothing is told twice.
++function showNotification(c, body, keys = []) {
+   const view = conversationView(c);
+-  const options = { body, tag: c.id, icon: '/assets/icon-192.png', data: { conversationId: c.id } };
++  const options = { body, tag: c.id, icon: '/assets/icon-192.png', data: { conversationId: c.id, keys } };
+   navigator.serviceWorker?.getRegistration().then((reg) => {
+     if (reg) return reg.showNotification(view.title, options);
+     const n = new Notification(view.title, options);
+@@ -2837,7 +2854,7 @@ function bindApp() {
+   navigator.serviceWorker?.addEventListener('message', (event) => {
+     if (event.data?.openConversation && conversationById(event.data.openConversation)) selectConversation(event.data.openConversation);
+   });
+-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Offline support is unavailable', error));
++  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').then(() => notifying() && wakeThisDevice(true)).catch((error) => console.warn('Offline support is unavailable', error));
+ }
+ 
+ // Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
+@@ -4464,6 +4481,7 @@ function bindStaticEvents() {
+     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
+       if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.'))) return;
+       await endCall();
++      await wakeThisDevice(false);
+       app.eventSource.close(); // its end would be taken for a sign-in that ran out
+       await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });
+       localStorage.removeItem('weyuna.key');
+diff --git a/public/sw.js b/public/sw.js
+index 69d57fa..9c6ac9f 100644
+--- a/public/sw.js
++++ b/public/sw.js
+@@ -32,6 +32,21 @@ self.addEventListener('fetch', (event) => {
+   }).catch(() => caches.match(key).then((hit) => hit || Response.error())));
+ });
+ 
++// Woken while Weyuna is closed: the call says nothing, so this asks the server what waits. A line on screen that already tells of
++// it all stays as it is. Without a sign-in any more, or a line to the server, it can only say that there is something.
++// shortcut: a line swiped away comes back with the next one while its chat is unread; keep what was closed if that annoys.
++self.addEventListener('push', (event) => event.waitUntil((async () => {
++  if ((await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).some((w) => w.visibilityState === 'visible')) return;
++  const icon = '/assets/icon-192.png', answer = await fetch('/api/notices').catch(() => null);
++  if (!answer?.ok) return self.registration.showNotification('Weyuna', { body: navigator.language.startsWith('zh') ? '有新动态' : 'Something new', tag: 'weyuna', icon });
++  const shown = new Map((await self.registration.getNotifications()).map((n) => [n.tag, n.data?.keys ?? []]));
++  for (const { conversationId, keys, title, body } of (await answer.json()).notices) {
++    const told = shown.get(conversationId);
++    if (told && keys.every((key) => key === 'new' || told.includes(key))) continue;
++    await self.registration.showNotification(title, { body, tag: conversationId, renotify: true, icon, data: { conversationId, keys } });
++  }
++})()));
++
+ // A notification opens its chat: in an open Weyuna window if there is one, else in a new one.
+ self.addEventListener('notificationclick', (event) => {
+   event.notification.close();
+diff --git a/server.js b/server.js
+index 6eb8d17..db89c22 100644
+--- a/server.js
++++ b/server.js
+@@ -7,6 +7,7 @@ import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
+ import { Store, HttpError } from './src/store.js';
+ import { INLINE, MAX_FILE } from './src/files.js';
+ import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
++import { addDevice, dropDevice, notices, publicKey, startPush } from './src/push.js';
+ import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
+ 
+ const root = fileURLToPath(new URL('.', import.meta.url));
+@@ -438,6 +439,13 @@ async function handleApi(request, response, url, store, session, origin) {
+     response.writeHead(204, { 'cache-control': 'no-store' });
+     return response.end();
+   }
++  // What a device that was woken shows, and the devices to wake (src/push.js).
++  if (pathname === '/api/notices' && method === 'GET') return sendJson(response, 200, { notices: notices(store, store.viewer) });
++  if (pathname === '/api/push' && method === 'GET') return sendJson(response, 200, { key: publicKey(store.state) });
++  if (pathname === '/api/push' && ['POST', 'DELETE'].includes(method)) {
++    await (method === 'POST' ? addDevice : dropDevice)(store, store.viewer, (await readJson(request, 4096)).endpoint);
++    return sendJson(response, 200, { ok: true });
++  }
+   if (pathname === '/api/events' && method === 'GET') {
+     session.streams.add(response);
+     response.once('close', () => session.streams.delete(response));
+@@ -606,6 +614,7 @@ export async function createApp(options = {}) {
+     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
+   // Behind a tunnel or proxy, the public URL names this server in OAuth metadata and is an allowed Host.
+   const publicOrigin = options.publicUrl ? new URL(options.publicUrl).origin : null;
++  startPush(store, publicOrigin?.startsWith('https:') ? publicOrigin : 'https://localhost', options.push);
+   const originOf = (request) => publicOrigin ?? `http://${request.headers.host}`;
+   const hostAllowed = (value) => {
+     try {
+diff --git a/src/push.js b/src/push.js
+new file mode 100644
+index 0000000..ac94cbe
+--- /dev/null
++++ b/src/push.js
+@@ -0,0 +1,94 @@
++// Tells a closed Weyuna that something waits, through the push service of the person's own browser (Google, Apple, Mozilla or
++// Microsoft). The call is empty: whoever runs that service learns that this device was woken and when, never by whom or for
++// what. The device then asks this server what to say (GET /api/notices), with its own sign-in.
++import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto';
++import { HttpError } from './store.js';
++import { takesPart } from './agents.js';
++
++// The only places the server ever calls, so a subscription cannot point it at anything else.
++const SERVICES = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)?push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
++const b64 = (v) => Buffer.from(v).toString('base64url');
++
++const keyOf = (state) => (state.push ??= { key: generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ format: 'jwk' }), devices: [] }).key;
++export const publicKey = (state) => { const { x, y } = keyOf(state); return Buffer.concat([Buffer.from([4]), Buffer.from(x, 'base64url'), Buffer.from(y, 'base64url')]).toString('base64url'); };
++
++// What waits for one person, one line a chat: a call, news of what they confirmed, a decision, an agent that asks to talk, or messages.
++// The words name the chat and never quote it, because a lock screen shows them to whoever looks. `keys` says what the line tells of.
++export function notices(store, uid) {
++  const s = store.state, zh = store.setting(uid, 'language') === 'zh-CN';
++  return s.conversations.filter((c) => c.memberIds.includes(uid)).flatMap((c) => {
++    const { unread, muted, news } = store.chatPrefs(c, uid);
++    if (muted) return [];
++    const call = s.calls.find((v) => v.conversationId === c.id && ['ringing', 'active'].includes(v.status) && v.invited.includes(uid) && ![...v.joined, ...v.declined].includes(uid) && Date.now() - Date.parse(v.startedAt) < 30_000);
++    const told = news && c.outcomes.find((o) => o.id === news && o.confirmedBy.includes(uid)), due = told?.status === 'agreed' && told.remindedAt;
++    const decide = (c.outcomes || []).filter((o) => o.status === 'proposed' && o.required.includes(uid) && !o.confirmedBy.includes(uid));
++    const talks = (c.negotiations || []).filter((n) => ['pending', 'open'].includes(n.status) && n.approvedBy && takesPart(s, n, uid) && !n.approvedBy.includes(uid) && !n.approveAt?.[uid]);
++    const lines = [
++      [call ? [`call ${call.id}`] : [], 'Incoming call', '来电'],
++      [told ? [`news ${news} ${due ? 'due' : told.status}`] : [], due ? 'Reminder' : 'An update on what you confirmed', due ? '提醒' : '你确认过的事有更新'],
++      [decide.map((o) => `confirm ${o.id}`), 'Waiting for you to confirm', '等你确认'],
++      [talks.map((n) => `talk ${n.id}`), 'An agent wants to talk with yours', '有 Agent 想和你的 Agent 对话'],
++    ].filter(([keys]) => keys.length);
++    if (!lines.length && !unread) return [];
++    const other = c.type === 'direct' && s.users.find((u) => u.id !== uid && c.memberIds.includes(u.id));
++    return [{ conversationId: c.id, keys: [...lines.flatMap(([keys]) => keys), ...(unread ? ['new'] : [])], title: other ? other.name : c.title,
++      body: lines.map(([, en, cn]) => (zh ? cn : en)).join(' · ') || (zh ? `${unread} 条新消息` : `${unread} new`) }];
++  });
++}
++
++// What each person's devices have been told of, chat by chat until it is read; by store. What waited before the server started,
++// or before notifications were turned on, counts as told.
++const toldOf = new WeakMap();
++const tell = (store, uid, had) => toldOf.get(store)?.set(uid, new Map(notices(store, uid).map(({ conversationId: id, keys }) => [id, [...(had?.get(id) ?? []), ...keys]])));
++
++export async function addDevice(store, uid, endpoint) {
++  const url = URL.canParse(endpoint) ? new URL(endpoint) : null;
++  if (typeof endpoint !== 'string' || url?.protocol !== 'https:' || url.port || url.username || url.password || !SERVICES.test(url.hostname) || endpoint.length > 1000) throw new HttpError(400, 'Not a push service this server knows');
++  keyOf(store.state);
++  const { push } = store.state, mine = push.devices.filter((d) => d.uid === uid && d.endpoint !== endpoint).slice(-9); // ten devices a person
++  push.devices = [...push.devices.filter((d) => d.uid !== uid && d.endpoint !== endpoint), ...mine, { uid, endpoint }];
++  if (!toldOf.get(store)?.has(uid)) tell(store, uid);
++  await store.persist();
++}
++
++export async function dropDevice(store, uid, endpoint) {
++  const { push } = store.state;
++  if (!push?.devices.some((d) => d.endpoint === endpoint && (!uid || d.uid === uid))) return;
++  push.devices = push.devices.filter((d) => d.endpoint !== endpoint);
++  await store.persist();
++}
++
++// Messages wake a device once for each chat until it is read, and so does each ring, decision, invitation to a talk and piece of news: whoever
++// has been told finds the rest when they open Weyuna. A few seconds late, except for a ring, so a chat being read on a computer
++// does not buzz the phone beside it.
++export function startPush(store, contact, { post = fetch, waitMs = 4000 } = {}) {
++  const due = new Map();
++  toldOf.set(store, new Map());
++  const devicesOf = (uid) => (store.state.push?.devices ?? []).filter((d) => d.uid === uid);
++  const check = (uid) => {
++    due.delete(uid);
++    const had = toldOf.get(store).get(uid), fresh = notices(store, uid).some(({ conversationId: id, keys }) => keys.some((key) => (key === 'new' ? !had?.has(id) : !had?.get(id)?.includes(key))));
++    tell(store, uid, had);
++    if (!fresh) return;
++    for (const { endpoint } of devicesOf(uid)) wake(store, endpoint, contact, post).catch((error) => console.error('Push:', error.cause?.code ?? error.message));
++  };
++  for (const { uid } of store.state.push?.devices ?? []) tell(store, uid);
++  return store.subscribe((event) => {
++    if (Array.isArray(event.payload?.to)) return;
++    for (const uid of new Set((store.state.push?.devices ?? []).map((d) => d.uid))) {
++      if ((event.people && !event.people.has(uid)) || (due.has(uid) && event.type !== 'call.started')) continue;
++      clearTimeout(due.get(uid));
++      due.set(uid, setTimeout(check, event.type === 'call.started' ? 0 : waitMs, uid).unref());
++    }
++  });
++}
++
++async function wake(store, endpoint, contact, post) {
++  const key = createPrivateKey({ key: keyOf(store.state), format: 'jwk' });
++  const claim = `${b64(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))}.${b64(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 3600, sub: contact }))}`;
++  const token = `${claim}.${sign('sha256', Buffer.from(claim), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
++  const answer = await post(endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
++    headers: { ttl: '86400', urgency: 'high', authorization: `vapid t=${token}, k=${publicKey(store.state)}` } });
++  if ([404, 410].includes(answer.status)) return dropDevice(store, null, endpoint); // the browser let go of it
++  if (!answer.ok) throw new Error(`${new URL(endpoint).hostname} answered ${answer.status}`);
++}
+diff --git a/tests/push.test.js b/tests/push.test.js
+new file mode 100644
+index 0000000..32a1a8b
+--- /dev/null
++++ b/tests/push.test.js
+@@ -0,0 +1,127 @@
++import assert from 'node:assert/strict';
++import { createPublicKey, verify } from 'node:crypto';
++import { once } from 'node:events';
++import test from 'node:test';
++import { createApp } from '../server.js';
++import { Store } from '../src/store.js';
++
++const PLACE = 'https://fcm.googleapis.com/fcm/send/abc';
++async function start(t) {
++  const store = new Store({ demoReplies: false }), calls = [], answer = { status: 201 };
++  const post = async (url, options) => { calls.push({ url, ...options }); return { ok: answer.status < 300, status: answer.status }; };
++  const server = await createApp({ store, demo: true, push: { post, waitMs: 30 } });
++  server.listen(0, '127.0.0.1');
++  t.after(() => { server.closeAllConnections(); server.close(); });
++  await once(server, 'listening');
++  const base = `http://127.0.0.1:${server.address().port}`;
++  const cookie = (await fetch(`${base}/api/demo-login?as=mia`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0];
++  const api = async (method, path, body) => { const r = await fetch(base + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); return { status: r.status, ...await r.json() }; };
++  const as = (uid, f) => store.requestUser.run(uid, f), settle = () => new Promise((r) => setTimeout(r, 90));
++  await as('mia', async () => { for (const c of store.state.conversations.filter((v) => v.memberIds.includes('mia'))) await store.updateConversation(c.id, { read: true }); });
++  return { store, server, calls, answer, api, as, settle };
++}
++
++test('a closed device is woken once for each chat until it is read, by an empty call signed with the server\'s key', async (t) => {
++  const { store, calls, api, as, settle } = await start(t);
++  const { key } = await api('GET', '/api/push');
++  assert.equal((await api('POST', '/api/push', { endpoint: PLACE })).status, 200);
++  calls.length = 0;
++  await as('ava', () => store.sendMessage('chat-mia', { text: 'The secret is 1234' }));
++  await as('ava', () => store.sendMessage('chat-mia', { text: 'Are you there?' }));
++  await settle();
++  assert.equal(calls.length, 1);
++  assert.equal(calls[0].url, PLACE);
++  assert.equal(calls[0].body, undefined);
++  const [, token, k] = /^vapid t=(\S+), k=(\S+)$/.exec(calls[0].headers.authorization), [head, claim, signature] = token.split('.');
++  assert.equal(k, key);
++  const point = Buffer.from(key, 'base64url'), jwk = { kty: 'EC', crv: 'P-256', x: point.subarray(1, 33).toString('base64url'), y: point.subarray(33).toString('base64url') };
++  assert.ok(verify('sha256', Buffer.from(`${head}.${claim}`), { key: createPublicKey({ key: jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')));
++  assert.equal(JSON.parse(Buffer.from(claim, 'base64url')).aud, 'https://fcm.googleapis.com');
++  // What the device then shows names the chat and quotes nothing.
++  const { notices } = await api('GET', '/api/notices');
++  assert.deepEqual(notices.find((n) => n.conversationId === 'chat-mia'), { conversationId: 'chat-mia', keys: ['new'], title: 'Ava Chen', body: '2 new' });
++  assert.ok(!JSON.stringify(notices).includes('1234'));
++
++  await as('mia', () => store.updateConversation('chat-mia', { read: true }));
++  await settle();
++  assert.equal(calls.length, 1);
++  await as('ava', () => store.sendMessage('chat-mia', { text: 'Again' }));
++  await settle();
++  assert.equal(calls.length, 2);
++  await as('mia', () => store.updateConversation('chat-mia', { read: true }));
++  await settle();
++  await as('ava', () => store.sendMessage('chat-mia', { text: 'Quick' }));
++  await as('mia', () => store.updateConversation('chat-mia', { read: true }));
++  await settle();
++  assert.equal(calls.length, 2);
++});
++
++test('nobody is woken for a muted chat, for what they cannot see, or on a device that was let go', async (t) => {
++  const { store, calls, answer, api, as, settle } = await start(t);
++  await api('POST', '/api/push', { endpoint: PLACE });
++  await as('mia', () => store.updateConversation('chat-mia', { muted: true }));
++  await settle();
++  calls.length = 0;
++  await as('ava', () => store.sendMessage('chat-mia', { text: 'Muted' }));
++  await settle();
++  assert.equal(calls.length, 0);
++  assert.ok(!JSON.stringify(store.snapshot('mia')).includes('fcm.googleapis.com'));
++  await as('mia', () => store.updateConversation('chat-mia', { muted: false, read: true }));
++  await settle();
++  answer.status = 410;
++  await as('ava', () => store.sendMessage('chat-mia', { text: 'Gone?' }));
++  await settle();
++  assert.equal(calls.length, 1);
++  assert.deepEqual(store.state.push.devices, []);
++});
++
++test('the server calls only the push services browsers use', async (t) => {
++  const { api } = await start(t);
++  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://fcm.googleapis.com.evil.test/x', 'https://fcm.googleapis.com:8443/x', 'https://a@fcm.googleapis.com/x', 'https://:a@fcm.googleapis.com/x', 'https://169.254.169.254/', 'nonsense', undefined, ['https://fcm.googleapis.com/x']]) {
++    assert.equal((await api('POST', '/api/push', { endpoint })).status, 400, String(endpoint));
++  }
++  assert.equal((await api('POST', '/api/push', { endpoint: 'https://web.push.apple.com/QOx' })).status, 200);
++});
++
++test('each decision, piece of news and ring wakes once, whatever else waits in the chat, and quotes nothing', async (t) => {
++  const { store, calls, api, as, settle } = await start(t), line = async () => (await api('GET', '/api/notices')).notices.find((n) => n.conversationId === 'chat-mia');
++  const woken = async (run) => { calls.length = 0; const value = await run(); await settle(); return [calls.length, value]; };
++  await as('ava', () => store.sendMessage('chat-mia', { text: 'From before' }));
++  await api('POST', '/api/push', { endpoint: PLACE });
++  assert.equal((await woken(() => as('mia', () => store.updateSettings({ theme: 'dark' }))))[0], 0, 'what waited before is not news');
++  const { id: sourceId } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Dinner at Lucia?' }));
++  const propose = (text, uid = 'ava') => as(uid, () => store.proposeOutcome('chat-mia', { kind: 'plan', text, sourceId, due: new Date(Date.now() + 9e6).toISOString() })), answer = (uid, o, action) => as(uid, () => store.respondOutcome('chat-mia', o.id, { action }));
++  const [once, first] = await woken(() => propose('Lucia at 7')), [twice, second] = await woken(() => propose('Then a film'));
++  assert.deepEqual([once, twice], [1, 1]);
++  assert.equal((await line()).body, 'Waiting for you to confirm');
++  assert.equal((await woken(() => answer('mia', first, 'confirm')))[0], 0);
++  assert.equal((await woken(() => answer('ava', second, 'cancel')))[0], 0, 'one less to answer is not news');
++  const third = await propose('Lucia at 7', 'mia');
++  assert.equal((await woken(() => answer('ava', third, 'confirm')))[0], 1, 'though the chat was unread');
++  assert.equal((await line()).body, 'An update on what you confirmed');
++  assert.doesNotMatch(JSON.stringify(await api('GET', '/api/notices')), /Lucia|film|before/);
++  // A ring does not wait its few seconds, and nobody is told of the one they make themselves.
++  calls.length = 0;
++  const call = await as('ava', () => store.startCall('chat-mia', 'voice'));
++  await new Promise((r) => setTimeout(r, 10));
++  assert.equal(calls.length, 1);
++  assert.equal(calls[0].redirect, 'error');
++  assert.match((await line()).body, /^Incoming call/);
++  await as('mia', () => store.declineCall(call.id));
++  assert.doesNotMatch((await line()).body, /call/);
++});
++
++test('nobody hears of a chat they are not in, or lets go of another person\'s device', async (t) => {
++  const { store, api, as } = await start(t);
++  await api('POST', '/api/push', { endpoint: PLACE });
++  const studio = store.state.conversations.find((c) => c.id === 'chat-studio'), told = async () => (await api('GET', '/api/notices')).notices.some((n) => n.conversationId === 'chat-studio');
++  await as('leo', () => store.sendMessage('chat-studio', { text: 'Unread when they went' }));
++  assert.equal(await told(), true);
++  studio.memberIds = studio.memberIds.filter((uid) => uid !== 'mia');
++  assert.equal(await told(), false);
++  const { dropDevice } = await import('../src/push.js');
++  await dropDevice(store, 'ava', PLACE);
++  assert.equal(store.state.push.devices.length, 1);
++  await api('DELETE', '/api/push', { endpoint: PLACE });
++  assert.equal(store.state.push.devices.length, 0);
++});
+-- 
+2.43.0
+

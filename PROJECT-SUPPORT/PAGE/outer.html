@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-show="mia">
+<head>
+<meta charset="utf-8">
+<title>Weyuna 演示</title>
+<meta name="claude:search" content="可以直接点着用的聊天应用演示：几个朋友要去摆摊，两部手机（米粒和小雅）和一台电脑共用同一份聊天。约时间这类事，各自的 Agent 先商量，人点头才算。像微信一样轻，浅色和深色都有，中文。">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d8dcd9,#0b0c0b);--ink:light-dark(#181a19,#e6e8e7);--soft:light-dark(#4f5351,#a8acaa);--line:light-dark(#c3c8c4,#2a2d2b);--raised:light-dark(#fff,#262928);--body:light-dark(#181a19,#2a2d2b);--accent:light-dark(#0a7b52,#55cc99);--on-accent:light-dark(#fff,#0b1511);--dot:#d8372e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1{margin:0;font-size:32px;line-height:1.1;font-weight:500}
+h2{margin:0;font-size:15px;font-weight:500}
+p{margin:0}
+ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:16px}
+li{counter-increment:n;padding-inline-start:30px;position:relative}
+li b{display:block;font-weight:500}
+p,li{text-wrap:pretty}.whole{white-space:nowrap} /* no line of one character, and no quoted name on two */
+.about ol{gap:4px}.about li::before{top:8px}
+summary{display:flex;align-items:center;justify-content:space-between;min-height:36px;font-weight:500;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:7px;height:7px;margin-inline:12px 3px;flex:none;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+li::before{content:counter(n);position:absolute;inset-inline-start:0;top:2px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;line-height:20px;text-align:center;font-weight:600}
+.soft{color:var(--soft);font-size:14px}.soft a{color:inherit}
+.is-done::before{content:"✓"}.is-done span:not(.done,.whole),li:not(.is-done) .done{display:none}
+iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
+
+.page{display:grid;grid-template-columns:minmax(200px,300px) max-content;gap:clamp(24px,5vw,72px);justify-content:center;align-items:center;min-height:100%;padding:16px clamp(16px,3vw,40px)}
+.about{display:grid;gap:22px;align-content:center}
+.about>p:not(.soft){font-size:18px;line-height:1.5}
+.pick{display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:var(--line);justify-self:start}
+.pick button{position:relative;min-height:38px;padding:0 14px;border-radius:6px;font-size:14px;white-space:nowrap}
+.pick button[aria-pressed=true]{background:light-dark(#fff,#525755)}
+.has-news::after{content:"";position:absolute;top:7px;inset-inline-end:6px;width:7px;height:7px;border-radius:50%;background:var(--dot)}
+.who{position:relative;justify-self:start;min-height:44px;padding:0 16px;border-radius:8px;background:var(--raised);font-size:14px;white-space:nowrap}
+.who[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.who[hidden]{display:none}
+.again{justify-self:start;min-height:44px;padding:0;color:var(--soft);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.about{grid-template-columns:auto 1fr}.about>*{grid-column:1/-1}.about>.who{grid-column:1}.who:not([hidden])+.again{grid-column:2;margin-inline-start:18px} /* the two on one row */
+@media(max-height:760px){.about{gap:12px}h1{font-size:28px}ol{gap:10px}.about ol{gap:2px}summary{min-height:32px}.about li::before{top:6px}}
+.stage{display:flex;gap:28px;justify-content:center}
+@media(min-width:701px){:root:not([data-show=desk]) .stage{position:sticky;top:16px;bottom:16px}} /* the phones stay whole on the screen beside a longer list */
+.device{display:grid;gap:10px;justify-items:center}
+.device h2{color:var(--soft);font-weight:400;font-size:14px}
+.phone{height:clamp(440px,100dvh - 66px,812px);padding:9px;border-radius:46px;background:var(--body);width:408px;max-width:100%}
+.phone iframe{border-radius:37px}
+.desk{--scale:1;--high:clamp(600px,(100dvh - 96px)/var(--scale),760px);width:calc(1200px*var(--scale));height:calc(var(--high)*var(--scale))} /* the message box stays in view on a low screen */
+.desk iframe{width:1200px;height:var(--high);transform:scale(var(--scale));transform-origin:0 0;border-radius:14px;outline:1px solid var(--line)}
+[data-show=desk] .page{grid-template-columns:minmax(0,1200px);align-content:start}
+[data-show=desk] .stage{display:block}
+.device:has(.desk){display:none}
+[data-show=desk] .device{display:none}[data-show=desk] .device:has(.desk){display:block}[data-show=desk] .device:has(.desk) h2{display:none}
+[data-show=desk] .about{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+[data-show=desk] .about :is(ol,h2,p){display:none}
+[data-show=desk] h1{font-size:24px}[data-show=desk] .page{gap:18px}
+.both{display:none}
+@media(min-width:1181px){.pick [data-choose=ava],.one{display:none}.both{display:inline}}
+@media(max-width:1180px){[data-show=mia] .device:has(#at-ava),[data-show=ava] .device:has(#at-mia){display:none}.device h2{display:none}.phone{height:clamp(440px,100dvh - 32px,812px)}}
+@media(max-width:700px){
+  .page,[data-show=desk] .page{display:flex;flex-direction:column;gap:0;padding:0;height:100dvh;min-height:0;align-items:stretch}
+  .about{display:flex;align-items:center;gap:8px;padding:6px 10px;flex:none}
+  .about>:not(.pick,.who,.more){display:none}
+  [data-first][data-show=mia] .about,[data-first-ava][data-show=ava] .about{flex-wrap:wrap}.about>.first{flex:0 0 100%;padding:0 3px;font-size:13px;line-height:1.4}
+  [data-first][data-show=mia] .first:not(.hers),[data-first-ava][data-show=ava] .hers{display:block}
+  .who{margin-inline-start:auto;min-height:38px;padding:0 12px}.who:not([hidden])~.more{margin-inline-start:0}
+  .pick [data-choose=desk]{display:none}
+  .stage,[data-show=desk] .stage{flex:1;min-height:0;display:block}
+  .device{display:block;height:100%}
+  .phone{width:100%;height:100%;min-height:0;padding:0;border-radius:0;background:none}
+  .phone iframe{border-radius:0}
+}
+.more,.about>.first{display:none}.more{margin-inline-start:auto}
+[data-show=desk] .more{display:block} /* the steps stand beside the phones only */
+[data-show=desk] .again{color:inherit;text-decoration:none} /* beside it in the header, and alike */
+@media(max-width:700px){.more{display:block}}
+dialog{width:min(420px,calc(100vw - 24px));padding:22px;border:0;border-radius:22px;background:var(--raised);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog form{display:grid;gap:18px}
+dialog label{display:grid;gap:6px;font-size:14px;font-weight:600}
+textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;font:16px/1.5 inherit;font-family:inherit;font-weight:400;resize:vertical;field-sizing:content;min-height:76px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+#sheet .row{position:sticky;bottom:-22px;margin:0 -22px;padding:10px 22px 22px;background:var(--raised)} /* always in view, so the sheet opens at its first line */
+.x{position:absolute;top:10px;inset-inline-end:10px;width:44px;height:44px;font-size:26px;line-height:1;color:var(--soft)}
+.quiet{min-height:44px;border-radius:8px;background:var(--line)}
+.more,.go{min-height:44px;padding:0 14px;font-size:14px}
+.go{border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:16px}
+</style>
+</head>
+<body>
+<main class="page">
+  <section class="about">
+    <h1>Weyuna</h1>
+    <p>和朋友聊天。约时间这类事，各自的 Agent 先商量，你点头才算。</p>
+    <p class="soft">你是米粒，你的 AI 助手（在这里叫 Agent）是 ChatGPT 的 dots。阿乐用 Meta 的 muse，苏苏用 Claude 的 duet，小雅还没有。这里都是替身，照着稿子说话。你拿着小雅的手机时，她就是你。</p>
+    <div class="pick" role="group" aria-label="看哪台设备">
+      <button type="button" data-choose="mia" aria-pressed="true"><span class="one">米粒</span><span class="both">手机</span></button>
+      <button type="button" data-choose="ava" aria-pressed="false">小雅</button>
+      <button type="button" data-choose="desk" aria-pressed="false">电脑</button>
+    </div>
+    <h2>先试这几步</h2>
+    <!--STEPS, ONE OPEN-->
+    <button type="button" class="who" id="who" hidden aria-haspopup="dialog">让 Claude 来答</button>
+    <button type="button" class="again" id="again" data-again>从头再来</button>
+    <button type="button" class="more" id="more">试什么</button>
+    <p class="first soft">演示：你是米粒，朋友都是替身。约时间就点 AI。</p>
+    <p class="first hers soft">演示：你是小雅，朋友都是替身。你没看过的，替身会回。</p>
+    <p class="soft">你写的只留在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像和聊天里的照片是 Flickr 上的真照片（CC BY 2.0，裁剪过），作者：<!--AUTHORS-->。</p>
+  </section>
+  <section class="stage">
+    <div class="device"><h2>米粒</h2><div class="phone" id="at-mia"></div></div>
+    <div class="device"><h2>小雅</h2><div class="phone" id="at-ava"></div></div>
+    <div class="device"><h2>电脑</h2><div class="desk" id="at-desk"></div></div>
+  </section>
+</main>
+<dialog id="sheet"><form method="dialog">
+  <p>你是米粒，你的 AI 助手（在这里叫 Agent）是 ChatGPT 的 dots。阿乐用 Meta 的 muse，苏苏用 Claude 的 duet，小雅还没有。这里都是替身，照着稿子说话。<span class="one">最上面能换到小雅的手机。</span><span class="both">点最上面的“手机”，就能看到小雅的手机。</span>她收到的，你看过的等你回，没看过的替身会回。</p>
+  <h2>先试这几步</h2>
+  <!--STEPS-->
+  <div class="row"><button class="quiet" data-again>从头再来</button><button class="go">知道了</button></div>
+  <p class="soft">你写的只留在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像和聊天里的照片是 Flickr 上的真照片（CC BY 2.0，裁剪过），作者：<!--AUTHORS-->。</p>
+</form></dialog>
+<dialog id="cast"><form method="dialog">
+  <button class="x" aria-label="关闭">×</button>
+  <h2>让真的 Claude 来回答</h2>
+  <p>平时大家照着稿子说话。打开后，dots、muse 和 duet 会真的去谈，朋友们也会自己回话。</p>
+  <label>dots 知道的关于米粒的事<textarea data-known="mia"></textarea></label>
+  <label>muse 知道的关于阿乐的事<textarea data-known="leo"></textarea></label>
+  <p class="soft">都可以改，比如把米粒的“周三五点后”改成“周三八点后”，再约一次结果就不同。会用你自己的 Claude 用量，你在演示里写的也会发给它。</p>
+  <p class="soft" id="cast-line" role="status"></p>
+  <div class="row"><button type="button" class="quiet" id="script" hidden>换回稿子</button><button type="button" class="go" id="play">打开</button></div>
+</form></dialog>
+<script>document.getElementById('more').addEventListener('click', () => document.getElementById('sheet').showModal());</script>
+<script src="server.js"></script>
+</body>
+</html>
