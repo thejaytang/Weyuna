@@ -1285,7 +1285,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => outcome
 // The talk an agent asks for by ID, if it is a party. Whoever is not learns nothing, not even whether it exists.
 function talkOf(s, c, nid, a) {
   const n = negotiationOf(c, nid);
-  if (!party(s, c, n, a)) throw new HttpError(404, 'Talk unavailable: your owner takes no part in it (they declined, stopped their side, or have not let you in), you were taken out of its chat, or the ID is wrong. There is nothing for you to do in it');
+  if (!party(s, c, n, a)) throw new HttpError(404, 'Talk unavailable: your owner takes no part in it (they declined, stopped their side, or have not let you in), or the ID is wrong. There is nothing for you to do in it');
   return n;
 }
 
