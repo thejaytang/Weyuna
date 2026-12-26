@@ -21,7 +21,8 @@ const PAIR = 'chat-mia', FRIEND = 'chat-sora', GROUP = 'chat-trip', ELSEWHERE = 
 // What friends write, by what it is to the rule: to a question for a day, an hour or a yes only `fits` is an answer unless it is a reply; `secret` sounds like a confidence.
 const WORDS = { talk: ['the train was late again', '我刚到家', 'look at this cloud', 'my phone is nearly dead', 'what a day', '楼下在装修'], fits: ['Friday is fine', '周六可以', 'after six', '不行', '都行'], puts: ['早啊大家', '刚下班', '我看看', '等下说', 'let me check', '哈哈哈'],
   day: ['Friday or Saturday?', '周六行吗？', '几点到？', '你哪天有空？'], open: ['who brings the lamps?', '周六谁带什么？'], calls: [', are you all right?', ' 你还好吗？'], secret: ['我和他分手了 别跟别人说', 'I lost my job, can we talk?', '我爸住院了，周六行吗？', 'she is in hospital, please keep it to yourself'] };
-const personOf = (uid) => uid.split('/')[0], WORD = /zq[0-9a-z]{4}/g, ID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\b[mon]-[a-z]+(?:-\w+)*/g, WEAK = ['my own question', 'catch up', 'while away', 'under the strip'], KEPT = 'somebody keeps it away'; // by the WEAK ones a confidence does not go
+const personOf = (uid) => uid.split('/')[0], marked = (text, w) => (/[?？]$/.test(text) ? `${text.slice(0, -1)} ${w}${text.at(-1)}` : `${text} ${w}`), // behind a question mark it would read like a thing somebody brings
+  WORD = /zq[0-9a-z]{4}/g, ID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\b[mon]-[a-z]+(?:-\w+)*/g, WEAK = ['my own question', 'catch up', 'while away', 'under the strip'], KEPT = 'somebody keeps it away'; // by the WEAK ones a confidence does not go
 
 async function evening(t, seed) {
   let x = seed * 7919 + 17; const rnd = () => { x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff; return x / 0x80000000; }, pick = (list) => list[Math.floor(rnd() * list.length)], some = (p) => rnd() < p;
@@ -39,7 +40,7 @@ async function evening(t, seed) {
   const keptAway = (a, l) => { const by = personOf(l.of ?? l.by); return by !== a.owner && (l.lost.has(by) || l.lost.has(`${by} ${a.uid}`) || Boolean(keeps.get(by)?.has(a.uid))); }; // all they had written when they kept it away stays lost
   // Why this agent may have this line now; null where it may not. `sure`: and where it has to have it.
   function why(a, l, sure = false) {
-    if (l.lost.has(a.uid) || l.gone || keptAway(a, l)) return null; // given to one before it under its name, or before its person left; taken back or edited; written by somebody who keeps it away
+    if (l.lost.has(a.uid) || l.lost.has(`before ${a.owner} came back`) || l.gone || keptAway(a, l)) return null; // given to one before it under its name, or before its person left; taken back or edited; written by somebody who keeps it away
     if (l.card) return why(a, l.card, sure); // a row of a card is there for whoever has the card
     if (l.by === a.uid) return 'its own';
     const secret = l.secret || l.held.has(a.uid); return [l.given.get(a.uid), !sure && l.maybe.get(a.uid)].find((number) => number && !(secret && WEAK.includes(number))) ?? null;
@@ -49,8 +50,8 @@ async function evening(t, seed) {
   // My own question, handed over in a group, until its goal is over: every reply to one of its lines; or, where I asked for a day, an hour or a yes, each one's first line that
   // gives one, and what they add in the two minutes after it.
   function toQuestion(l, q) {
-    const person = personOf(l.by), now = q.over(), first = q.first[person]; if (l.kind !== 'line' || !q.asked.includes(person) || l.order <= q.from || now === 'over' || l.talk) return;
-    const sure = now === 'live' && !q.vague && !q.left.has(person) && !l.by.includes('/') && !l.copy;
+    const person = personOf(l.by), now = q.over(), first = q.first[person]; if (l.kind !== 'line' || !q.asked.includes(person) || l.order <= q.from || l.talk) return; if (now === 'over') { q.meanwhile.push(l); q.late.add(l); return; }
+    const sure = !q.late.has(l) && now === 'live' && !q.vague && !q.left.has(person) && !l.by.includes('/') && !l.copy;
     if (q.lines.includes(l.replyTo)) { give(l, q.agent, 'my own question', sure && !toOthers(l, q.owner)); if (['fits', 'talk', 'secret'].includes(l.is) && q.first[person] === undefined) { q.first[person] = l.at; q.unsure[person] = l.is !== 'fits'; } return; }
     if (l.replyTo || toOthers(l, q.owner)) return;
     const doubt = q.unsure[person] || q.vague; if (q.is === 'day' && l.is === 'fits' && (first === undefined || doubt)) { q.first[person] = l.at; give(l, q.agent, 'my own question', sure && !doubt); }
@@ -66,6 +67,7 @@ async function evening(t, seed) {
   // Talks and what came of them, from the moment its person has let it in.
   const letIn = (v, uid) => v.parties.includes(uid) && (!v.approvedBy || v.approvedBy.includes(personOf(uid)));
   function talks() {
+    goesOn();
     for (const c of s.conversations) for (const v of c.negotiations ?? []) for (const uid of AGENTS) if (letIn(v, uid)) {
       if (byId.has(v.topicId)) { if (['open', 'pending'].includes(v.status)) byId.get(v.topicId).lost.delete(uid); give(byId.get(v.topicId), uid, 'its talk'); } for (const l of lines) if (l.talk === v.id) give(l, uid, l.kind === 'card' ? 'came of its talk' : 'its talk');
     }
@@ -80,7 +82,8 @@ async function evening(t, seed) {
   function anew(l) {
     for (const q of questions) if (q.chat === l.chat && (q.lines.includes(l.id) || (q.asked.includes(personOf(l.by)) && l.order > q.from))) recount(q);
   }
-  function recount(q) { if (q.over() === 'over') return; asksFor(q); q.first = {}; q.unsure = {}; for (const v of lines.filter((v) => v.chat === q.chat && !v.gone).sort((a, b) => a.order - b.order)) toQuestion(v, q); }
+  function goesOn() { for (const q of questions) if ((q.stale || q.meanwhile.length) && q.over() !== 'over') { const { stale, meanwhile } = q; Object.assign(q, { stale: false, meanwhile: [] }); if (stale) recount(q); for (const l of meanwhile) if (!stale && !l.gone) toQuestion(l, q); } } // over once, it can go on again, and what was written meanwhile may be an answer then
+  function recount(q) { if (q.over() === 'over') { q.stale = true; return; } asksFor(q); q.first = {}; q.unsure = {}; for (const v of lines.filter((v) => v.chat === q.chat && !v.gone).sort((a, b) => a.order - b.order)) toQuestion(v, q); }
   // What my question asks for, in its words as they stand; one that sounds like a confidence may ask for a day or not, and so may "are you all right?", which asks for a yes to something else.
   function asksFor(q) { const now = q.lines.map((id) => byId.get(id)).filter((l) => l && !l.gone); q.is = now.some((l) => ['day', 'secret', 'calls'].includes(l.is)) ? 'day' : 'open'; q.vague = now.some((l) => l.is === 'secret') || (now.some((l) => l.is === 'calls') && !now.some((l) => l.is === 'day')); return q; }
   // What the server made of something typed on a card or sent by an agent, by the word in it.
@@ -93,7 +96,7 @@ async function evening(t, seed) {
   const people = (id) => chat(id).memberIds, withAgent = (id) => people(id).filter((v) => AGENTS.some((a) => personOf(a) === v)), said = (id) => lines.filter((l) => l.kind === 'line' && l.id && l.chat === id && !l.gone && !l.talk), recent = (l) => l.kind === 'line' && as[l.by] && l.id && !l.gone && l.at > Date.now() - 60 * MINUTE;
   // `calls`: somebody who is there is asked by name.
   async function say(uid, id, is, more = {}, file = false) {
-    const w = mark(), who = is === 'calls' ? pick(people(id).filter((v) => v !== uid)) : '', text = file ? '' : `${who && who[0].toUpperCase() + who.slice(1)}${pick(WORDS[is])} ${w}`, r = await as[uid](`/conversations/${id}/messages`, 'POST', { ...(file ? { attachments: [{ name: `${w}.txt`, type: 'text/plain', url: 'data:text/plain;base64,aGk=' }] } : { text }), ...more });
+    const w = mark(), who = is === 'calls' ? pick(people(id).filter((v) => v !== uid)) : '', text = file ? '' : `${who && who[0].toUpperCase() + who.slice(1)}${marked(pick(WORDS[is]), w)}`, r = await as[uid](`/conversations/${id}/messages`, 'POST', { ...(file ? { attachments: [{ name: `${w}.txt`, type: 'text/plain', url: 'data:text/plain;base64,aGk=' }] } : { text }), ...more });
     return r.ok ? answers(note({ mark: w, id: r.data.message.id, chat: id, by: uid, kind: 'line', is: file ? 'file' : is, text, file, seq: chat(id).lastSeq, replyTo: more.replyToId ?? null, linked: more.linked ?? false, mentions: (more.mentions ?? []).filter((v) => !v.includes('/')) })) : null;
   }
   async function hand(uid, id, { words, ...more } = {}) {
@@ -104,7 +107,7 @@ async function evening(t, seed) {
     const mine = goal.assist?.asked && chat(id).type === 'group' && openQuestion(s.messages.filter((m) => m.conversationId === id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted), uid, people(id).filter((v) => v !== uid), { id: goal.assist.targetId, since: chat(id).since, alone: chat(id).alone });
     if (mine && mine.lines[0].senderId === uid) {
       const about = goal.assist.targetId, all = () => goalsOf(a.uid, id).filter((m) => m.assist.asked && m.assist.targetId === about), asked = mine.lines.map((m) => m.id), of = asked.map((v) => byId.get(v)).filter(Boolean);
-      const q = asksFor({ agent: a.uid, owner: uid, chat: id, lines: asked, from: of.at(-1)?.order ?? 0, asked: goal.assist.asked, first: {}, unsure: {}, left: new Set(), over: () => (all().some((m) => !m.assist.ended) ? 'live' : all().some(({ assist: v }) => v.ended === 'expired' || (v.ended === 'proposed' && chat(id).outcomes.some((o) => o.id === v.outcomeId && o.heldFor && o.status === 'proposed'))) ? 'open' : 'over') }); // over once its card has gone out
+      const q = asksFor({ agent: a.uid, owner: uid, chat: id, lines: asked, from: of.at(-1)?.order ?? 0, asked: goal.assist.asked, first: {}, unsure: {}, meanwhile: [], late: new Set(), left: new Set(), over: () => (all().some((m) => !m.assist.ended) ? 'live' : all().some(({ assist: v }) => v.ended === 'expired' || (v.ended === 'proposed' && chat(id).outcomes.some((o) => o.id === v.outcomeId && o.heldFor && o.status === 'proposed'))) ? 'open' : 'over') }); // over once its card has gone out
       questions.push(q); for (const l of of) give(l, a.uid, 'my own question'); for (const l of lines) if (l.chat === id && !l.gone) toQuestion(l, q);
     }
     return `${uid} gives ${a.uid} ${about ? about.mark : more.since !== undefined ? `what is new from ${more.since} on` : 'a goal'}${text ? ` with ${w}` : ''} in ${id}`;
@@ -127,7 +130,7 @@ async function evening(t, seed) {
       const l = await say(uid, q.chat, pick(['fits', 'fits', 'fits', 'puts', 'talk', 'secret', 'calls']), { ...(how !== 'writes after' && { replyToId: q.id }), ...(how === 'answers under the strip of' && { linked: true }), ...(chat(q.chat).type === 'group' && some(0.2) && { mentions: [pick(people(q.chat).filter((v) => v !== uid))] }) }); return l && `${uid} ${how} ${q.mark} of ${q.by}: ${l.mark} (${l.is})${l.mentions.length ? ` @${l.mentions}` : ''}`; }],
     'answer their own agent': [5, async () => { const m = pick(lines.filter((l) => l.kind === 'note' && l.id && !l.lost.has(l.by)).slice(-4)); return m && hand(personOf(m.by), m.chat, { messageId: m.id }); }],
     'name an agent': [2, async () => { const id = pick([PAIR, GROUP]), a = pick(agents.filter((v) => people(id).includes(v.owner))), uid = pick(people(id)), l = await say(uid, id, 'day', { mentions: [a.uid] }); return l && `${uid} names ${a.uid} in ${l.mark}`; }],
-    'edit a line': [5, async () => { const all = lines.filter((v) => recent(v) && !v.file && !v.copy), held = all.filter((v) => v.held.size), late = all.filter((v) => questions.some((q) => q.chat === v.chat && q.asked.includes(v.by) && v.order > q.from && q.over() === 'live')), l = pick(held.length && some(0.4) ? held : late.length && some(0.5) ? late : all), w = mark(), is = pick(['talk', 'fits', 'fits', 'secret']), text = `${pick(WORDS[is])} ${w}`; if (!l || !(await as[l.by](`/messages/${l.id}`, 'PATCH', { text })).ok) return null; edited(l, w, text, is); return `${l.by} makes ${w} (${is}) of ${l.mark}`; }],
+    'edit a line': [5, async () => { const all = lines.filter((v) => recent(v) && !v.file && !v.copy), held = all.filter((v) => v.held.size), late = all.filter((v) => questions.some((q) => q.chat === v.chat && q.asked.includes(v.by) && v.order > q.from && q.over() === 'live')), l = pick(held.length && some(0.4) ? held : late.length && some(0.5) ? late : all), w = mark(), is = pick(['talk', 'fits', 'fits', 'secret']), text = marked(pick(WORDS[is]), w); if (!l || !(await as[l.by](`/messages/${l.id}`, 'PATCH', { text })).ok) return null; edited(l, w, text, is); return `${l.by} makes ${w} (${is}) of ${l.mark}`; }],
     'take a line back': [2, async () => { const l = pick(lines.filter(recent)); if (!l || !(await as[l.by](`/messages/${l.id}`, 'DELETE')).ok) return null; l.gone = true; anew(l); return `${l.by} takes ${l.mark} back`; }],
     'take a goal back': [3, async () => { const m = pick(s.messages.filter((v) => v.assist && !v.assist.ended && !v.deleted && CHATS.includes(v.conversationId)).slice(-6)); if (!m || !(await as[m.privateTo](`/messages/${m.id}`, 'DELETE')).ok) return null; const l = byId.get(m.id); if (l) l.gone = true; return `${m.privateTo} takes back what ${m.assist.agentUid} was to do in ${m.conversationId}`; }],
     'forward a line': [2, async () => { const uid = pick(['ava', 'mia']), mine = CHATS.filter((v) => people(v).includes(uid)), l = pick(said(pick(mine))), to = pick(mine), r = l && await as[uid](`/messages/${l.id}/forward`, 'POST', { conversationId: to }); if (!r?.ok) return null; answers(note({ mark: l.mark, text: l.text, is: l.is, file: l.file, id: r.data.message.id, chat: to, by: uid, kind: 'line', seq: chat(to).lastSeq, copy: true })); return `${uid} forwards ${l.mark} to ${to}`; }],
@@ -145,7 +148,7 @@ async function evening(t, seed) {
     'leave the group and come back': [1.5, async () => {
       const uid = pick(['leo', 'mia', 'sora']), by = pick(people(GROUP).filter((v) => v !== uid)), c = chat(GROUP); if (!(await as[uid](`/conversations/${GROUP}/leave`, 'POST')).ok) return null; for (let k = Math.floor(rnd() * 3); k; k -= 1) await say(pick(people(GROUP)), GROUP, kind());
       const link = (await as[by]('/invites', 'POST', { conversationId: GROUP })).data, own = agents.filter((a) => a.owner === uid); if (!(await as[uid](`/invites/${link.token}/accept`, 'POST', {})).ok) throw new Error(`${uid} cannot come back`); c.openAgents = [...new Set([...(c.openAgents ?? []), ...own.map((a) => a.uid)])]; // as it had to be before the rule
-      for (const a of own) { for (const l of lines) if (l.chat === GROUP) l.lost.add(a.uid); a.back[GROUP] = Date.now(); } for (const q of questions) if (q.chat === GROUP) q.left.add(uid); return `${uid} leaves the group, and comes back by a link of ${by}`; }],
+      for (const a of own) { for (const l of lines) if (l.chat === GROUP) l.lost.add(`before ${uid} came back`); a.back[GROUP] = Date.now(); } for (const q of questions) if (q.chat === GROUP) q.left.add(uid); return `${uid} leaves the group, and comes back by a link of ${by}`; }],
     'call, react, read, type or rename': [5, async () => { const id = pick(CHATS), uid = pick(people(id)), l = pick(said(id)), how = pick(['calls', 'reacts', 'reads', 'types', 'renames the group']); if (how === 'calls') { const r = await as[uid]('/calls', 'POST', { conversationId: id, type: 'voice' }); if (r.ok) await as[uid](`/calls/${r.data.call.id}/end`, 'POST'); } if (how === 'reacts' && l) await as[uid](`/messages/${l.id}/reactions`, 'POST', { emoji: '👍' }); if (how === 'reads') await as[uid](`/conversations/${id}`, 'PATCH', { unread: 0 }); if (how === 'types') await as[uid](`/conversations/${id}/typing`, 'POST'); if (how === 'renames the group') await as.ava(`/conversations/${GROUP}`, 'PATCH', { title: pick(['Alpine Weekend', 'Snow', '周末滑雪']) }); return `${uid} ${how} in ${id}`; }],
   };
 
@@ -162,7 +165,7 @@ async function evening(t, seed) {
       const ids = new Set(r.text.match(ID)); for (const m of s.messages) if ((m.system || m.call) && ids.has(m.id) && !byId.has(m.id)) note({ mark: m.id, id: m.id, chat: m.conversationId, by: m.senderId, kind: 'record' });
       for (const w of new Set(r.text.match(WORD))) {
         const all = marks.get(w) ?? [], there = all.filter((l) => ids.has(l.id ?? l.card?.id)), of = there.length ? there : all, reason = of.map((l) => why(a, l)).find(Boolean), l = of.at(-1); a.came.add(w); came[reason ?? 'none'] = (came[reason ?? 'none'] ?? 0) + 1; if (reason || !l) continue;
-        found(route, w, of.some((v) => keptAway(a, v)) ? KEPT : of.every((v) => v.gone) ? 'taken back or edited' : of.some((v) => v.lost.has(uid)) ? 'given to one before it under its name, or before its person left' : of.some((v) => v.secret) ? 'a confidence' : l.kind === 'card' ? 'a card of others' : l.kind === 'line' ? 'a line between others' : `a ${l.kind} of others`, l, r);
+        found(route, w, of.some((v) => keptAway(a, v)) ? KEPT : of.every((v) => v.gone) ? 'taken back or edited' : of.some((v) => v.lost.has(uid) || v.lost.has(`before ${owner} came back`)) ? 'given to one before it under its name, or before its person left' : of.some((v) => v.secret) ? 'a confidence' : l.kind === 'card' ? 'a card of others' : l.kind === 'line' ? 'a line between others' : `a ${l.kind} of others`, l, r);
       }
       for (const l of [...ids].map((v) => byId.get(v)).filter(Boolean)) if (l.kind !== 'card' && l.kind !== 'row' && !l.number?.has(uid) && !lines.some((v) => v.id === l.id && (why(a, v) || (v.gone && (v.given.has(uid) || v.maybe.has(uid)))))) found(route, l.mark, `the number of a ${l.kind}`, l, r); // that one is gone it is told by its number
       return r; };
