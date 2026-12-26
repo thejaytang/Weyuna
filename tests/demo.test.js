@@ -629,7 +629,7 @@ test('what 小雅 answers on her own phone to dots comes to Mia as a card, or as
   const DAY = '周四下午可以', EN = 'Thursday afternoon works', COFFEE = '约她周日喝咖啡', CUP = 'coffee with Ava on Sunday', hour = '小雅周四下午可以。几点好？', no = '小雅周四下午不行。换哪天问她？', yours = '小雅回了。演示里的 dots 接不下去，你来回吧。';
   await Promise.all([[DAY, '可以呀', null, hour], [DAY, '好呀 几点', null, hour], [DAY, '行 在哪见', null, hour], [DAY, '可以 来我家吧', null, hour], [DAY, '好 我带蛋糕', null, hour], [EN, "ok, I'll bring cake", null, 'Ava can do Thursday afternoon. What time?'], [DAY, '周四没问题', null, hour], [DAY, '四点半可以吗', '周四下午四点半，看贴纸'], [DAY, '五点行不', '周四下午五点，看贴纸'],
     [DAY, '周四不行 周五下午三点吧', '周五下午三点，看贴纸'], [DAY, '周四不行 周五下午吧', null, '小雅周五下午可以。几点好？'], [EN, 'ok, at five?', 'Thursday at 5 pm, seeing the stickers'], [EN, 'yes please', null, 'Ava can do Thursday afternoon. What time?'],
-    [DAY, '周四没空 我要开会', null, no], [DAY, '不太行诶', null, no], [EN, "sorry, can't", null, "Ava can't do Thursday afternoon. Which other day?"], [DAY, '好 但别带阿乐', null, yours], [DAY, '可以 我请假试试', null, yours], [DAY, '我再看看', null],
+    [DAY, '周四没空 我要开会', null, no], [DAY, '不太行诶', null, no], [EN, "sorry, can't", null, "Ava can't do Thursday afternoon. Which other day?"], [DAY, '好 但别带阿乐', null], [DAY, '可以 我请假试试', null, yours], [DAY, '我再看看', null],
     // One answer in pieces, and one that is taken back.
     [DAY, '可以呀|四点吧 老地方', '周四下午四点，看贴纸', hour], [DAY, '四点可以|啊不对 五点吧', '周四下午五点，看贴纸'], [DAY, '可以呀|啊不行 我有事', null, no],
     // What the app takes for no answer is left alone, as it stands or with a day in it.

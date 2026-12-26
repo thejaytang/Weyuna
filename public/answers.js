@@ -103,9 +103,12 @@ const BROUGHT = [`^${LEAD}${MINE}${ALSO}(?:带|拿|搬|扛|拎|抱|捎|推|管|�
 const ANY_THING = [new RegExp(`^${LEAD}${MINE}${ALSO}带(.{1,14}?)${TAIL}`, 'iu'), new RegExp(`^(?:再|就|那)*带(?:[点些个几一两二三四五]|\\d)(.{1,14}?)${TAIL}`, 'iu'), /^(?:ok(?:ay)?,? |so |then |and )*(?:i|we)(?:'ll| will| can| could|'m going to)?(?: also| probably| just)*(?: be)? bring(?:ing)? (.{3,60})$/iu];
 const NOTHING = /(?<!别|不要|不能)空[着]?手|两手空空|(?:什么|啥)[也都]?带不了|(?:什么|啥|东西)[也都就]?(?:不|没[法有]?)[可能]?带|不带(?:东西|什么|啥)?了?$|没(?:什么|啥|东西|(?:什么|啥)东西)[可能]*带|缺(?:什么|啥)我?[带补买拿]|\b(?:nothing (?:from (?:me|us)|to bring|sorry)|(?:got|have) nothing$|empty[- ]handed|(?:can'?t|cannot|won'?t|not) bring(?:ing)? (?:anything|much|stuff)|bring whatever|fill the gaps|i(?:'?ll| can| will) drive)\b/iu;
 const TWO_THINGS = /[和、+＋&]|[\d一二两三四五六七八九十]\s*[个把张条盏瓶箱袋包盒根副台桶]|\b(?:and|two|three|four|five|some|a few|\d+)\b/i; // 灯和桌布, 折叠椅两把; one bare word may be how somebody feels: 困
+const tidy = (v) => counted(marked(v).replace(/[\ue000-\ue003]/gu, '').replace(/,? (?:ok|okay|all right|if .*|on the way|too|as well|again|this time|(?:that )?i can bring)(?=[?.!]*$)/iu, '').replace(/[?.!]+$/, '')).trim();
+// 灯和桌布, 贴纸 胶带 剪刀: nothing but things, two with a sign between them or three.
+const isList = (w) => { const all = w.split(/[，,\s]+/u); return (TWO_THINGS.test(w) && isThing(w) && !NOT_BROUGHT.test(w)) || (/\p{sc=Han}/u.test(w) && new Set(all).size > 2 && all.every(isObject)); };
 const bringsIt = (v) => {
-  const w = counted(marked(v).replace(/[\ue000-\ue003]/gu, '').replace(/,? (?:ok|okay|all right|if .*|on the way|too|as well|again|this time|(?:that )?i can bring)(?=[?.!]*$)/iu, '').replace(/[?.!]+$/, '')).trim(), all = w.split(/[，,\s]+/u);
-  return !/^[^我]{0,4}[你您](?!们[缺要])/u.test(w) && (NOTHING.test(w) || ANY_THING.some((re) => { const m = re.exec(w); return Boolean(m) && !AWAY.test(m[1]) && !NOT_BROUGHT.test(m[1].trim()); }) || (TWO_THINGS.test(w) && isThing(w) && !NOT_BROUGHT.test(w)) || (/\p{sc=Han}/u.test(w) && new Set(all).size > 2 && all.every(isObject)) || BROUGHT.some((re) => { const m = re.exec(w); return Boolean(m) && isObject(m[1]); }));
+  const w = tidy(v);
+  return !/^[^我]{0,4}[你您](?!们[缺要])/u.test(w) && (NOTHING.test(w) || ANY_THING.some((re) => { const m = re.exec(w); return Boolean(m) && !AWAY.test(m[1]) && !NOT_BROUGHT.test(m[1].trim()); }) || isList(w) || BROUGHT.some((re) => { const m = re.exec(w); return Boolean(m) && isObject(m[1]); }));
 };
 
 // Asked back, and about the matter: 可以呀 几点, 要带什么吗. Not 你在哪, nor 你吃什么了.
@@ -116,7 +119,9 @@ const aboutIt = (v) => has(v, ASKS_BACK) && !/^你们?.{0,2}(?:在哪|哪(?![天
 // What may stand beside an answer: more about this matter, a reason in words that say no more than that, or a glad word. 可以 不过我五点得走, 不行 那天要加班, 可以呀 好久没见了. Not 行 我猫丢了.
 const REASONS = any('加班|上班|下班|上课|值班|出差|开会|考试|搬家|接娃|带娃|在外地|出门|有[会课]|约了人?|一起|吃[个顿]?饭|火锅|请客|订[位座]|开车|接你们?|老地方|[你我]家|楼下|门口|记得|用完|(?:太|有点儿?|好|挺|比较)[早晚远赶近紧]了?|起不来|可惜|补觉|[早晚中]班|排班', en("at work|work|working|class|travell?ing|on a trip|leave|get there|(?:have|got|need) to|gotta|(?:the usual|my|your) place|at (?:mine|yours)|downstairs"));
 const GLAD = any('好久[不没]见|想(?:死)?你们?|期待|等你们?|太[好棒]了|开心|辛苦|么么哒|爱你们?|正好?', en("can'?t wait|been (?:ages|too long|a while)|long time no see|looking forward(?: to it)?|miss you|excited|thanks|cheers|love it|yay|ages"));
-const besideIt = (v) => !SAID.test(without(without(marked(v), TAGS, GLAD, REASONS, FREE, HOW, BESIDE, MATTER), PAD, SHORT, BITS)) || (/带|\bbring/i.test(v) && bringsIt(v) && !asksSomething(v));
+// More about the thing: 应该够用, 上次那个还能用, "should be enough". Not what somebody else is to bring, 你带点咸的吧.
+const OF_THINGS = any('以防万一|好[吃喝用]|上次|家里|车[上里]?|现成|备用|多余|刚买|新买|超市|网上|下单|到货|手工|亲手|自己|大家|路上|顺路|提前|再[说加]|其他|别的|还有|[够用大小重沉轻放帮搬拿买装摆挂铺照亮坐新旧多少几分缺晒遮吃喝甜咸辣做洗修充电满两三四五]', en('enough|big|small|heavy|spare|extra|old|new|in the car|from home|at home|last time|left ?over|just in case|if needed|on the way|should'));
+const besideIt = (v, things) => !SAID.test(without(without(marked(v), TAGS, GLAD, REASONS, FREE, HOW, BESIDE, ...(things && !/你(?!们)|\byou\b/iu.test(v) ? [OF_THINGS] : []), MATTER), PAD, SHORT, BITS)) || (/带|\bbring/i.test(v) && bringsIt(v) && !asksSomething(v));
 
 const NEW_TOPIC = /^(?:[哦噢啊诶哎嗯]*对了|哦对|话说(?:回来)?|顺便(?:问|说)(?:一?[下句])?|还有(?:个|件)?事|突然想起来?|by the way|btw)[，,\s]*/iu, STILL_THINKS = /别催|再想|在想|纠结/;
 const OPENS = /^(?:em+|hmm+|ooh?|ugh|um+|oh|嗯+[，, ]|呃+|诶|哎)[，,\s]*(?=\S)/iu, ARRIVES = /^(?:不好意思|抱歉|sorry)?[，,\s]*(?:我?[才刚]{1,2}(?:看到|看见)(?:消息|了)?|我?看了?一?下(?:日历|日程|时间|安排)?|看到了|(?:just|only) saw (?:this|it)|cool|nice|awesome|amazing|yay|aww+)?$/iu;
@@ -130,9 +135,9 @@ const read = (question, line, soon = false) => words(`${question}\0${line}\0${so
   const kind = asksFor(question), [, asker] = /帮\s*(\S{1,12}?)\s*问一下|asking for ([^:：]{1,24})/iu.exec(question)?.filter((v, i) => !i || v) ?? [], said = spoken((asker ? line.replaceAll(asker, /\p{sc=Han}/u.test(line) ? '你' : 'you') : line).replace(OPENS, '').replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' ').replace(PICTURE, ' ').replace(/\bgood (?:night|morning|evening|afternoon)\b/gi, ' ').replace(/(?<![ap]\.?m)\.(?=\s|$)/gi, '。');
   const of = (v) => {
     const by = kind === 'when' ? timely(v, soon) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && !aboutIt(v) && bringsIt(v) && 'says';
-    return by || (NEW_TOPIC.test(v) && !v.replace(NEW_TOPIC, '') ? 'topic' : aboutIt(v) ? 'about' : NOT_KNOWN.test(v) || STILL_THINKS.test(v) ? 'off' : asksSomething(v) ? 'asks' : besideIt(v) ? 'beside' : 'other');
+    return by || (NEW_TOPIC.test(v) && !v.replace(NEW_TOPIC, '') ? 'topic' : aboutIt(v) ? 'about' : NOT_KNOWN.test(v) || STILL_THINKS.test(v) ? 'off' : asksSomething(v) ? 'asks' : besideIt(v, kind === 'things') ? 'beside' : 'other');
   };
-  if (kind === 'things' && !aboutIt(said) && bringsIt(said.trim())) return [{ v: said, is: 'says' }]; // 贴纸 胶带 剪刀
+  if (kind === 'things' && isList(tidy(said))) return [{ v: said, is: 'says' }];
   const all = (said.match(CLAUSES) ?? []).map((v) => v.trim()).map((v) => (kind === 'things' ? v.replace(/^(?:and|plus|also|还有|另外|再加)[\s,，]*/iu, '') : v)).filter((v) => SAID.test(v) && !HELLO.test(v.replace(/[!！?？.。…]+$/, '')) && !ARRIVES.test(v)).flatMap((v) => {
     const whole = { v, is: of(v) }, split = parts(v).map((w) => ({ v: w, is: of(w) }));
     return FIRST_EN.test(v) && (['yes', 'says'].includes(whole.is) || (split.at(-1).is === 'other' && !/^but\b/i.test(split.at(-1).v))) ? [whole] : split; // "yeah that was wild" is no yes
