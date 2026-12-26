@@ -48,7 +48,7 @@ const marked = (v) => [MORE_DAYS, TIME, DAY, PARTS, SOME_DAY].reduce((w, re) => 
   v.replace(/(?<=[好多少快慢])一点/gu, '点').replace(new RegExp(`(?<=[周期拜]${SUN}{1,3})(?=${SUN}(?![点起早天个下样定些直]))`, 'gu'), '周') // 周四五
     .replace(/那[天晚](?:下午|晚上|早上|上午|中午)?|当天|\bthat (?:day|night|evening|weekend)\b/giu, D).replace(MOVES, M));
 // "7 works", "can we do 4": beside a word for free, or right after an answer of theirs (`soon`), a number is an hour.
-const NUMBER = new RegExp(`(?<![\\d.:])\\b(?:half )?(?:${EN_HOUR}|1[0-2]|[1-9])(?:ish)?\\b(?![\\d.:%])`, 'gi'), PICKS = any(en('works?|fine|good|ok(?:ay)?|better|best|perfect|instead|make (?:it|that)|how about|what about|(?:can|could) (?:we|you) do'));
+const NUMBER = new RegExp(`(?<![\\d.:+])\\b(?:half )?(?:${EN_HOUR}|1[0-2]|[1-9])(?:ish)?\\b(?![\\d.:%])`, 'gi'), PICKS = any(en('works?|fine|good|ok(?:ay)?|better|best|perfect|instead|make (?:it|that)|how about|what about|(?:can|could) (?:we|you) do'));
 const timed = (v, soon) => { const w = marked(v), n = w.replace(NUMBER, T); return n !== w && (soon || DAYS.test(w) || has(w, PICKS)) ? n : w; };
 
 // What is asked: who brings what, when it suits (also 周六来吃饭吗, for 周日可以 answers it), or a yes or a no to something. Null for anything else, 蛋糕要什么口味？ or 你家还是我家？: to that nothing goes by itself.
@@ -117,8 +117,8 @@ const MATTER = any('见面?|碰[头面]|集合|开始|结束|出发|地[点址�
 const aboutIt = (v) => has(v, ASKS_BACK) && !/^你们?.{0,2}(?:在哪|哪(?![天家]))|了[?？]?$|where are you/iu.test(v) && !SAID.test(without(marked(v), ASKS_BACK, TAGS, MATTER, PAD, BITS));
 
 // What may stand beside an answer: more about this matter, a reason in words that say no more than that, or a glad word. 可以 不过我五点得走, 不行 那天要加班, 可以呀 好久没见了. Not 行 我猫丢了.
-const REASONS = any('加班|上班|下班|上课|值班|出差|开会|考试|搬家|接娃|带娃|在外地|出门|有[会课]|约了人?|一起|吃[个顿]?饭|火锅|请客|订[位座]|开车|接你们?|老地方|[你我]家|楼下|门口|记得|用完|(?:太|有点儿?|好|挺|比较)[早晚远赶近紧]了?|起不来|可惜|补觉|[早晚中]班|排班', en("at work|work|working|class|travell?ing|on a trip|leave|get there|(?:have|got|need) to|gotta|(?:the usual|my|your) place|at (?:mine|yours)|downstairs"));
-const GLAD = any('好久[不没]见|想(?:死)?你们?|期待|等你们?|太[好棒]了|开心|辛苦|么么哒|爱你们?|正好?', en("can'?t wait|been (?:ages|too long|a while)|long time no see|looking forward(?: to it)?|miss you|excited|thanks|cheers|love it|yay|ages"));
+const REASONS = any('加班|上班|下班|上课|值班|出差|开会|考试|搬家|接娃|带娃|在外地|出门|有[会课]|约了人?|一起|吃[个顿]?饭|火锅|请客|订[位座]|开车|接你们?|老地方|[你我]家|楼下|门口|记得|用完|(?:太|有点儿?|好|挺|比较)[早晚远赶近紧]了?|起不来|可惜|补觉|[早晚中]班|排班', en("at work|work|working|class|travell?ing|on a trip|leav(?:e|ing)|arriving|get there|(?:have|got|need) to|gotta|(?:the usual|my|your) place|at (?:mine|yours)|downstairs"));
+const GLAD = any('好久[不没]见|想(?:死)?你们?|期待|等你们?|太[好棒]了|开心|辛苦|么么哒|爱你们?|正好?|不对|等等|[搞说打]错了?', en("no,? wait|wait|i mean|can'?t wait|been (?:ages|too long|a while)|long time no see|looking forward(?: to it)?|miss you|excited|thanks|cheers|love it|yay|ages"));
 // More about the thing: 应该够用, 上次那个还能用, "should be enough". Not what somebody else is to bring, 你带点咸的吧.
 const OF_THINGS = any('以防万一|好[吃喝用]|上次|家里|车[上里]?|现成|备用|多余|刚买|新买|超市|网上|下单|到货|手工|亲手|自己|大家|路上|顺路|提前|再[说加]|其他|别的|还有|[够用大小重沉轻放帮搬拿买装摆挂铺照亮坐新旧多少几分缺晒遮吃喝甜咸辣做洗修充电满两三四五]', en('enough|big|small|heavy|spare|extra|old|new|in the car|from home|at home|last time|left ?over|just in case|if needed|on the way|should'));
 const besideIt = (v, things) => !SAID.test(without(without(marked(v), TAGS, GLAD, REASONS, FREE, HOW, BESIDE, ...(things && !/你(?!们)|\byou\b/iu.test(v) ? [OF_THINGS] : []), MATTER), PAD, SHORT, BITS)) || (/带|\bbring/i.test(v) && bringsIt(v) && !asksSomething(v));
@@ -133,13 +133,15 @@ const parts = (v) => { const [topic] = NEW_TOPIC.exec(v) ?? [], rest = v.slice(t
 const words = once();
 const read = (question, line, soon = false) => words(`${question}\0${line}\0${soon}`, () => {
   const kind = asksFor(question), [, asker] = /帮\s*(\S{1,12}?)\s*问一下|asking for ([^:：]{1,24})/iu.exec(question)?.filter((v, i) => !i || v) ?? [], said = spoken((asker ? line.replaceAll(asker, /\p{sc=Han}/u.test(line) ? '你' : 'you') : line).replace(OPENS, '').replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' ').replace(PICTURE, ' ').replace(/\bgood (?:night|morning|evening|afternoon)\b/gi, ' ').replace(/(?<![ap]\.?m)\.(?=\s|$)/gi, '。');
+  let after = soon; // Thursday works, say seven
   const of = (v) => {
-    const by = kind === 'when' ? timely(v, soon) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && !aboutIt(v) && bringsIt(v) && 'says';
+    const by = kind === 'when' ? timely(v, after) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && !aboutIt(v) && (bringsIt(v) || (after && /\b(?:too|as well)\b/i.test(v) && isObject(tidy(v)))) && 'says'; // I'll bring stickers, chalkboard too
+    after ||= Boolean(by);
     return by || (NEW_TOPIC.test(v) && !v.replace(NEW_TOPIC, '') ? 'topic' : aboutIt(v) ? 'about' : NOT_KNOWN.test(v) || STILL_THINKS.test(v) ? 'off' : asksSomething(v) ? 'asks' : besideIt(v, kind === 'things') ? 'beside' : 'other');
   };
   if (kind === 'things' && isList(tidy(said))) return [{ v: said, is: 'says' }];
   const all = (said.match(CLAUSES) ?? []).map((v) => v.trim()).map((v) => (kind === 'things' ? v.replace(/^(?:and|plus|also|还有|另外|再加)[\s,，]*/iu, '') : v)).filter((v) => SAID.test(v) && !HELLO.test(v.replace(/[!！?？.。…]+$/, '')) && !ARRIVES.test(v)).flatMap((v) => {
-    const whole = { v, is: of(v) }, split = parts(v).map((w) => ({ v: w, is: of(w) }));
+    const whole = { v, is: of(v) }, all = parts(v), split = all.length < 2 ? [whole] : all.map((w) => ({ v: w, is: of(w) }));
     return FIRST_EN.test(v) && (['yes', 'says'].includes(whole.is) || (split.at(-1).is === 'other' && !/^but\b/i.test(split.at(-1).v))) ? [whole] : split; // "yeah that was wild" is no yes
   }).filter(({ v, is }) => !['other', 'asks'].includes(is) || SAID.test(without(v, PAD, BITS))); // maybe, "I guess?"
   if (!all.length) return kind && kind !== 'things' && HANDS.test(line) ? [{ v: line, is: 'yes' }] : [];
