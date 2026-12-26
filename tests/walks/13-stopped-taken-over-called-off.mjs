@@ -11,8 +11,8 @@ export default {
     await step('I wake it again; it asks me something only I know', async () => { await me.wake(zh ? '再约一次试摆' : 'Try again to find a time'); goal = await dots.goal(); await dots.call('send_message', { chatId: 'stall', text: zh ? '周三不行这件事，要跟大家说原因吗？' : 'You cannot on Wednesday: shall the others hear why?', replyToId: goal.id }); await me.sees(zh ? '要跟大家说原因吗' : 'shall the others hear why'); });
     await step('I say I do it myself, and nobody else heard of the question', async () => { await me.tap('myself'); await me.page.waitForTimeout(400); for (const uid of ['leo', 'sora', 'ava']) must(!await friend(uid).comesAcross(zh ? /要跟大家说原因吗/ : /shall the others hear why/), `${uid} came across what my agent asked me`); });
     await step('third time: a plan, I send it, and all three say yes', async () => {
-      await me.wake(zh ? '就周四六点，问大家行不行' : 'Thursday at six then, ask everyone'); await dots.goal(); const source = (await friend('sora').messages('stall'))[0];
-      await dots.call('propose_outcome', { chatId: 'stall', text: plan, sourceId: source.id, due: thursday(18), people: ['leo', 'sora', 'ava'] });
+      await me.wake(zh ? '就周四六点，问大家行不行' : 'Thursday at six then, ask everyone'); const now = await dots.goal(), asked = await dots.asks('stall', now, ask); // its card stands under what it asked them
+      await dots.call('propose_outcome', { chatId: 'stall', text: plan, sourceId: asked.message.id, goalId: now.id, due: thursday(18), people: ['leo', 'sora', 'ava'] });
       await me.sees(plan); await me.tap('works'); await me.page.waitForTimeout(500); for (const uid of ['leo', 'sora', 'ava']) await friend(uid).answer(); await me.sees(me.word('agreed'));
     });
     await step('Sora calls it off, and I see who did', async () => { const o = (await sora.results()).at(-1); await sora.ask('PATCH', `/api/conversations/stall/outcomes/${o.id}`, { action: 'cancel' }); await me.sees(me.word('calledOff', { name: me.word('sora') })); });
