@@ -1,3 +1,4 @@
+import { calling, goes, once as remembered } from './answers.js';
 import { agoText, asksByName, asksOthers, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, justYes, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
@@ -1648,31 +1649,41 @@ const waitsUnder = (c, only) => c?.asksMe?.find(({ id, until }) => (only ? id ==
 // The × is for that line alone: until I have sent it, or leave the field with nothing written. What is asked only after it I have not tapped away.
 function strip(away) {
   const c = activeConversation(), was = [app.linkedTo, app.saysOf].join();
+// Of a question of an agent that is the place alone: the strip itself stands in it only while my line, as it stands, would go to that agent (checkStrip), and never over an empty field.
   app.linkedTo = away || !c || !fieldFree() ? null : waitsUnder(c);
   app.saysOf = away || app.linkedTo ? null : answersFirst(c);
-  app.placeKept = app.past = false;
+  app.placeKept = false;
+  app.past = !goesTo(app.linkedTo);
   if (was !== [app.linkedTo, app.saysOf].join() || !elements.replyBanner.hidden) renderComposerBanner();
 }
-// As I write under it the server says whether my line is for that agent: 苏苏，蜡烛做了多少根了？ is not. For as long as that is so the strip is gone, and its place stays empty.
-function checkStrip() {
-  const { linkedTo: id } = app, c = activeConversation(), typed = elements.messageInput.value.trim(), past = (v) => { if (app.past !== v) { app.past = v; renderComposerBanner(); } };
-  clearTimeout(app.pastTimer);
-  if (!id || !typed || c?.type !== 'group') return past(false);
-  app.pastTimer = setTimeout(async () => {
-    const goes = await api(`/api/messages/${encodeURIComponent(id)}/for`, { method: 'POST', body: mentionsIn(typed, mentionable(c)) }).then((r) => r.goes, () => !app.past);
-    if (app.linkedTo === id && elements.messageInput.value.trim() === typed) past(!goes);
-  }, 200);
+// Whether my line as it stands goes to the agent that asks me this: what the server decides by the same judge, on what I have here (isPlain in src/agents.js).
+const called = remembered();
+function goesTo(id) {
+  const asks = messageById(id), c = activeConversation(), me = app.data?.currentUserId, { text, mentions } = mentionsIn(elements.messageInput.value.trim(), c ? mentionable(c) : []);
+  if (!asks || !text) return false;
+  const owner = ownerOf(asks.senderId), said = saidIn(c), since = said.filter((m) => m.seq > asks.seq), went = since.findLast((m) => m.linked && m.replyToId === id && m.senderId === me);
+  const others = [...new Set([...c.memberIds, ...said.map((m) => ownerOf(m.senderId))])].filter((uid) => ![me, owner].includes(uid)).map((uid) => { const name = displayName(uid); return called(`${uid}\0${name}`, () => calling([name, firstName(name), uid])); });
+  return !mentions.some((uid) => uid !== owner) && goes(asks.text, text, { since: since.filter((m) => m.senderId !== asks.senderId && m.replyToId !== id).map((m) => ({ text: m.text, attachments: m.attachments, own: m.senderId === me })), others, soon: serverNow() - Date.parse(went?.createdAt) <= 120_000 });
 }
-// The place that was kept is free with the next letter, and the words may name somebody now, or nobody any more.
+// Asked with each letter, at once, for what I send before the strip stood does not go; not within a word that is still being put together from pinyin.
+function checkStrip() {
+  if (!app.linkedTo || app.composing || app.past === !goesTo(app.linkedTo)) return;
+  app.past = !app.past;
+  renderComposerBanner();
+  if (!app.past) say(elements.replyText.textContent);
+}
+// The place that was kept is free with the next letter, unless an agent's question waits here still: then it stays for this line. And the words may name somebody now, or nobody any more.
 function saysWho() {
-  const says = app.linkedTo ? null : answersFirst(activeConversation());
-  if (!app.placeKept && says === app.saysOf) return;
-  Object.assign(app, { placeKept: false, saysOf: says });
+  const c = activeConversation(), says = app.linkedTo ? null : answersFirst(c), kept = app.placeKept && Boolean(c?.asksMe?.some(({ until }) => !(Date.parse(until) <= serverNow())));
+  if (Boolean(app.placeKept) === kept && says === app.saysOf) return;
+  Object.assign(app, { placeKept: kept, saysOf: says });
   renderComposerBanner();
 }
 const fieldFree = () => !app.goal && !app.replyToId && !app.editingMessageId && !app.attachment && !app.recording;
 // While somebody is away their AI gets the line that asks them something and answers first. Whoever writes to them reads that in the place of a strip before they send: in a chat of two with every line, in a group once they name them.
 const answersFirst = (c) => (c?.awayFirst && fieldFree() && c.awayFirst.find((uid) => c.type === 'direct' || mentionsIn(elements.messageInput.value, mentionable(c)).mentions.includes(uid))) || null;
+// The question I have tapped away for the line I am writing: the message says so, for whoever sent that agent is told that it got nothing.
+const tappedAway = (c) => app.forThem && saidIn(c).find((m) => m.seq === app.forThem && m.senderId.includes('/'))?.id;
 
 // The empty box says to my agent what it wants to know; in the chat it says nothing.
 function syncComposerHint() {
@@ -2286,8 +2297,9 @@ function togglePlus(open = elements.plusPanel.hidden) {
 }
 
 function renderComposerBanner() {
-  // What is over goes at once, and leaves its place empty, for the box moves only as my fingers go to the keys: a question whose card has come, that was taken back, or whose two minutes are gone. A line I have begun keeps it.
-  if (app.linkedTo && !app.begun && !waitsUnder(activeConversation(), app.linkedTo)) Object.assign(app, { linkedTo: null, placeKept: true });
+  // What is over goes at once, and leaves its place empty, for the box moves only as my fingers go to the keys: a question whose card has come, that was taken back, or whose two minutes are gone.
+  if (app.linkedTo && !waitsUnder(activeConversation(), app.linkedTo)) Object.assign(app, { linkedTo: null, placeKept: true });
+  if (app.linkedTo && !app.composing) app.past = !goesTo(app.linkedTo); // somebody may have written since
   const { goal } = app, card = boxCard(), c = activeConversation(), about = goal ? brought() : messageById(app.replyToId ?? app.editingMessageId ?? app.linkedTo), linked = Boolean(about) && about.id === app.linkedTo && !goal && !app.replyToId && !app.editingMessageId;
   // Under the field, the message my words belong to: the one I reply to, that I am editing, that comes along with a goal, or that a friend's agent asks me with.
   // Or it only says something: who would rather hear from me, or whose AI answers first.
@@ -2297,11 +2309,10 @@ function renderComposerBanner() {
   elements.replyBanner.classList.toggle('is-kept', app.placeKept || (linked && app.past));
   elements.replyBanner.classList.toggle('is-said', shows);
   elements.replyBanner.hidden = !about && !card && !app.placeKept && !shows;
-  // What waits for my first letter whoever hears the field hears with it already.
-  const asks = boxAsks(), agents = !goal && !about && c && !app.begun && messageById(waitsUnder(c));
+  const asks = boxAsks();
   // Whom an agent names before or after its question stands over there, in the chat.
   const said = (m) => (m.senderId.includes('/') && withoutNames(previewForMessage(m))) || previewForMessage(m);
-  elements.replyText.textContent = card ? headOf(card) : !about ? (agents ? t('{name}: {text}', { name: shortByline(agents), text: said(agents) }) : says) : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
+  elements.replyText.textContent = card ? headOf(card) : !about ? says : linked ? (app.past ? '' : t("Also to {name}'s AI", { name: calledBy(ownerOf(about.senderId)) })) : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
     : goal && isMine(about) ? t('You: {text}', { text: said(about) }) : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: said(about) });
   if (linked) elements.replyText.dataset.jumpMessage = about.id;
   else delete elements.replyText.dataset.jumpMessage;
@@ -2310,7 +2321,7 @@ function renderComposerBanner() {
   tail.hidden = !answers.length;
   tail.textContent = answers.length ? t(answers.length > 1 ? 'and the {count} lines after it' : 'and the line after it', { count: answers.length }) : '';
   tail.dataset.lines = answers.join(' ');
-  element('cancel-reply').setAttribute('aria-label', t(card ? 'Leave this card out' : goal ? 'Leave this message out' : linked ? 'Not an answer to it' : 'Cancel reply'));
+  element('cancel-reply').setAttribute('aria-label', t(card ? 'Leave this card out' : goal ? 'Leave this message out' : linked ? "Not to {name}'s AI" : 'Cancel reply', { name: linked && calledBy(ownerOf(about.senderId)) }));
   elements.messageForm.classList.toggle('is-private', Boolean(goal));
   const button = element('agent-button'), to = element('goal-to');
   draw(button.firstElementChild, icon(goal ? 'keyboard' : 'agent'));
@@ -3838,8 +3849,8 @@ async function submitMessage() {
     return wake(asked.uid, undefined, asked.words);
   }
   app.turned = null;
-  const linked = !replyToId && !attachment && !app.past && app.linkedTo;
-  const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || linked || null, ...(linked && { linked: true }), at: Date.now(), ...(replyToId && app.rowOf?.replyToId === replyToId && { line: app.rowOf.list }),
+  const linked = !replyToId && !attachment && !app.past && app.linkedTo, passed = !replyToId && !linked && tappedAway(conversation);
+  const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || linked || null, ...(linked && { linked: true }), ...(passed && { passed }), at: Date.now(), ...(replyToId && app.rowOf?.replyToId === replyToId && { line: app.rowOf.list }),
     // Sent again, it carries the same name: if only the answer was lost, the server has it and does not take it twice.
     key: `${PAGE}${app.sentCount++}` };
   // So does one I took back and send as it was.
@@ -3905,7 +3916,7 @@ async function sendOut(id) {
       error = await api(`/api/conversations/${encodeURIComponent(id)}/messages`, {
         method: 'POST',
         signal: app.line.signal,
-        body: { text: message.text, replyToId: message.answers, linked: message.linked, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key, line: message.line },
+        body: { text: message.text, replyToId: message.answers, linked: message.linked, passed: message.passed, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key, line: message.line },
       }).then(() => null, (e) => e);
       message.leaving = false;
     }
@@ -3954,7 +3965,7 @@ function takeBack(id, message) {
   message.take?.();
   app.taken = { ...message, to: id };
   const draft = { text: [message.typed, now?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: now?.replyToId ?? message.replyToId,
-    linkedTo: now?.linkedTo ?? (message.linked && message.answers), attachment: now?.attachment ?? message.attachment, goal: now?.goal, from: now?.from };
+    linkedTo: now?.linkedTo ?? (message.linked && message.answers), forThem: now?.forThem || messageById(message.passed)?.seq, attachment: now?.attachment ?? message.attachment, goal: now?.goal, from: now?.from };
   draftsFor().set(id, draft);
   saveDrafts();
   if (!app.editingMessageId) restoreBox(draft);
@@ -4251,7 +4262,7 @@ function saveDrafts() {
     return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, linkedTo: draft?.linkedTo, forThem: draft?.forThem,
       from: draft?.from, goal: draft?.goal && { ...draft.goal, leaving: undefined } }];
   }).filter(([, d]) => d.text || d.goal);
-  const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, linked, at, key, line }) => ({ typed, text, mentions, replyToId, answers, linked, at, key, line }))])
+  const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, linked, passed, at, key, line }) => ({ typed, text, mentions, replyToId, answers, linked, passed, at, key, line }))])
     .filter(([, messages]) => messages.length));
   const drafts = { uid: app.drafts.uid, chats: Object.fromEntries(words), waiting }, saved = JSON.stringify(drafts);
   // Drawing passes here too: writing only a change keeps a late event from putting back what sign-out just cleared.
@@ -5004,6 +5015,8 @@ function bindStaticEvents() {
   const keyboard = matchMedia('(hover: none)').matches; // one that comes and goes with the cursor
   if (keyboard) elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden && !app.begun) strip(); });
   // The cursor leaves for a moment as a finger comes down on Send: gone then, the strip would take the button from under it. Under a line I have begun it stays: it says where that goes.
+  elements.messageInput.addEventListener('compositionstart', () => { app.composing = true; });
+  elements.messageInput.addEventListener('compositionend', () => { app.composing = false; checkStrip(); });
   elements.messageInput.addEventListener('blur', () => setTimeout(() => {
     const empty = !elements.messageInput.value.trim();
     if (document.activeElement === elements.messageInput) return;
