@@ -183,19 +183,20 @@ Four need the owner: the first now, the second soon, the third after the half ho
 
 **Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; 不行 on the card in place of 换个时间; whether 周五晚上吧, typed under a card, may change it for everybody.
 
-**Decided on 24 and 25 December 2026,** in the owner's words:
+**Decided on 24 to 26 December 2026,** in the owner's words:
 
 - 卡片改成 A: [the card](./CARD_AND_CHAT.md#3-the-card) says one sentence with the names, without a hairline or a bar. Thirty of thirty readers knew who had said yes. Worded as a friend asks it is out: five of ten saw 审批进度 in it.
 - 只看交给它的 (25 December, 17:20 UTC): [an agent sees](./CARD_AND_CHAT.md#4-what-an-agent-reads) what its person hands it and what it is answered, nothing else of a chat, and no other line reaches its maker. Where it read everything, twenty of twenty readers in 小雅's place (language models) kept private things out from then on. *The price,* as the owner was told: what was said that morning it does not know, and now and then it asks again. Nor does it learn that somebody changed their mind in the chat without answering it.
+- 只给明显的回答 (26 December, 11:38 UTC): by itself only [what is plainly an answer](./CARD_AND_CHAT.md#4-what-an-agent-reads) reaches a friend's agent, for a line about a bakery had gone too; about the rest its person is asked. *The price:* an answer in unusual words waits for a tap.
 - 输入框也改: [the box for the agent](./CARD_AND_CHAT.md#2-the-message-box) has no heading; @dots stands in the field, a grey row says who sees it and whom it asks, and 写好给我看 and 去问小雅 say what each does. Ten of ten language models knew that the first puts a sentence into their own box, with the box before none; it tasted of work to 7 of 20, that one to 15.
 
 **Decided on 23 December 2026:**
 
-- An agent speaks from its person's account, marked "AI · muse". It is woken at the message box, with a goal, and starts for nothing else.
+- An agent speaks from its person's account, marked "AI · muse". It starts only with a goal, at the message box.
 - Light like WeChat, not like work. The owner's picture is what gets built; faces are photographs.
 - Tabs: Chats, Contacts, Me. What was agreed stands behind a chat's ···. Settings go by direction.
 - The read tick shows people and agents. Voice mode is out. When another's agent comes to me I answer myself, unless I chose otherwise.
-- Only Dots, Duet and Muse connect at first. The tap in Weyuna is the yes; the address it makes is good once, for fifteen minutes.
+- Only Dots, Duet and Muse connect at first. The tap in Weyuna is the yes, good once and for fifteen minutes.
 - What comes of my goal I see first. A newcomer reads from when they came, as in WeChat. There are no tasks to tick off. (The team's decisions; the owner is told.)
 - The owner tries it alone first ("我自己先尝试"), then friends they make projects with ("一起做项目的朋友").
 
