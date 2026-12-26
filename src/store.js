@@ -479,8 +479,8 @@ export class Store {
     const results = here.map((o) => { const may = mayDo(this.state, c, o, uid), wish = wishOn(this.state, c, o, uid), a = may.includes('decline') && this.writesTo(c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o), offer = may.includes('say') && offeredLine(this.state, c, o, uid); return { ...o, wish: wish ? { by: wish.uid, agent: wish.agent, ...(wish.uid === uid && wish.own && { goal: wish.goal }) } : undefined, may, ...beside(o, may), ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(offer && { offer: offer.id }), ...(!o.heldFor && (o.status === 'agreed' ? may.includes('leave') : o.status === 'proposed' && may.includes('confirm')) && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
-    // `myQuestion`: what I asked this group last, for the box of my agent. `awayFirst`: whose agent has the line that asks them while they are away, which stands under the field of whoever writes it, unless the question of an agent waits for them there.
-    const myQuestion = askedGroup(this.state, c, uid), awayFirst = asks.length ? [] : c.memberIds.filter((who) => who !== uid && this.answersFirst(c, who, uid));
+    // `myQuestion`: what I asked this group last, for the box of my agent. `awayFirst`: whose agent has the line that asks them while they are away, which stands under the field of whoever writes it, but while the question of an agent waits for them there.
+    const myQuestion = askedGroup(this.state, c, uid), awayFirst = c.memberIds.filter((who) => who !== uid && this.answersFirst(c, who, uid));
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
       ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(myQuestion && { myQuestion }), ...(awayFirst.length && { awayFirst }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
   }
@@ -1497,8 +1497,8 @@ export class Store {
     if (q) {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
-      // With my question goes what people have written since: just the lines that my box had (`along`), and none that came, or moved up for one taken back, in the moment before my tap.
-      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => !along || along.includes(m.id)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
+      // With my question goes what people have written since: just the lines that my box had (`along`), and none where it said nothing of any, nor one that came, or moved up for one taken back, in the moment before my tap.
+      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => along?.includes(m.id)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
       const given = await this.commit('message.created', () => {
         for (const m of was) this.endGoal(m, 'continued');
         return ask({ ...goal, asked: q.asked, ...(q.lines && { lines: q.lines.map((m) => m.id) }), ...(Object.keys(shown).length && { shown }), deadline: runs ? runs.assist.deadline : deadline, ...(runs && runs.assist.asksAt === null ? { asksAt: null } : remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt)), ...(list && { outcomeId: list }) });

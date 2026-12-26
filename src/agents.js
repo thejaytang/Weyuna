@@ -109,7 +109,7 @@ function passOn(s, c) {
     const { agentUid, shown = {} } = goal.assist, q = isNow(s.agents.find((a) => a.uid === agentUid), goal) && behind(s, goal), own = q?.lines[0].senderId === goal.privateTo;
     if (!q) continue;
     if (own) for (const m of q.lines) give(s, agentUid, m, 'question');
-    for (const m of own ? Object.values(q.answers).flatMap((v) => v.told) : []) give(s, agentUid, m, 'answer'); // held back, for good
+    for (const m of own ? Object.values(q.answers).flatMap((v) => v.told) : []) if (confides(m.text)) give(s, agentUid, m, 'answer'); // which holds it back, for good; what they had tapped its question away for goes nowhere
     for (const m of s.messages) if (shown[m.id]) give(s, agentUid, m, 'answer');
   }
 }
@@ -496,11 +496,12 @@ export function questionBehind(s, goal) {
 function withAnswers(s, c, q, goal, agentUid = goal?.assist.agentUid) {
   const since = s.messages.filter((m) => m.seq > q.lines.at(-1).seq && saidIn(c)(m)), shown = goal?.assist.shown ?? {}, had = (m) => goal && has(s, agentUid, m.id);
   const answers = Object.fromEntries(q.asked.map((uid) => {
-    const { at, lines, last } = answersOf(s, c, q, uid, since, goal), more = goal ? theirsSince(s, c, q, uid, since) : wroteSince(s, c, q, uid, since), given = more.filter((m) => shown[m.id] || (had(m) && (s.given[agentUid][m.id] !== 'answer' || !s.messages.some((g) => g.assist?.shown?.[m.id] && g !== goal)))); // that answered another question
+    const { at, lines, asked } = answersOf(s, c, q, uid, since, goal), more = goal ? theirsSince(s, c, q, uid, since) : wroteSince(s, c, q, uid, since), given = more.filter((m) => shown[m.id] || (had(m) && (s.given[agentUid][m.id] !== 'answer' || !s.messages.some((g) => g.assist?.shown?.[m.id] && g !== goal)))); // that answered another question
     if (goal) {
-      const text = (last ? [last] : q.lines).map((m) => m.text).join('\n'), open = more.filter((m) => !lines.includes(m) && !given.includes(m)), crossed = (m) => Boolean(m.passed) && s.messages.some((v) => v.id === m.passed && v.senderId === agentUid), told = open.filter((m) => m.text && (forMe(s, m, agentUid) || crossed(m)));
-      const answered = [...lines, ...given], near = (m) => !answered.length || answered.some((v) => Math.abs(Date.parse(v.createdAt) - Date.parse(m.createdAt)) <= 120_000), free = open.filter((m) => m.text && !m.attachments?.length && !told.includes(m) && !keptBack(s, m, agentUid)), start = more.find((m) => mayAnswer(text, m.text, true) !== false), traces = (m) => mayAnswer(text, m.text, m === start);
-      return [uid, { at: [at, ...given.map((m) => shown[m.id] ?? m.createdAt)].filter(Boolean).sort()[0], lines: since.filter((m) => answered.includes(m)), wrote: free.filter((m) => (near(m) ? traces(m) : goes(text, m.text))).slice(0, 3), told, sent: [], unclear: open.some((m) => (m.attachments?.length ? true : free.includes(m) && traces(m) === null)) }];
+      // Each line belongs to what they were asked last before it; and once an agent has asked on, everybody has yet to answer that.
+      const last = asked.at(-1), round = (m) => asked.findLast((v) => v.seq < m.seq), text = (m) => (round(m) ? [round(m)] : q.lines).map((v) => v.text).join('\n'), open = more.filter((m) => !lines.includes(m) && !given.includes(m)), crossed = (m) => Boolean(m.passed) && s.messages.some((v) => v.id === m.passed && v.senderId === agentUid), told = open.filter((m) => m.text && (forMe(s, m, agentUid) || crossed(m)));
+      const answered = [...lines, ...given], close = (v, m) => round(v) === round(m) && Math.abs(Date.parse(v.createdAt) - Date.parse(m.createdAt)) <= 120_000, near = (m) => !answered.some((v) => round(v) === round(m)) || answered.some((v) => close(v, m)), free = open.filter((m) => m.text && !m.attachments?.length && !told.includes(m) && !keptBack(s, m, agentUid)), start = (m) => more.find((v) => round(v) === round(m) && mayAnswer(text(v), v.text, true) !== false), traces = (m) => mayAnswer(text(m), m.text, m === start(m));
+      return [uid, { at: [at, ...given.filter((m) => !last || m.seq > last.seq).map((m) => shown[m.id] ?? m.createdAt)].filter(Boolean).sort()[0], lines: since.filter((m) => answered.includes(m)), wrote: free.filter((m) => (near(m) ? traces(m) : goes(text(m), m.text))).slice(0, 3), told, sent: [], unclear: open.some((m) => (m.attachments?.length ? true : free.includes(m) && traces(m) === null)) }];
     }
     return [uid, { at: [at, ...given.map((m) => shown[m.id] ?? m.createdAt)].filter(Boolean).sort()[0], lines: since.filter((m) => lines.includes(m) || given.includes(m)),
       wrote: more.filter((m) => m.text && !had(m) && !keptBack(s, m, agentUid)).slice(0, 3), told: more.filter((m) => forMe(s, m, agentUid)), sent: more.filter((m) => !m.text) }];
@@ -522,13 +523,13 @@ function theirsSince(s, c, { lines: asks }, uid, since) {
 const wroteSince = (s, c, q, uid, since) => theirsSince(s, c, q, uid, since).filter((m) => placed(s, c, q.lines.map((v) => v.text).join('\n'), m) !== false);
 // What this person has answered to it, themselves or through an agent, by the words as they stand now. Every reply to one of its lines, or to what its agent wrote for it (`goal`); and where a person asked for a
 // day, an hour or a yes (`when`), the first line that gives one, with what they add to it (`turnedTo`) in the two minutes after it, as people write in pieces. `at` is when: a greeting, a laugh, 我看看 and what only asks back is no answer.
-// Once an agent is on it (`goal`) only what replies to that agent counts by itself. `last`: what the agent asked them last.
+// Once an agent is on it (`goal`) only what replies to that agent counts by itself. `asked`: what the agent asked them, one after the other.
 function answersOf(s, c, { lines: asks }, uid, since, goal) {
   const [first] = asks, owner = ownerOf(s, first.senderId), itsOwn = first.senderId !== owner, text = asks.map((m) => m.text).join('\n'), whenIn = (v) => (asksWhen(v) ? v.split(/(?<=[?？!！。\n])/).filter(asksWhen).join('') || v : ''), theirs = since.filter((m) => ownerOf(s, m.senderId) === uid && !m.declines && !m.forwardedFrom); // the one is about a card, the other was said elsewhere
   const when = !itsOwn && !goal && asks.map((m) => whenIn(m.text)).join(''); // of 谁带什么？几点到？ the second, and of two lines the one that asks for it by itself
   // An agent may go on asking: then each has yet to answer what it asked them last, everybody, by name, or in answer to them.
-  const last = itsOwn && since.findLast((m) => m.senderId === first.senderId && asksSomething(m.text) && (m.replyToId === first.id || !m.goalId || m.goalId === first.goalId) &&
-    (m.mentions?.length ? m.mentions.includes(uid) : m.replyToId === first.id || theirs.some((v) => v.id === m.replyToId)));
+  const again = !itsOwn ? [] : since.filter((m) => m.senderId === first.senderId && asksSomething(m.text) && (m.replyToId === first.id || !m.goalId || m.goalId === first.goalId) &&
+    (m.mentions?.length ? m.mentions.includes(uid) : c.type === 'direct' || m.replyToId === first.id || theirs.some((v) => v.id === m.replyToId))), last = again.at(-1);
   let answer;
   const lines = theirs.filter((m) => {
     const under = (question) => placed(s, c, question, m), counts = () => { if (!(last && m.seq < last.seq)) answer ??= m; return true; };
@@ -537,7 +538,7 @@ function answersOf(s, c, { lines: asks }, uid, since, goal) {
     if (!answer) return under(when) === true && !confides(m.text) && counts();
     return Date.parse(m.createdAt) - Date.parse(answer.createdAt) <= 120_000 && (under(when) ?? !calls(s, c, owner, uid, m)) && !since.some((v) => v.seq > answer.seq && v.seq < m.seq && turnedTo(s, c, owner, uid, v));
   });
-  return { at: answer?.createdAt, lines, last };
+  return { at: answer?.createdAt, lines, asked: itsOwn ? [first, ...again] : [] };
 }
 // The goals of its owner for which an agent may ask people in a chat, and among them those that came without a message and have no question yet.
 const mayAsk = (assist) => Boolean(askedOf(assist)) || (!assist.targetId && !assist.alone);
@@ -735,7 +736,11 @@ function giveAnew(s) {
     const c = chats.get(m.conversationId), to = byId.get(m.replyToId), agent = s.agents.find((a) => a.uid === m.senderId);
     if (m.deleted || m.negotiationId || m.system || m.call) continue;
     if (m.privateTo) {
-      if (m.assist?.asked) m.assist.lines ??= questionOf(s, c, m.assist.targetId, m.privateTo)?.lines.map((v) => v.id);
+      if (m.assist?.asked) {
+        const q = questionOf(s, c, m.assist.targetId, m.privateTo);
+        m.assist.lines ??= q?.lines.map((v) => v.id);
+        if (q && !m.assist.ended) m.assist.shown ??= Object.fromEntries(Object.values(q.answers).flatMap((v) => v.lines).map((v) => [v.id, v.createdAt])); // that went to it by itself then
+      }
       if (m.assist) bringsAlong(s, c, m);
       continue;
     }
