@@ -251,6 +251,8 @@ const NAMED_AS_WELL = new Map([[NOD, both('for the practice run, tap “Works fo
 const whereToTap = (s, c, card, line) => (c.memberIds.every((uid) => mayRead(s, c, card, uid)) ? line : NAMED_AS_WELL.get(line));
 // "可以但我九点前得走" is one as well, with something to it, and "算我一个".
 const YES_BUT = /^我?(可以|行|没问题|ok)(啊|呀|的)?(是可以)?[，,\s]*(但|不过|就是|只是)|^算上?我|^(走起|安排|没毛病|妥)/i;
+// To a plan that is only asked about there are more ways to say it.
+const IN = /^嗯+[呢啊呀]?\P{L}*$|^(必须|当然|没得说|冲|来(?=\P{L}*$))|^(sounds (good|great|fun)|count me in|i'm in|i'd love to|why not|absolutely|definitely|of course)\b/iu;
 // What the app itself takes for a yes to a card (typed-yes.js), counted or not.
 const meansYes = (s, c, o, m) => yesUnder(o.text, m.text, { names: c.memberIds.flatMap((uid) => [actor(s, uid).displayName, first(s, uid)]), asked: o.at, typed: m.createdAt, due: o.due });
 const THAT_DAY = /[那这][天次]|\bthat day\b/i, GOES_NOT = /[来去]不(了|成)|不[来去]了|\b(can't|cannot) (come|make it)\b|\bnot coming\b/i, SOME_DAY = /改天|下次|\b(another|next) time\b/i, NOT_NOW = /^(那|要不)?(改天|下次|another time|next time)(再说|再约|吧|呀)*\P{L}*$/iu;
@@ -846,7 +848,7 @@ const MOMENT = new RegExp(`(?:[这下]?(?:周|星期|礼拜)[一二三四五六�
   `${DAY_EN}(?: ${HALF_EN})?(?: ${AT_EN})?|${AT_EN}(?: (?:on )?${DAY_EN}(?: ${HALF_EN})?)?|\\b${HALF_EN}|\\b(?:(?:half )?an hour|a (?:bit|little)) later\\b`, 'gi');
 const MOMENT_ALONE = new RegExp(`^(?:${MOMENT.source})$`, 'i'), HOUR_IN = new RegExp(`${CLOCK}|${AT_EN}`, 'i');
 const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|(?<!\b(?:is|are|am|i'm|it's|be) )so)\b|或者?|还是|(?<!\w) +(?=[㐀-鿿])/i;
-const KEPT_FROM = /(?<![不帮]|帮个)忙|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|够呛|悬|外地|[要得]去|要陪|请假|医院|看病|手术|考试|面试|(?<![特没])别(?!迟到|忘|晚)|除了|不[太大得]?(要|是|行|可以|方便|能|在|成)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment|interview|exam)\b|\b(i'm|am|is) out\b/i;
+const KEPT_FROM = /(?<![不帮]|帮个)忙|我(家里?人|[爸妈爷奶姐哥弟妹]|同事|老板|对象)[^，,。]{0,4}[来要喊叫找让]|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|够呛|悬|外地|[要得]去|要陪|请假|医院|看病|手术|考试|面试|(?<![特没])别(?!迟到|忘|晚)|除了|不[太大得]?(要|是|行|可以|方便|能|在|成)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment|interview|exam)\b|\b(i'm|am|is) out\b/i;
 const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|(?<!可)能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧吗么呢啊呀哦嘛啦了的也都还]|再(?![说聊想议看])|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
 const ELSE = /什么(?!时候)|(几点|什么时候)(到|来|走|出发|集合)|谁|哪(?!天)|怎么(?!样)|多少|提醒|通知|^(写|买|订|查|翻译|整理|画)|帮我(?![约问跟和定改回告把换找看说答确安])|\b(who|where|why|what(?! (day|time|about)\b)|how(?! (about|is)\b|'s\b)|remind)\b|^(please )?(write|draft|buy|book|order|look up|translate|list|send)\b/i;
 // A day or an hour that somebody names is one they would like, whatever they want to do then, unless the clause tells of something: the
@@ -1192,7 +1194,13 @@ function gathering(s, c, goal, q) {
       const then = (line) => inStretch(L.say(line), text, s.friends?.offset) ?? L.say(line);
       const allSaid = (says) => !goal.assist.replaces && people.every((uid) => saidBy(uid).some((m) => says(uid).some((v) => isText(m.text, v) || m.text === then(v))));
       if (asked && allSaid((uid) => [asked.says(uid)])) return then(asked.plan).replace(L.say(DINING), L.say(what)).replace(L.say(MEETING), L.say(what));
-      if (offer && allSaid((uid) => [SURE, AGREE[uid]])) return it && dayWord(offer) ? L.tryOut(dayWord(offer), HOUR_IN.test(offer) || /[早午]|noon|morning|lunch/i.test(offer) ? hourIn(offer) : /晚|evening|night/i.test(offer) && !it.evening ? '19:00' : it.hour, it.what) : L.about(offer.replace(it ? L.toDo(L.say(it.what)) : '', ''), L.say(what));
+      // A yes to what was asked, also in words of their own, and the hour that one of them names with it: "可以呀 三点行吗".
+      const hour = (words) => (HOUR_IN.test(whenTold(words.replace(GOES, '')).when) ? whenTold(words.replace(GOES, '')).when : words.match(new RegExp(`${HALF}(?=\\s*(吧|呗|呀|行|可以|比较|怎么样)*\\P{L}*$)|\\b${HALF_EN}(?=\\P{L}*$)`, 'iu'))?.[0] ?? '');
+      const yes = (uid) => saidBy(uid).findLast((m) => isText(m.text, SURE) || isText(m.text, AGREE[uid] ?? SURE) || ((YES.test(m.text) || YES_BUT.test(m.text) || IN.test(m.text) || CAN.test(m.text) || hour(m.text)) && !refuses(m.text) && !KEPT_FROM.test(m.text.replace(GOES, '').replace(/\bi(?:'ll| will)? (have to |need to |must )?work\b/i, 'busy')) && !dayWord(whenTold(m.text).when)));
+      if (offer && !goal.assist.replaces && people.every(yes)) {
+        const named = people.map((uid) => hour(yes(uid).text)).findLast(Boolean), at = named ?? (HOUR_IN.test(offer) || /[早午]|noon|morning|lunch/i.test(offer) ? offer : '');
+        return dayWord(offer) && (it || named) ? L.tryOut(dayWord(offer), at ? hourIn(at) : /晚|evening|night/i.test(offer) && !it.evening ? '19:00' : it.hour, what) : L.about(offer.replace(it ? L.toDo(L.say(it.what)) : '', ''), L.say(what));
+      }
       if (offer && people.length > 1 && allSaid((uid) => [SURE, AGREE[uid], ...(BUSY[uid] ? [BUSY[uid][1]] : [])])) return L.tryOut(L.wednesday, '19:00', what); // what those who cannot offered instead
       if (told) return !goal.assist.replaces && quotesThem(told.text) ? quoted.text : isList(told.text) ? filled(told.text) : told.text; // or a second line of theirs were missing in it
       if (theirs) return filled(theirs);
@@ -1202,7 +1210,7 @@ function gathering(s, c, goal, q) {
       }
       if (was) return time ? L.tryOut(...otherTime(was.text, time), doing(was.text)?.what ?? what) : was.text;
       const [one, ...others] = people, by = saidBy(one).at(-1)?.text, { when: can = '' } = by ? whenTold(by) : {}; // the last day they can; typed by whoever has that friend's app open
-      if ((asked || offer) && !others.length && by) return dayWord(can) ? L.tryOut(dayWord(can), it?.evening && !HOUR_NAMED.test(can) && !/[早午]|noon|morning/i.test(can) ? '19:00' : hourIn(can), what) : L.settled(first(s, one), clip(by, 140), own);
+      if ((asked || offer) && !others.length && by) return dayWord(can) ? L.tryOut(dayWord(can), it && !HOUR_NAMED.test(can) && !/[早午]|noon|morning/i.test(can) ? it.hour : hourIn(can), what) : L.settled(first(s, one), clip(by, 140), own);
       return quoted?.text ?? inOrder();
     },
   };
