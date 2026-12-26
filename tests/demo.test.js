@@ -580,6 +580,24 @@ test('what Mia writes at the sheet of a card that a friend has put up goes to do
   }
 });
 
+test('what is answered on her own phone to dots, who asked about her own message: a plain yes makes the card, a no asks Mia for another day, a put-off waits, and no card quotes her back at herself', async () => {
+  const DAY = '周四下午可以', EN = 'Thursday afternoon works', three = '周四下午三点，看贴纸', no = '小雅周四下午不行。换哪天问她？', yours = '小雅回了。演示里的 dots 接不下去，你来回吧。';
+  await Promise.all([[DAY, '可以呀', three], [DAY, '好呀 几点', three], [DAY, '周四没问题', three], [DAY, '四点半可以吗', '周四下午四点半，看贴纸'], [DAY, '五点行不', '周四下午五点，看贴纸'], [DAY, '周四不行 周五下午吧', '周五下午三点，看贴纸'], [EN, 'ok, five?', 'Thursday at 5 pm, seeing the stickers'],
+    [DAY, '周四我要开会', null, no], [DAY, '不太行诶', null, no], [DAY, '周四下午我去剪头发', null, yours], [DAY, '你猜', null, yours], [DAY, '我再看看', null], [EN, 'I am at the dentist on Thursday', null, "Ava can't do Thursday afternoon. Which other day?"],
+    [EN, 'the cat is sick', null, "Ava has answered. The demo's dots cannot go on from here, it is your turn."]].map(async ([goal, says, card, tells]) => {
+    const { store, s, as, chat, until } = await demo({ chinese: /\p{sc=Han}/u.test(goal) });
+    store.connections.set('mia', 1);
+    store.used = (uid) => uid === 'ava';
+    await as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', text: goal, messageId: 'a5' }));
+    const asks = await until('the question', () => s.messages.find((m) => m.conversationId === 'chat-ava' && m.senderId === 'mia/dots' && m.goalId && !m.privateTo)), mine = () => s.messages.find((m) => m.seq > asks.seq && m.privateTo === 'mia');
+    await as('ava', () => store.sendMessage('chat-ava', { text: says, replyToId: asks.id, linked: true }));
+    if (card) assert.equal((await until(`the card for ${says}`, () => chat('chat-ava').outcomes?.[0])).text, card, says);
+    else if (tells) assert.equal((await until(`a word on ${says}`, mine)).text, tells, says);
+    else await new Promise((r) => setTimeout(r, 200));
+    if (!card) assert.deepEqual([chat('chat-ava').outcomes ?? [], tells ?? mine()], [[], tells], says);
+  }));
+});
+
 test('a yes in words of one\'s own to a plan that dots asks about makes a card with its day, and with the hour that comes with the yes; whatever is not plainly one is quoted as it stands', async () => {
   const COFFEE = '约她周日喝咖啡', BALL = '大家周日打球吧', EN = 'coffee with Ava on Sunday', quote = (text) => `小雅说“${text}”（关于“周日一起喝咖啡，行吗”）`, quoteEn = (text) => `Ava: "${text}" (about "Sunday for coffee, would that work")`;
   const YES = { '周日 15:00 一起喝咖啡': ['好呀', '可以呀 三点行吗', '行 几点', '嗯嗯', '走起', '可以 但我五点得走', '周日我都在', '周日有空！', '没问题 老地方见'], '周日 16:00 一起喝咖啡': ['四点以后行'], '周日 10:00 一起喝咖啡': ['上午吧'], '周六 15:00 一起喝咖啡': ['周日不行 周六可以', '行 那周六呢'] };
