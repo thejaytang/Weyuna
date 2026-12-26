@@ -8,7 +8,7 @@ const { lines, more } = JSON.parse(readFileSync(new URL('./fixtures/plain-answer
 test('only what is plainly an answer goes to the agent that asked; what may be one its person is asked about, and nothing else', () => {
   for (const { question, ...is } of lines) for (const [want, said] of Object.entries(is)) assert.deepEqual(said.filter((line) => (goes(question, line) ? 'goes' : mayAnswer(question, line) ? 'asked' : 'left') !== want), [], `${question} ${want}`);
   // To a question whose answers no words tell, only the first line after it.
-  for (const [line, asked] of [['草莓的', true], ['我想想', false], ['早啊', false], ['你吃饭了吗', false]]) assert.deepEqual([true, false].map((first) => mayAnswer('帮米粒问一下：蛋糕要什么口味？', line, first)), [asked, false], line);
+  for (const [line, asked] of [['草莓的', true], ['我想想', false], ['早啊', false], ['你吃饭了吗', false]]) assert.deepEqual([true, false].map((first) => mayAnswer('帮米粒问一下：蛋糕要什么口味？', line, first)), [asked, asked && null], line); // null: nobody can place it
   for (const { question, goes: yes, stays } of more) assert.deepEqual([yes.filter((line) => !goes(question, line)), stays.filter((line) => goes(question, line))], [[], []], question);
 });
 
