@@ -234,6 +234,7 @@ test('a word every object knows is no action, and a value that is no text is ref
   console.error = (...v) => logged.push(v);
   t.after(() => { console.error = error; });
   const plan = (await f.mia('/conversations/chat-trip/outcomes', 'POST', { text: 'We leave at nine', sourceId: 'm-trip-1', people: ['leo'] })).body.outcome;
+  await f.tool(dots, 'check_inbox'); // that it is there for the first time is news
   const nothing = { toString: 1, valueOf: 1 }, events = [], stop = f.store.subscribe((e) => events.push(e.type));
   // Sora reads the plan but is asked nothing; Leo is.
   for (const who of ['sora', 'leo']) for (const action of ['constructor', 'toString', '__proto__', nothing, ['confirm']]) {
