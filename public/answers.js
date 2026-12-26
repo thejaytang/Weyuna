@@ -135,7 +135,7 @@ const read = (question, line, soon = false) => words(`${question}\0${line}\0${so
   const kind = asksFor(question), [, asker] = /帮\s*(\S{1,12}?)\s*问一下|asking for ([^:：]{1,24})/iu.exec(question)?.filter((v, i) => !i || v) ?? [], said = spoken((asker ? line.replaceAll(asker, /\p{sc=Han}/u.test(line) ? '你' : 'you') : line).replace(OPENS, '').replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' ').replace(PICTURE, ' ').replace(/\bgood (?:night|morning|evening|afternoon)\b/gi, ' ').replace(/(?<![ap]\.?m)\.(?=\s|$)/gi, '。');
   let after = soon; // Thursday works, say seven
   const of = (v) => {
-    const by = kind === 'when' ? timely(v, after) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && !aboutIt(v) && bringsIt(v) && 'says';
+    const by = kind === 'when' ? timely(v, after) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && !aboutIt(v) && (bringsIt(v) || (after && /\b(?:too|as well)\b/i.test(v) && isObject(tidy(v)))) && 'says'; // I'll bring stickers, chalkboard too
     after ||= Boolean(by);
     return by || (NEW_TOPIC.test(v) && !v.replace(NEW_TOPIC, '') ? 'topic' : aboutIt(v) ? 'about' : NOT_KNOWN.test(v) || STILL_THINKS.test(v) ? 'off' : asksSomething(v) ? 'asks' : besideIt(v, kind === 'things') ? 'beside' : 'other');
   };
