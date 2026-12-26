@@ -7,6 +7,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { agentsWhoRead, confides, openQuestion } from '../public/chat-view.js';
 import { createApp } from '../server.js';
 import * as rules from '../src/agents.js';
@@ -252,4 +255,32 @@ test('只看交给它的: what an agent comes across of its chats', { timeout: 9
   await t.test('what was not given changes nothing it can see: no event, no count, not a letter', () => nothing(of('moved'), String, `of ${sum('did')['nothing for this agent, and it looks again']} times`));
   await t.test('people by name only while it may ask somebody there, only chats where something was given to it, and no number that counts the rest', () => nothing([...new Set([...of('named'), ...of('listed')])], String));
   await t.test('nobody is told that somebody else gave a line to their agent (the tick)', () => nothing([...new Set(of('ticks'))], String, tally([...new Set(of('ticks'))].map((v) => v.split(' ')[5]))));
+});
+
+// The day of the switch, on a state that was saved by the last version in which agents were let into whole chats (`letin` in tests/fixtures/generate.mjs). Each loses the rest of its chats
+// at once, also what its inbox had still to bring; what was handed over in a goal that is still open it keeps, and the goal goes on; and whoever had said no to it keeps it away.
+test('只看交给它的: the day of the switch, on a state from before', { timeout: 60_000 }, async (t) => {
+  const raw = await readFile(new URL('./fixtures/state-before-only-given.json', import.meta.url), 'utf8'), old = JSON.parse(raw), dir = await mkdtemp(join(tmpdir(), 'weyuna-given-')), dataFile = join(dir, 'state.json'); await writeFile(dataFile, raw);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(old.updatedAt) + MINUTE }); const store = new Store({ dataFile, demoReplies: false }); await store.init(); const server = await createApp({ store, loginKeys: keys }); server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); await store.idle?.(); await rm(dir, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); });
+  const send = async (path, method, headers, body) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method, headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) })).text(), page = async (uid) => JSON.parse(await send('/api/bootstrap', 'GET', cookies[uid])), cookies = {};
+  for (const uid of PEOPLE) cookies[uid] = { cookie: (await fetch(`http://127.0.0.1:${server.address().port}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: keys[uid] }) })).headers.get('set-cookie').split(';')[0] };
+  // All that an agent comes across, with the key it had before and from the place in its inbox where it was before.
+  const head = (uid) => ({ authorization: `Bearer ${uid.replace('/', '-').padEnd(43, '0')}`, accept: 'application/json, text/event-stream' }), tool = (uid, name, args = {}) => send('/mcp', 'POST', head(uid), { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+  const sees = async (uid) => { let all = ''; for (const path of ['/sync', '/sync?cursor=u0', '/sync?cursor=u3', ...old.conversations.flatMap((c) => [`/conversations/${c.id}/messages?limit=100`, `/conversations/${c.id}/outcomes`])]) all += await send(`/api/agent/v1${path}`, 'GET', head(uid)); for (const name of ['check_inbox', 'list_chats']) all += await tool(uid, name); for (const c of old.conversations) all += await tool(uid, 'read_messages', { chatId: c.id, limit: 100 }) + await tool(uid, 'read_outcomes', { chatId: c.id }); return all.replaceAll('\\"', '"'); };
+  const GIVEN = { 'mia/dots': ['given to dots: which train do we take?', 'Mia to dots: ask which one'], 'leo/muse': ['given to muse: who brings the lamps?', 'answer for muse: two lamps from me'], 'mia/duvet': [], 'ava/kit': [] }, talks = old.conversations.flatMap((c) => c.negotiations ?? []);
+  const topics = (uid) => talks.filter((v) => v.parties.includes(uid)).map((v) => v.topicId), others = (uid) => old.messages.filter((m) => m.text && !m.negotiationId && !m.senderId.includes('/') && !GIVEN[uid].includes(m.text) && !topics(uid).includes(m.id));
+  await t.test('each has what was handed over in a goal that is still open, and nothing else of its chats, by no way', async () => {
+    for (const uid of AGENTS) { const all = await sees(uid); assert.deepEqual([uid, 'comes across', others(uid).filter((m) => all.includes(m.text)).map((m) => `${m.senderId} in ${m.conversationId}: ${m.text}`), 'and never got', GIVEN[uid].filter((v) => !all.includes(v))], [uid, 'comes across', [], 'and never got', []]); }
+  });
+  await t.test('a goal from before goes on: what answers it comes, and what else is written does not', async () => {
+    const say = (uid, text, more) => send(`/api/conversations/${GROUP}/messages`, 'POST', cookies[uid], { text, clientMessageId: text.replaceAll(' ', '-'), ...more }), lamps = old.messages.find((m) => m.text === GIVEN['leo/muse'][0]).id;
+    await say('sora', 'chatter after the switch'); await say('ava', 'one more lamp from me', { replyToId: lamps }); for (const uid of AGENTS) { const all = await sees(uid); assert.deepEqual([uid, all.includes('chatter after the switch'), all.includes('one more lamp from me')], [uid, false, uid === 'leo/muse']); }
+  });
+  await t.test('whoever had refused it, for once or for good, or had taken it out keeps it away; who let it in again after that does not, nor who has not answered', async () => {
+    const kept = {}; for (const uid of PEOPLE) kept[uid] = ((await page(uid)).agentBlocks ?? []).map((v) => v.uid).sort(); assert.deepEqual(kept, { ava: ['mia/dots'], mia: ['ava/kit'], leo: [], sora: [], noah: ['ava/kit'] });
+  });
+  await t.test('nobody is asked any more whether an agent may come in, and no chat is unread for that', async () => {
+    for (const uid of PEOPLE) for (const c of (await page(uid)).conversations) assert.deepEqual([uid, c.id, (c.agentRequests ?? []).filter((r) => r.status === 'pending')], [uid, c.id, []]); assert.equal((await page('sora')).conversations.find((c) => c.id === FRIEND).unread, 0);
+  });
 });

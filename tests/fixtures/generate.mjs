@@ -1,18 +1,20 @@
 // Writes a state file the way an older version of Weyuna saved it, using that version's own code, after a little activity.
 // Not a test: tests/upgrade.test.js loads its output. To remake a fixture, outside the repository:
 //   git archive <commit> src package.json | tar -x -C <dir>
-//   node tests/fixtures/generate.mjs <dir> tests/fixtures/<file> [seed|declined|threeway]
+//   node tests/fixtures/generate.mjs <dir> tests/fixtures/<file> [seed|declined|threeway|files|removals|letin]
 // state-pre-agents.json: 01b2e94 with `seed` (first export makeSeed in <dir>/src/store.js; that version's upgrade() exists to
 // bring such files forward). state-before-consent.json: 15b2dea. state-before-join.json: d30eb86 with `declined`.
 // state-before-numbering.json: fbc5c0c with `threeway`. state-with-data-urls.json: f4dde19 with `files`.
 // state-before-removals.json: dc0fe63 with `removals`, for what step 1 of docs/PRODUCT_PLAN.md took out.
+// state-before-only-given.json: d0337c8 with `letin` (archive tests as well), the last version in which agents were let into a chat; tests/given.test.js opens it.
 import { createHash } from 'node:crypto';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 
 const [dir, out, extra] = process.argv.slice(2);
 const save = (state) => {
   // Token digests are not needed to load a file; keep no credential material in the repository.
-  for (const a of state.agents || []) delete a.hash;
+  // An agent of `letin` stays connected, with a key that tests/given.test.js knows: its UID and zeros.
+  for (const a of state.agents || []) if (extra === 'letin') Object.assign(a, { hash: createHash('sha256').update(a.uid.replace('/', '-').padEnd(43, '0')).digest('hex'), tokenMadeAt: new Date().toISOString() }); else delete a.hash;
   for (const u of state.users) delete u.keyHash;
   delete state.oauth;
   // The links of tests/upgrade.test.js, which knows their tokens: link-0, link-1...
@@ -25,6 +27,22 @@ if (extra === 'seed') {
   const { makeSeed } = await import(`${dir}/src/store.js`);
   await save(makeSeed());
   process.exit(0);
+}
+
+// Agents that read whole chats, and every kind of no to one: refused, never again, taken out, taken out and let in once more, still waiting for an answer. Two goals are open as the
+// new version comes. Every line says what it is, so the test finds it wherever it turns up.
+if (extra === 'letin') {
+  const { Store } = await import(`${dir}/tests/world.js`), { manageAgent } = await import(`${dir}/src/agents.js`), store = new Store({ demoReplies: false }), s = store.state, as = (uid, fn) => store.requestUser.run(uid, fn), trip = 'chat-trip';
+  const say = (uid, id, text, more) => as(uid, () => store.sendMessage(id, { text, ...more })), goal = (uid, id, agentUid, messageId, text) => as(uid, () => store.giveGoal(id, { agentUid, messageId, text })), into = (uid, id, openAgents) => as(uid, () => store.setAccess(id, { openAgents }));
+  const answer = (uid, id, agent, decision) => as(uid, () => store.answerRequest(id, { uid: agent, decision })), out = (uid, id, agent) => as(uid, () => store.setAccess(id, { remove: [agent] })), read = (uid, id) => as(uid, () => store.updateConversation(id, { read: true }));
+  await manageAgent(store, 'ava', { action: 'create', name: 'kit' }); for (const c of s.conversations) c.openAgents = c.id === trip ? ['mia/dots', 'leo/muse'] : [];
+  await say('sora', trip, 'old line of Sora in the group'); await say('leo', trip, 'old line of Leo in the group');
+  const train = await say('sora', trip, 'given to dots: which train do we take?'); await goal('mia', trip, 'mia/dots', train.id, 'Mia to dots: ask which one'); await say('leo', trip, 'line of Leo in between');
+  const lamps = await say('leo', trip, 'given to muse: who brings the lamps?'); await goal('leo', trip, 'leo/muse', lamps.id); await say('sora', trip, 'answer for muse: two lamps from me', { replyToId: lamps.id }); await say('mia', trip, 'line of Mia in between');
+  await say('ava', 'chat-mia', 'line of Ava to Mia'); for (const last of [false, true]) { await into('mia', 'chat-mia', ['mia/duvet']); await answer('ava', 'chat-mia', 'mia/duvet', 'accept'); if (!last) await out('ava', 'chat-mia', 'mia/duvet'); }
+  await into('ava', 'chat-mia', ['ava/kit']); await answer('mia', 'chat-mia', 'ava/kit', 'accept'); await say('mia', 'chat-mia', 'line of Mia to Ava'); await out('mia', 'chat-mia', 'ava/kit'); await into('mia', 'chat-mia', ['mia/duvet', 'mia/dots']); await answer('ava', 'chat-mia', 'mia/dots', 'decline');
+  await into('ava', 'chat-noah', ['ava/kit']); await answer('noah', 'chat-noah', 'ava/kit', 'block'); await read('sora', 'chat-sora'); await into('ava', 'chat-sora', ['ava/kit']);
+  await save(s); process.exit(0);
 }
 
 await rm(out, { force: true });
