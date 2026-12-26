@@ -674,12 +674,14 @@ test('what two agents settle is a time and no quotation, and of a list that is s
   const q = await until('muse to ask', () => s.messages.find((m) => m.conversationId === 'chat-leo' && m.senderId === 'leo/muse' && !m.privateTo));
   await as('mia', () => store.giveGoal('chat-leo', { agentUid: 'mia/dots', messageId: q.id, text: '周三六点以后可以' }));
   assert.equal((await until('the card', () => chat('chat-leo').outcomes?.[0])).text, '周三晚上六点，碰个面');
-  const mine = await as('mia', () => store.sendMessage('chat-stall', { text: '出摊谁带什么？' }));
-  await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/dots', messageId: mine.id, text: '', until: new Date(Date.now() + 5 * 36e5).toISOString() }));
-  const list = await until('the list', () => chat('chat-stall').outcomes?.find((o) => o.sourceId === mine.id)), says = async () => { const { id } = await goal('chat-stall', undefined, '说好了什么？', { alone: true }); return (await until('dots', () => s.messages.find((m) => m.replyToId === id && m.senderId === 'mia/dots'))).text; };
-  assert.equal(await says(), '经我手的还没有说好的，别的卡片我看不到。'); // she has yet to send it
-  store.connections.set('ava', 1); // whose nod it waits for
+  // 小雅's phone is in somebody's hand and she writes nothing: the list goes out and waits for her line. 苏苏's row may come in after it was made, and makes it anew, with another id.
+  store.connections.set('ava', 1);
+  store.used = (uid) => uid === 'ava';
+  const { q: mine } = await own({ store, as, chat, until }, '出摊谁带什么？', 5);
+  const list = await until('the rows of the other two', () => chat('chat-stall').outcomes?.find((o) => o.sourceId === mine.id && !/(阿乐|苏苏)：还没说/.test(o.text))), says = async () => { const { id } = await goal('chat-stall', undefined, '说好了什么？', { alone: true }); return (await until('dots', () => s.messages.find((m) => m.replyToId === id && m.senderId === 'mia/dots'))).text; };
+  assert.equal(await says(), '经我手的还没有说好的，别的卡片我看不到。'); // Mia has yet to send it
   await as('mia', () => store.respondOutcome('chat-stall', list.id, { action: 'confirm' }));
+  assert.deepEqual([list.status, list.unsaid, list.text.split('\n').at(-1)], ['proposed', ['ava'], '小雅：还没说']);
   assert.equal(await says(), '还等人回：出摊谁带什么？');
 });
 
