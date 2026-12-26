@@ -2153,7 +2153,7 @@ function noteOf(text) {
   // What a friend asks me in a chat of two I answer myself: without a word of mine it only thinks of a sentence for me. With one the two buttons say
   // whom it asks. In a group this row does.
   if (two) return along().away || (!text && by === otherOf(c)) ? and(t('It writes, you send.')) : t(metMine() ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
-  if (readyMade(text) || !others.length) return seesIt(agent);
+  if (readyMade(text) || !others.length || (by === app.data.currentUserId && !isMine(about))) return seesIt(agent); // what my own agent asks me I answer to it alone
   const theirs = by && !isMine(about), one = { name: calledBy(theirs ? by : others[0]) }; // whoever wrote what I bring along has asked me, and is answered; a line of mine only belongs to my wish
   return and(theirs ? t('It answers {name} for you, and asks you before anything is settled.', one) : others.length > 1 ? t('It asks the others, and asks you before anything is settled.') : t('It asks {name}, and asks you before anything is settled.', one));
 }
