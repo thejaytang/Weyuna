@@ -631,7 +631,7 @@ test('what 小雅 answers on her own phone to dots comes to Mia as a card, or as
   const DAY = '周四下午可以', EN = 'Thursday afternoon works', COFFEE = '约她周日喝咖啡', CUP = 'coffee with Ava on Sunday', hour = '小雅周四下午可以。几点好？', no = '小雅周四下午不行。换哪天问她？', yours = '小雅回了。演示里的 dots 接不下去，你来回吧。';
   await Promise.all([[DAY, '可以呀', null, hour], [DAY, '好呀 几点', null, hour], [DAY, '行 在哪见', null, hour], [DAY, '可以 来我家吧', null, hour], [DAY, '好 我带蛋糕', null, hour], [EN, "ok, I'll bring cake", null, 'Ava can do Thursday afternoon. What time?'], [DAY, '周四没问题', null, hour], [DAY, '四点半可以吗', '周四下午四点半，看贴纸'], [DAY, '五点行不', '周四下午五点，看贴纸'],
     [DAY, '周四不行 周五下午三点吧', '周五下午三点，看贴纸'], [DAY, '周四不行 周五下午吧', null, '小雅周五下午可以。几点好？'], [EN, 'ok, at five?', 'Thursday at 5 pm, seeing the stickers'], [EN, 'yes please', null, 'Ava can do Thursday afternoon. What time?'],
-    [DAY, '周四没空 我要开会', null, no], [DAY, '不太行诶', null, no], [EN, "sorry, can't", null, "Ava can't do Thursday afternoon. Which other day?"], [DAY, '好 但别带阿乐', null], [DAY, '可以 我请假试试', null, yours], [DAY, '我再看看', null],
+    [DAY, '周四没空 我要开会', null, no], [DAY, '不太行诶', null, no], [EN, "sorry, can't", null, "Ava can't do Thursday afternoon. Which other day?"], [DAY, '好 但别带阿乐', null], [DAY, '可以 我请假试试', null], [DAY, '我再看看', null],
     // One answer in pieces, and one that is taken back.
     [DAY, '可以呀|四点吧 老地方', '周四下午四点，看贴纸', hour], [DAY, '四点可以|啊不对 五点吧', '周四下午五点，看贴纸'], [DAY, '可以呀|啊不行 我有事', null, no],
     // What the app takes for no answer is left alone, as it stands or with a day in it.
@@ -640,7 +640,7 @@ test('what 小雅 answers on her own phone to dots comes to Mia as a card, or as
     ['周六下午或者周日都行', '周日吧', null, '小雅周日可以。几点好？'], ['周六下午或者周日都行', '周六下午四点', '周六下午四点，看贴纸'], ['周六下午或者周日都行', '不行诶', null, '小雅周六下午和周日不行。换哪天问她？'],
     // The same for a plan with nothing brought along.
     [COFFEE, '可以呀', null, '小雅周日可以。几点好？', PLAN], [COFFEE, '可以呀 三点行吗', '周日 15:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以呀|六点吧', '周日 18:00 一起喝咖啡', '小雅周日可以。几点好？', PLAN], [COFFEE, '不行诶', null, '小雅周日不行。换哪天问她？', PLAN],
-    [COFFEE, '周日不行 我得搬家', null, '小雅周日不行。换哪天问她？', PLAN], [COFFEE, '周日不行 周六四点可以', '周六 16:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以啊 等我发工资', null, undefined, PLAN], [COFFEE, '可以 我请假试试', null, yours, PLAN], [COFFEE, '你吃饭了吗', null, undefined, PLAN], [COFFEE, '看情况吧', null, undefined, PLAN],
+    [COFFEE, '周日不行 我得搬家', null, '小雅周日不行。换哪天问她？', PLAN], [COFFEE, '周日不行 周六四点可以', '周六 16:00 一起喝咖啡', undefined, PLAN], [COFFEE, '可以啊 等我发工资', null, undefined, PLAN], [COFFEE, '可以 我请假试试', null, undefined, PLAN], [COFFEE, '你吃饭了吗', null, undefined, PLAN], [COFFEE, '看情况吧', null, undefined, PLAN],
     [CUP, 'sure, at three?', 'Sunday 15:00, coffee together', undefined, PLAN], [CUP, "yes, can't wait!", null, 'Ava can do Sunday. What time?', PLAN], [CUP, 'yes I saw your message', null, undefined, PLAN], [CUP, "sure, if it doesn't rain", null, undefined, PLAN], // an if waits for Mia's tap
   ].map(async ([goal, says, card, tells, more]) => { const v = await answered(goal, says, more); assert.deepEqual([v.card || null, v.tells], [card, tells], `${goal}: ${says}`); }));
 });

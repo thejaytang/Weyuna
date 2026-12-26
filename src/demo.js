@@ -279,7 +279,7 @@ const doing = (text) => DOING.find(({ words }) => words.test(text));
 // The hour for that at a time that names none, "周日下午一起打球", and a yes with it.
 const hourFor = (when, it) => (/[早午]|noon|morning|lunch/i.test(when) ? hourIn(when) : /晚|evening|night/i.test(when) && !it.evening ? '19:00' : it.hour);
 const withHour = (yes, hour) => both(`${yes.replace(/!$/, '')}, at ${spoken(hour, 1)}${parseInt(hour) > 19 ? ' in the evening' : ''}?`, `${ZH[yes]} ${parseInt(hour) > 19 ? '晚上' : ''}${spoken(hour, 0)}吧`);
-const EVENING = { leo: both('Thursday evening works, say seven', '周四晚上行 七点吧'), sora: both('Thursday evening, yes please', '周四晚上可以呀'), ava: both('Thursday works, at seven', '周四可以 七点吧'), noah: both('Thursday', '周四行'), nina: both('Thursday at seven works!! hungry already', '周四晚上七点！好耶') };
+const EVENING = { leo: both('Thursday evening works, say seven', '周四晚上行 七点吧'), sora: both('Thursday evening, yes please', '周四晚上可以呀'), ava: both('Thursday works, at seven', '周四可以 七点吧'), noah: both('Thursday', '周四行'), nina: both('Thursday at seven works!!', '周四晚上七点！好耶') };
 // In a stretch of days that somebody names, "这周末", each says one day, and it is one of those (inStretch).
 const THEN = { leo: both('Friday works for me', '周五行'), sora: both('Friday, sure', '周五可以呀'), ava: FRIDAY, noah: both('any day', '都行') };
 const AHEAD = new Set([FRIDAY, ...Object.values(FREE), ...Object.values(THEN), ...Object.values(EVENING)]); // said of the days to come, and not of those before the stall
