@@ -580,6 +580,27 @@ test('what Mia writes at the sheet of a card that a friend has put up goes to do
   }
 });
 
+test('what whoever runs the demo has looked at on a friend\'s phone is theirs to answer, also with that phone down again: no word and no tap comes in her name; what they have not looked at she answers by herself', async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), begins = async (looks) => {
+    const { store, s, as, chat, until } = await demo({ chinese: true }), hers = () => s.messages.filter((m) => m.conversationId === 'chat-ava' && m.senderId === 'ava' && m.seq > from).map((m) => m.text), from = s.messages.at(-1).seq;
+    for (const uid of ['mia', 'ava']) store.connections.set(uid, 1); // as on the page, where both phones are on
+    Object.assign(store, { shown: (uid) => uid === 'mia', used: (uid) => uid === 'mia', seen: (uid, c) => looks.value && uid === 'ava' && c.id === 'chat-ava' });
+    await as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', text: '周四下午三点', messageId: 'a5' }));
+    await until('the question', () => s.messages.some((m) => m.conversationId === 'chat-ava' && m.senderId === 'mia/dots' && m.goalId && !m.privateTo));
+    return { store, s, as, chat, until, hers };
+  };
+  const seen = await begins({ value: true });
+  await wait(300);
+  assert.deepEqual([seen.hers(), seen.chat('chat-ava').outcomes ?? []], [[], []]);
+  const looks = { value: false }, not = await begins(looks), card = await not.until('the card', () => not.chat('chat-ava').outcomes?.[0]);
+  assert.deepEqual(not.hers(), ['行呀']);
+  // The card goes to her; one who has looked at it taps it themselves.
+  looks.value = true;
+  await not.as('mia', () => not.store.respondOutcome('chat-ava', card.id, { action: 'confirm' }));
+  await wait(300);
+  assert.equal(card.status, 'proposed');
+});
+
 test('what is answered on her own phone to dots, who asked about her own message: a plain yes makes the card, a no asks Mia for another day, a put-off waits, and no card quotes her back at herself', async () => {
   const DAY = '周四下午可以', EN = 'Thursday afternoon works', three = '周四下午三点，看贴纸', no = '小雅周四下午不行。换哪天问她？', yours = '小雅回了。演示里的 dots 接不下去，你来回吧。';
   await Promise.all([[DAY, '可以呀', three], [DAY, '好呀 几点', three], [DAY, '周四没问题', three], [DAY, '四点半可以吗', '周四下午四点半，看贴纸'], [DAY, '五点行不', '周四下午五点，看贴纸'], [DAY, '周四不行 周五下午吧', '周五下午三点，看贴纸'], [EN, 'ok, five?', 'Thursday at 5 pm, seeing the stickers'],

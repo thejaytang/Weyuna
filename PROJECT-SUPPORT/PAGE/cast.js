@@ -252,7 +252,7 @@ If ${me} only wants something explained, translated, drafted or found, answer ${
   async function friend(uid, m) {
     const as = (fn) => store.requestUser.run(uid, fn), c = chatOf(m.conversationId), agent = m.senderId.includes('/');
     if (agent && s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && v.senderId === uid && typed(v) && !v.privateTo)) return; // the viewer has answered, on that phone
-    if (store.used?.(uid)) return; // or has it in hand, and is this friend now
+    if (store.used?.(uid) || store.seen?.(uid, c, m.createdAt)) return; // or has it in hand, and is this friend now, or has read it there
     const shared = s.messages.filter((v) => v.conversationId === c.id && !v.deleted && !v.privateTo && !v.negotiationId && !v.call && !v.system).slice(-20);
     const writes = () => as(() => store.typing(c.id)), timer = setInterval(writes, 3000);
     writes();

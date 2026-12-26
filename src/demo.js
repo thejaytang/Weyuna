@@ -423,7 +423,7 @@ export function simulate(store) {
   // whoever wrote `m` has asked them the same in the meantime.
   const answer = (c, uid, m, text, { seconds = 3 + m.text.length % 6, to = m.senderId.includes('/') && m.id } = {}) => {
     const s = store.state;
-    const free = () => !m.deleted && !(m.senderId.includes('/') && keptAway(s, uid, m.senderId)) && Date.now() - (byHand.get(`${uid} ${c.id}`) ?? 0) > 5_000 &&
+    const free = () => !m.deleted && !seen(uid, c, m.createdAt) && !(m.senderId.includes('/') && keptAway(s, uid, m.senderId)) && Date.now() - (byHand.get(`${uid} ${c.id}`) ?? 0) > 5_000 &&
       !s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && [uid, m.senderId].includes(v.senderId) && !v.privateTo && !v.negotiationId);
     later(seconds - 2, async () => {
       if (!free() || held(uid)) return;
@@ -443,7 +443,8 @@ export function simulate(store) {
     });
   };
   // Whoever runs the demo has this friend's phone in hand: what stands there in their name they write themselves, and until they have put it down nothing is written for them (`used`, PAGE/outer.js).
-  const held = (uid) => Boolean(store.used?.(uid)), unheld = (uid, work) => later(2, () => (held(uid) ? unheld(uid, work) : work()));
+  // What they have had before them on it they answer themselves, also once it is down again (`seen`, there as well).
+  const seen = (uid, c, at) => Boolean(store.seen?.(uid, c, at)), held = (uid) => Boolean(store.used?.(uid)), unheld = (uid, work) => later(2, () => (held(uid) ? unheld(uid, work) : work()));
 
   // Where the friends live on: whether what a text or a result names is a day that suits one of them, and what they still have to say
   // about what one of them started here last.
@@ -680,7 +681,7 @@ export function simulate(store) {
     if (o?.status !== 'proposed' || wishOn(s, c, o) || o.required.some(off)) return; // where all know that somebody's agent is to bring another, nobody is asked meanwhile
     if (o.sourceId === 's8' && !s.friends) s.messages.find((m) => m.id === 's8').demoHint = voice(s, s.currentUserId).say(HOUR_LATER); // for when it does not suit; saved with the first yes
     (o.heldFor ? [o.heldFor] : o.required).filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
-      const waits = () => o.status === 'proposed' && !wishOn(s, c, o) && !o.confirmedBy.includes(uid), key = `${o.id} ${uid}`;
+      const waits = () => o.status === 'proposed' && !wishOn(s, c, o) && !o.confirmedBy.includes(uid) && !seen(uid, c, o.at), key = `${o.id} ${uid}`;
       const party = partyOf(s), offset = s.friends?.offset, thatEvening = party && o.due && !o.negotiationId && o.id !== party.id && party.required.includes(uid) && dayAt(offset, Date.parse(o.due)) === dayAt(offset, Date.parse(party.due)) && Math.abs(Date.parse(o.due) - Date.parse(party.due)) < 3 * HOUR;
       const says = () => (thatEvening ? { action: 'decline', text: thatNight(s, c, uid, o.text, dayWord(o.text)) } : suits(uid, o.text, o.due) ? { action: 'confirm' } : { action: 'decline', text: voice(s, uid, o.text).say(BUSY[uid][1]) });
       const line = () => store.sendMessage(c.id, { text: voice(s, uid, o.text).say(saysTo(c, uid, s.messages.find((m) => m.id === o.sourceId).text)), replyToId: o.sourceId, clientMessageId: `demo:${o.id}:${uid}` });
