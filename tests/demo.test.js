@@ -529,6 +529,24 @@ test('its clock is quick, and a grey line for Mia alone says to which hour it ju
   }
 });
 
+test('nothing is written in the name of a friend whose phone somebody has in hand; once it is put down she answers, unless somebody has for her', async () => {
+  for (const [who, typed] of [['dots', null], ['dots', '周五上午'], ['Mia', null], ['the group', null]]) {
+    const { store, as, chat, said, until, goal } = await demo({ chinese: true }), id = who === 'the group' ? 'chat-stall' : 'chat-ava', hers = () => said(id).filter(([uid]) => uid === 'ava').map((m) => m[1]);
+    let held = true;
+    store.connections.set('ava', 1);
+    store.used = (uid) => uid === 'ava' && held;
+    const had = hers().length;
+    if (who === 'dots') await goal(id, 'a5', '周四下午三点'); else await as('mia', () => store.sendMessage(id, { text: who === 'Mia' ? '在吗' : '@ava 贴纸画好了吗', ...(who !== 'Mia' && { mentions: ['ava'] }) }));
+    await wait(80); // forty seconds of the demo
+    assert.deepEqual([hers().slice(had), chat(id).outcomes], [[], undefined], who);
+    if (typed) await as('ava', () => store.sendMessage(id, { text: typed, replyToId: store.state.messages.findLast((m) => m.senderId === 'mia/dots').id, linked: true }));
+    held = false;
+    await until('her answer', () => hers().length > had);
+    await wait(40);
+    assert.deepEqual(hers().slice(had), [typed ?? { dots: '行呀', Mia: '在的', 'the group': '都画好啦' }[who]], who);
+  }
+});
+
 test('whoever stayed silent and is asked alone says so there and answers in the group, and the list Mia has yet to send takes it in', async () => {
   for (const [chinese, text, alone, forgot, says, unsaid, row, change, kept] of [
     [true, '出摊谁带什么？', '出摊带什么？', '忘了回😂 群里说', '贴纸来得及 小黑板也带 九点到', '小雅：还没说', '小雅：贴纸、小黑板，9:00', '桌子我来带吧', '米粒：桌布、桌子'],

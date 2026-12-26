@@ -407,20 +407,23 @@ export function simulate(store) {
     const free = () => !m.deleted && Date.now() - (byHand.get(`${uid} ${c.id}`) ?? 0) > 5_000 &&
       !s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && [uid, m.senderId].includes(v.senderId) && !v.privateTo && !v.negotiationId);
     later(seconds - 2, async () => {
-      if (!free()) return;
+      if (!free() || held(uid)) return;
       await as(uid, () => store.updateConversation(c.id, { read: true }));
       typing = true;
       try { as(uid, () => store.typing(c.id)); } finally { typing = false; }
     });
+    const write = async () => {
+      const line = (typeof text === 'function' ? text() : text) ?? saysBack(m, turns++), said = voice(s, uid, m.text).say(line);
+      if (free()) await as(uid, () => store.sendMessage(c.id, { text: AHEAD.has(line) ? inStretch(said, m.text, s.friends?.offset) ?? ahead(said, s.friends?.offset) : said, clientMessageId: `demo:${m.id}`, ...(to && { replyToId: to, linked: true }) }));
+    };
     const mine = typed, key = `${uid} ${c.id}`;
     mine.add(key);
     later(seconds, async () => {
-      try {
-        const line = (typeof text === 'function' ? text() : text) ?? saysBack(m, turns++), said = voice(s, uid, m.text).say(line);
-        if (free()) await as(uid, () => store.sendMessage(c.id, { text: AHEAD.has(line) ? inStretch(said, m.text, s.friends?.offset) ?? ahead(said, s.friends?.offset) : said, clientMessageId: `demo:${m.id}`, ...(to && { replyToId: to, linked: true }) }));
-      } finally { mine.delete(key); }
+      try { return held(uid) ? void unheld(uid, write) : await write(); } finally { mine.delete(key); }
     });
   };
+  // Whoever runs the demo has this friend's phone in hand: what stands there in their name they write themselves, and until they have put it down nothing is written for them (`used`, PAGE/outer.js).
+  const held = (uid) => Boolean(store.used?.(uid)), unheld = (uid, work) => later(2, () => (held(uid) ? unheld(uid, work) : work()));
 
   // Where the friends live on: whether what a text or a result names is a day that suits one of them, and what they still have to say
   // about what one of them started here last.
@@ -515,8 +518,8 @@ export function simulate(store) {
     if (owed) {
       answer(c, one, m, FORGOT, { seconds: 3 });
       const asks = s.messages.findLast((v) => v.conversationId === owed.g.id && v.senderId.includes('/') && v.mentions?.includes(one) && v.seq > owed.q.lines.at(-1).seq); // an agent, since
-      return later(7, () => questionOf(s, owed.g, undefined, m.senderId)?.missing.includes(one) &&
-        as(one, () => store.sendMessage(owed.g.id, { text: voice(s, one, m.text).say(saysTo(owed.g, one, owed.q.lines.map((v) => v.text).join('\n'))), clientMessageId: `demo:${m.id}`, ...(asks && { replyToId: asks.id, linked: true }) })));
+      return unheld(one, () => later(5, () => questionOf(s, owed.g, undefined, m.senderId)?.missing.includes(one) &&
+        as(one, () => store.sendMessage(owed.g.id, { text: voice(s, one, m.text).say(saysTo(owed.g, one, owed.q.lines.map((v) => v.text).join('\n'))), clientMessageId: `demo:${m.id}`, ...(asks && { replyToId: asks.id, linked: true }) }))));
     }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), about = q?.missing?.includes(one) ? q.lines.map((v) => v.text).join('\n') : m.text;
