@@ -1123,10 +1123,10 @@ function gathering(s, c, goal, q) {
     asks: (all) => L.asksAll(me, all, [brings ? L.brings(day, when) : L.toThem(own), time && L.would(time)].filter(Boolean)),
     list() {
       const then = (line) => inStretch(L.say(line), text, s.friends?.offset) ?? L.say(line);
-      const allSaid = (says) => !was && people.every((uid) => saidBy(uid).some((m) => says(uid).some((v) => isText(m.text, v) || m.text === then(v))));
+      const allSaid = (says) => !goal.assist.replaces && people.every((uid) => saidBy(uid).some((m) => says(uid).some((v) => isText(m.text, v) || m.text === then(v))));
       if (asked && allSaid((uid) => [asked.says(uid)])) return then(asked.plan).replace(L.say(DINING), L.say(what));
       if (offer && allSaid((uid) => [SURE, AGREE[uid]])) return EATS.test(text) ? L.tryOut(dayWord(offer), HOUR_IN.test(offer) || /[早午]|noon|morning|lunch/i.test(offer) ? hourIn(offer) : '19:00', mealIn(text)) : L.about(offer, L.say(MEETING));
-      if (told) return !was && quotesThem(told.text) ? quoted.text : isList(told.text) ? filled(told.text) : told.text; // or a second line of theirs were missing in it
+      if (told) return !goal.assist.replaces && quotesThem(told.text) ? quoted.text : isList(told.text) ? filled(told.text) : told.text; // or a second line of theirs were missing in it
       if (theirs) return filled(theirs);
       if (list_) {
         const base = changed(L, quotesThem(was.text) && (things || time) ? inOrder() : filled(was.text), me, things, time);

@@ -501,6 +501,26 @@ test('of a list dots takes out and writes in what Mia says, word for word, and n
   }
 });
 
+test('what Mia had dots change on a card stays changed when a friend writes on: the one that waits for her stays the one she has, and her tap finds it', async () => {
+  const d = await demo({ chinese: true, replyDelay: UNHURRIED }), { store, as, until } = d, { plan, c } = await own(d, '出摊谁带什么？', 5), held = () => c.outcomes.filter((o) => o.heldFor === 'mia' && o.status === 'proposed').map((o) => [o.id, o.text]);
+  await as('mia', () => store.respondOutcome('chat-stall', plan.id, { action: 'decline', text: '把“蜡烛够了😂”去掉' }));
+  const next = await until('the changed list', () => c.outcomes.find((o) => o.sourceId === plan.sourceId && o.status === 'proposed' && o.id !== plan.id));
+  assert.match(next.text, /\n苏苏：袋子也带/);
+  await as('ava', () => store.sendMessage('chat-stall', { text: '我妈喊我吃饭了' }));
+  await wait(UNHURRIED * 8); // four times as long as dots takes to look at it
+  assert.deepEqual(held(), [[next.id, next.text]]);
+  assert.equal((await as('mia', () => store.respondOutcome('chat-stall', next.id, { action: 'confirm' }))).id, next.id);
+  // The same of a time: moved to Saturday it was back on Thursday.
+  const e = await demo({ chinese: true, replyDelay: UNHURRIED });
+  await e.goal('chat-stall', undefined, '约大家周四吃火锅');
+  const thursday = await e.first('chat-stall'), waits = () => e.chat('chat-stall').outcomes.filter((o) => o.heldFor === 'mia' && o.status === 'proposed').map((o) => o.text);
+  await e.as('mia', () => e.store.respondOutcome('chat-stall', thursday.id, { action: 'decline', text: '改到周六' }));
+  const saturday = await e.until('Saturday', () => waits().find((text) => /^周六/.test(text)));
+  await e.as('ava', () => e.store.sendMessage('chat-stall', { text: '我妈喊我吃饭了' }));
+  await wait(UNHURRIED * 8);
+  assert.deepEqual(waits(), [saturday]);
+});
+
 test('a list that quotes what each of them typed is agreed once Mia sends it; one that dots has put in order asks them all', async () => {
   for (const chinese of [true, false]) {
     const words = chinese ? '出摊谁带什么？' : 'Who brings what to the stall?', world = () => demo({ chinese, saidYes: true, replyDelay: UNHURRIED }), send = ({ as, store }, o) => as('mia', () => store.respondOutcome('chat-stall', o.id, { action: 'confirm' }));
