@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { connect, createServer as createLock } from 'node:net';
 import { networkInterfaces } from 'node:os';
@@ -826,7 +825,7 @@ async function holdFolder(directory) {
   });
 }
 
-const isMain = existsSync(process.argv[1] ?? '') && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href; // also where it is started through a link
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (isMain) {
   const port = Number(process.env.PORT || 3000);
   const phoneCode = process.argv.includes('--phone') && randomBytes(5).toString('hex'); // short enough to type

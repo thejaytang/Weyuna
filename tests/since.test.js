@@ -256,6 +256,14 @@ test('what somebody adds within two minutes of their answer is part of it, until
   assert.deepEqual(await adds(['sora', '', { from }]), [], 'said to somebody else, elsewhere');
   for (const spoken of [['mia', '太好了'], ['leo', '苏苏你开车吗？'], ['leo', '@sora 你开车吗？', { mentions: ['sora'] }]]) assert.deepEqual(await adds(spoken, ['sora', '好嘞']), [], spoken[1]);
   assert.deepEqual(await adds(['sora', '阿乐 开车慢点'], ['sora', '阿乐，我六点半到'], ['sora', '米粒 带上伞']), ['阿乐，我六点半到', '米粒 带上伞']);
+  // Said to Leo it stays said to him, also once he has left.
+  const { id: when } = await as('mia', () => store.sendMessage(CHAT, { text: '周日几点到？' })), answers = () => questionOf(s, c, when, 'mia').answers.sora.lines.map((m) => m.text);
+  for (const text of ['六点', '阿乐，你还好吗？']) await as('sora', () => store.sendMessage(CHAT, { text }));
+  assert.deepEqual(answers(), ['六点']);
+  c.memberIds = c.memberIds.filter((uid) => uid !== 'leo');
+  await as('ava', () => store.sendMessage(CHAT, { text: 'It is snowing here' }));
+  assert.deepEqual(answers(), ['六点']);
+  c.memberIds.push('leo');
   // In Chinese a space parts a yes from what they ask back; what only asks back is nothing.
   const { id } = await as('mia', () => store.sendMessage(CHAT, { text: '周五晚上火锅吗' }));
   await as('leo', () => store.sendMessage(CHAT, { text: '行 几点' }));

@@ -437,17 +437,23 @@ export function asksMe(s, c, uid, passed = []) {
     return over ? [] : [{ id: m.id, ...(until && { until: new Date(until).toISOString() }) }];
   });
 }
+// Whoever is or was in a chat, as far as anybody could tell: what was said to somebody by name stays said to them, also once they have left. Looked up anew once there is a new line.
+const heardIn = new WeakMap();
+function everIn(s, c) {
+  if (heardIn.get(c)?.seq !== c.lastSeq) heardIn.set(c, { seq: c.lastSeq, uids: s.messages.filter((m) => m.conversationId === c.id).map((m) => ownerOf(s, m.senderId)) });
+  return [...new Set([...c.memberIds, ...heardIn.get(c).uids])];
+}
 // How these people are called in what somebody says to them: 苏苏你还好吗？ at its beginning, 你呢苏苏 at its end; `first`: at the beginning, and then a pause, 阿乐 开车慢点.
 function calling(s, c, uids) {
-  const names = Object.entries(namesIn(s, c)).filter(([uid]) => uids.includes(uid)).flatMap(([, all]) => all.map((v) => `${v.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}${/^(?:will|may)$/i.test(v) ? '(?=\\s*[,，])' : ''}`)).join('|'), hey = '^(?:hey|hi|hello|哎|诶|欸|喂|嗨|哈喽)?[\\s,，]*'; // "Will four do?" is asked of nobody called that
+  const names = Object.entries(namesIn(s, { memberIds: uids })).flatMap(([, all]) => all.map((v) => `${v.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}${/^(?:will|may)$/i.test(v) ? '(?=\\s*[,，])' : ''}`)).join('|'), hey = '^(?:hey|hi|hello|哎|诶|欸|喂|嗨|哈喽)?[\\s,，]*'; // "Will four do?" is asked of nobody called that
   return !names ? null : { asked: new RegExp(`${hey}(?:${names})(?![a-z])|(?:[,，、?？!！吗呢吧啊呀]\\s*|(?<=\\p{sc=Han})\\s+)(?:${names})[^\\p{L}\\p{N}]*$`, 'iu'), first: new RegExp(`${hey}(?:${names})[\\s,，]`, 'iu') };
 }
 const asksThem = (text, called) => called !== null && text.split(/(?<=[?？!！。\n])/).some((v) => asksSomething(v) && called.asked.test(v.trim()));
-const others = (c, owner, uid) => c.memberIds.filter((who) => ![uid, owner].includes(who));
+const others = (s, c, owner, uid) => everIn(s, c).filter((who) => ![uid, owner].includes(who));
 // Whether somebody says a line to another here than to this one: it names them with @, or asks them something by name.
-const toAnother = (s, c, owner, uid, { text, mentions }) => Boolean(mentions?.some((who) => who !== owner)) || asksThem(text, calling(s, c, others(c, owner, uid)));
+const toAnother = (s, c, owner, uid, { text, mentions }) => Boolean(mentions?.some((who) => who !== owner)) || asksThem(text, calling(s, c, others(s, c, owner, uid)));
 // What this person adds to an answer of theirs is said to somebody else where it begins with a name (`calls`), and once whoever asked has written again or anybody has asked this person something (`turnedTo`): 好嘞 is said to them.
-const calls = (s, c, owner, uid, { text }) => Boolean(calling(s, c, others(c, owner, uid))?.first.test(text));
+const calls = (s, c, owner, uid, { text }) => Boolean(calling(s, c, others(s, c, owner, uid))?.first.test(text));
 const turnedTo = (s, c, owner, uid, v) => ownerOf(s, v.senderId) === owner || (v.senderId !== uid && asksSomething(v.text) && (c.type === 'direct' || v.mentions?.includes(uid) || s.messages.find((m) => m.id === v.replyToId)?.senderId === uid || asksThem(v.text, calling(s, c, [uid]))));
 // Whether a line that this person sends with such a question under their field is for its agent. Not what they say to somebody else there, nor what they ask everybody and that answers nothing: 出摊谁带什么？
 const TO_ALL = /谁|大家|有(?:没有)?人|你们|各位|\b(?:who|anyone|anybody|everyone|everybody|you guys)\b/i;
