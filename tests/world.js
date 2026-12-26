@@ -14,15 +14,15 @@ const PEOPLE = [
 // The marks on a chat itself are Ava's; Mia's stand under `preferences`.
 const UNMARKED = { pinned: false, muted: false, archived: false, unread: 0 };
 const CHATS = [
-  { id: 'chat-mia', type: 'direct', title: 'Mia Laurent', memberIds: ['ava', 'mia'], pinned: true, unread: 2, openAgents: ['mia/dots', 'mia/duvet'] },
+  { id: 'chat-mia', type: 'direct', title: 'Mia Laurent', memberIds: ['ava', 'mia'], pinned: true, unread: 2 },
   { id: 'chat-studio', type: 'group', title: 'Product Studio', description: 'Weekly product critique, notes, and release coordination.',
-    memberIds: ['ava', 'mia', 'noah', 'nina', 'leo'], color: '#7665d8', pinned: true, unread: 4, openAgents: ['mia/dots', 'mia/duvet'],
+    memberIds: ['ava', 'mia', 'noah', 'nina', 'leo'], color: '#7665d8', pinned: true, unread: 4,
     preferences: { mia: { ...UNMARKED, unread: 1, mentions: 1 } } }, // Leo's question mentions her
   { id: 'chat-design', type: 'group', title: 'Design Dispatch', description: 'Curated notes on product craft and interface design.',
     memberIds: ['ava', 'mia', 'sora', 'nina'], color: '#e1a74b', unread: 1 },
   { id: 'chat-noah', type: 'direct', title: 'Noah Williams', memberIds: ['ava', 'noah'] },
   { id: 'chat-trip', type: 'group', title: 'Alpine Weekend', description: 'Train times, cabins, and the all-important packing list.',
-    memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#439b8b', unread: 2, openAgents: ['leo/muse'], preferences: { mia: { ...UNMARKED, unread: 2, mentions: 0 } } },
+    memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#439b8b', unread: 2, preferences: { mia: { ...UNMARKED, unread: 2, mentions: 0 } } },
   { id: 'chat-sora', type: 'direct', title: 'Sora Kim', memberIds: ['ava', 'sora'] },
 ];
 
@@ -95,6 +95,8 @@ export function hand(store, uid, ...ids) {
   const { state: s } = store;
   for (const m of s.messages.filter((v) => ids.includes(v.id) && saidIn(s.conversations.find((c) => c.id === v.conversationId))(v))) give(s, uid, m, 'hand');
 }
+// An agent has written in a chat: from then on the people there know it, and may keep it away.
+export const meet = (store, uid, chatId) => store.commit('message.created', () => store.post({ conversationId: chatId, senderId: uid, text: 'Hello from an agent.' }));
 // All that was said in a chat until now.
 export const handAll = (store, uid, chatId) => hand(store, uid, ...store.state.messages.filter((m) => m.conversationId === chatId).map((m) => m.id));
 

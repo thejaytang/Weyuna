@@ -46,7 +46,6 @@ test('a body that is no JSON object is refused, and none at all counts as an emp
 
 test('the wrong method changes and tells nothing on the agent API, and too long a call to /mcp is told so', async (t) => {
   const { store, ask } = await world(t), { token } = await manageAgent(store, 'mia', { action: 'create', name: 'pip' }), authorization = `Bearer ${token}`;
-  store.state.conversations.find((c) => c.id === 'chat-mia').openAgents.push('mia/pip');
   for (const [method, path] of [['PUT', '/conversations/chat-mia/messages'], ['POST', '/conversations/chat-mia/participants'], ['DELETE', '/conversations/chat-mia/messages'], ['POST', '/conversations/chat-trip/negotiations/n-trip'], ['GET', '/direct'], ['PATCH', '/conversations/chat-mia/outcomes'], ['POST', '/sync']]) {
     const { status } = await ask(`/api/agent/v1${path}`, { method, headers: { authorization }, body: ['GET', 'DELETE'].includes(method) ? undefined : '{"text":"Hi"}' });
     assert.ok([404, 405].includes(status), `${method} ${path}: ${status}`);
@@ -75,7 +74,7 @@ test('an address answers only to its own methods, so no link that is opened chan
   const { token } = await store.requestUser.run('mia', () => store.createInvite('chat-studio'));
   const { id: call } = await store.requestUser.run('mia', () => store.startCall('chat-mia', 'voice', 'p1'));
   const routes = { '/api/agents': 'GET POST', '/api/connect': 'POST', '/api/oauth/decision': 'POST', [`${c}/goals`]: 'POST', [`${c}/negotiations/x`]: 'PATCH', [`${c}/outcomes`]: 'POST', [`${c}/outcomes/x`]: 'PATCH',
-    [`${c}/typing`]: 'POST', '/api/blocks': 'POST', '/api/blocks/ava%2Fpip': 'DELETE', [`${c}/request`]: 'PATCH', [`${c}/agents`]: 'PATCH', '/api/bootstrap': 'GET', '/api/session': 'GET', '/api/events': 'GET', '/api/search?q=a': 'GET',
+    [`${c}/typing`]: 'POST', '/api/blocks': 'POST', '/api/blocks/ava%2Fpip': 'DELETE', '/api/bootstrap': 'GET', '/api/session': 'GET', '/api/events': 'GET', '/api/search?q=a': 'GET',
     [`${c}/files`]: 'POST', [`${c}/files/x`]: 'DELETE', [`${c}/messages`]: 'POST', [c]: 'PATCH', '/api/conversations': 'POST', [m]: 'PATCH DELETE', [`${m}/files/x`]: 'GET', [`${m}/forward`]: 'POST', [`${m}/reactions`]: 'POST',
     '/api/invites': 'POST', [`${m}/self`]: 'POST', [`${m}/held`]: 'POST', '/api/profile': 'PATCH', '/api/settings': 'PATCH', '/api/calls': 'POST',
     [`/api/calls/${call}/end`]: 'POST', [`/api/calls/${call}/join`]: 'POST', '/api/logout': 'POST', [`/api/invites/${token}/accept`]: 'POST' };

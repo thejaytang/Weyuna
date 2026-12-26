@@ -38,7 +38,7 @@ const mine = () => (result) => only([result.by]);
 
 const RULES = {
   'message.created': message, 'message.forwarded': message, 'message.updated': message, 'message.deleted': message, 'reaction.updated': message,
-  'access.changed': members, 'call.started': members, 'call.updated': members, 'call.ended': members,
+  'call.started': members, 'call.updated': members, 'call.ended': members,
   // A link shows in nobody's view.
   'invite.created': () => () => only([]),
   'conversation.created': () => (result) => only(result.memberIds),

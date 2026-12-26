@@ -103,9 +103,6 @@ test('one tap for each of the three: the app finds its way from the address, the
     const mine = (await (await f.mia('/api/bootstrap')).json()).agents.find((a) => a.uid === `mia/${name}`);
     assert.deepEqual(mine.connections.map((c) => [c.name, c.host, c.local]), [[COMPANIES[name].name, target.host, false]]);
   }
-  // Dots was there and is the same agent, in its chats; the two others are new and in none.
-  const chats = (uid) => f.store.state.conversations.filter((c) => c.openAgents.includes(uid)).length;
-  assert.deepEqual([chats('mia/dots'), chats('mia/duet'), chats('mia/muse')], [2, 0, 0]);
 });
 
 test('the page on the way says whose Weyuna it is, in the language of the browser, and holds nothing else', async (t) => {
@@ -223,14 +220,10 @@ test('an agent has looked in once it read or wrote something here, not when its 
 
 test('an agent its owner removed stays out, whatever was made before, until they tap it again: then it comes back as a new one', async (t) => {
   const f = await fixture(t), connect = async (app) => app.exchange((await app.open()).code);
-  const letIn = async () => {
-    await f.mia('/api/conversations/chat-mia/agents', 'PATCH', { openAgents: ['mia/duet'] });
-    assert.equal((await f.ava('/api/conversations/chat-mia/request', 'PATCH', { uid: 'mia/duet', decision: 'accept' })).status, 200);
-  };
+  const asks = async () => assert.equal((await f.mia('/api/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/duet', text: 'Are you there?' })).status, 201);
   const first = await connect(await f.app(await f.tap('mia', 'duet'), COMPANIES.duet));
   await f.mia('/api/agents', 'POST', { action: 'share', uid: 'mia/duet', mayShare: 'when I am free' });
-  await letIn();
-  assert.equal((await f.ava('/api/conversations/chat-mia/messages', 'POST', { text: '@mia/duet are you there?', mentions: ['mia/duet'] })).status, 201);
+  await asks();
   const app = await f.app(await f.tap('mia', 'duet'), COMPANIES.duet), { code } = await app.open(), dots = await f.tap('mia', 'dots');
   await f.mia('/api/agents', 'POST', { action: 'revoke', uid: 'mia/duet' });
   assert.deepEqual([(await app.exchange(code)).error, (await app.open()).status, (await f.post('/mcp', first.access_token)).status], ['invalid_grant', 410, 401]);
@@ -239,8 +232,7 @@ test('an agent its owner removed stays out, whatever was made before, until they
   const { access_token: again } = await connect(await f.app(await f.tap('mia', 'duet'), COMPANIES.duet));
   const read = async (name) => (await (await f.post('/mcp', again, 'tools/call', { name, arguments: {} })).json()).result.structuredContent;
   assert.deepEqual(await read('list_chats').then((v) => [v.self.mayShare, v.chats]), [undefined, []]);
-  await letIn();
-  assert.deepEqual((await read('check_inbox')).waiting.filter((e) => e.message), []); // what was asked of it before it left is over
+  assert.deepEqual((await read('check_inbox')).waiting, []); // what was asked of it before it left is over
   assert.equal((await f.post('/mcp', first.access_token)).status, 401);
 });
 
@@ -362,14 +354,13 @@ test('in the demo a stand-in comes in by the same tap, follows the script until 
   assert.deepEqual([sheet.standIn, sheet.agents, f.store.ways], [true, [], undefined]);
   const tap = async (name) => (await f.mia('/api/demo/agent', 'POST', { name })).status;
   const act = async (action, uid) => (await f.mia('/api/agents', 'POST', { action, uid })).status;
-  // Whether the script plays it, and how many chats it reads.
-  const mia = (name) => { const a = f.agent(`mia/${name}`); return a && !a.revoked && [a.demo, f.store.state.conversations.filter((c) => c.openAgents.includes(a.uid)).length]; };
+  const mia = (name) => { const a = f.agent(`mia/${name}`); return a && !a.revoked && a.demo; }; // whether the script plays it
   assert.deepEqual([await tap('duet'), await tap('duet'), await tap('claude'), await tap('toString'), await tap()], [200, 200, 400, 400, 400]);
-  assert.deepEqual([mia('dots'), mia('duet')], [[true, 2], [true, 0]]);
-  // One that was there from the start is disconnected in the same way, and finds its chats when it is back. A removed one is new again.
-  assert.deepEqual([await act('disconnect', 'mia/dots'), mia('dots')], [200, [false, 2]]);
-  assert.deepEqual([await tap('dots'), mia('dots')], [200, [true, 2]]);
-  assert.deepEqual([await act('revoke', 'mia/dots'), mia('dots'), await tap('dots'), mia('dots')], [200, false, 200, [true, 0]]);
+  assert.deepEqual([mia('dots'), mia('duet')], [true, true]);
+  // One that was there from the start is disconnected in the same way, and comes back. A removed one is new again.
+  assert.deepEqual([await act('disconnect', 'mia/dots'), mia('dots')], [200, false]);
+  assert.deepEqual([await tap('dots'), mia('dots')], [200, true]);
+  assert.deepEqual([await act('revoke', 'mia/dots'), mia('dots'), await tap('dots'), mia('dots')], [200, false, 200, true]);
   assert.equal((await f.http('/api/demo/agent', { method: 'POST', body: '{"name":"muse"}', headers: { 'content-type': 'application/json' } })).status, 401);
   // Where a real one can come in, there is no such thing.
   const real = await fixture(t);

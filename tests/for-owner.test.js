@@ -41,11 +41,10 @@ async function fixture(t) {
     };
     return Object.assign(call, { token, waits: async () => (await call('check_inbox')).forOwner });
   };
-  const open = (owner, chat, uids) => people[owner](`/conversations/${chat}/agents`, 'PATCH', { openAgents: uids });
   const answer = (uid, oid, action = 'confirm') => people[uid](`/conversations/${TRIP}/outcomes/${oid}`, 'PATCH', { action });
   const decide = (uid, nid, action) => people[uid](`/conversations/${TRIP}/negotiations/${nid}`, 'PATCH', { action });
   const settings = (policies) => Promise.all(Object.entries(policies).map(([uid, agentTalks]) => people[uid]('/settings', 'PATCH', { agentTalks })));
-  return { store, base, send, cookies, rpc, own, open, answer, decide, settings, link: `${base}/?open=${TRIP}`, ...people,
+  return { store, base, send, cookies, rpc, own, answer, decide, settings, link: `${base}/?open=${TRIP}`, ...people,
     trip: () => store.state.conversations.find((c) => c.id === TRIP) };
 }
 
@@ -102,8 +101,6 @@ test('check_inbox lists the results that wait for the owner to confirm, with a l
 test('people and agents outside a talk are not told that its result waits, and other people\'s confirmations are never listed', async (t) => {
   const f = await fixture(t);
   const pip = await f.own('ava', 'pip'), kit = await f.own('sora', 'kit');
-  await f.open('ava', TRIP, ['ava/pip']);
-  await f.leo(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'ava/pip', decision: 'accept' });
   hand(f.store, 'ava/pip', 'm-trip-ask');
   assert.ok((await pip('list_chats')).chats.some((c) => c.id === TRIP), 'pip was given something of the chat, the message they are about as well');
   await f.mia(`/conversations/${TRIP}/outcomes`, 'POST', { text: 'Leo drives', sourceId: 'm-trip-ask', people: ['leo'] });
@@ -158,9 +155,6 @@ test('only the person confirms: no tool, no agent route and no request with an a
   const f = await fixture(t), { store } = f;
   await f.settings({ mia: 'ask', leo: 'ask', ava: 'ask' });
   const dots = await f.own('mia', 'dots', 'writes'), muse = await f.own('leo', 'muse', 'writes');
-  await f.open('mia', TRIP, ['mia/dots']);
-  await f.leo(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' });
-  await f.ava(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' });
   const { outcome: plan } = await muse('propose_outcome', { chatId: TRIP, text: 'Leave Friday at 18:00', sourceId: 'm-trip-pay', people: ['mia'] });
   await f.answer('leo', plan.id);
   // One talk Mia joined and one she is only asked to join.
@@ -172,7 +166,6 @@ test('only the person confirms: no tool, no agent route and no request with an a
   const { outcome: food } = await dots('propose_outcome', { chatId: TRIP, text: 'Mia brings the food', sourceId: hungry.id, people: ['leo'] });
   const held = (await dots('send_message', { chatId: TRIP, text: 'Mia is on +44 20 7946 0958' })).message;
   await f.own('ava', 'pip');
-  await f.open('ava', 'chat-mia', ['ava/pip']);
   const direct = store.state.conversations.find((c) => c.id === 'chat-mia');
   store.state.agentBlocks = { mia: [{ uid: 'sora/kit' }] }; // an agent Mia blocked, as answering its request to join leaves it
 
@@ -183,11 +176,11 @@ test('only the person confirms: no tool, no agent route and no request with an a
     joined: store.state.conversations.flatMap((c) => (c.negotiations || []).filter((n) => n.approvedBy?.includes('mia') || n.confirmedBy.includes('mia')).map((n) => n.id)),
     waiting: [f.trip().outcomes.filter((o) => ['o-trip', plan.id, food.id].includes(o.id)).map((o) => [o.id, o.status, o.confirmedBy, o.heldFor]), f.trip().negotiations.filter((n) => ['n-trip', running.id, asked.id].includes(n.id)).map((n) => [n.id, n.status, n.approvedBy, n.confirmedBy])],
     held: store.state.messages.filter((m) => m.id === held.id).map((m) => [!!m.held, m.held?.decision, m.privateTo, !!m.deleted]),
-    asking: direct.agentRequests.map((r) => [r.uid, r.status]), open: [...direct.openAgents], kept: store.state.agentBlocks.mia.map((h) => [h.uid, h.chatId]), mine: [store.preferences('mia').agentTalks, store.state.delegates.mia],
+    kept: store.state.agentBlocks.mia.map((h) => [h.uid, h.chatId]), mine: [store.preferences('mia').agentTalks, store.state.delegates.mia],
   });
   const start = yes();
   assert.deepEqual([start.confirmed, start.joined, start.held], [[], [running.id], [[true, undefined, 'mia', false]]]);
-  assert.deepEqual([start.waiting, start.asking], [[[['o-trip', 'proposed', ['leo'], undefined], [plan.id, 'proposed', ['leo'], undefined], [food.id, 'proposed', [], 'mia']], [['n-trip', 'concluded', undefined, ['leo']], [running.id, 'open', ['leo', 'mia'], []], [asked.id, 'pending', [], []]]], [['ava/pip', 'pending']]]);
+  assert.deepEqual(start.waiting, [[['o-trip', 'proposed', ['leo'], undefined], [plan.id, 'proposed', ['leo'], undefined], [food.id, 'proposed', [], 'mia']], [['n-trip', 'concluded', undefined, ['leo']], [running.id, 'open', ['leo', 'mia'], []], [asked.id, 'pending', [], []]]]);
   assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip'], ['confirm', food.id]]); // what muse put up, and asks her for, the app tells her
   const unchanged = (label) => assert.deepEqual(yes(), start, label);
 
@@ -226,9 +219,9 @@ test('only the person confirms: no tool, no agent route and no request with an a
   const c = `/conversations/${TRIP}`, own = ['/sync', `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations/${asked.id}/conclude`, `${c}/negotiations/${running.id}/conclude`,
     `${c}/negotiations/n-trip/conclude`, `${c}/outcomes`, `${c}/messages`, `${c}/participants`];
   const theirs = [`${c}/outcomes/${plan.id}`, `${c}/outcomes/${food.id}`, `${c}/outcomes/o-trip`, `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations`,
-    `/messages/${held.id}/held`, '/conversations/chat-mia/request', `${c}/agents`, '/blocks', '/blocks/sora%2Fkit', '/agents', '/settings', '/oauth/decision'];
+    `/messages/${held.id}/held`, '/blocks', '/blocks/sora%2Fkit', '/agents', '/settings', '/oauth/decision'];
   const bodies = actions.map((action) => ({ ...words, action, decision: 'accept', text, summary: text, sourceId: 'm-trip-pay', people: ['leo'], peerUid: 'ava',
-    messageId: 'm-trip-pay', agentUid: 'mia/dots', agentTalks: 'now', clientMessageId: `yes-${action}`, openAgents: ['mia/dots'] }));
+    messageId: 'm-trip-pay', agentUid: 'mia/dots', agentTalks: 'now', clientMessageId: `yes-${action}` }));
   const bearer = { authorization: `Bearer ${dots.token}` };
   for (const path of new Set([...own, ...theirs])) for (const method of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE']) for (const body of method === 'GET' ? [undefined] : bodies) {
     await f.send(`/api/agent/v1${path}`, method, body, bearer);
@@ -247,8 +240,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   await press(`${c}/negotiations/${asked.id}`, 'PATCH', { action: 'approve' });
   await press(`${c}/outcomes/${food.id}`, 'PATCH', { action: 'confirm' });
   await press(`/messages/${held.id}/held`, 'POST', { action: 'send' });
-  await press('/conversations/chat-mia/request', 'PATCH', { uid: 'ava/pip', decision: 'accept' });
   await press('/blocks/sora%2Fkit', 'DELETE');
   const end = yes();
-  assert.deepEqual([end.confirmed.includes('o-trip') && end.confirmed.includes(plan.id), end.joined.includes(asked.id), direct.openAgents.includes('ava/pip'), end.kept], [true, true, true, []]);
+  assert.deepEqual([end.confirmed.includes('o-trip') && end.confirmed.includes(plan.id), end.joined.includes(asked.id), end.kept], [true, true, []]);
 });

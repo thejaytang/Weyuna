@@ -55,7 +55,6 @@ test('someone asked into a talk that is settled without them is named to those w
   // She is told that it is over, and once those who took part have confirmed, that it is settled: never what they settled.
   const missed = () => store.snapshot('sora').conversations.find((c) => c.id === 'chat-trip').missed;
   assert.deepEqual(missed(), [{ topicId: message.id, uid: 'sora/kit', settled: false }]);
-  chat().openAgents.push('sora/kit');
   const again = async (text) => (await as('sora', () => store.giveGoal('chat-trip', { messageId: message.id, agentUid: 'sora/kit', text }))).assist.negotiationId;
   assert.equal(await again('Ask them'), undefined);
   // For good: an offer that came back with a decline would tell her that the others' result fell through.
@@ -83,7 +82,6 @@ test('the first talk with someone is joined by hand, whatever the timer; once th
   const { store, as, chat, agent, unread } = setup();
   await manageAgent(store, 'sora', { action: 'create', name: 'kit' });
   await as('sora', () => store.updateSettings({ agentTalks: 'now' }));
-  chat().openAgents.push('sora/kit');
   const talk = (topic) => store.agentRequestTalk(agent('sora/kit'), chat(), { people: ['mia'], topic });
   assert.equal(store.snapshot('mia').settings.agentTalks, '10m');
   const says = (uid, id) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.id === id).first;
@@ -137,13 +135,13 @@ test('a message people are asked to confirm something about keeps its words unti
   assert.equal((await edit()).text, 'The taxi is 1200 euros each.');
 });
 
-test('what an agent has held is only discarded once it no longer reads the chat: taken out or revoked, it says nothing more there', async () => {
+test('what an agent has held is only discarded once it is gone: it says nothing more there', async () => {
   const { store, as, chat, agent } = setup();
   await woken(store, 'mia/dots', 'chat-studio');
   const { message } = await agentSend(store, agent('mia/dots'), chat('chat-studio'), { text: 'Mia is at 12 Baker Street', mentions: [], clientMessageId: 'held' });
   assert.ok(message.held);
-  await as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/duvet'] }));
-  await assert.rejects(() => as('mia', () => store.releaseHeld(message.id, 'send')), { status: 409, message: /no longer reads the chat/ });
+  await manageAgent(store, 'mia', { action: 'revoke', uid: 'mia/dots' });
+  await assert.rejects(() => as('mia', () => store.releaseHeld(message.id, 'send')), { status: 409, message: /This agent is gone/ });
   await as('mia', () => store.releaseHeld(message.id, 'discard'));
   assert.ok(store.state.messages.find((m) => m.id === message.id).deleted);
 });

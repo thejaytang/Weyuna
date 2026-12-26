@@ -134,8 +134,7 @@ test('a talk\'s result reaches its agents, and nobody else\'s: not that of someo
     assert.deepEqual((await inbox(a)).results.map((o) => [o.status, o.text, o.confirmedBy]), [['agreed', 'Mia books the sauna for six.', ['leo', 'mia']]]);
     assert.equal((await a('read_negotiation', talk)).outcome.status, 'agreed');
   }
-  assert.equal((await muse('read_outcomes', { chatId: 'chat-trip' })).outcomes.at(-1).status, 'agreed');
-  assert.match((await dots('read_outcomes', { chatId: 'chat-trip' })).refused, /you were given nothing in this chat\. A talk you take part in there is read with read_negotiation and answered with its negotiationId; so is a private note/);
+  for (const a of [muse, dots]) assert.equal((await a('read_outcomes', { chatId: 'chat-trip' })).outcomes.at(-1).status, 'agreed');
 
   // Sora never answered, so the talk ended without her, and without kit hearing of it.
   const left = await kit('check_inbox');
@@ -195,12 +194,12 @@ test('the tools stand still, and whoever changes one does it on purpose', async 
   assert.deepEqual(chinese.map(({ description, inputSchema }) => [description, inputSchema]), tools.map(({ description, inputSchema }) => [description, inputSchema]));
   const hash = (all) => createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16);
   await store.requestUser.run('mia', () => store.updateSettings({ language: 'en' }));
-  assert.equal(hash(tools), 'e5810e2fed833398');
+  assert.equal(hash(tools), 'fd8ad0c5979a1038');
   // Where a list in everyone's own words counts, propose_outcome has one field more, and says so where the list is described.
   store.saidYes = true;
   const said = await list();
   assert.deepEqual(said.filter((v, i) => JSON.stringify(v) !== JSON.stringify(tools[i])).map((v) => [v.name, /word for word \(said\)$/.test(v.inputSchema.properties.text.description), 'said' in v.inputSchema.properties]), [['propose_outcome', true, true]]);
-  assert.equal(hash(said), 'c0deec45e06ed7d9');
+  assert.equal(hash(said), '12a22df6e9befa15');
 });
 
 test('when a result happens is one moment for everyone: its time zone is asked for, kept and shown', async () => {

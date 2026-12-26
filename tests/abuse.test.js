@@ -54,10 +54,7 @@ const synced = async (f, secret) => {
 // Ava's pip is open in her own group at once; Sora's kit is let in by Ava; Leo's muse may ask for talks.
 async function cast(f) {
   const pip = await f.create('ava', 'pip');
-  await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
   const kit = await f.create('sora', 'kit');
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const owl = await f.create('noah', 'owl');
   const muse = await f.token('leo', 'leo/muse'), dots = await f.token('mia', 'mia/dots');
   letWrite(f.store, 'leo/muse');
@@ -498,8 +495,6 @@ const askFor = (f, who, messageId, agentUid, chat = 'chat-trip') => talkVia(f.st
 test("a goal is about a message that the chat can read and that stands, for one of my own agents, and what else its body says brings nobody into a talk", async (t) => {
   const f = await fixture(t), a = await cast(f), give = (who, body, chat = 'chat-trip') => f[who](`/conversations/${chat}/goals`, 'POST', body);
   await settings(f, { leo: 'ask', mia: 'ask', sora: 'ask' });
-  await f.mia('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['mia/dots'] });
-  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'mia/dots', decision: 'accept' });
   const talks = () => f.chat().negotiations.length, before = talks();
   // Leo's alone: his question to muse, and a post of muse's that waits for his approval. And one that is gone.
   const asked = (await (await give('leo', { agentUid: 'leo/muse', text: 'What should I ask Mia?', alone: true })).json()).message;
@@ -531,9 +526,8 @@ test("a talk about a person's message shows their agent nothing before they join
   assert.deepEqual([r.status, n.status, n.parties, n.approvedBy], [201, 'pending', ['leo/muse', 'mia/dots'], ['mia']]);
   await say(f, 'noah', 'The release budget is 4000.', [], 'chat-studio');
   const muse = f.agent(a.muse), path = `/conversations/chat-studio/negotiations/${n.id}`, chat = '/conversations/chat-studio';
-  // What muse reads of the chat by every route, and that it writes nothing there.
+  // What muse reads of the chat by every route.
   const all = async () => {
-    for (const [route, body] of [[`${chat}/messages`, { text: 'Hello all', clientMessageId: 's2' }], [`${chat}/outcomes`, { text: 'Mia writes them', sourceId: ask.id, people: ['mia'] }]]) assert.ok((await muse(route, 'POST', body)).status >= 400, route);
     const read = JSON.stringify([...await Promise.all([`${chat}/messages?limit=100`, `${chat}/participants`, `${chat}/outcomes`].map(async (route) => (await muse(route)).json())), await synced(f, a.muse), await f.mcp(a.muse, 'check_inbox'), await f.mcp(a.muse, 'read_messages', { chatId: 'chat-studio' })]);
     for (const words of ['budget is 4000', 'Ship room is open', 'responsive shell', 'Preview build']) assert.ok(!read.includes(words), words);
     return read;

@@ -216,7 +216,6 @@ test('state-pre-agents.json: a file from before agents is numbered once, in time
     const list = s.messages.filter((m) => m.conversationId === c.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     assert.deepEqual(list.map((m) => m.seq), list.map((_, i) => i + 1), c.id);
     assert.equal(c.lastSeq, list.length);
-    assert.deepEqual(c.openAgents, []);
     if (c.type === 'group') assert.equal(c.ownerUid, c.memberIds[0]);
     // The one person this version knew keeps their unread count; nobody else gains one.
     for (const uid of c.memberIds) {

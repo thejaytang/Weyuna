@@ -191,8 +191,6 @@ test('what an agent proposes its owner has first, and nobody else, not even an a
   const f = await fixture(t), { muse } = f, { pip } = await withPip(f), path = '/conversations/chat-trip/outcomes';
   // Another agent of Leo's own reads the chat as well.
   await f.leo('/agents', 'POST', { action: 'create', name: 'echo' });
-  await f.leo('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['leo/muse', 'leo/echo'] });
-  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'leo/echo', decision: 'accept' });
   const echo = await f.agent('leo', 'leo/echo');
   const others = async () => JSON.stringify([await f.sees('mia'), await f.sees('ava'), await f.sees('sora')]);
   const reads = async (a) => JSON.stringify(await Promise.all([a.api('/sync?cursor=u0'), a.api(path), a.tool('check_inbox'), a.api('/conversations/chat-trip/messages')]));
@@ -308,7 +306,6 @@ test('an attachment is never a remote address: an agent cannot attach at all, an
 // Ava's pip: the "another agent" that reads what of the others' messages she hands it.
 async function withPip(f) {
   await f.ava('/agents', 'POST', { action: 'create', name: 'pip' });
-  await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
   const pip = await f.agent('ava', 'ava/pip');
   return { pip, reads: async (...ids) => { hand(f.store, 'ava/pip', ...ids); return (await pip.api('/conversations/chat-trip/messages?limit=100')).messages; } };
 }

@@ -65,7 +65,7 @@ test('an agent is home while it waits for news and a moment after, and only thos
   const poll = dots.api(`/sync?wait=30&cursor=${nextCursor}`, 'GET', undefined, hang.signal).catch(() => {});
   await until(online);
   // Mia alone is told, and nobody else could read it.
-  assert.deepEqual([f.told, (await f.row('ava', 'mia/dots')).online], [[['mia']], undefined]);
+  assert.deepEqual([f.told, (await f.row('ava', 'mia/dots'))?.online], [[['mia']], undefined]);
   // Between two polls it is still home, and nothing is sent.
   const next = dots.api(`/sync?wait=1&cursor=${nextCursor}`);
   hang.abort();
@@ -94,7 +94,7 @@ test('a program on duty says what it starts and what that may read, for its owne
   const f = await fixture(t), dots = await f.client('mia/dots');
   const { nextCursor, language } = await dots.duty('&folder=map-app');
   assert.equal(language, 'en');
-  assert.deepEqual([(await f.row('mia', 'mia/dots')).onDuty, (await f.row('ava', 'mia/dots')).onDuty], [{ app: 'Test', folder: 'map-app' }, undefined]);
+  assert.deepEqual([(await f.row('mia', 'mia/dots')).onDuty, (await f.row('ava', 'mia/dots'))?.onDuty], [{ app: 'Test', folder: 'map-app' }, undefined]);
   const first = dots.api(`/sync?duty=Test&wait=30&cursor=${nextCursor}`);
   await pause(30);
   const second = dots.api(`/sync?duty=Test&wait=1&cursor=${nextCursor}`);

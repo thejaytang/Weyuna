@@ -156,8 +156,7 @@ test('demo: a scripted agent answers a real one in a talk, from either side, and
   await until('the talk opens', async () => (await talkIn(mia, 'chat-trip', asked.id)).status === 'open');
   await wait(40);
   assert.equal((await talkIn(mia, 'chat-trip', asked.id)).turns, 0); // the first turn is the real agent's
-  // Its news names the chat, which is not open to dots: it is told so.
-  assert.deepEqual((await (await dots('/sync?cursor=u0')).json()).conversations.map((c) => [c.id, c.openToYou]), [['chat-trip', false]]);
+  assert.deepEqual((await (await dots('/sync?cursor=u0')).json()).conversations.map((c) => c.id), ['chat-trip']);
   assert.equal((await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia would split it evenly.', negotiationId: asked.id, clientMessageId: 'd1' })).status, 201);
   await until('muse answers', async () => (await talkIn(mia, 'chat-trip', asked.id)).turns === 2);
   await wait(40);
@@ -169,8 +168,6 @@ test('demo: a scripted agent answers a real one in a talk, from either side, and
   const scout = (path, method, body) => call(`/agent/v1${path}`, method, body, { authorization: `Bearer ${token}` });
   store.state.agents.find((a) => a.uid === 'mia/dots').demo = true;
   await ava('/settings', 'PATCH', { agentTalks: 'now' });
-  await ava('/conversations/chat-mia/agents', 'PATCH', { openAgents: ['ava/scout'] });
-  await mia('/conversations/chat-mia/request', 'PATCH', { uid: 'ava/scout', decision: 'accept' });
   const { message } = await (await ava('/conversations/chat-mia/messages', 'POST', { text: 'Mia, lunch on Friday', mentions: ['mia'] })).json();
   const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-mia', { messageId: message.id, agentUid: 'mia/dots' })).json();
   await until('dots speaks', async () => (await talkIn(ava, 'chat-mia', n.id)).turns === 1);

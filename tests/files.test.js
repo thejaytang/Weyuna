@@ -143,8 +143,6 @@ test('no snapshot, event or state file carries a photo; the client gets its URL'
 test('a turn of a hidden talk: its parties read its file, others and a party who stops get 404', async (t) => {
   const f = await fixture(t);
   await f.sora('/agents', 'POST', { action: 'create', name: 'kit' });
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const muse = (await (await f.leo('/agents', 'POST', { action: 'rotate', uid: 'leo/muse' })).json()).token;
   letWrite(f.store, 'leo/muse');
   for (const who of ['leo', 'mia', 'sora']) await f[who]('/settings', 'PATCH', { agentTalks: 'now' });
@@ -186,8 +184,6 @@ test('search finds a message by its file\'s name, only for those who may read it
   assert.deepEqual(await found('mia', 'ledger'), [note.id]);
   assert.deepEqual(await found('ava', 'ledger'), []);
   await f.sora('/agents', 'POST', { action: 'create', name: 'kit' });
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const muse = (await (await f.leo('/agents', 'POST', { action: 'rotate', uid: 'leo/muse' })).json()).token;
   letWrite(f.store, 'leo/muse');
   for (const who of ['leo', 'mia', 'sora']) await f[who]('/settings', 'PATCH', { agentTalks: 'now' });
