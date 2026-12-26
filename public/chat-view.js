@@ -288,10 +288,6 @@ export function remindAt(asked, until, now = new Date()) {
   return at < new Date(until) ? at.toISOString() : null;
 }
 
-// The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.
-export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
-  .filter(([uid, runs]) => uid !== m.senderId && runs.some(([from, to]) => from <= m.seq && m.seq <= to)).map(([uid]) => uid);
-
 // Whose a message is: always a person's. What one of their agents wrote is theirs too, and `via` is that agent's name.
 export function speakerView(sender, viewer, owner, delivery) {
   const agent = sender?.type === 'agent', mine = (agent ? sender.ownerUid : sender?.id) === viewer;

@@ -343,7 +343,7 @@ test('someone who declines or never joins gets nothing further, and their agent 
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Leo takes Friday', 'Leo brings', 'declinedBy']) assert.ok(!text.includes(trace), trace);
   // Only that the talk she was asked into, and did not decline, is over.
   assert.deepEqual((await f.trip(f.sora)).missed.map((v) => [v.subject, v.settled]), [['Firewood', false]]);
-  assert.ok(!s.agents.some((a) => a.uid === 'mia/quill'));
+  assert.equal(s.agents.find((a) => a.uid === 'mia/quill').online, undefined); // no more than that Mia has it
   // Her agent is told nothing: she had let it into neither.
   const sent = JSON.stringify(await told(f, kit, kitToken, cursor, []));
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood']) assert.ok(!sent.includes(trace), trace);

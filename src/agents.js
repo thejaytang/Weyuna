@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, asksOthers, asksSomething, asksWhen, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withNames, withoutForWhom } from '../public/chat-view.js';
+import { LAUGHS, asksOthers, asksSomething, asksWhen, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withNames, withoutForWhom } from '../public/chat-view.js';
 import { aboutCard, answersUnder, brings, isLine, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
@@ -628,6 +628,8 @@ export function upgrade(state) {
   for (const a of state.agents || []) { a.heard ??= state.agentCursor; if (state.agentJournal?.length) a.rolled ??= state.agentJournal[0].n - 1; }
   // A token from before tokens could end has 30 days from now.
   for (const a of state.agents || []) if (a.hash) a.tokenMadeAt ??= new Date().toISOString();
+  // What an agent had read was kept as runs of numbers and shown to everybody there.
+  for (const c of state.conversations) delete c.agentReads;
   // Events used to keep a copy of the message.
   for (const e of state.agentJournal || []) delete e.message;
   state.agents ??= [];
@@ -647,14 +649,15 @@ function startJournal(state) {
     c.lastSeq = seq;
   }
 }
-// Agents used to be let into a chat by whoever decided there. Who said no to one then, or took it out again, keeps it away from now on, unless they had let it in after that. What still waited for an answer asks
-// nothing any more, and is not unread.
+// Agents used to be let into a chat by whoever decided there. Who said no to one then, or took it out again, keeps it away from now on, unless they had let it in after that: in a group whoever owned it, so what was said there
+// before it went to somebody else is nobody's yes. What still waited for an answer asks nothing any more, and is not unread.
 function noMoreLettingIn(s) {
-  const last = {}, note = (who, uid, says, at) => { if (!(last[`${who} ${uid}`]?.at > at)) last[`${who} ${uid}`] = { who, uid, says, at }; }, decides = (c, uid) => (c.type === 'direct' ? c.memberIds.find((id) => id !== ownerOf(s, uid)) : c.ownerUid);
+  const last = {}, note = (who, uid, says, at) => { if (!(last[`${who} ${uid}`]?.at > at)) last[`${who} ${uid}`] = { who, uid, says, at }; }, decides = (c, uid) => (c.type === 'direct' ? c.memberIds.find((id) => id !== ownerOf(s, uid)) : c.ownerUid), passed = {};
+  for (const m of s.messages) if (m.system?.owner) passed[m.conversationId] = m.createdAt;
   for (const m of s.messages) if (['reads', 'left'].includes(m.system?.kind)) {
     const { kind, uid } = m.system, c = s.conversations.find((v) => v.id === m.conversationId);
-    if (kind === 'reads') note(decides(c, uid), uid, 'yes', m.createdAt);
-    else if (m.senderId !== ownerOf(s, uid)) note(m.senderId, uid, 'no', m.createdAt);
+    if (kind === 'reads' && !(passed[c.id] > m.createdAt)) note(decides(c, uid), uid, 'yes', m.createdAt);
+    else if (kind === 'left' && m.senderId !== ownerOf(s, uid)) note(m.senderId, uid, 'no', m.createdAt);
   }
   for (const c of s.conversations) {
     for (const r of c.agentRequests ?? []) {
@@ -877,42 +880,20 @@ function messageView(s, m, a) {
   };
 }
 
-// An agent has read what the server gave it, not what it could have asked for: called with every answer that goes out to one, it
-// keeps the numbers of the messages in it, as runs in each chat open to the agent, [[12, 12], [30, 41]]. One highest number, as
-// people have, would claim what its inbox passed over and all that was written before the page it asked for.
-// shortcut: the last 100 runs of a chat, and what is older no longer counts; keep more once an agent lives by its inbox alone.
-// This is also the moment it looked in (`lookedAt`): its app renews a connection and asks what tools there are without it. Kept
-// as a token's last use is (authenticate): in memory, and saved with the next change. The first look since an app came in is a
-// change of its own: only now does its owner know that it works (`looked`, see connectionsOf).
+// Called with every answer that goes out to an agent: the moment it looked in (`lookedAt`), for its app renews a connection and asks what tools there are without it. Kept as a token's last use is (authenticate): in memory, and saved with
+// the next change. The first look since an app came in is a change of its own: only now does its owner know that it works (`looked`, see connectionsOf).
 export const notSeen = (t, a) => t.grantedAt > (a.lookedAt ?? '');
-export function gave(store, a, answer) {
-  const s = store.state, ids = new Set(), news = new Map(), first = s.oauth?.tokens.some((t) => t.agentUid === a.uid && notSeen(t, a));
+export function gave(store, a) {
+  const first = store.state.oauth?.tokens.some((t) => t.agentUid === a.uid && notSeen(t, a));
   a.lookedAt = new Date().toISOString();
-  (function look(v) {
-    if (!v || typeof v !== 'object') return;
-    if (v.id) ids.add(v.id);
-    Object.values(v).forEach(look);
-  })(answer);
-  if (ids.size) for (const m of s.messages) {
-    if (!ids.has(m.id) || m.deleted || m.privateTo || m.negotiationId) continue;
-    const c = s.conversations.find((v) => v.id === m.conversationId);
-    if (accessible(c, a) && !agentsWhoRead(c, m).includes(a.uid)) news.set(c, [...(news.get(c) ?? []), m]);
-  }
-  // What it wrote itself only joins what lies on both sides of it.
-  for (const [c, got] of news) if (got.every((m) => m.senderId === a.uid)) news.delete(c);
-  if (news.size || first) store.commit('agent.read', () => {
-    for (const [c, got] of news) {
-      const runs = [...(c.agentReads?.[a.uid] ?? []), ...got.map((m) => [m.seq, m.seq])].sort((x, y) => x[0] - y[0]), whole = [];
-      for (const [from, to] of runs) {
-        const last = whole.at(-1);
-        if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
-        else whole.push([from, to]);
-      }
-      (c.agentReads ||= {})[a.uid] = whole.slice(-100);
-    }
-    return { uid: a.uid, chats: [...news.keys()].map((c) => c.id) };
-  }).catch((error) => console.error('Could not save what an agent has read:', error));
+  if (first) store.commit('agent.looked', () => ({ uid: a.uid })).catch((error) => console.error('Could not save that an agent looked in:', error));
 }
+// Which agents have this line of a person's, for the sheet behind its tick, and no more than those there can know anyway: their own; one of a friend's that they answered with it (`answer`); and one that wrote about it in the chat, or
+// brought a list that everybody has with it in a row (`shown`). What a friend showed their agent for themselves nobody is told.
+export const whoHas = (s, c, m, uid, shown = []) => Object.fromEntries(s.agents.filter((a) => a.uid !== m.senderId && has(s, a.uid, m.id) && mayRead(s, c, m, a.uid)).flatMap((a) => {
+  const answer = a.ownerUid !== uid && ['reply', 'box'].includes(s.given[a.uid][m.id]);
+  return answer || a.ownerUid === uid || shown.includes(a.uid) ? [[a.uid, answer ? 'answer' : 'given']] : [];
+}));
 
 export function summary(state, c, a) {
   return c.type === 'direct'
@@ -983,7 +964,7 @@ export function delta(store, a, cursor) {
       if (mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: forAgents(s, c, e.outcome, a, w) });
     } else {
       const m = s.messages.find((v) => v.id === e.messageId);
-      if (!agentSees(s, c, m, a)) return;
+      if (!m || !agentSees(s, c, m, a)) return;
       if (m.deleted && e.type !== 'message.deleted') return;
       const current = delivery(store, c, m, a);
       const event = { type: e.type, conversationId: c.id, message: (m.assist ? goalView : seen)(s, m, a),
@@ -1200,7 +1181,7 @@ export function participants(store, c, params, a) {
   const s = store.state, offset = integer(params.get('cursor') ?? '0', 0, Number.MAX_SAFE_INTEGER, 'cursor'), limit = pageSize(params);
   if (!openGoals(s, c, a).length) throw new HttpError(403, 'You see who is in a chat while your owner has given you a goal there with mayAsk. Of a message you were given you know who wrote it');
   const q = (params.get('q') || '').toLowerCase();
-  const rows = [...c.memberIds, ...s.agents.filter((v) => accessible(c, v)).map((v) => v.uid)]
+  const rows = [...c.memberIds, ...s.agents.filter((v) => accessible(c, v) && store.canCome(v)).map((v) => v.uid)]
     .map((uid) => actor(s, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
   return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, mentionable: v.type === 'human' })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }

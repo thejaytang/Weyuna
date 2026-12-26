@@ -302,6 +302,20 @@ test('state-with-data-urls.json: a start stopped before its save leaves the data
   assert.equal((await readdir(join(dir, 'files'))).length, 3);
 });
 
+test('of a time when agents were let into a chat, a no stands until its own person has let the agent in after it; a yes of whoever had owned the group before is not theirs', () => {
+  const line = (n, conversationId, senderId, system) => ({ id: `let-${n}`, conversationId, senderId, system, text: '', seq: n, createdAt: new Date(Date.now() + n * 60_000).toISOString() });
+  const kept = (...later) => {
+    const s = new Store({ demoReplies: false }).state, chat = (id) => s.conversations.find((c) => c.id === id);
+    chat('chat-studio').openAgents = ['leo/muse'];
+    chat('chat-studio').ownerUid = chat('chat-trip').ownerUid = 'ava';
+    s.messages.push(line(1, 'chat-trip', 'ava', { kind: 'left', uid: 'leo/muse' }), ...later);
+    upgrade(s);
+    assert.equal(chat('chat-studio').openAgents, undefined);
+    return (s.agentBlocks?.ava ?? []).map((h) => h.uid);
+  }, yes = line(3, 'chat-studio', 'leo', { kind: 'reads', uid: 'leo/muse' }), passed = (n) => line(n, 'chat-studio', 'mia', { kind: 'gone', uid: 'mia', owner: 'ava' });
+  assert.deepEqual([kept(), kept(yes), kept(yes, passed(4)), kept(passed(2), yes)], [['leo/muse'], [], ['leo/muse'], []]);
+});
+
 test('tasks of a state from before open like any result: what was agreed or done stands, what waited waits, and nothing of them is lost', () => {
   const task = (id, more) => ({ id, kind: 'task', text: `Send ${id}`, sourceId: 'm1', proposedBy: 'ava', assignee: 'mia', required: ['ava', 'mia'], confirmedBy: ['ava', 'mia'], ...more });
   const state = { users: [{ id: 'ava' }, { id: 'mia' }], agents: [], calls: [], agentJournal: [], agentCursor: 0, settings: {}, conversations: [{ id: 'c', type: 'direct', memberIds: ['ava', 'mia'],

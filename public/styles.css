@@ -446,6 +446,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .voice-attachment audio::-webkit-media-controls-enclosure { border-radius: 0; background: none; }
 .voice-attachment audio::-webkit-media-controls-panel { padding: 0; background: none; }
 
+.door-says { display: block; width: 100%; margin: 14px 0 4px; padding: 0; color: var(--text-soft); font-size: var(--type-note); line-height: 1.5; text-align: start; text-wrap: pretty; word-break: keep-all; overflow-wrap: anywhere; border: 0; background: none; }
 /* Under the first message of somebody's agent: whose it is and what it sees. It may be wider than the bubble's column, or it breaks into three rows on a small phone. */
 .who-line { width: max-content; max-width: calc(100% + 48px); margin: 5px -48px 0 0; padding: 0; color: var(--text-soft); font-size: var(--type-small); line-height: 1.5; text-align: start; text-wrap: pretty; word-break: keep-all; overflow-wrap: anywhere; border: 0; background: none; }
 .message-reactions { display: flex; flex-wrap: wrap; gap: 4px; }

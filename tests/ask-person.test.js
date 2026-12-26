@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { give } from '../src/agents.js';
+import { give, manageAgent } from '../src/agents.js';
 import { Store, asAgent, asTool, askTalk, handAll, letWrite, meet, talkVia } from './world.js';
 import { createApp } from '../server.js';
 
@@ -291,8 +291,9 @@ test('whoever had asked for a person in one chat, in an older version, keeps tha
 
 test('only an agent I meet can be kept away, and the answer is the same for one that does not exist', async (t) => {
   const f = await fixture(t);
-  // Leo's muse is nowhere Noah is, a made-up agent is nowhere, and my own agent is mine to manage.
-  for (const [who, uid] of [['noah', 'leo/muse'], ['noah', 'leo/ghost'], ['mia', 'mia/dots'], ['noah', undefined]]) assert.equal(await text(await keep(f, who, uid), 404), 'No such agent in your chats', `${who} ${uid}`);
+  // Of Leo's in no use Noah knows nothing, a made-up agent is nowhere, and my own agent is mine to manage.
+  await manageAgent(f.store, 'leo', { action: 'create', name: 'spare' }, { token: false });
+  for (const [who, uid] of [['noah', 'leo/spare'], ['noah', 'leo/ghost'], ['mia', 'mia/dots'], ['noah', undefined]]) assert.equal(await text(await keep(f, who, uid), 404), 'No such agent in your chats', `${who} ${uid}`);
   assert.equal(f.store.state.agentBlocks, undefined);
 });
 

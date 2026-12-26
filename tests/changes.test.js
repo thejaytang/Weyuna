@@ -143,11 +143,7 @@ test('messages, reads and settings reach the chat, or only me', async (t) => {
   await as('ava', () => store.sendMessage('chat-trip', { text: 'One more thing.' }));
   await step('a read reaches only those who still share', () => as('leo', () => store.updateConversation('chat-trip', { read: true })), { exactly: ['ava', 'leo', 'mia'] });
   await step('and a read by someone who shares nothing reaches only them', () => as('sora', () => store.updateConversation('chat-trip', { read: true })), { exactly: ['sora'] });
-  const muse = store.state.agents.find((v) => v.uid === 'leo/muse');
-  await step('what an agent has read as well', async () => gave(store, muse, hello), { exactly: ['ava', 'leo', 'mia'] });
   await step('read receipts back on', () => as('sora', () => store.updateSettings({ readReceipts: true })), { exactly: aroundSora });
-  await step('then an agent that reads shows to everyone', async () => gave(store, muse, store.state.messages.at(-1)), { exactly: TRIP });
-  await step('given again it is nothing new', async () => gave(store, muse, store.state.messages.at(-1)), { exactly: [], nothing: true });
 
   await step('a deleted message', () => as('ava', () => store.deleteMessage(hello.id)), { exactly: TRIP });
   await step('a new group', () => as('noah', () => store.createConversation({ type: 'group', title: 'Climbing', memberIds: ['nina', 'leo'] })), { exactly: ['leo', 'nina', 'noah'] });
@@ -200,14 +196,16 @@ test('agents: managing one reaches the chats its owner is in, a link nobody', as
   const kitCode = await code('sora', 'sora/kit');
   const exchange = (body) => token(store, new URLSearchParams({ client_id: client.client_id, ...body }).toString(), undefined, origin);
   const { result: grant } = await step('the app connects', () => exchange({ grant_type: 'authorization_code', code: kitCode, code_verifier: verifier }), { exactly: ['sora'] });
+  await step('it looks in for the first time', async () => gave(store, store.state.agents.find((a) => a.uid === 'sora/kit')), { exactly: ['sora'] });
+  await step('and again', async () => gave(store, store.state.agents.find((a) => a.uid === 'sora/kit')), { exactly: [], nothing: true });
   await step('and renews', () => exchange({ grant_type: 'refresh_token', refresh_token: grant.refresh_token }), { exactly: [], nothing: true });
   // Mia shares a chat with everyone: Product Studio holds all but Sora, and Alpine Weekend holds Sora.
   const { result: duvetCode } = await step('connecting a scripted agent ends its script', () => code('mia', 'mia/duvet'), { exactly: PEOPLE });
-  // A refresh token that comes back after it was replaced ends its connection, which only its owner lists.
+  // A refresh token that comes back after it was replaced ends its connection: only its owner lists that, and whoever shares a chat with them learns that they have none any more.
   const first = await exchange({ grant_type: 'authorization_code', code: duvetCode, code_verifier: verifier });
   authenticate(store, `Bearer ${(await exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token })).access_token}`);
   for (const v of store.state.oauth.tokens) if (v.replacedAt) v.replacedAt = new Date(Date.now() - 61_000).toISOString();
-  await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: ['mia'] });
+  await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: PEOPLE });
 
   // What an agent put up stays in the chat after it is gone, also for those who meet it nowhere else.
   const { id: sourceId } = await as('ava', () => store.sendMessage('chat-trip', { text: 'When do we leave?' }));

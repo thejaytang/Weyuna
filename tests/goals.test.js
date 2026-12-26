@@ -44,8 +44,8 @@ async function fixture(t) {
   };
   f.goal = (body, chat = 'chat-mia', who = 'mia') => f[who](`/conversations/${chat}/goals`, 'POST', { agentUid: 'mia/dots', ...body });
   f.view = (who) => f[who]('/bootstrap');
-  // The same as it stands, without how often it was told, nor which agent has read what.
-  f.page = async (who) => { const { sync: _sync, ...v } = await f.view(who); for (const c of v.conversations) delete c.agentReads; return JSON.stringify(v); };
+  // The same as it stands, without how often it was told.
+  f.page = async (who) => { const { sync: _sync, ...v } = await f.view(who); return JSON.stringify(v); };
   f.live = (id) => store.state.messages.find((m) => m.id === id);
   // What an agent wrote on an errand that is over: whoever replies to that by hand speaks to it, and nothing else they write does.
   let errands = 0;

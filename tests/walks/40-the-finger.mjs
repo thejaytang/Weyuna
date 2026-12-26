@@ -60,8 +60,8 @@ export default {
     });
     await step('A window closes under two taps, with Start of the box for my agent beneath: nobody is set to work', async () => {
       await me.open('stall'); await me.tap('agent'); await me.field(word('forAgent', { name: 'dots' })).fill(zh ? '问问大家谁带灯' : 'Ask who brings the lamps'); const goals = async () => (await dots.inbox()).waiting.filter((w) => w.message?.assist).length, had = await goals(), { x, y } = await middle(button('start'));
-      // A window with its own Close just there, as the one that asks whether another agent of mine may read here has it on some phones.
-      await page.evaluate(([x, y]) => { document.getElementById('chat-agents').click(); const close = document.getElementById('dialog-close'); Object.assign(close.style, { position: 'fixed', left: `${x - 22}px`, top: `${y - 22}px`, zIndex: 9 }); }, [x, y]); await wait(450);
+      // A window with its own Close just there, as one of them has it on some phones: here the one behind a tick.
+      await page.evaluate(([x, y]) => { [...document.querySelectorAll('[data-message-action="readers"]')].at(-1).click(); const close = document.getElementById('dialog-close'); Object.assign(close.style, { position: 'fixed', left: `${x - 22}px`, top: `${y - 22}px`, zIndex: 9 }); }, [x, y]); await wait(450);
       for (const ms of [60, 900]) { await page.touchscreen.tap(x, y); await wait(ms); } must(await goals() === had, 'The second tap on Close starts my agent');
       await page.evaluate(() => { document.getElementById('dialog-close').removeAttribute('style'); }); await wait(300);
     });

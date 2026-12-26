@@ -4,7 +4,7 @@ import { must } from './walk.mjs';
 // its note is all there was. So the note says how many it was not given, and leads there; whose they were and why it does not say, since that is theirs.
 export default {
   n: 63, title: 'Catch up leaves out a confidence and what a friend wrote who keeps my agent away: its note says how many, not whose, and a tap leads me there', home: ['zh', 'phone'],
-  evening: (lang) => ({ said: [['stall', 'mia', lang === 'zh' ? '我先去上课了' : 'Off to class', 90], ['sora', 'sora', lang === 'zh' ? '睡了吗' : 'Asleep?', 50]] }),
+  evening: (lang) => ({ said: [['stall', 'mia/dots', lang === 'zh' ? '帮米粒问一下：周六谁有空？' : 'Asking for Mia: who is free on Saturday?', 120], ['stall', 'mia', lang === 'zh' ? '我先去上课了' : 'Off to class', 90], ['sora', 'sora', lang === 'zh' ? '睡了吗' : 'Asleep?', 50]] }),
   async run({ me, friend, agent, step, zh, word }) {
     const dots = agent('mia/dots'), all = ['leo', 'sora', 'ava'].map(friend), [leo, sora, ava] = all, { page } = me; let seen = '';
     const comesAcross = async (words) => { for (const [tool, args] of [['check_inbox'], ['list_chats'], ['read_messages', { chatId: 'stall', limit: 100 }], ['read_outcomes', { chatId: 'stall' }]]) seen += JSON.stringify(await dots.call(tool, args).catch((e) => e.message)); return seen.includes(words); };

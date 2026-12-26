@@ -106,10 +106,11 @@ test('an answer about one agent answers for that one', async (t) => {
   assert.deepEqual(s.agentBlocks.ava.map((h) => h.uid), ['mia/duvet']);
 });
 
-test('only an agent somebody meets is kept away: its notes to its owner tell nothing of it, and one that is gone needs no keeping', async (t) => {
+test('only an agent somebody can know of is kept away: its notes to its owner tell nothing of one that is not connected, and one that is gone needs no keeping', async (t) => {
   const { store, s, as, chat } = await world(t), keep = (uid) => as('ava', () => store.keepAway(uid)), away = () => (s.agentBlocks?.ava ?? []).map((h) => h.uid);
   for (const c of s.conversations) Object.assign(c, { negotiations: [], outcomes: [] });
   s.messages = s.messages.filter((m) => m.senderId !== 'mia/duvet');
+  s.agents.find((a) => a.uid === 'mia/duvet').demo = false;
   await meet(store, 'mia/dots', 'chat-mia');
   await store.commit('message.created', () => store.note(chat('chat-mia'), 'mia', { senderId: 'mia/duvet', text: 'For Mia only' }));
   for (const uid of ['mia/duvet', 'mia', 'nobody/x', undefined]) await assert.rejects(keep(uid), refused(404), uid);
@@ -165,7 +166,8 @@ test('the script answers for made-up people and absent owners, once, and only wh
 
 test('a talk or a turn someone cannot see tells them of no agent, and leaving one talk leaves the others', async (t) => {
   const { store, s, as, chat, agent } = await world(t), c = chat('chat-trip'), keep = (by, uid) => as(by, () => store.keepAway(uid));
-  // dots has written nothing in the chat but in a talk with muse (n-trip), which Sora is no part of. Mia is, and meets muse there.
+  // dots has written nothing in the chat but in a talk with muse (n-trip), which Sora is no part of. Mia is, and meets muse there. Neither has an app that is connected: that much of one everybody there would know.
+  for (const a of s.agents) a.demo = false;
   await assert.rejects(keep('sora', 'mia/dots'), refused(404));
   s.messages = s.messages.filter((m) => m.negotiationId || m.senderId !== 'leo/muse');
   await assert.rejects(keep('sora', 'leo/muse'), refused(404));
