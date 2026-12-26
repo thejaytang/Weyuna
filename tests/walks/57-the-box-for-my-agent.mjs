@@ -9,7 +9,7 @@ export default {
     const { page } = me, dots = agent('mia/dots'), others = ['leo', 'sora', 'ava'].map(friend), who = { agent: 'dots' }, mine = word('forAgent', { name: 'dots' }), toMe = me.field(mine), box = page.getByRole('group', { name: mine, exact: true });
     const pack = zh ? '周四晚上一起打包' : 'packing together on Thursday evening', lamp = zh ? '灯串他那儿还有没有多的' : 'whether there is a spare string of lights', free = zh ? '周四下午可以' : 'Thursday afternoon is fine', when = zh ? '问苏苏几点到' : 'ask Sora when they come', more = zh ? '停车方便不也问一下' : 'and whether one can park there';
     const idea = zh ? '周四晚上来我家打包不？' : 'Packing at my place on Thursday?', asks = zh ? '帮米粒问一下：你那儿还有多的灯串吗？' : 'Asking for Mia: do you have a string of lights to spare?';
-    const quote = (uid, text) => `${word(uid)}${zh ? '：' : ': '}${text}`, two = (name) => [word('writeIt'), word('intoBox'), word('goAsk', { name: word(name) }), word('saysAI')], then = (line) => `${word('onlyIt', who)}${zh ? '' : ' '}${line}`;
+    const quote = (uid, text) => `${word(uid)}${zh ? '：' : ': '}${text}`, two = (name) => [word('writeIt'), word('intoBox'), word('goAsk', { name: word(name) }), word('saysAI')], then = (line) => `${word('onlyIt', who)}${zh ? '' : ' '}${line}`, firstTime = `${word('firstTime', who)}${zh ? '' : ' '}${word('nothingElse')}`;
     // Every word that stands at the box, in its order. What holds two names together on one line is no word.
     const stands = async (...lines) => { const all = lines.join(' '); for (const until = Date.now() + 3000; ;) { const now = (await box.innerText()).replace(/\s+/g, ' ').replace(/\u2060/g, '').trim(); if (now === all) return; must(Date.now() < until, `At the box stands "${now}", and not "${all}"`); await page.waitForTimeout(100); } };
     const nobodyHas = async (...words) => { for (const f of others) for (const v of words) must(!await f.comesAcross(new RegExp(v.replace(/[?？]/g, '.'))), `${f.uid} came across "${v}", which I wrote for my agent`); };
@@ -19,13 +19,13 @@ export default {
       await toMe.fill(more); await stands('@dots', word('start'), my, `${word('firstSees', who)}${zh ? '' : ' '}${word('asksNow', all)}`, word('noReminder'), ...ends); await toMe.fill('');
       await me.tap('noReminder'); await stands('@dots', my, word('remindsNobody'), word('remindOnce'), ...ends); await me.tap('remindOnce'); await stands('@dots', my, word('remindsFirst', { ...all, ...who }), word('noReminder'), ...ends); await me.tap('typing');
     });
-    await step('for the first time in a chat of two: @dots stands in the field where my words begin, nothing above it, and the line below says who that is', async () => {
-      await me.open('leo'); await me.tap('agent'); await stands('@dots', word('firstTime', who));
+    await step('for the first time in a chat of two: @dots stands in the field where my words begin, nothing above it, and the line below says who that is, and that it sees nothing else of this chat', async () => {
+      await me.open('leo'); await me.tap('agent'); await stands('@dots', firstTime);
       const at = await page.getByText('@dots', { exact: true }).last().boundingBox(), field = await toMe.boundingBox(), begins = await toMe.evaluate((e) => { const s = getComputedStyle(e); return e.getBoundingClientRect().x + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft) + parseFloat(s.textIndent); });
       must(at.x >= field.x && at.y >= field.y && at.y + at.height <= field.y + field.height, '@dots does not stand in the field'); must(begins >= at.x + at.width && begins < at.x + at.width + 20, `My words begin ${Math.round(begins - at.x - at.width)} px behind @dots`);
     });
     await step('what I write gets two buttons, and in each stands what becomes of it, for the ear too', async () => {
-      await toMe.fill(pack); await stands('@dots', word('firstTime', who), ...two('leo'));
+      await toMe.fill(pack); await stands('@dots', firstTime, ...two('leo'));
       for (const [key, does] of [['writeIt', 'intoBox'], ['goAsk', 'saysAI']]) { const it = page.getByRole('button', { name: word(key, { name: word('leo') }), exact: true }), said = (await it.innerText()).replace(/\s+/g, ' ').trim(), heard = await it.evaluate((e) => document.getElementById(e.getAttribute('aria-describedby'))?.textContent); must(said === `${word(key, { name: word('leo') })} ${word(does)}` && heard === word(does), `The button says "${said}", and to the ear "${heard}"`); }
     });
     await step('I turn it back to the chat, go away and come again: the field for Leo is empty each time, and what I began waits behind the sign of my agent', async () => { const empty = async () => must(await me.field().inputValue() === '', `In the field for Leo stands "${await me.field().inputValue()}"`); await me.tap('typing'); await empty(); await me.open('sora'); await me.open('leo'); await empty(); await me.tap('agent'); must(await toMe.inputValue() === pack, `What I began for dots is "${await toMe.inputValue()}" now`); await nobodyHas(pack); });

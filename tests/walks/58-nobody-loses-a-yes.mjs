@@ -3,7 +3,7 @@ import { must } from './walk.mjs';
 // A card waits for my yes, and I tell my agent something. Whatever it takes my words for, nobody's yes is gone, and nobody reads of it, before
 // something better stands in its place.
 export default {
-  n: 58, title: "What I tell my agent while a card waits for my yes takes nobody's yes away, be it an errand or a wish for another day: the old card goes when the new one comes, and there are never two", home: ['zh', 'phone'], clock: 15.1,
+  n: 58, title: "What I tell my agent while a card waits for my yes takes nobody's yes away, be it an errand or a wish for another day: the old card goes when the one I asked for comes, and in doubt both stand", home: ['zh', 'phone'], clock: 15.1,
   evening: (lang) => ({ agents: { mia: ['dots'] }, said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60]] }),
   async run({ me, friend, agent, also, step, zh, word }) {
     const { page } = me, leo = friend('leo'), dots = agent('mia/dots'), box = me.field(word('forAgent', { name: 'dots' })), wants = word('wantsOther', { name: word('mia') }); let ask, sora;
@@ -30,9 +30,10 @@ export default {
       await put(zh ? '那哪天去进货？' : 'And when do we buy the things?', buying); const { goal } = await tell(zh ? '周日吧' : 'Sunday instead'); await brings(buying, goal); await me.sees(sunday(buying)); await only('Before I send it', `${thursday(buying)} (proposed: leo sora)`); await sora.seesNot(sunday(buying));
       await me.tap('works'); await sora.sees(sunday(buying)); await sora.seesNot(thursday(buying)); await only('Once I sent it', `${sunday(buying)} (proposed: mia)`);
     });
-    await step('the last matter, and I say it in a roundabout way that nobody takes for the card: before I send what dots brings I read what it stands for, and then Sora has one card and not two', async () => {
-      await put(zh ? '照片哪天拍？' : 'And the photos?', photos); const { goal, heard } = await tell(zh ? '帮我跟他们说改周日吧' : 'is Sunday any good for them instead'); await only('After the roundabout wish', `${thursday(photos)} (proposed: leo sora)`); await brings(photos, goal); await me.sees(sunday(photos));
-      if (!heard) await me.sees(word('replaces', { text: thursday(photos) })); await me.tap('works'); await sora.sees(sunday(photos)); await sora.seesNot(thursday(photos)); await only('Once I sent the other day', `${sunday(photos)} (proposed: mia)`);
+    await step('the last matter, and I say it in a roundabout way that nobody takes for the card: my agent asks them itself and brings Sunday. Nobody can tell whether I meant that card, so it stays with every yes, and Sora has both', async () => {
+      await put(zh ? '照片哪天拍？' : 'And the photos?', photos); const { goal, heard } = await tell(zh ? '帮我跟他们说改周日吧' : 'is Sunday any good for them instead'); must(!heard, 'It was taken for the card'); await only('After the roundabout wish', `${thursday(photos)} (proposed: leo sora)`);
+      const { message } = await dots.asks('stall', goal, zh ? '帮米粒问一下：照片周日晚上七点拍，行吗？' : 'Asking for Mia: the photos on Sunday at seven, all right?'); await dots.call('propose_outcome', { chatId: 'stall', text: sunday(photos), due: next(0), sourceId: message.id, goalId: goal.id }); await me.sees(sunday(photos)); await me.tap('works');
+      await sora.sees(sunday(photos)); await only('Once I sent the other day', `${thursday(photos)} (proposed: leo sora)`);
     });
   },
 };
