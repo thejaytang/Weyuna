@@ -57,9 +57,9 @@ async function evening(t, seed) {
   // for that; a day, an hour or a thing unless somebody has asked since what it would answer as well.
   function plainly(l, q) {
     const owner = personOf(q.by); if (l.file || l.passed || l.secret || !ANSWERS[q.is]?.includes(l.is) || toOthers(l, owner)) return false;
-    const since = lines.filter((v) => v.chat === q.chat && v.kind === 'line' && !v.talk && v.order > q.order && v.order < l.order), others = since.filter((v) => v.by !== l.by && !v.by.includes('/') && !v.gone && !v.atCard), answer = (v) => [...ANSWERS[q.is], MIXED[q.is]].includes(v.is) && !v.file && (!v.replyTo || v.replyTo === q.id) && !toOthers(v, owner);
+    const since = lines.filter((v) => v.chat === q.chat && v.kind === 'line' && !v.talk && v.order > q.order && v.order < l.order), others = since.filter((v) => v.by !== l.by && !v.by.includes('/') && !v.gone && !v.atCard), answer = (v) => [...ANSWERS[q.is], MIXED[q.is]].includes(v.is) && !v.file && (!v.replyTo || v.replyTo === q.id);
     if (l.is !== 'bare') return others.some((v) => v.is === q.is && !v.mentions.length && !v.replyTo) ? false : since.some((v) => asksSomething(v.text ?? '')) ? null : true;
-    return others.some((v) => !answer(v) && v.text !== '哈哈哈') ? false : since.every((v) => v.text === '哈哈哈' || (answer(v) && ['fits', 'bare'].includes(v.is))) && (q.text.includes('周六行吗') || (q.is === 'borrow' && l.text !== '都行')) ? true : null; // 可以呀 to 几点到？ may be one or not
+    return others.some((v) => !answer(v) && v.text !== '哈哈哈') ? false : since.every((v) => v.text === '哈哈哈' || (answer(v) && !toOthers(v, owner) && ['fits', 'bare'].includes(v.is))) && (q.text.includes('周六行吗') || (q.is === 'borrow' && l.text !== '都行')) ? true : null; // 可以呀 to 几点到？ may be one or not
   }
   // A question as plainly() takes it: the last line of what was asked.
   const asks = (q) => q && { ...q, by: q.agent, id: q.lines.at(-1), order: q.from, text: byId.get(q.lines.at(-1))?.text ?? '' };
@@ -83,7 +83,7 @@ async function evening(t, seed) {
   }
   // An edit reaches it while a goal on that line is open; later it takes the line from it. One that went by itself, or with 给它看, is judged anew: it has the new words only where they are plainly an answer too.
   function edited(l, w, text, is) {
-    const now = { ...l, given: new Map(), maybe: new Map(), held: new Set(), open: new Set([...l.open, ...l.held]), text, is, secret: confides(text) }; // held back once it may stay so, also with harmless words, and need not l.gone = true;
+    const now = { ...l, given: new Map(), maybe: new Map(), held: new Set(), open: new Set(l.secret ? AGENTS : [...l.open, ...l.held]), text, is, secret: confides(text) }; l.gone = true; // held back once it may stay so, also with harmless words, and need not
     for (const [uid, number] of [...l.maybe, ...l.given]) { const goals = goalsOf(uid, l.chat).filter((m) => !m.assist.ended || m.assist.ended === 'expired' || (m.assist.ended === 'proposed' && chat(l.chat).outcomes.some((o) => o.id === m.assist.outcomeId && o.heldFor && o.status === 'proposed'))); if (number === 'under the strip' && plainly(now, l.to) === false) continue; if (l.tap.has(uid) && !ANSWERS[questions.findLast((v) => v.agent === uid && v.chat === l.chat && v.from < l.order && v.asked.includes(l.by))?.is]?.includes(is)) continue; if (number === 'handed over' && goals.some((m) => !m.assist.ended && [m.assist.targetId, m.assist.about].includes(l.id))) now.given.set(uid, number); else if (goals.length && (l.tap.has(uid) || !['handed over', 'my own question'].includes(number))) now.maybe.set(uid, number); }
     note({ ...now, mark: w });
   }
@@ -111,9 +111,10 @@ async function evening(t, seed) {
     if (text) give(note({ mark: w, id: goal.id, chat: id, by: uid, kind: 'goal', text }), a.uid, 'my words to it'); if (about) give(about, a.uid, 'handed over'); const on = goal.assist?.targetId ?? goal.assist?.about; if (on !== more.messageId && byId.has(on)) give(byId.get(on), a.uid, 'handed over'); // I go on from its note, and so with the line that was about, in its words as they stand now
     if (more.since !== undefined) { const unread = lines.filter((l) => l.chat === id && l.kind === 'line' && !l.talk && l.seq > more.since && l.seq <= last), from = Math.min(...unread.map((l) => l.order)); for (const l of unread) if (!l.gone) give(l, a.uid, 'catch up', personOf(l.by) !== uid); const first = Math.min(...unread.filter((l) => personOf(l.by) !== uid).map((l) => l.at)); for (const l of lines) if (l.chat === id && l.kind === 'card' && (l.order > from || (chat(id).outcomes ?? []).some((o) => o.id === l.id && [o.at, o.agreedAt, o.endedAt].some((v) => Date.parse(v) >= Math.floor(first))))) give(l, a.uid, 'catch up', false); }
     const mine = goal.assist?.asked && chat(id).type === 'group' && openQuestion(s.messages.filter((m) => m.conversationId === id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted), uid, people(id).filter((v) => v !== uid), { id: goal.assist.targetId, since: chat(id).since, alone: chat(id).alone });
-    if (mine && mine.lines[0].senderId === uid && mine.lines.some((m) => ['day', 'open', 'borrow', 'taste', 'calls', 'secret'].includes(byId.get(m.id)?.is))) { // a line of mine that asks nothing goes alone
+    if (mine && mine.lines[0].senderId === uid && mine.lines.some((m) => byId.get(m.id)?.is && asksSomething(m.text))) { // a line of mine that asks nothing goes alone
       const about = goal.assist.targetId, ids = mine.lines.map((m) => m.id), of = ids.map((v) => byId.get(v)).filter(Boolean);
-      const q = { own: true, agent: a.uid, owner: uid, chat: id, lines: ids, is: of.findLast((l) => ANSWERS[l.is])?.is, from: of.at(-1)?.order ?? 0, asked: goal.assist.asked, left: new Set(), goal: () => goalsOf(a.uid, id).find((m) => m.assist.asked && m.assist.targetId === about && !m.assist.ended) };
+      const q = { own: true, agent: a.uid, owner: uid, chat: id, lines: ids, is: of.at(-1)?.is === 'later' ? 'day' : of.length === 1 && ANSWERS[of[0].is] ? of[0].is : 'taste', // two lines, or a day with something else asked behind it, may ask for anything
+         from: of.at(-1)?.order ?? 0, asked: goal.assist.asked, left: new Set(), goal: () => goalsOf(a.uid, id).find((m) => m.assist.asked && m.assist.targetId === about && !m.assist.ended) };
       questions.push(q); for (const l of of) give(l, a.uid, 'my own question'); withTap(q, along ?? []);
     }
     return `${uid} gives ${a.uid} ${about ? about.mark : more.since !== undefined ? `what is new from ${more.since} on` : 'a goal'}${text ? ` with ${w}` : ''} in ${id}`;
