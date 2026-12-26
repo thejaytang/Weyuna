@@ -1256,6 +1256,7 @@ test('no two lines of the demo share their English words and differ in Chinese: 
 
 test('friends answer whatever Mia writes, one line after the other, in the language she wrote in, and have read it', async () => {
   const { store, as, chat, said, until, s } = await demo();
+  store.connections.set('mia', 1); // Nina asks something back, and with Mia away dots would answer
   for (const [i, [text, reply]] of [['one', 'ok!'], ['two', 'cool'], ['三', '行'], ['four', 'out right now, talk later'], ['five', 'ok!'], ['haha', '😂'], ['我带蜡烛和袋子', '好嘞'], ['我也带点吃的', '那我少拿点'],
     ["I'll bring the candles", 'great, thanks'], ['在吗', '一直在😏'], ['早', '早呀'], ['晚安', '晚安'], ['好的', '嗯嗯'], ['好累', '早点歇着'], ['我带贴纸行吗', '怎么突然问这个😏']].entries()) {
     await as('mia', () => store.sendMessage('chat-nina', { text }));
