@@ -1,12 +1,12 @@
 # Project State
 
-Updated 2026-12-26, round 509. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-26, round 510. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## In five lines
 
 1. **Where it is:** it works, and no real person has used it yet. The owner tries it first, alone; on their word the first friend is asked.
 2. **What can be tried today:** open the private demo page on a phone, tap 试什么 and do its four steps, two minutes. The friends in it are stand-ins.
-3. **Waiting for the owner's word:** which plan their Claude is on, and where it is paid. Decided on 25 December: an AI assistant reads only what it is given (只看交给它的); it is being built, and until then it still reads a chat from when it was let in.
+3. **Waiting for the owner's word:** which plan their Claude is on, and where it is paid. Also: whether everybody in a group sees a card that only some are asked about, and whether one tap may hand a group's whole day to the assistant (not built). Decided on 25 December and built in round 510: an AI assistant reads only what it is given (只看交给它的). Two points in it were built as recommended because the owner had not answered them, and each can be turned back by itself: a friend is told and no longer asked, and the read tick names an assistant only where people know it anyway.
 4. **Not known yet:** no real phone, no real friend, no real Claude or ChatGPT has been tried. Everyone who tried it so far was a language model in a person's place.
 5. **Next:** the owner's half hour, a week with their own assistant, an evening with the first friend, then the friends they make projects with.
 
@@ -41,7 +41,7 @@ All of it from language models that played people. Real friends may differ.
 
 Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODUCT_PLAN.md#8-open-decisions):
 
-1. **An agent reads only what it is given** (decided by the owner on 25 December: 只看交给它的). Being built: who keeps an agent away is no longer read by it (499), and only what a friend sends under an agent's question goes to it (501); apart from that it still reads everything from when it was let in (442), until the switch. The rule, and what falls away with it, is in the plan.
+1. **An agent reads only what it is given** (decided by the owner on 25 December: 只看交给它的; built in round 510). Two points in it were not answered by the owner and are built as product recommends, each a commit of its own that can be turned back: nobody is asked before a friend's agent comes, one small line under its first message says what it sees (4ffbcf5; later commits lean on it, so not without a hand); and the read tick names an agent only where the people there can know it (5bda4c9). Still the owner's to say: whether everybody in a group sees a card that only some are asked about; whether one tap may hand a group's day to the agent (product's rule 1.7, not built). The rule is in the plan, section 8, and in docs/CARD_AND_CHAT.md.
 2. **Which plan is their Claude on, and where is it paid?** It decides whether Duet or Muse is made ready first.
 3. **May the server wake a closed phone?** Until then nobody hears anything while Weyuna is closed.
 4. **Is a sentence my agent wrote and I sent myself marked as AI?** As built: no.
@@ -57,7 +57,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 729 of 729 on round 509, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty-nine for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
+`npm test`: 739 of 739 on round 510, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Sixty-five for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
 
 ## 7. Next step
 
