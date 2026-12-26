@@ -1625,13 +1625,20 @@ test('my own question to the group is a goal: my agent asks those I asked, hears
   assert.deepEqual([assist.asked, Math.round((Date.parse(assist.deadline) - Date.now()) / 36e5)], [['leo'], 24]);
 });
 
-test('a line of mine that asks nothing goes alone, and nobody is asked', async (t) => {
+test('a line of mine that asks nothing only belongs to my wish: it goes alone, and the agent may ask everybody, as for a goal without a message', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), { id } = await f.say('mia', 'chat-trip', { text: 'I will be late on Saturday' });
   for (const who of ['leo', 'ava']) await f.say(who, 'chat-trip', { text: 'It is snowing here' });
   assert.equal((await f.mia(`/conversations/chat-trip/along?agent=mia%2Fdots&message=${id}`)).question, undefined);
-  const { message: goal } = await f.goal({ messageId: id, text: 'Find me an excuse' }, 'chat-trip'), [{ message, request }] = (await dots.news()).filter((e) => e.delivery === 'assist');
-  assert.deepEqual([goal.assist.asked, message.answered, message.mayAsk, request.content.text], [undefined, undefined, undefined, 'I will be late on Saturday']);
+  assert.equal((await f.goal({ messageId: id }, 'chat-trip')).status, 400, 'by itself it says nothing of what I want');
+  const { message: goal } = await f.goal({ messageId: id, text: 'Ask who can keep us a table' }, 'chat-trip'), [{ message, request }] = (await dots.news()).filter((e) => e.delivery === 'assist');
+  assert.equal((await f.goal({ messageId: id, text: 'Ask who can keep us a table' }, 'chat-trip')).message.id, goal.id, 'given twice it is one');
+  assert.deepEqual([goal.assist.about, goal.assist.targetId, message.assist, message.mayAsk, message.answered, request.content.text, request.fromOwner], [id, undefined, { kind: 'goal', agentUid: 'mia/dots' }, true, undefined, 'I will be late on Saturday', true]);
   assert.ok(!JSON.stringify(await dots('/conversations/chat-trip/messages')).includes('snowing'));
+  const { message: asks } = await dots.write('chat-trip', { text: 'Asking for Mia, who will be late: who can keep us a table?', goalId: goal.id });
+  assert.deepEqual([f.live(goal.id).assist.targetId, f.live(goal.id).assist.asked], [asks.id, ['ava', 'leo', 'sora']]);
+  // For me alone it is about that line, and asks nobody.
+  const { message: alone } = await f.goal({ messageId: id, text: 'Find me an excuse', alone: true }, 'chat-trip');
+  assert.deepEqual([alone.assist.targetId, (await dots.news()).at(-1).message.mayAsk], [id, undefined]);
 });
 
 test('of my own question there goes with my tap what each has written since; later nothing typed goes by itself, and my card says of whom my agent has not seen a line, until I give it that', async (t) => {

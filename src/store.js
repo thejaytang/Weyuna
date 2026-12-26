@@ -1435,7 +1435,7 @@ export class Store {
     const before = input.messageId == null ? null : s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && m.privateTo === me && [m.senderId, m.assist?.agentUid].includes(a.uid));
     const first = before && (before.assist ? before : s.messages.find((m) => m.id === before.replyToId && m.assist));
     const last = before && !before.assist ? s.messages.findLast((m) => m.assist && m.replyToId === before.id && !m.deleted) ?? first : first; // a question answered twice, on two devices
-    const about = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), lost = about && lostTo(s, a.uid, about), topic = lost || about?.system || about?.call ? null : about, text = typeof input.text === 'string' ? input.text.trim() : '';
+    const about = this.sharedMessage(c, before ? first?.assist.targetId ?? first?.assist.about ?? before.replyToId : input.messageId), lost = about && lostTo(s, a.uid, about), topic = lost || about?.system || about?.call ? null : about, text = typeof input.text === 'string' ? input.text.trim() : '';
     // Whoever wrote it keeps this agent away: it gets the message by no hand. What I say on what stands between the two of us it still gets, for me alone.
     if (lost && !before) throw new HttpError(403, HEAR_FROM_YOU);
     if (![undefined, null, false].includes(input.messageId) && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
@@ -1468,6 +1468,10 @@ export class Store {
     const itsOwn = topic?.senderId === a.uid && hearing(s, c, a).findLast((m) => m.assist.asked && m.assist.targetId === topic.id);
     const mine = !alone && (itsOwn ? itsOwn.assist : c.type !== 'direct' && topic?.senderId === me && questionOf(s, c, topic.id, me, undefined, a.uid));
     const q = mine && mine.asked.length > 0 && mine; // before anybody has come it asks nobody
+    // What I wrote there myself and that asks nothing only belongs to my wish (`about`): 我周六要晚点到, and 问问谁能先去占位. It is one without a message, for which the agent may ask everybody.
+    const own = !q && !alone && c.type === 'group' && topic?.senderId === me;
+    if (own && !text) throw new HttpError(400, 'text (1-500) is required: this message of yours asks nothing');
+    if (own) Object.assign(goal, { about: topic.id }) && delete goal.targetId;
     // Nobody to ask when the answer is for me alone, about my own words, nor someone who left, or who wants me and not my agent;
     // nor a second talk where I am in one about this message or left it: it may still be going on, unseen by me, and its people would be asked twice.
     const nobody = alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a.uid) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
@@ -1477,7 +1481,7 @@ export class Store {
     const live = ({ assist }) => !assist.ended && (!assist.negotiationId || LIVE.includes(negotiationOf(c, assist.negotiationId).status));
     // One that came without a message is about what the agent has asked for it since; once somebody has answered that, or a talk on it has
     // begun, the same words are for the next thing.
-    const sameTerms = (m, { assist } = m) => (!topic ? !assist.targetId || (s.messages.find((v) => v.id === assist.targetId)?.senderId === a.uid && !assist.negotiationId && questionBehind(s, m)?.missing.length === assist.asked?.length)
+    const sameTerms = (m, { assist } = m) => (!topic || own ? assist.about === goal.about && (!assist.targetId || (s.messages.find((v) => v.id === assist.targetId)?.senderId === a.uid && !assist.negotiationId && questionBehind(s, m)?.missing.length === assist.asked?.length))
       : assist.targetId === topic.id && (assist.negotiationId || (!assist.asked === !q && assist.with === (q || nobody || theirs ? undefined : by)))) && !assist.alone === !alone && !assist.ownerSends === !ownerSends && (assist.targetId === null) === (goal.targetId === null) && assist.since === goal.since;
     const one = s.messages.findLast((m) => m.assist?.agentUid === a.uid && m.conversationId === c.id && !m.deleted && m.text === text && m.replyToId === (before?.id ?? null) &&
       Date.parse(m.createdAt) > Date.now() - 2 * MINUTE && live(m) && sameTerms(m) && (until == null || Date.parse(until) === Date.parse(m.assist.deadline)));
@@ -1500,7 +1504,7 @@ export class Store {
     }
     // Without a message it may ask everybody here: until when, and when it reminds them, counts from its question on (asksAround).
     const kept = !until && last && !last.assist.ended ? last.assist : {};
-    if (!topic && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
+    if ((!topic || own) && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
     let made;
     if (nobody) {
       // What I want to say myself my agent does not take up by my setting either, once ten minutes are over; where I named no message it can be any.

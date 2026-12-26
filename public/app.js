@@ -1643,7 +1643,7 @@ function syncComposerHint() {
     const about = brought(), agent = agentLabel(goal.agentUid), example = (about ?? c)?.demoHint; // what the demo has to do there
     return void (box.placeholder = goal.leaving ? t('Sending…') : boxCard() ? t(wishFor(boxCard()).asks) : example ? example
       : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Your answer', { agent })
-      : along().away && c.type === 'direct' ? t('What do you want to tell {name}?', { name: calledBy(along().away) }) : boxAsks() ? t('Anything else to ask? (optional)') : about ? t('What should it say? (optional)')
+      : along().away && c.type === 'direct' ? t('What do you want to tell {name}?', { name: calledBy(along().away) }) : boxAsks() ? t('Anything else to ask? (optional)') : about && !isMine(about) ? t('What should it say? (optional)')
       : c.type === 'direct' ? t('What should it do? Such as: find an evening for dinner with {name}', { name: calledBy(otherOf(c)) }) : t("What should it do? Such as: I'm off to bed, ask who brings what"));
   }
   box.placeholder = '';
@@ -2003,7 +2003,7 @@ const untilThen = (until, asked = 0) => ({ until, asksAt: remindAt(new Date(aske
 const foreign = (text) => (language === 'zh-CN' ? /\p{L}/u.test(text) && !/\p{sc=Han}/u.test(text) : /(?!\p{sc=Latin})\p{L}/u.test(text));
 function readyGoals() {
   const about = brought();
-  return boxCard() || (along().away && activeConversation().type === 'direct') ? [] : !about ? (catchesUp(activeConversation(), app.goal.agentUid) ? ['Catch me up'] : []) : about.privateTo ? [] : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
+  return boxCard() || (along().away && activeConversation().type === 'direct') ? [] : !about ? (catchesUp(activeConversation(), app.goal.agentUid) ? ['Catch me up'] : []) : about.privateTo || isMine(about) ? [] : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
 }
 
 // One of my agents is wanted: something has to be connected as it, then the box is its.
@@ -2079,7 +2079,8 @@ function boxChanged() {
 }
 
 // With a message of the chat it may go without a word; what I say to my agent on what stands between us needs one.
-const wordless = (goal) => Boolean(goal?.messageId && brought() && !brought().privateTo);
+const wordless = (goal) => Boolean(goal?.messageId && brought() && !brought().privateTo && !isMine(brought())); // what I wrote myself says nothing by itself of what I want
+const isMine = (m) => m?.senderId === app.data.currentUserId;
 
 // The other one of a chat of two.
 const otherOf = (c) => c.memberIds.find((uid) => uid !== app.data.currentUserId);
@@ -2126,14 +2127,14 @@ function noteOf(text) {
   if (card) return card.heldFor ? seesIt(agent) : and(cardSays(card));
   if (asks) return remindNote(asks, text, agent) ?? sentences(asks.missing.length > 0 && `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '.'}`, seesIt(agent));
   const c = activeConversation(), two = twoWays(), others = c.memberIds.filter((uid) => uid !== app.data.currentUserId);
-  const some = two || about || readyMade(text) ? [] : goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
+  const some = two || (about && !isMine(about)) || readyMade(text) ? [] : goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
   if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
   // What a friend asks me in a chat of two I answer myself: without a word of mine it only thinks of a sentence for me. With one the two buttons say
   // whom it asks. In a group this row does.
   if (two) return along().away || (!text && by === otherOf(c)) ? and(t('It writes, you send.')) : t(metMine() ? 'Only {agent} sees this, and it asks you before anything is settled.' : 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', { agent });
-  if (readyMade(text) || !others.length || by === app.data.currentUserId) return seesIt(agent);
-  const one = { name: calledBy(by ?? others[0]) }; // whoever wrote what I bring along has asked me, and is answered
-  return and(by ? t('It answers {name} for you, and asks you before anything is settled.', one) : others.length > 1 ? t('It asks the others, and asks you before anything is settled.') : t('It asks {name}, and asks you before anything is settled.', one));
+  if (readyMade(text) || !others.length) return seesIt(agent);
+  const theirs = by && !isMine(about), one = { name: calledBy(theirs ? by : others[0]) }; // whoever wrote what I bring along has asked me, and is answered; a line of mine only belongs to my wish
+  return and(theirs ? t('It answers {name} for you, and asks you before anything is settled.', one) : others.length > 1 ? t('It asks the others, and asks you before anything is settled.') : t('It asks {name}, and asks you before anything is settled.', one));
 }
 
 // `alone`: the answer is for me and nobody else is asked, whoever wrote the message.
@@ -2238,7 +2239,7 @@ function renderComposerBanner() {
   // Whom an agent names before or after its question stands over there, in the chat.
   const said = (m) => (m.senderId.includes('/') && withoutNames(previewForMessage(m))) || previewForMessage(m);
   elements.replyText.textContent = card ? headOf(card) : !about ? (agents ? t('{name}: {text}', { name: shortByline(agents), text: said(agents) }) : says) : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
-    : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: said(about) });
+    : goal && isMine(about) ? t('You: {text}', { text: said(about) }) : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: said(about) });
   if (linked) elements.replyText.dataset.jumpMessage = about.id;
   else delete elements.replyText.dataset.jumpMessage;
   // With my own question goes what they have written since.

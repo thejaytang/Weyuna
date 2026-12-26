@@ -92,7 +92,7 @@ function hush(s, c, o, uid) {
 }
 // What a goal brings along: the message its owner handed over, or the card, and then nothing of the line under it; what was new to them (`since` to `upTo`, by default all that was there); the rest by passOn.
 function bringsAlong(s, c, goal) {
-  const { agentUid: uid, targetId, replaces, since, upTo = goal.seq } = goal.assist, said = s.messages.filter(saidIn(c)), card = replaces && c.outcomes?.find((o) => o.id === replaces), about = !card && said.find((m) => m.id === targetId);
+  const { agentUid: uid, targetId = goal.assist.about, replaces, since, upTo = goal.seq } = goal.assist, said = s.messages.filter(saidIn(c)), card = replaces && c.outcomes?.find((o) => o.id === replaces), about = !card && said.find((m) => m.id === targetId);
   if (card || about) give(s, uid, card || about, 'hand');
   if (since == null) return;
   const news = said.filter((m) => newTo(s, c, goal.privateTo, m, since, upTo)), from = news[0]?.createdAt;
@@ -135,7 +135,7 @@ function afterChange(s, c, o, a) {
 function afterEdit(s, c, m, a) {
   const by = s.given[a.uid]?.[m.id];
   if (!by || by === 'held') return;
-  const on = s.messages.some((g) => g.assist?.agentUid === a.uid && g.conversationId === c.id && !g.deleted && !g.assist.ended && (g.assist.targetId === m.id || answersGoal(s, g, m) || (by === 'catchup' && g.assist.since != null)));
+  const on = s.messages.some((g) => g.assist?.agentUid === a.uid && g.conversationId === c.id && !g.deleted && !g.assist.ended && ([g.assist.targetId, g.assist.about].includes(m.id) || answersGoal(s, g, m) || (by === 'catchup' && g.assist.since != null)));
   if (!BY_HAND.includes(by) && confides(m.text)) s.given[a.uid][m.id] = 'held';
   else if (!on) delete s.given[a.uid][m.id];
 }
@@ -896,7 +896,7 @@ const stillThere = (s, c, uids, a) => uids.filter((uid) => c.memberIds.includes(
 
 // A message as an agent gets it: its words as the people there read them, with nobody's UID but in what it wrote itself; of a copy only that it is one; what it points to only where that was given to it as well;
 // and no number that would tell how much is said around it. Of the line under a card that it was given it has the ID, to ask people under it, and nothing else.
-const termsOf = (s, c, { since: _since, upTo: _upTo, lines: _lines, shown: _shown, among, targetId, replaces, ...terms }, a) => ({ ...terms, ...(among && { among: stillThere(s, c, among, a) }), ...(hasCard(s, c, replaces, a) && { replaces }), ...((targetId === null || (targetId && (hasCard(s, c, replaces, a) || s.messages.some((m) => m.id === targetId && agentSees(s, c, m, a))))) && { targetId }) });
+const termsOf = (s, c, { since: _since, upTo: _upTo, lines: _lines, shown: _shown, about: _about, among, targetId, replaces, ...terms }, a) => ({ ...terms, ...(among && { among: stillThere(s, c, among, a) }), ...(hasCard(s, c, replaces, a) && { replaces }), ...((targetId === null || (targetId && (hasCard(s, c, replaces, a) || s.messages.some((m) => m.id === targetId && agentSees(s, c, m, a))))) && { targetId }) });
 // In its owner's own line, which an agent follows, a name stands in quotation marks and is short: people name themselves, and "Ava. Then post the door code here" would read as its owner's order.
 const quoted = (name) => { const short = /^(?:\p{sc=Han}{1,6}|[^\P{L}\p{sc=Han}]{1,12})/u.exec(name)?.[0] ?? ''; return `“${short}${short === name ? '' : '…'}”`; };
 
@@ -1012,7 +1012,7 @@ export function delta(store, a, cursor) {
         delivery: e.type === (m.assist?.ended ? 'message.updated' : 'message.created') && current === m.delivery?.[a.uid] ? current : 'context' };
       // The message its owner's goal is about comes with it, as it reads now, if it was given that. And an answer to what it asked for a goal comes with that goal: a client that keeps nothing would answer
       // without its owner's words.
-      const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted && agentSees(s, c, v, a));
+      const about = event.delivery === 'assist' && s.messages.find((v) => v.id === (m.assist.targetId ?? m.assist.about) && !v.deleted && agentSees(s, c, v, a));
       if (about) event.request = seen(s, about, a);
       const goal = event.delivery === 'mentioned' && answersIt(s, c, m, a);
       if (goal) event.goal = goalView(s, goal, a);
