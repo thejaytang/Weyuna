@@ -183,6 +183,8 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 
 **On the evening of Nina's dinner**, Friday from six on, nobody comes to anything else while it is agreed: 周五晚上娜娜生日呀 换一天？ / that's Nina's birthday. another day?, in the group, under a waiting card, which stays as it is, and from Ava. dots asks you alone: 那晚是娜娜生日。你还有哪天有空？ An hour before that is free, and 周五 without an hour is three o'clock, with Ava ten in the morning.
 
+**A card that came of a talk** only those in it can see. So that whoever else reads along in the group knows what is spoken of, the three lines name it there: 试摆的时间 你点下“可以”呀😂 · 试摆想换时间 就点下“换个时间”呀😂 · 试摆想改 就点开卡片“换个时间”呀😂 / for the practice run, tap “Works for me” 😂 · for another practice time, tap “Another time” 😂 · to change the practice run, open the card and tap “Another time” 😂.
+
 **After the plan is agreed** no typed word moves it. To 改到周日吧, 我去不了了 or 周六不行了 a friend says 那你点开卡片“换个时间”呀😂 / then open the card and tap “Another time” 😂.
 
 **With the practice run on a card**, waiting or agreed, 几点集合呀 is answered with its hour (三点) and 要带什么吗 with 我家 人来就行. Where the stall is named, 出摊要带什么, it is the stall's answer.
@@ -192,6 +194,10 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 **A friend's yes** to what you have agreed to comes by itself: at once on a server, on the shared page after 15 seconds while nobody has that friend's phone.
 
 **Whether an agent may read a chat** a friend answers after 4 seconds, 让它看; on the shared page after 15, so that there is time to change to their phone. Not while you have that phone before you: there the answer is yours, for as long as you look at it.
+
+**While you have 小雅's phone in hand** nothing is written in her name: the one that is on the screen, or of two the one you touched last. Put it down, and she answers what is still open, unless you have. Her side says so until a chat is opened there: 演示：你是小雅，朋友都是替身。你不拿着时，她也是。
+
+**What you add to a question, or want changed on a list,** dots takes only where it can do it as you wrote it: a time that you want (七点出发吧, not 今天天气怎么样), quoted words to take out (把“好嘞”去掉), a row to write in (再加上 米粒：桌布和零钱盒), what you bring yourself. For anything else it says for you alone which part it did not ask or write in. The days that you name for a dinner go along: 约阿乐这周末吃个饭 asks 阿乐这周末哪天晚上有空？一起吃个饭.
 
 **A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 

@@ -750,14 +750,15 @@ test('a no under the card gets no cheer, and another time typed there changes no
     return { ...d, o: await d.waiting('chat-stall'), say: (text) => d.as('mia', () => d.store.sendMessage('chat-stall', { text })), last: () => d.said('chat-stall').at(-1).join() };
   };
   for (const typed of [false, true]) {
+    const NOD = typed ? '那你点下“可以”呀😂' : '试摆的时间 你点下“可以”呀😂'; // the card of a talk Ava does not see, so he says what it is about
     for (const text of ['周三不行，周四晚上七点吧', '八点行吗', '晚一小时行吗', '要不周四下午？', '周三不行，周二晚上可以']) {
       const { chat, until, say, last, o } = await card(typed);
       await say(text);
       await until(`an answer to ${text}`, () => last() !== `mia,${text}`);
       await wait(40);
-      assert.deepEqual([last().replace(/^\w+,/, ''), o.status, o.text, chat('chat-stall').outcomes.length], ['那你点下“换个时间”呀😂', 'proposed', '周三 18:00 在阿乐家试摆一次', 1], `${typed} ${text}`);
+      assert.deepEqual([last().replace(/^\w+,/, ''), o.status, o.text, chat('chat-stall').outcomes.length], [typed ? '那你点下“换个时间”呀😂' : '试摆想换时间 就点下“换个时间”呀😂', 'proposed', '周三 18:00 在阿乐家试摆一次', 1], `${typed} ${text}`);
     }
-    for (const [text, reply] of [['不行，我去不了', '那你哪天行'], ['不可以', '那你哪天行'], ['不去了', '那你哪天行'], ['周三不行', '那你哪天行'], ['周三可以吗？我再看看', null], ['我晚点回你', null], ['在哪儿试摆？要带什么吗', typed ? '阿乐家 我带几个蜡烛去' : '我家 人来就行'], ['周三晚上可以', '那你点下“可以”呀😂'], ['行吧，不过我可能晚到十分钟', '那你点下“可以”呀😂']]) {
+    for (const [text, reply] of [['不行，我去不了', '那你哪天行'], ['不可以', '那你哪天行'], ['不去了', '那你哪天行'], ['周三不行', '那你哪天行'], ['周三可以吗？我再看看', null], ['我晚点回你', null], ['在哪儿试摆？要带什么吗', typed ? '阿乐家 我带几个蜡烛去' : '我家 人来就行'], ['周三晚上可以', NOD], ['行吧，不过我可能晚到十分钟', NOD]]) {
       const { chat, until, say, last, o } = await card(typed);
       await say(text);
       await until(`an answer to ${text}`, () => last() !== `mia,${text}`);
@@ -777,7 +778,7 @@ test('a no under the card gets no cheer, and another time typed there changes no
 
 // Most people do not refuse with "不行". What a friend says then has to be worth nothing as a yes, and the card may change only for another time.
 test('under the card that waits for her nothing but a yes of Mia\'s gets one from a friend, however she puts it, and it changes for no day but the one she would rather have', async () => {
-  const WHICH = '那你哪天行', LATER = '不急', TAP = '那你点下“可以”呀😂', LINES = [
+  const WHICH = '那你哪天行', LATER = '不急', TAP = '试摆的时间 你点下“可以”呀😂', LINES = [
     // She cannot, and says so in words that no list has.
     ...['周三我加班', '哎周三晚上我有课', '那天我值班，溜不掉', '可能够呛…周三事儿有点多', '周三？我人在外地呢', '抱歉抱歉，周三实在抽不开身', '不太行欸', '周三晚上得带娃，没人接手', '我那天怕是去不成了🥲', '六点我还堵在路上呢，没戏', '家里周三来亲戚，走不开',
       '刚看到，周三我去不鸟', '别等我了，周三我没空🙏', '我周四才回来', '我八点下班', '下周吧', "I'm working on Wednesday", "sorry, stuck at work until nine", "Thursday I'm out of town"].map((v) => [v, WHICH]),
@@ -789,7 +790,7 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
     // Neither: it is not settled yet, or a yes with something to it, or a question. A day on which something else happens is no wish.
     ...['等我看下排班哈，晚上回你', '先别算我死的，明天给你准信', '我问下我对象，她那天好像也约了我', '周四再说', '明天再定吧', '晚点说', '我得再想想', '让我想想', '你们先摆，我晚点到', "I'll think about it", "I'll let you know tomorrow"].map((v) => [v, LATER]),
     ...['可以是可以，但我九点前得走🥲', '行啊 不过阿乐你家猫得关起来，我过敏😂', '我没问题，就是得有人来地铁站捞我一下', '可以但别指望我搬重的，腰还没好', '算我一个', '我都可以', '随便哪天', '周三晚上可以，我带桌布'].map((v) => [v, TAP]),
-    ['2月20号可以吗', '那你点下“换个时间”呀😂'], // a date too far off for the script: it says yes to none that the card does not have
+    ['2月20号可以吗', '试摆想换时间 就点下“换个时间”呀😂'], // a date too far off for the script: it says yes to none that the card does not have
     ['试摆是要摆啥呀，我需要带东西不', '我家 人来就行'], ['大概要弄多久啊？', '我想想'], ['emmm周三我得接娃，能带着一起去吗', '我想想'], ['周五晚上火锅吗', '行 几点'], ['哈哈哈', '哈哈哈'],
     // A time with anything else in the line is none for the plan, and small talk is small talk.
     ['今天好冷啊', '是啊'], ['晚上好', '嗨'], ['别周三啊，周五下班我直接冲过去', WHICH], ['周日我要去爬山', WHICH], ['几点结束？', '我想想'],
@@ -802,7 +803,7 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
     await goal('chat-stall', 's8', '周三晚上可以');
     const card = await waiting('chat-stall');
     await as('mia', () => store.sendMessage('chat-stall', { text }));
-    if (time) reply = '那你点下“换个时间”呀😂';
+    if (time) reply = '试摆想换时间 就点下“换个时间”呀😂';
     const answer = await until(`an answer to ${text}`, () => said('chat-stall').at(-1)[0] !== 'mia' && said('chat-stall').at(-1)[1]);
     await wait(40);
     const en = { [WHICH]: 'so which day works for you?', [LATER]: 'no rush' }[reply];
@@ -999,7 +1000,7 @@ test('tonight, said in the evening, is two hours from now, and later than eight 
 });
 
 test('once the plan is agreed no friend cheers a change that nobody makes: they say where to tap for it, and that is there', async () => {
-  const TAP = '那你点开卡片“换个时间”呀😂';
+  const TAP = '试摆想改 就点开卡片“换个时间”呀😂';
   await Promise.all([['改到周五吧', TAP], ['周四我去不了了', TAP], ['周四不行了', TAP], ['那天不行', TAP], ['周五不行', '没事'], ['改天一起吃饭', '好呀'], ['改天吧', TAP], ['周五可以', TAP], ['周四四点吧', TAP], ['周五更好', TAP], ['早点行吗', TAP], ['太晚了吧', TAP], ['不行了，我生病了', TAP], ['周四临时有事', '啊 没事吧'], ['周五有空吗', '有 怎么了'], ['晚点说', '不急'], ['三点见', '好呀'],
     ['我去不了了', TAP], ['不去了', TAP], ['要不晚一小时？', TAP], ['周四见', '好呀'], ['好的', '👌'], ['我晚一点到', '不急'], ['桌布换成蓝的吧', '好呀'], ['周五去爬山吗', '行 几点'],
     ['几点集合呀', '三点'], ['周四几点到？', '三点'], ['要带什么吗', '我家 人来就行'], ['出摊几点到', '九点到']].map(async ([text, reply]) => {
@@ -1020,7 +1021,7 @@ test('once the plan is agreed no friend cheers a change that nobody makes: they 
       await until('one who comes along', () => last()[1] === '行 几点');
     }
     await as('mia', () => store.sendMessage('chat-birthday', { text: '周六可以' }));
-    assert.equal(await until('an answer', () => last()[0] !== 'mia' && last()[1]) === TAP, !asked, last()[1]);
+    assert.equal(await until('an answer', () => last()[0] !== 'mia' && last()[1]) === '那你点开卡片“换个时间”呀😂', !asked, last()[1]); // a card that everybody there has
   }
 });
 
@@ -1082,7 +1083,7 @@ test('on a server of one\'s own nothing but a tap changes a card, and a friend s
 });
 
 test('a yes typed under the card that waits for Mia\'s tap is not one yet, and Leo, whose agent put it up, says so', async () => {
-  for (const [chinese, yes, nod] of [[true, '行呀', '那你点下“可以”呀😂'], [false, 'sure', 'then tap “Works for me” 😂']]) {
+  for (const [chinese, yes, nod] of [[true, '行呀', '试摆的时间 你点下“可以”呀😂'], [false, 'sure', 'for the practice run, tap “Works for me” 😂']]) {
     const { store, as, said, until, goal, waiting } = await demo({ chinese }), last = () => said('chat-stall').at(-1).join(), free = chinese ? '周三五点以后' : 'Wednesday after five';
     await goal('chat-stall', 's8', free);
     const card = await waiting('chat-stall');

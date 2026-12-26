@@ -3,7 +3,7 @@
 // lets a talk between agents start at once (requestTalk in store.js). The same friends live on a server of one's own that was begun with
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
-import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, keptAway, namesIn, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, takesOn, turnIn, wishOn } from './agents.js';
+import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, keptAway, mayRead, namesIn, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, takesOn, turnIn, wishOn } from './agents.js';
 import { oneOffer, yesUnder } from './typed-yes.js';
 import { asksSomething, firstName, onClock, remindAt, withNames } from '../public/chat-view.js';
 
@@ -241,6 +241,10 @@ const saysBack = ({ text, attachments }, turn, waits) => {
 // A line that is a yes and nothing else: what a friend says to it while a card waits for the tap that counts.
 const YES = /^((好|行|(都|我)?可以|都行|没问题|没意见|同意|就这么定)(的|啊|呀|嘞|滴|吧|哒|了|哈)?)+(?=$|[^\p{L}\p{N}])|^(ok(ay)?|sure|yes|yep|yeah|fine|works|sounds good|deal|perfect)(?=$|[^\p{L}\p{N}])|^[👌👍🆗✅]+$/iu;
 const NOD = both('then tap “Works for me” 😂', '那你点下“可以”呀😂'), ANOTHER = both('then tap “Another time” 😂', '那你点下“换个时间”呀😂'), REOPEN = both('then open the card and tap “Another time” 😂', '那你点开卡片“换个时间”呀😂');
+// The card of a talk only those in it have. Whoever else reads along is told what it is about, or he would speak of a card that they do not see.
+const NAMED_AS_WELL = new Map([[NOD, both('for the practice run, tap “Works for me” 😂', '试摆的时间 你点下“可以”呀😂')], [ANOTHER, both('for another practice time, tap “Another time” 😂', '试摆想换时间 就点下“换个时间”呀😂')],
+  [REOPEN, both('to change the practice run, open the card and tap “Another time” 😂', '试摆想改 就点开卡片“换个时间”呀😂')]]);
+const whereToTap = (s, c, card, line) => (c.memberIds.every((uid) => mayRead(s, c, card, uid)) ? line : NAMED_AS_WELL.get(line));
 // "可以但我九点前得走" is one as well, with something to it, and "算我一个".
 const YES_BUT = /^我?(可以|行|没问题|ok)(啊|呀|的)?(是可以)?[，,\s]*(但|不过|就是|只是)|^算上?我|^(走起|安排|没毛病|妥)/i;
 // What the app itself takes for a yes to a card (typed-yes.js), counted or not.
@@ -540,17 +544,17 @@ export function simulate(store) {
     // With the practice run on a card, that is what "几点集合" and "要带什么吗" are about, unless the stall is named, or another day.
     const run = [under, done].find((o) => o?.sourceId === 's8'), named = daysIn(about, weekday(s.friends?.offset)).join(), itsOwn = run && !/出摊|\bstall\b/i.test(about) && ['', daysIn(run.text, weekday(s.friends?.offset)).join()].includes(named);
     const ofRun = itsOwn && (BRINGS.test(about) ? TRYOUT[who] : WHAT_TIME.test(about) && both(...[1, 0].map((lang) => spoken(run.text.match(HOUR_IN)[0], lang))));
-    if (otherwise) answer(c, friends.find((uid) => uid === ownerOf(s, done.proposedBy)) ?? one ?? friends[0], m, REOPEN);
+    if (otherwise) answer(c, friends.find((uid) => uid === ownerOf(s, done.proposedBy)) ?? one ?? friends[0], m, whereToTap(s, c, done, REOPEN));
     else if (done && no) answer(c, one ?? friends[0], m, SOME_DAY.test(text) ? both('ok!', '好呀') : both('no worries', '没事')); // of another day, and the plan stays
     else if (card) answer(c, friends.find((uid) => uid === ownerOf(s, card.proposedBy)) ?? one ?? friends[0], m, () => {
       if (card.status !== 'proposed') return undefined;
       if (no) return timed ? STALL.typed.none : both('what happened', '怎么啦');
-      if (timed && namesOther(card, text)) return ANOTHER;
-      if (yes) return !store.typedYes || card.confirmedBy.length === card.required.length - 1 ? NOD : undefined;
+      if (timed && namesOther(card, text)) return whereToTap(s, c, card, ANOTHER);
+      if (yes) return !store.typedYes || card.confirmedBy.length === card.required.length - 1 ? whereToTap(s, c, card, NOD) : undefined;
       return saysBack(m, turns++, true);
     });
     // About the day on the card no invitation is meant: "周三我得接娃，能带着一起去吗". And nobody says yes to another time while the card stays.
-    else if (who) answer(c, who, m, suited || (asks(about) ? timed && (namesOther(under, about) || (!invites(about) && (namesOther(under, about, true) || inWeekdays(about).search(DATES) >= 0))) ? ANOTHER : ofRun || saysTo(c, who, timed && daysIn(about, weekday(s.friends?.offset)).join() === day ? about.replace(dayWord(about), '') : about) : has(c, who) ?? undefined));
+    else if (who) answer(c, who, m, suited || (asks(about) ? timed && (namesOther(under, about) || (!invites(about) && (namesOther(under, about, true) || inWeekdays(about).search(DATES) >= 0))) ? whereToTap(s, c, under, ANOTHER) : ofRun || saysTo(c, who, timed && daysIn(about, weekday(s.friends?.offset)).join() === day ? about.replace(dayWord(about), '') : about) : has(c, who) ?? undefined));
   };
 
   // What a friend says to a question, whoever asks it: whether the day it names suits them, what they think of what one of them started here,
