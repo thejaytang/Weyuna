@@ -5022,7 +5022,7 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('compositionstart', () => { app.composing = true; });
   elements.messageInput.addEventListener('compositionend', () => { app.composing = false; checkStrip(); });
   const keyboard = matchMedia('(hover: none)').matches; // one that comes and goes with the cursor
-  if (keyboard) elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden && !app.begun) strip(); });
+  if (keyboard) for (const on of ['focus', 'click']) elements.messageInput.addEventListener(on, () => { if (!app.begun && (elements.replyBanner.hidden || (app.placeKept && answersFirst(activeConversation())))) strip(); }); // a place kept from a question that is over is free
   // The cursor leaves for a moment as a finger comes down on Send: gone then, the strip would take the button from under it. Under a line I have begun it stays: it says where that goes.
   elements.messageInput.addEventListener('blur', () => setTimeout(() => {
     const empty = !elements.messageInput.value.trim();
