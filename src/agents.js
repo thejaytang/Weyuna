@@ -141,8 +141,9 @@ function afterEdit(s, c, m, a) {
   if (!BY_HAND.includes(by) && confides(m.text)) s.given[a.uid][m.id] = 'held';
   else if (!on) delete s.given[a.uid][m.id];
 }
-// What a person asks this agent's owner: in a group with their name, in a chat of two with what asks something. While that one is away it said under the field who answers first (`awayFirst`).
-const asksOwner = (s, c, m, a) => m.senderId !== a.ownerUid && !m.senderId.includes('/') && (c.type === 'direct' ? asksSomething(m.text) : Boolean(m.mentions?.includes(a.ownerUid)));
+// What a person asks this agent's owner: in a group with their name, in a chat of two with what asks something. Under the field it said before they sent it who answers first (`awayFirst`); where a quote or a
+// picture stood there, or for what was forwarded, it did not.
+const asksOwner = (s, c, m, a) => m.senderId !== a.ownerUid && !m.senderId.includes('/') && !m.replyToId && !m.attachments?.length && !m.forwardedFrom && (c.type === 'direct' ? asksSomething(m.text) : Boolean(m.mentions?.includes(a.ownerUid)));
 // Who wants a card otherwise while an agent is still to bring another for it: { uid, agent, goal?, own?, told? }. Until that one comes the card stays as it is, and is asked about as before: nobody but that
 // person (`uid`, whoever looks) knows of it, for their words may have been about something else. All of them do (`told`, by `wish` on the card) where they had relied on that person's yes, where a talk is open
 // again for it, or where the words were a message in the chat; then they are asked nothing meanwhile. Null once nothing is coming any more, for the goal is over, or the talk.

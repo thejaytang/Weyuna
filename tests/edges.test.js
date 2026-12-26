@@ -79,9 +79,10 @@ test('an agent answers a message once: an edit, or one its owner was back for, a
   await as('ava', () => store.sendMessage('chat-mia', { text: 'And when?' }));
   store.connections.delete('mia');
   assert.deepEqual((await dots.next()).events, []);
-  // A forwarded message is news like any other, and may ask the same.
+  // Nor what went out where the field could not say first who answers: a copy from elsewhere, or a line under a quote.
   await as('ava', () => store.forwardMessage(id, 'chat-mia'));
-  assert.deepEqual((await dots.next()).events.map((e) => [e.type, e.delivery]), [['message.created', 'delegation_candidate']]);
+  await as('ava', () => store.sendMessage('chat-mia', { text: 'And this one?', replyToId: id }));
+  assert.deepEqual((await dots.next()).events, []);
   // What its owner wrote since answers for them, unless they deleted it.
   for (const deleted of [false, true]) {
     const asked = await as('ava', () => store.sendMessage('chat-mia', { text: 'Still on?' })), mine = await as('mia', () => store.sendMessage('chat-mia', { text: 'Wrong chat, sorry' }));
