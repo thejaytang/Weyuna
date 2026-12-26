@@ -1,4 +1,5 @@
 import { createApp } from 'weyuna/server.js';
+import { asksMe } from 'weyuna/src/agents.js';
 import { stepsDone } from 'weyuna/src/demo.js';
 import { Store } from 'weyuna/src/store.js';
 import { KNOWN, enter } from './cast.js';
@@ -91,6 +92,7 @@ addEventListener('message', ({ source, data }) => {
 
 // What is on screen: on a narrow screen one phone, on a wide one both, or the computer.
 function choose(id) {
+  const left = root.dataset.show;
   root.dataset.show = id;
   for (const button of document.querySelectorAll('[data-choose]')) {
     const on = button.dataset.choose === id;
@@ -98,7 +100,13 @@ function choose(id) {
     if (on) button.classList.remove('has-news');
   }
   if (id === 'desk') fit();
+  if (left !== id) tell(devices.find((v) => v.id === left), { type: 'left' }); // its keyboard goes, and does not come again by itself
+  if (left === 'ava' && id !== 'ava' && waitsFor('ava')) document.querySelector('[data-choose=ava]').classList.add('has-news');
+  devices.find((v) => v.id === id).frame?.contentWindow.focus(); // or the app does not know that somebody is looking at it, and reads nothing
 }
+// What this friend has been asked and has yet to answer: by somebody's agent, or on a card.
+const waitsFor = (uid) => store.state.conversations.some((c) => c.memberIds.includes(uid) && (asksMe(store.state, c, uid, store.chatPrefs(c, uid).passed).some((v) => !v.until) ||
+  c.outcomes?.some((o) => o.status === 'proposed' && !o.heldFor && o.required.includes(uid) && !o.confirmedBy.includes(uid))));
 // A dot where something came for somebody who is not on screen. The computer is a phone's owner once more, and has nothing new of its own.
 function news(device) {
   if (device.id !== 'desk' && device.as !== devices.find((v) => v.id === root.dataset.show).as) document.querySelector(`[data-choose="${device.id}"]`).classList.add('has-news');
@@ -127,6 +135,10 @@ async function start() {
   store.shown = (uid) => devices.some((v) => v.as === uid && v.frame?.getClientRects().length); // one phone or both, by the width
   // Whose phone is in the viewer's hands: the one that is seen, or of the two the one they touched last. What stands on it in that person's name they write themselves.
   store.used = (uid) => { const seen = devices.filter((v) => v.frame?.getClientRects().length); return seen.some((v) => v.as === uid && (seen.length < 2 || v.frame === document.activeElement)); };
+  // What they have had before them there is theirs to answer, also once they have put that phone down: no stand-in writes to it or taps anything on it. The app says so each time a chat is read.
+  const looked = new Map();
+  store.subscribe(({ type, payload }) => { if (type === 'conversation.updated' && store.used(store.viewer)) looked.set(`${store.viewer} ${payload.id}`, Date.now()); });
+  store.seen = (uid, c, at) => (looked.get(`${uid} ${c.id}`) ?? 0) >= Date.parse(at);
   server = await createApp({ demo: true, store });
   for (const device of devices) {
     Object.assign(device, { cookie: '', local: { 'weyuna.demoGuideSeen': '1' }, session: {} });

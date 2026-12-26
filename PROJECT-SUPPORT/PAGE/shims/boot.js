@@ -94,6 +94,7 @@ window.addEventListener('message', ({ source, data }) => {
   if (data.type === 'answer') { waiting.get(data.n)?.(data); waiting.delete(data.n); }
   if (data.type === 'part') streams.get(data.n)?.hear(data.text);
   if (data.type === 'ended') streams.get(data.n)?.onerror?.(new Event('error'));
+  if (data.type === 'left') document.activeElement?.blur?.();
   if (data.type === 'theme') { dark = data.dark; for (const fn of themes) fn({ matches: dark }); }
 });
 

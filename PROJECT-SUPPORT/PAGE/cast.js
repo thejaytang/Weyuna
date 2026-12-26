@@ -1,7 +1,7 @@
 // Everyone but the viewer, played by the viewer's own Claude instead of the demo's script: the agents (dots, muse and duet) and the
 // friends. The agents act through the tools any agent has, see of a chat what any agent sees, and each is told only what its own owner would tell it.
 // Every call to Claude follows from something the viewer just did, and one such thing leads to at most LIMIT calls.
-import { manageAgent, mayRead, questionBehind, saidIn } from 'weyuna/src/agents.js';
+import { linksTo, manageAgent, mayRead, questionBehind, saidIn } from 'weyuna/src/agents.js';
 import { forTime, jump, momentIn, quotes } from 'weyuna/src/demo.js';
 import { handleMcp } from 'weyuna/src/mcp.js';
 import { asksSomething, mentionsIn, remindAt, withNames } from 'weyuna/public/chat-view.js';
@@ -252,7 +252,7 @@ If ${me} only wants something explained, translated, drafted or found, answer ${
   async function friend(uid, m) {
     const as = (fn) => store.requestUser.run(uid, fn), c = chatOf(m.conversationId), agent = m.senderId.includes('/');
     if (agent && s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && v.senderId === uid && typed(v) && !v.privateTo)) return; // the viewer has answered, on that phone
-    if (store.used?.(uid)) return; // or has it in hand, and is this friend now
+    if (store.used?.(uid) || store.seen?.(uid, c, m.createdAt)) return; // or has it in hand, and is this friend now, or has read it there
     const shared = s.messages.filter((v) => v.conversationId === c.id && !v.deleted && !v.privateTo && !v.negotiationId && !v.call && !v.system).slice(-20);
     const writes = () => as(() => store.typing(c.id)), timer = setInterval(writes, 3000);
     writes();
@@ -269,7 +269,7 @@ ${name(m.senderId)} wrote last to ${name(uid)}: "${words(m)}"
 Answer as ${name(uid)} would in a chat among friends: one short line in the language of the chat, without a full stop at the end, natural and to the point.
 Answer with one JSON object and nothing else: {"text":"..."}`);
       if (typeof text !== 'string' || !text.trim()) throw { code: 'invalid_json' };
-      await as(() => store.sendMessage(c.id, { text: text.trim().slice(0, 1000), clientMessageId: `demo:${m.id}`, ...(agent ? { replyToId: m.id, linked: true } : c.type === 'group' && asksSomething(m.text) && !m.text.includes(name(uid)) && { replyToId: m.id }) })); // as under the strip in their box; or by a reply, where the whole group is asked
+      await as(() => store.sendMessage(c.id, { text: text.trim().slice(0, 1000), clientMessageId: `demo:${m.id}`, ...(agent ? { replyToId: m.id, ...(linksTo(s, c, m, uid, { text }) && { linked: true }) } : c.type === 'group' && asksSomething(m.text) && !m.text.includes(name(uid)) && { replyToId: m.id }) })); // as under the strip in their box; or by a reply, where the whole group is asked
     } finally { clearInterval(timer); }
   }
 
