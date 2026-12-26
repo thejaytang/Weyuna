@@ -204,7 +204,7 @@ test('what the script lets out of words to an agent: a day and an hour, the ones
     ['7号下午可以', '周四下午'], ['1月6号要去医院，1月7号可以', '周四'], ['2月20号可以', ''], ['the 7th works', 'Thursday'], ['30个蜡烛', ''],
     ['Thursday, not Wednesday', 'Thursday'], ['Thursday not Wednesday', ''], ['tell her some other time, money is tight', ''], ['what does Ava want to eat on Saturday', ''], ['An hour later?', 'an hour later'],
     ['今天天气怎么样', ''], ['我今天有点累 晚点再看', ''], ['周五晚上有球赛', ''], ['明天给你准信', ''], ['周日我表姐结婚', ''], ['周四怎么样', '周四'], ['七点出发吧', '七点'], ['周六去爬山', '周六'], ['改到周六中午吧', '周六中午'], ['我周四到', '周四'],
-    ["what's the weather like today", ''], ["I'm tired today, will look later", ''], ["Friday is Nina's birthday", ''], ['leave at seven', 'at seven'], ['how about Thursday', 'Thursday'], ['half past seven instead', 'half past seven']]) assert.equal(whenTold(words).when, when, words);
+    ["what's the weather like today", ''], ["I'm tired today, will look later", ''], ["Friday is Nina's birthday", ''], ['leave at seven', 'at seven'], ['how about Thursday', 'Thursday'], ['Saturday would be nice', 'Saturday'], ['half past seven instead', 'half past seven']]) assert.equal(whenTold(words).when, when, words);
 });
 
 // What Mia may write to dots under "only it sees what you write here", with something in it that is nobody else's business, and the day and the hour in it.
