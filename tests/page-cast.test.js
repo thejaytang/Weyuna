@@ -66,6 +66,9 @@ test('among the demo\'s friends: three agents find a time, a sentence for Mia st
   const o = await until('everyone else said yes', () => { const v = chat('chat-stall').outcomes?.[0]; return v?.confirmedBy.length === 2 && v; });
   assert.deepEqual([o.text, o.required, o.status], ['周三 18:00 在阿乐家试摆一次', ['leo', 'mia', 'sora'], 'proposed']);
   assert.ok(prompts.some((p) => p.startsWith('You are duet') && p.includes(KNOWN.sora) && !p.includes(KNOWN.mia) && !p.includes(KNOWN.leo)));
+  // What stands under 关于我 in the app is told to her own agent, and to no other.
+  const about = s.agents.find((a) => a.uid === 'mia/dots').mayShare, told = (who) => [...new Set(prompts.filter((p) => p.startsWith(`You are ${who}`)).map((p) => p.includes(about)))];
+  assert.deepEqual([told('dots'), told('muse')], [[true], [false]]);
 
   const goal = await as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', messageId: 'a5', text: '帮我想想怎么回', alone: true }));
   const draft = await until('a sentence for Mia', () => s.messages.find((m) => m.replyToId === goal.id && m.privateTo === 'mia'));
