@@ -1665,7 +1665,7 @@ function goesTo(id) {
   const asks = messageById(id), c = activeConversation(), me = app.data?.currentUserId, { text, mentions } = mentionsIn(elements.messageInput.value.trim(), c ? mentionable(c) : []);
   if (!asks || !text) return false;
   const owner = ownerOf(asks.senderId), said = saidIn(c), since = said.filter((m) => m.seq > asks.seq), went = since.findLast((m) => m.linked && m.replyToId === id && m.senderId === me);
-  const others = [...new Set([...c.memberIds, ...said.map((m) => ownerOf(m.senderId))])].filter((uid) => ![me, owner].includes(uid)).map((uid) => { const name = displayName(uid); return called(`${uid}\0${name}`, () => calling([name, firstName(name), uid])); });
+  const others = [...new Set([...c.memberIds, ...said.map((m) => ownerOf(m.senderId))])].filter((uid) => ![me, owner].includes(uid)).map((uid) => { const name = personName(uid); return called(`${uid}\0${name}`, () => calling([name, firstName(name), uid])); });
   return !mentions.some((uid) => uid !== owner) && goes(asks.text, text, { since: since.filter((m) => m.senderId !== asks.senderId && m.replyToId !== id).map((m) => ({ text: m.text, attachments: m.attachments, own: m.senderId === me })), others, soon: serverNow() - Date.parse(went?.createdAt) <= 120_000 });
 }
 // Asked with each letter, at once, for what I send before the strip stood does not go; not within a word that is still being put together from pinyin.
