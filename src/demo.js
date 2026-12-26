@@ -810,12 +810,17 @@ const AT_EN = `(?:\\b(?:(?:at|after|before|from|around) (?:half past )?|half pas
 const MOMENT = new RegExp(`(?:[这下]?(?:周|星期|礼拜)[一二三四五六日天]|今[天晚]|明[天晚早]|(?<!大)后天|[这下]?周末)\\s*(?:${HALF}\\s*)?(?:${AT_ZH})?|(?:${HALF}\\s*)?${AT_ZH}|${HALF}|再?晚(?:半|一)?个?(?:小时|点儿?)|` +
   `${DAY_EN}(?: ${HALF_EN})?(?: ${AT_EN})?|${AT_EN}(?: (?:on )?${DAY_EN}(?: ${HALF_EN})?)?|\\b${HALF_EN}|\\b(?:(?:half )?an hour|a (?:bit|little)) later\\b`, 'gi');
 const MOMENT_ALONE = new RegExp(`^(?:${MOMENT.source})$`, 'i'), HOUR_IN = new RegExp(`${CLOCK}|${AT_EN}`, 'i');
-const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|so)\b|或者?|还是|(?<!\w) +(?=[㐀-鿿])/i;
-const KEPT_FROM = /(?<![不帮])忙|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|够呛|悬|外地|[要得]去|要陪|请假|医院|看病|手术|考试|面试|(?<!特)别|除了|不[太大得]?(要|是|行|可以|方便|能|在|成)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment|interview|exam)\b|\b(i'm|am|is) out\b/i;
-const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|(?<!可)能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧吗么呢啊呀哦嘛啦了的也都再还]|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
+const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|(?<!\b(?:is|are|am|i'm|it's|be) )so)\b|或者?|还是|(?<!\w) +(?=[㐀-鿿])/i;
+const KEPT_FROM = /(?<![不帮]|帮个)忙|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|够呛|悬|外地|[要得]去|要陪|请假|医院|看病|手术|考试|面试|(?<![特没])别(?!迟到|忘|晚)|除了|不[太大得]?(要|是|行|可以|方便|能|在|成)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment|interview|exam)\b|\b(i'm|am|is) out\b/i;
+const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|(?<!可)能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧吗么呢啊呀哦嘛啦了的也都还]|再(?![说聊想议看])|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
 const ELSE = /什么(?!时候)|(几点|什么时候)(到|来|走|出发|集合)|谁|哪(?!天)|怎么(?!样)|多少|提醒|通知|^(写|买|订|查|翻译|整理|画)|帮我(?![约问跟和定改回告把换找看说答确安])|\b(who|where|why|what(?! (day|time|about)\b)|how(?! (about|is)\b|'s\b)|remind)\b|^(please )?(write|draft|buy|book|order|look up|translate|list|send)\b/i;
-// What people do together at a time, and how they move one: "周四下午三点喝咖啡", "改到周六", "七点出发". A day beside anything else, "今天天气怎么样" or "我今天有点累", is told of, and asked of nobody.
-const PLANS = /约|见(?!过|底)|碰|聚|[吃喝](?!不|药|亏|力)|[看逛唱滑爬](?!起来|来|看|不|见|情况|病)|(?<![出起过回越])来(?!不|着|自|说|的)|(?<![过出回])去(?!不|世|年)|到(?!货|账|底|处|了|时)|走(?!了|神)|出发|集合|开始|试摆|改|换|挪|推[到迟后]|定(?!了)|提前|延后|\b(meet|see|come|go(?!ing to|es|t)|leave|start|dinner|lunch|breakfast|brunch|drinks?|coffee|eat|watch|show|move|change|shift|make it|book|try|call|prefer|would be (nice|great|good|lovely|perfect|ideal|better|best))\b/i;
+// A day or an hour that somebody names is one they would like, whatever they want to do then, unless the clause tells of something: the
+// weather, how they are, what is on that day, or that they will say later. Of today people tell more than they plan, so beside it something
+// has to stand that people do together at a time, or how they move one: "今晚吃火锅", but not "我今天有点累".
+const TELLS = /天气|[下有大小]雨|[下有大]雪|刮风|[降升]温|台风|[很好真太有点]冷|冷死|[很好真太有点]热|热死|太阳|有(?!.{0,3}(空|时间)|人|没|兴趣|[的想])|要.{1,6}了\s*$|停[电水]|[决比球]赛|补班|[涨跌]|降价|我(家里?)?(人|[爸妈爷奶姐哥弟妹]|表|堂|同事|老板)|(?<![还也不就要好])是(?!不是)|[累困醒疼痛饿撑饱堵挤]|睡[不得过太了]|没睡|感冒|发烧|心情|胃口|开心|难过|倒霉|快乐|愉快|准信|告诉|回(你|复)|通知|联系|再[说聊想]|再看(?!一)|考虑|想想|上班|开工|开学|工资|快递|到货|截止|过期|结婚|婚礼|生日(?![会派聚饭])|真(?!的)|太(?!好)|死了|\b(weather|rain\w*|snow\w*|sunny|cloudy|storm\w*|windy|cold|hot(?! pot)|warm|freezing|tired|sleep\w*|slept|woke|sick|ill|hurts?|headache|hungry|awful|terrible|happy|merry|birthday(?! (party|dinner|cake))|pay ?day|paid|holiday|wedding|married|parcels?|package|delivery|match|traffic|news|prices?|deadline|there('s| is| are)|got|arrived|forgot|died|ran|my (train|flight|bus)|closes?|opens?|(tell|talk to|get back to|write) you|let (you|him|her|them) know|think (about|it)|what a|believe)\b/i;
+const PLANS = /约|见(?!过|底)|碰|聚|[吃喝](?!不|药|亏|力)|(?<![好难])[看逛唱滑爬玩](?!起来|来|看|不|见|情况|病)|(?<![出起过回越])来(?!不|着|自|说|的)|(?<![过出回])去(?!不|世|年)|到(?!货|账|底|处|了|时)|走(?!了|神)|打(?=球|牌|电话|个?电话|麻将|游戏|羽|网|篮|乒)|[接送](?!到)|出发|集合|开始|[试练摆]|改|换|挪|推[到迟后]|定(?!了)|提前|延[后期]|火锅|烧烤|电影|桌游|野餐|露营|钓鱼|散步|跑步|游泳|健身|视频(?=一?下|通?话|聊|吧|\s*$)|开黑|帮个?忙|\b(meet|see|come|go(?!ing to|es|t)|leave|start|dinner|lunch|breakfast|brunch|drinks?|beers?|coffee|eat|pizza|hot pot|barbecue|watch|look at|movies?|film|cinema|show|play|games?|walk|run|swim\w*|picnic|party|hike|concert|hang out|catch up|visit|drop by|pick|join|help|move|change|shift|make it|book|try|practi[cs]e|set up|call|prefer|would be (nice|great|good|lovely|perfect|ideal|better|best))\b/i;
+const PAST = /\b(was|were|had|did|went|came|called|texted|slept|woke)\b/i; // what has been, whatever people did then
+const TODAY = new RegExp(`^(?:今[天晚](?:${HALF})?|(?:today|tonight)(?: ${HALF_EN})?)$`, 'i');
 const aNotA = (text) => text.replaceAll('’', "'").replace(/([行好能成要去来])不\1|可不可以|方不方便|不(行|可以|方便)(?=[吗嘛么])/g, '行'); // whether it will do
 export function whenTold(said) {
   const text = inWeekdays(said);
@@ -826,7 +831,7 @@ export function whenTold(said) {
     if (!all.length && found.length && KEPT_FROM.test(part) && bare(part.replace(KEPT_FROM, ''))) found.at(-1).no = true; // "Wednesday, no"
     all.forEach((m, i) => {
       const rest = `${i ? '' : part.slice(0, m.index)} ${part.slice(m.index + m[0].length, all[i + 1]?.index)}`, can = CAN.test(rest);
-      found.push({ when: m[0].trim(), day: dayWord(m[0]), can: can || bare(rest), plans: !besides(part) || (!LATER.test(m[0]) && PLANS.test(rest)), no: KEPT_FROM.test(rest) || (!can && KEPT_FROM.test(part)) }); // "Thursday, not Wednesday"
+      found.push({ when: m[0].trim(), day: dayWord(m[0]), can: can || bare(rest), wish: !besides(part) || (!LATER.test(m[0]) && !PAST.test(part) && (PLANS.test(rest) || !(TODAY.test(m[0].trim()) || TELLS.test(part)))), no: KEPT_FROM.test(rest) || (!can && KEPT_FROM.test(part)) }); // "Thursday, not Wednesday"
     });
   }
   // An hour that stands alone belongs to the day before it, where that has none.
@@ -838,7 +843,7 @@ export function whenTold(said) {
     else if (v.day || !last?.day || LATER.test(v.when)) times.push(v);
     else if (v.can && MOMENT_ALONE.test(both)) last.when = both;
   }
-  const good = times.filter((v) => v.day || HOUR_IN.test(v.when) || LATER.test(v.when)), one = good.findLast((v) => v.can && !LATER.test(v.when)) ?? good.findLast((v) => v.can) ?? good.findLast((v) => v.plans);
+  const good = times.filter((v) => v.day || HOUR_IN.test(v.when) || LATER.test(v.when)), one = good.findLast((v) => v.can && !LATER.test(v.when)) ?? good.findLast((v) => v.can) ?? good.findLast((v) => v.wish);
   return { when: (one?.when ?? '').toLowerCase().replace(/\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/g, (v) => v[0].toUpperCase() + v.slice(1)), no: found.filter((v) => v.no).flatMap((v) => daysIn(v.when, weekday())) };
 }
 const dayNamed = (when) => dayWord(when).replace('周末', '周日').replace(/this weekend/i, 'Sunday');
@@ -900,7 +905,7 @@ const WEEKEND = /(周|星期|礼拜)[六日天]|周末|(satur|sun)day|weekend/i,
 // Where a line names one day alone and something in it says that she can, but not that plainly, Leo asks about that day: "周三你行吗？". "周日我要去爬山" says no such
 // thing, and with a no in it, or two days, there is none to ask about.
 const ASKED_BACK = /(\S+)你行吗？$|((?:next |this )?\S+) works for you\?$/i, INDEED = /^(嗯+|恩+|对+|是)(的|啊|呀|哒|呢|嘞|滴|吧|哦|噢)*(?=$|[^\p{L}\p{N}])|^(yup|it does)\b/iu;
-const DAY_OFF = /[有得]空|有时间|没(什么|啥|有)?安排|闲着|休息|[调轮补]休|放假|请假|没课|不(上班|加班|忙)|早下班|躺平|随叫随到|随时|待命|奉陪|[有得]闲|空着|空闲|不出门|得(等?到|等)?(?=下?(周|星期|礼拜)|明|后天)|哪(儿|里)?[都也]不去|腾得?出|抽得出|走起|约起|安排上|来[吧呗]|\b(off|best|manage|i can|can do|could do|could be|would be|perfect|ideal|earliest|(?<=day (next week )?)for me|(my|the) only day)\b/i, ITS_DAY = new RegExp(`(?:${ANY_ZH.source})[^，,。.!！?？\\s]{0,4}[吧呗]`);
+const DAY_OFF = /[有得]空|有时间|没(什么|啥|有|别的)?安排|闲着|休息|[调轮补]休|放假|请假|没课|不(上班|加班|忙)|早下班|躺平|随叫随到|随时|待命|奉陪|[有得]闲|空着|空闲|不出门|得(等?到|等)?(?=下?(周|星期|礼拜)|明|后天)|哪(儿|里)?[都也]不去|腾得?出|抽得出|走起|约起|安排上|来[吧呗]|\b(off|best|manage|i can|can do|could do|could be|would be|perfect|ideal|earliest|(?<=day (next week )?)for me|(my|the) only day)\b/i, ITS_DAY = new RegExp(`(?:${ANY_ZH.source})[^，,。.!！?？\\s]{0,4}[吧呗]`);
 const A_WEEKEND = /周末|weekend/i, OR = /或|还是|选一|都|\bor\b|either|whichever/i, BUT = /(除了|除开|除|except( for)?|not|till|until)\s*$/i, FULL = /packed|\bfull\b|chaos|booked|排满|满了/i;
 function oneDay(s, text, sure) {
   // A no counts for the clause it stands in, and a day after 除了 is the one that will not do.
@@ -1022,7 +1027,7 @@ function offers(text, when) {
   return !NOT_YET.test(part) && !besides(part);
 }
 // What a clause has in it besides the time, whether it will do, and the practice run it is about.
-const LEISURE = /有时间|没(什么|啥|有)?安排|闲着?|比较|挺|有?空着?(?![调气间])|一?整天|全天|(下班|[早午晚]?饭)?[以之]?后(?!天)|选|如何|可(?=\P{L}*$)|\bafter (work|class|school|lunch|dinner)\b/giu;
+const LEISURE = /有时间|没(什么|啥|有|别的)?安排|闲着?|比较|挺|有?空着?(?![调气间])|一?整天|全天|(下班|[早午晚]?饭)?[以之]?后(?!天)|选|如何|可(?=\P{L}*$)|\bafter (work|class|school|lunch|dinner)\b/giu;
 const besides = (clause) => aNotA(clause).replace(/\bi'm\b/gi, 'i').replace(/\bi (have to )?work\b/i, 'busy').replace(/(?<=[一二三四五六日天])(更|比较)?好的?$/, '').replace(LEISURE, '').replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家搞挪推成不呗诶欸哈]|要不|不如|或(者|是)?|和|只有?|一下|一次|阿乐|怎么样|咋样|同一时间|应该|\b(leo|meet|practice|run|push|move|change|shift|really|better|instead|all|me|do|should|probably|or|and|only|so|say|pls|please|honestly|actually|either|yes|yep|yeah|sorry|lol|haha|o+h+|a+h+|aww?|hey)\b/gi, '').replace(AROUND, '');
 
 // What became of a message so far, when it is asked about once more.
