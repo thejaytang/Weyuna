@@ -53,7 +53,7 @@ async function evening(t, seed) {
   function withTap(q, late, upTo = Infinity) {
     const asks = q.lines.map((id) => byId.get(id)?.text ?? '').join('\n'), had = (who) => q.first[who] !== undefined || lines.some((l) => l.chat === q.chat && l.by === who && l.order > q.from && !l.gone && (l.given.has(q.agent) || l.maybe.has(q.agent)));
     for (const who of q.asked.filter((v) => !keeps.get(v).has(q.agent))) {
-      const again = late && had(who); // left open: whether what they gave before was an answer
+      const again = q.left.has(who) || (late && had(who)); // left open: whoever left and came back is asked no more, and whether what they gave before was an answer
       const three = lines.filter((l) => l.chat === q.chat && l.kind === 'line' && l.by === who && l.order > q.from && !l.talk && !l.gone && !l.secret && !l.copy && (!l.replyTo || q.lines.includes(l.replyTo)) && !toOthers(l, q.owner) && (l.file || (l.is && answersUnder(asks, l.text.split(/(?<=[?？!！。\n])/).filter((v) => !asksSomething(v)).join('')) !== false))).slice(0, 3);
       for (const l of three.filter((v) => v.seq <= upTo)) { l.tap.add(q.agent); give(l, q.agent, 'my own question', !again && !q.vague); } // a picture nobody can place is one of them
     }
