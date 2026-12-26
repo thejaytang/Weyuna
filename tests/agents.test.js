@@ -539,6 +539,7 @@ test('the notes of a scripted agent cite only shared messages that exist in the 
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-studio');
   const shared = new Set(s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.deleted).map((m) => m.id));
   const target = s.messages.findLast((m) => m.conversationId === c.id && m.senderId !== 'mia');
+  s.given['mia/dots'] = Object.fromEntries([...shared].map((id) => [id, 'hand']));
   const goal = (text, more) => ({ privateTo: 'mia', text, assist: { kind: 'goal', alone: true, ...more } });
   for (const [text, more] of [['Catch me up', { since: 0 }], ['What does this mean?', { targetId: target.id }], ['Help me reply', { targetId: target.id }], ['Translate', { targetId: target.id }]]) {
     const note = demoNote(s, c, goal(text, more));
@@ -598,11 +599,13 @@ test('a question in the owner\'s own words is validated, owner-only, and reaches
   assert.ok(!(await (await ava('/bootstrap')).json()).messages.some((m) => m.assist));
 });
 
-test('asked in the owner\'s own words, a scripted agent says what is new and what is open, in the words\' language, and otherwise that it follows a script', () => {
+test('a scripted agent says what is new and what is open, in the language of its owner\'s words; asked about what it was not given, that it cannot see it, and otherwise that it follows a script', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-trip');
   const shared = new Set(s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.deleted && !m.negotiationId).map((m) => m.id));
-  const answer = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'goal', agentUid: 'mia/dots' } });
-  const notes = ['What did I miss?', '我错过了什么', 'What is still open?', '还有什么待确认的', 'Tell me a joke', '讲个笑话'].map(answer);
+  s.given['mia/dots'] = Object.fromEntries([...shared].map((id) => [id, 'catchup']));
+  const answer = (text, since) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'goal', agentUid: 'mia/dots', since } });
+  const notes = [['What did I miss?', 0], ['我错过了什么', 0], ['What is still open?'], ['还有什么待确认的'], ['Tell me a joke'], ['讲个笑话']].map((v) => answer(...v));
+  for (const [text, says] of [['What did I miss?', /^I cannot see what you write to each other/], ['我错过了什么', /^你们聊的我看不到/]]) assert.match(answer(text).text, says); // the tap gives it the lines, and words do not
   for (const note of notes.slice(0, 4)) assert.ok(note.cites.length > 0 && note.cites.every((id) => shared.has(id)), note.text);
   const [missed, zhMissed, open, zhOpen, other, zhOther] = notes.map((n) => n.text);
   assert.match(missed, /^4 new from Leo and Sora\.\nWaiting for your answer: Leo\.\nStill waiting for a yes: Mia takes the 10:05/);
@@ -613,17 +616,18 @@ test('asked in the owner\'s own words, a scripted agent says what is new and wha
   assert.match(zhOther, /^演示里的 dots 照着稿子说话/);
 });
 
-test('asked what is open, a scripted agent lists what waits and what is agreed, not what is over, and cites the messages', () => {
+test('asked what is open, a scripted agent lists what waits and what is agreed of the cards it has, not what is over, and cites the messages', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-mia');
   const source = s.messages.findLast((m) => m.conversationId === c.id && !m.privateTo && m.senderId === 'ava');
   c.outcomes = [{ id: 'o1', text: 'Book the venue', sourceId: source.id, required: ['ava', 'mia'], status: 'agreed' },
     { id: 'o2', text: 'Dinner at eight', sourceId: source.id, required: ['ava', 'mia'], status: 'proposed' },
     { id: 'o3', text: 'Old idea', sourceId: source.id, required: ['ava', 'mia'], status: 'declined' }];
+  s.given['mia/dots'] = Object.fromEntries([source.id, 'o1', 'o2', 'o3'].map((id) => [id, 'hand']));
   const ask = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'goal', alone: true } });
   assert.deepEqual(ask('What is still open?'), { text: 'Still waiting for a yes: Dinner at eight.\nAgreed: Book the venue.', cites: [source.id] });
   assert.equal(ask('还有什么待确认的').text, '还等点头：Dinner at eight。\n说好了：Book the venue。');
   c.outcomes = [];
-  assert.equal(ask('What is still open?').text, 'Nothing has been agreed here yet.');
+  assert.equal(ask('What is still open?').text, 'Nothing has been agreed through me yet. Other cards I cannot see.');
 });
 
 test('outcomes are agreed only when every required person confirms, and there are no tasks', async (t) => {
