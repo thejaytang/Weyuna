@@ -368,6 +368,24 @@ test('the examples in the message box: dots asks each friend for what is theirs 
   }
 });
 
+test('the days that Mia names for a dinner or a meeting are in the question, in what they say and on the card, and so is what they eat', async () => {
+  const at = (iso) => { const d = new Date(iso); return [d.getMonth() + 1, d.getDate(), d.getHours()].join(); };
+  try {
+    for (const [today, chat, words, asks, says, text, due] of [
+      ['2026-12-23T10:00', 'chat-leo', '约阿乐这周末吃个饭', '帮米粒问一下：阿乐这周末哪天晚上有空？一起吃个饭', '周六晚上行', '周六 19:00 一起吃饭', '12,26,19'], ['2026-12-26T09:00', 'chat-leo', '约阿乐这周末吃个饭', '帮米粒问一下：阿乐这周末哪天晚上有空？一起吃个饭', '周日晚上行', '周日 19:00 一起吃饭', '12,27,19'],
+      ['2026-12-23T10:00', 'chat-leo', '约阿乐下周吃个饭', '帮米粒问一下：阿乐下周哪天晚上有空？一起吃个饭', '下周四晚上行', '周四 19:00 一起吃饭', '12,31,19'], ['2026-12-23T10:00', 'chat-ava', '约小雅下周末吃个饭', '帮米粒问一下：小雅下周末哪天晚上有空？一起吃个饭', '下周六晚上可以 六点以后', '周六 19:00 一起吃饭', '1,2,19'],
+      ['2026-12-26T09:00', 'chat-stall', '约大家这周末吃火锅', '帮米粒问一下：大家这周末哪天晚上有空？一起吃火锅 @leo @sora @ava', '周日晚上行', '周日 19:00 一起吃火锅', '12,27,19'], ['2026-12-23T10:00', 'chat-leo', '约阿乐周六晚上吃饭', '帮米粒问一下：周六晚上一起吃饭，行吗？', '行呀', '周六 19:00 一起吃饭', '12,26,19'],
+      ['2026-12-23T10:00', 'chat-stall', '约个时间，这周末大家碰一下', '帮米粒问一下：大家这周末哪天有空？@leo @sora @ava', '周六行', '周六 10:00 碰个面', '12,26,10'], ['2026-12-23T10:00', 'chat-leo', 'find an evening for dinner with Leo this weekend', 'Asking for Mia: which evening this weekend would suit you for dinner, Leo?', 'Saturday evening works', 'Saturday 19:00, dinner together', '12,26,19'],
+      ['2026-12-23T10:00', 'chat-leo', 'find an evening for dinner with Leo next week', 'Asking for Mia: which evening next week would suit you for dinner, Leo?', 'next Thursday evening works', 'Thursday 19:00, dinner together', '12,31,19']]) {
+      itIs(today);
+      const { said, goal, first } = await demo({ chinese: /\p{Script=Han}/u.test(words) }), had = said(chat).length;
+      await goal(chat, undefined, words);
+      const card = await first(chat);
+      assert.deepEqual([said(chat).slice(had, had + 2).map((m) => m[1]), card.text, at(card.due)], [[asks, says], text, due], `${today} ${words}`);
+    }
+  } finally { itIs('2027-01-04T10:00'); }
+});
+
 test('a time that suits everybody: they are all asked and answer once, and what suits them all is Mia\'s first, then theirs', async () => {
   const all = ['find a time that suits us all', '约个大家都有空的时间'], two = ['find a time with {name}', '和{name}约个时间'];
   for (const [i, L] of [
