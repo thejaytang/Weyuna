@@ -440,7 +440,7 @@ export function asksMe(s, c, uid, passed = []) {
 // Whoever is or was in a chat, as far as anybody could tell: what was said to somebody by name stays said to them, also once they have left. Looked up anew once there is a new line.
 const heardIn = new WeakMap();
 function everIn(s, c) {
-  if (heardIn.get(c)?.seq !== c.lastSeq) heardIn.set(c, { seq: c.lastSeq, uids: s.messages.filter((m) => m.conversationId === c.id).map((m) => ownerOf(s, m.senderId)) });
+  if (heardIn.get(c)?.seq !== c.lastSeq) heardIn.set(c, { seq: c.lastSeq, uids: [...new Set(s.messages.filter((m) => m.conversationId === c.id).map((m) => ownerOf(s, m.senderId)))] });
   return [...new Set([...c.memberIds, ...heardIn.get(c).uids])];
 }
 // How these people are called in what somebody says to them: 苏苏你还好吗？ at its beginning, 你呢苏苏 at its end; `first`: at the beginning, and then a pause, 阿乐 开车慢点.
