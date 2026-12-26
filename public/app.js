@@ -1000,8 +1000,8 @@ function cardState(o, me) {
 const ownWords = (o) => o.look || (o.text.includes('\n') && o.required.every((uid) => uid === ownerOf(o.proposedBy) || o.typed?.[uid] || o.unsaid?.includes(uid)));
 
 // Who has yet to answer of those a goal of mine asks, or had by `at`. What counts as an answer the server says, with its time, whether my agent has been here or not. Whoever has written something it did not get is not silent.
-const missingFor = (c, { asked = [], answeredAt = {}, unseen, confided = [], wordless = [] }, at = '~') => asked.filter((uid) => c.memberIds.includes(uid) && !(answeredAt[uid] <= at) && ![...writersOf(unseen), ...confided, ...wordless].includes(uid));
-// In the open chat nobody can tell by words alone what is an answer: I give it to my agent with a tap, and the card asks for it with the very line, or under all of them. `unseen`: just those that the tap gives.
+const missingFor = (c, { asked = [], answeredAt = {}, unseen, confided = [], wrote = [] }, at = '~') => asked.filter((uid) => c.memberIds.includes(uid) && !(answeredAt[uid] <= at) && ![...writersOf(unseen), ...confided, ...wrote].includes(uid));
+// What did not go to my agent by itself, and may be an answer, I give it with a tap: the card asks for it with the very line, or under all of them. `unseen`: just those that the tap gives.
 const linesIn = (unseen = []) => unseen.map(messageById).filter(Boolean), writersOf = (unseen) => [...new Set(linesIn(unseen).map((m) => ownerOf(m.senderId)))];
 // Somebody's words within a sentence of the app: as many as go on one row, a Chinese letter for two.
 const inShort = (text) => { const all = [...text.replace(/\s+/g, ' ')]; let room = 28; const fits = all.findIndex((v) => (room -= /[^\u0000-\u02ff\u2010-\u201f]/.test(v) ? 2 : 1) < 0); return fits < 0 ? all.join('') : `${all.slice(0, fits).join('').trimEnd()}…`; };
@@ -1016,8 +1016,8 @@ const rowsUnseen = ({ unseen }) => { const lines = linesIn(unseen), whole = (m) 
 const showIt = ({ unseen }) => t(linesIn(unseen).length > 1 ? 'Show them' : 'Show it');
 const showing = ({ unseen }) => `data-of="${escapeHtml(unseen.join())}" data-show`; // another button once it is about another line: a tap gives just those that stood there
 const showWord = (id, assist) => `<button type="button" ${showing(assist)}="${escapeHtml(id)}">${escapeHtml(showIt(assist))}</button>`;
-// No agent opens a photo, a voice message or a file by itself.
-const notOpened = ({ agentUid, wordless = [] }) => wordless.length > 0 && t('{names} sent something {agent} cannot open', { names: peopleIn(wordless), agent: agentLabel(agentUid) });
+// They have written something that nobody can place, or sent a photo: that is no silence, and my agent has not seen it. While the card asks about a line, that question stands alone.
+const notSeen = ({ agentUid, unseen = [], wrote = [] }) => wrote.length > 0 && !unseen.length && t('{agent} has not seen what {names} wrote', { names: peopleIn(wrote), agent: agentLabel(agentUid) });
 // They have answered with something that is better between the two of us: my agent did not get it, and only I am told, whether it goes on or not.
 const toMeAlone = ({ agentUid, confided = [] }) => confided.length > 0 && t(confided.length > 1 ? '{names} have answered. {agent} was not given these: they are better coming from you.' : '{name} has answered. {agent} was not given this one: it is better coming from you.', { name: peopleIn(confided), names: peopleIn(confided), agent: agentLabel(agentUid) });
 const nobodyHas = (c, missing, id) => missing.length > 1 && missing.length === thereAt(c, messageById(id)).length - 1; // one friend has a name
@@ -1136,7 +1136,7 @@ function resultCard(c, o) {
   const counted = o.typed?.[me] && (rows.length ? !ownWords(o) && t('Your row counts as your yes') : t('You said: {text}', { text: o.typed[me] }));
   const typed = [counted, ...(rows.length ? [] : Object.entries(o.typed ?? {}).filter(([uid]) => uid !== me).map(([uid, text]) => t('{name}: {text}', { name: calledBy(uid), text })))].filter(Boolean);
   if (o.status === 'proposed') lines.push(...typed);
-  const closed = notOpened(asks);
+  const closed = notSeen(asks);
   if (closed) lines.push(closed);
   if (o.status === 'agreed' && counted) lines.push(counted);
   // I have typed a no, or another time: nobody has taken it up, and I am told where to.
@@ -1224,15 +1224,16 @@ function goalCard(m) {
   // Asked again, it has one card: the new one.
   if (ended && conversationMessages(c.id).some((v) => v.assist && !v.deleted && v.createdAt > m.createdAt && v.assist.targetId === targetId && v.text === m.text)) return null;
   const since = conversationMessages(c.id).filter((v) => v.createdAt > m.createdAt && !v.privateTo && !v.negotiationId && !v.deleted), question = person && since.findLast((v) => v.senderId === agentUid);
-  const waits = question && !since.some((v) => ownerOf(v.senderId) === person && v.createdAt > question.createdAt), source = messageById(targetId), names = person && calledBy(person);
+  // It waits until a line of theirs went, or I gave it one; to what it only told them any line is an answer.
+  const { answeredAt = {} } = m.assist, waits = question && !(asksSomething(question.text) ? answeredAt[person] : since.some((v) => ownerOf(v.senderId) === person && v.createdAt > question.createdAt)), source = messageById(targetId), names = person && calledBy(person);
   // What it asks for me stands in the chat already: its card has my own words, the first of them.
   const mineIs = asked && source && openQuestion(saidIn(c), app.data.currentUserId, asked, { id: targetId }), itAsked = source?.senderId === agentUid && asked;
   const title = itAsked ? toldIn(m)[0] : aboutOf(mineIs ? { ...source, text: mineIs.lines.map((v) => v.text).join('\n') } : source, m.text || t('Catch me up'));
   const aside = !ended && asideOn(c, (v) => v.held && !v.negotiationId && v.senderId === agentUid && v.createdAt > m.createdAt && v.replyToId === (targetId ?? v.replyToId)), held = aside && heldBack(aside);
-  const was = c.outcomes.find((o) => o.id === m.assist.replaces), turn = since.findLast((v) => (asked ?? [person]).includes(ownerOf(v.senderId)))?.createdAt ?? m.createdAt; // since when it is my agent's
+  const was = c.outcomes.find((o) => o.id === m.assist.replaces), turn = [m.createdAt, ...Object.values(answeredAt), ...since.filter((v) => messageById(v.replyToId)?.senderId === agentUid && ownerOf(v.senderId) !== app.data.currentUserId).map((v) => v.createdAt)].sort().at(-1); // since when it is my agent's
   const wrote = since.some((v) => v.senderId === agentUid), come = !held && reachable(mine) && !waits && notCome(m.id, agentUid, turn);
   const keeps = was?.may.includes('keep') && !held && !ended && was;
-  const state = held ? held.state : !asked && toMeAlone(m.assist) ? toMeAlone(m.assist) : ended && !asked ? person && nobodyCame({ ...m.assist, at: m.createdAt }, [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? t('{agent} asked {names} and waits for an answer', { agent, names })
+  const state = held ? held.state : !asked && toMeAlone(m.assist) ? toMeAlone(m.assist) : ended && !asked ? person && nobodyCame({ ...m.assist, at: m.createdAt }, [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? (person && notSeen(m.assist)) || t('{agent} asked {names} and waits for an answer', { agent, names })
     : keeps ? t(wishFor(keeps).waits, { agent }) : come ? come.state : t('{agent} is on it…', { agent });
   const card = { c, id: m.id, own: true, working: !held && !ended, by: agentUid, title, lines: [...(keeps ? [youSaid(m.text, title), replacing(keeps)] : [was && outcomeState(was), youSaid(m.text, title)]), asked && toMeAlone(m.assist), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, after: held?.after, turns: [], goal: m, source, state,
     // Under the question it answers: nothing once the chat shows what it wrote, or a slip of its own what it holds back.
@@ -1240,13 +1241,15 @@ function goalCard(m) {
     words: held ? held.words : ended ? (canAsk(agentUid) ? askAgain(m.id, agent) : '') : (keeps ? keepWord(keeps) : '') + (reachable(mine) ? come?.words ?? '' : `<button type="button" data-connect>${t('Connect again')}</button>`), come: !ended && come, again: goOn(m, agentUid, source),
     cells: [!ended && reachable(mine) && cellTo('data-message-action="tell" data-message-id', m.id, t('Tell {agent} more', { agent })),
       ended ? cellTo('data-stop', m.id, t('Close')) : cellTo('data-stop', m.id, t('Stop'), question ? t('What was sent stays') : '')] };
+  const unseen = !asked && !held && !ended && notShown(m.assist);
+  if (unseen) return { ...card, asks: unseen, gives: rowsUnseen(m.assist), state: waits ? '' : card.state, brief: '', words: showWord(m.id, m.assist) + card.words };
   return asked && !held ? questionCard(m, card, come, reachable(mine)) : card;
 }
 // One on my own question stands as those it asks answer it, which the app sees by itself, whether my agent has been here or not. Once they
 // all have, the agent is awaited; once my time has come with somebody missing, what comes next is mine to say.
 function questionCard(m, card, come, connected) {
   const { agentUid, asked, answeredAt, ended, deadline, outcomeId, replaces } = m.assist, { c, id } = card, agent = agentLabel(agentUid), missing = replaces ? [] : missingFor(c, m.assist), unseen = !replaces && notShown(m.assist), list = c.outcomes.find((o) => o.id === outcomeId);
-  const gives = rowsUnseen(m.assist), closed = notOpened(m.assist);
+  const gives = rowsUnseen(m.assist), closed = notSeen(m.assist);
   if (closed) Object.assign(card, { closed, lines: [...card.lines, closed] });
   // It comes once all have given it an answer, and at its time for what it has. A photo alone is none, nor what they confide in me: for those there is nothing to open it for.
   const without = replaces ? [] : missingFor(c, { asked, answeredAt }), some = replaces || without.length < asked.length;
@@ -1382,13 +1385,13 @@ function tapCard({ target }) {
 function openChange(id) {
   const [c, o] = outcomeById(id);
   if (!o?.may.includes('decline')) return;
-  const friend = askedAlone(c, o)?.uid, asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks)), agent = o.goesTo && agentLabel(o.goesTo);
+  const friend = askedAlone(c, o)?.uid, asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks)), agent = o.goesTo && agentLabel(o.goesTo), theirs = !agent && o.proposedBy.includes('/') && ownerOf(o.proposedBy); // what I write at a card of a friend's agent it reads as well
   const asked = o.heldFor ? [] : o.required.filter((uid) => uid !== app.data.currentUserId && !o.unsaid?.includes(uid)), names = peopleIn(asked);
   const field = `<textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${asks}" placeholder="${escapeHtml(messageById(o.sourceId)?.demoHint ?? '')}" aria-describedby="change-note"></textarea>`;
   openDialog(`<h2>${asks}</h2>
     <form id="change-form" data-outcome="${escapeHtml(id)}" data-goes-to="${escapeHtml(o.goesTo ?? '')}" data-says="${escapeHtml(friend ? calledBy(friend) : '')}">
       ${agent ? `<div class="to-agent"><span>@${escapeHtml(agent)}</span>${field}</div>` : field}
-      <p class="dialog-subtitle" id="change-note"${agent ? '' : ' hidden'}>${agent ? wholeWords(sentences(seesIt(agent), asked.length > 0 && t(asked.length > 1 ? '{names} are asked again.' : '{name} is asked again.', { name: names, names }))) : ''}</p>
+      <p class="dialog-subtitle" id="change-note"${agent || theirs ? '' : ' hidden'}>${agent ? wholeWords(sentences(seesIt(agent), asked.length > 0 && t(asked.length > 1 ? '{names} are asked again.' : '{name} is asked again.', { name: names, names }))) : theirs ? escapeHtml(t("Also to {name}'s AI.", { name: calledBy(theirs) })) : ''}</p>
       <div class="change-end">${o.heldFor ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button>`}<button class="primary-button" type="submit">${agent ? t('Tell it') : toWhom(c)}</button></div>
     </form>`);
   const box = elements.dialogContent.querySelector('textarea'), name = agent && box.previousElementSibling;
@@ -1646,10 +1649,10 @@ const liveTalkOn = (message) => !!conversationById(message?.conversationId)?.neg
 const waitsUnder = (c, only) => c?.asksMe?.find(({ id, until }) => (only ? id === only : !(messageById(id)?.seq <= app.forThem)) && !(Date.parse(until) <= serverNow()) && messageById(id) && !messageById(id).deleted)?.id ?? null;
 // What stands under my field by itself comes, goes and gives its place free only as my fingers go to the keys: with the keyboard on a phone, with the first letter of a line anywhere. In between
 // nothing at the box moves, so that no finger on its way to Send meets the ×, and none that has met it meets Send. A line I have begun keeps what stood there at its first letter, or nothing: also as a draft.
+// Of a question of an agent that is the place alone: the strip itself stands in it only while my line, as it stands, would go to that agent (checkStrip), and never over an empty field.
 // The × is for that line alone: until I have sent it, or leave the field with nothing written. What is asked only after it I have not tapped away.
 function strip(away) {
   const c = activeConversation(), was = [app.linkedTo, app.saysOf].join();
-// Of a question of an agent that is the place alone: the strip itself stands in it only while my line, as it stands, would go to that agent (checkStrip), and never over an empty field.
   app.linkedTo = away || !c || !fieldFree() ? null : waitsUnder(c);
   app.saysOf = away || app.linkedTo ? null : answersFirst(c);
   app.placeKept = false;
@@ -1679,11 +1682,11 @@ function saysWho() {
   Object.assign(app, { placeKept: kept, saysOf: says });
   renderComposerBanner();
 }
+// The question I have tapped away for the line I am writing: the message says so, for whoever sent that agent is told that it got nothing.
+const tappedAway = (c) => app.forThem && saidIn(c).find((m) => m.seq === app.forThem && m.senderId.includes('/'))?.id;
 const fieldFree = () => !app.goal && !app.replyToId && !app.editingMessageId && !app.attachment && !app.recording;
 // While somebody is away their AI gets the line that asks them something and answers first. Whoever writes to them reads that in the place of a strip before they send: in a chat of two with every line, in a group once they name them.
 const answersFirst = (c) => (c?.awayFirst && fieldFree() && c.awayFirst.find((uid) => c.type === 'direct' || mentionsIn(elements.messageInput.value, mentionable(c)).mentions.includes(uid))) || null;
-// The question I have tapped away for the line I am writing: the message says so, for whoever sent that agent is told that it got nothing.
-const tappedAway = (c) => app.forThem && saidIn(c).find((m) => m.seq === app.forThem && m.senderId.includes('/'))?.id;
 
 // The empty box says to my agent what it wants to know; in the chat it says nothing.
 function syncComposerHint() {
@@ -5012,11 +5015,11 @@ function bindStaticEvents() {
     app.begun = typed;
     checkStrip();
   });
+  elements.messageInput.addEventListener('compositionstart', () => { app.composing = true; });
+  elements.messageInput.addEventListener('compositionend', () => { app.composing = false; checkStrip(); });
   const keyboard = matchMedia('(hover: none)').matches; // one that comes and goes with the cursor
   if (keyboard) elements.messageInput.addEventListener('focus', () => { if (elements.replyBanner.hidden && !app.begun) strip(); });
   // The cursor leaves for a moment as a finger comes down on Send: gone then, the strip would take the button from under it. Under a line I have begun it stays: it says where that goes.
-  elements.messageInput.addEventListener('compositionstart', () => { app.composing = true; });
-  elements.messageInput.addEventListener('compositionend', () => { app.composing = false; checkStrip(); });
   elements.messageInput.addEventListener('blur', () => setTimeout(() => {
     const empty = !elements.messageInput.value.trim();
     if (document.activeElement === elements.messageInput) return;
