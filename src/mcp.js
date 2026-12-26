@@ -561,7 +561,7 @@ export async function handleMcp(store, a, m, origin, headers = {}) {
       if (unknown) return ok({ content: [{ type: 'text', text: `${tool.name} has no argument ${plain(unknown)}. It takes: ${known.join(', ') || 'none'}. Nothing was done` }], isError: true });
       try {
         const result = await tool.run(store, a, args, origin);
-        gave(store, a, result);
+        gave(store, a);
         return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result, isError: false });
       } catch (error) {
         if (!(error instanceof HttpError)) throw error;

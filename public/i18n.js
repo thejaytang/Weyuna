@@ -71,7 +71,7 @@ export const zh = {
   Declined: '未获批准',
   you: '你',
   'You were mentioned': '有人@我', Sent: '发出去了', '{name} has read it': '{name}看过了', 'Read by {count}': '{count} 人看过', 'Everyone has read it': '大家都看过了',
-  'Read by': '看过', 'Nobody yet': '还没有人看', 'Their agents': '他们的 Agent',
+  'Read by': '看过', 'Nobody yet': '还没有人看', 'Given to it by you': '你交给它的', 'Given to it by {name}': '{name}交给它的', 'Your answer to it': '你回它的',
   "You can't see whether {name} read it": '看不到{name}看没看过',
   "You turned off read receipts, so you don't see other people's either": '你关掉了已读回执，所以也看不到别人的',
   'The microphone or camera is blocked. Allow them in your browser, then call again.': '麦克风或摄像头被阻止了。请在浏览器里允许，然后再次呼叫。',

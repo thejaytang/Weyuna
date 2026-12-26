@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, heardFrom, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, heardFrom, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -78,7 +78,7 @@ function assertText(value, field, maxLength) {
   return text;
 }
 
-// Each person's read position is the highest message seq they have seen. Agents have runs instead (gave in agents.js).
+// Each person's read position is the highest message seq they have seen.
 function seedReads(state) {
   for (const c of state.conversations) {
     if (c.reads) continue;
@@ -324,11 +324,14 @@ export class Store {
   // What each agent made of a message (`delivery`) is not for the chat: "context" on one that mentions an agent would tell
   // everyone that its sender keeps that agent away. Only an answer they can read says that it was given for an absent owner.
   // The name its sender gave it is theirs: so their app knows that what it waits to send has arrived.
-  humanMessage({ signature, clientMessageId, delivery, goalId, ...m }, uid = this.viewer, answeredBy = []) {
+  humanMessage({ signature, clientMessageId, delivery, goalId, ...m }, uid = this.viewer, answeredBy = [], shown) {
     const away = answeredBy.filter((a) => delivery?.[a] === 'delegation_candidate');
     const wants = m.held && !m.negotiationId && !m.deleted && wantsOwner(this.state, this.state.conversations.find((c) => c.id === m.conversationId), m);
     const goal = m.assist && askedOf(m.assist) && hears(this.state, m); // as long as an answer to it still counts, my page says who has given one
-    return { ...m, ...(goal && { assist: { ...m.assist, ...heardFrom(this.state, m) } }), ...(wants && { wantsOwner: wants }), ...(goalId && ownerOf(this.state, m.senderId) === uid && { goalId }), ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }),
+    // `had`: which agents have this line of mine. A friend's goes by their choice about read receipts, and by mine.
+    const mine = ownerOf(this.state, m.senderId) === uid && !m.privateTo && !m.negotiationId && !m.system && !m.deleted && this.state.agents.some((a) => has(this.state, a.uid, m.id));
+    const had = Object.entries(mine ? whoHas(this.state, this.state.conversations.find((v) => v.id === m.conversationId), m, uid, shown) : {}).filter(([a]) => ownerOf(this.state, a) === uid || (this.sharesReads(ownerOf(this.state, a)) && this.sharesReads(uid)));
+    return { ...m, ...(had.length && { had: Object.fromEntries(had) }), ...(goal && { assist: { ...m.assist, ...heardFrom(this.state, m) } }), ...(wants && { wantsOwner: wants }), ...(goalId && ownerOf(this.state, m.senderId) === uid && { goalId }), ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }),
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
   }
 
@@ -449,13 +452,11 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
-    const { preferences, negotiations: all, outcomes, passed: _passed, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, reads: _reads, agentReads: _agentReads, demoHint, ...shared } = c;
+    const { preferences, negotiations: all, outcomes, passed: _passed, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, reads: _reads, demoHint, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0, news, passed } = this.chatPrefs(c, uid), asks = asksMe(this.state, c, uid, passed);
     // Who shares no receipts, or everyone when this person shares none, has no entry: 0 is someone who has read nothing.
-    // An agent goes by its owner's choice.
     const shares = (id) => id === uid || (this.sharesReads(id) && this.sharesReads(uid));
     const reads = Object.fromEntries(c.memberIds.filter(shares).map((id) => [id, c.reads?.[id] ?? 0]));
-    const agentReads = Object.fromEntries(this.state.agents.filter((a) => c.agentReads?.[a.uid] && accessible(c, a) && shares(a.ownerUid)).map((a) => [a.uid, c.agentReads[a.uid]]));
     const negotiations = (all || []).filter((n) => mayRead(this.state, c, n, uid));
     // Someone asked into a talk that went on without them is told that it is over and, once everyone confirmed, settled: never what.
     const missed = negotiations.filter((n) => ownersOf(this.state, n.absent ?? []).includes(uid)).map((n) => ({ ...(n.topicId ? { topicId: n.topicId } : { subject: n.subject, at: n.at }),
@@ -476,7 +477,7 @@ export class Store {
     // `myQuestion`: what I asked this group last, for the box of my agent. `awayFirst`: whose agent has the line that asks them while they are away, which stands under the field of whoever writes it.
     const myQuestion = askedGroup(this.state, c, uid), awayFirst = c.memberIds.filter((who) => who !== uid && this.answersFirst(c, who, uid));
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
-      ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(myQuestion && { myQuestion }), ...(awayFirst.length && { awayFirst }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
+      ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(myQuestion && { myQuestion }), ...(awayFirst.length && { awayFirst }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
@@ -489,10 +490,14 @@ export class Store {
       mayRead(s, chats.get(m.conversationId), m, uid));
     const answers = new Map();
     for (const m of messages) if (m.replyToId && m.senderId.includes('/')) answers.set(m.replyToId, [...(answers.get(m.replyToId) ?? []), m.senderId]);
-    // Agents I may meet: senders I can read, the parties of talks I take part in, and whoever put up a result I am sent.
+    // Which agents everybody there knows to have a line: they wrote about it in the chat, or it stands in a row of a list of theirs.
+    const shown = new Map(), show = (id, agent) => shown.set(id, [...(shown.get(id) ?? []), agent]);
+    for (const m of messages) if (m.replyToId && m.senderId.includes('/') && !m.privateTo && !m.negotiationId && !m.deleted) show(m.replyToId, m.senderId);
+    for (const c of conversations) for (const o of outcomesFor(s, c, uid)) if (!o.heldFor && o.proposedBy.includes('/')) for (const id of [o.lines, o.typed].flatMap((v) => Object.values(v ?? {}).flat())) show(id, o.proposedBy);
+    // Agents I may meet: senders I can read, the parties of talks I take part in, whoever put up a result I am sent, and any that is connected for somebody in one of my chats: people see of each other that they have one.
     // The agents I keep away are mine alone to see; I hold a row for each, so I can always undo that.
     const kept = keptBy(s, uid);
-    const used = new Set([...messages.map((m) => m.senderId), ...kept, ...conversations.flatMap((c) => [
+    const used = new Set([...messages.map((m) => m.senderId), ...kept, ...s.agents.filter((a) => conversations.some((c) => accessible(c, a)) && this.canCome(a)).map((a) => a.uid), ...conversations.flatMap((c) => [
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties), ...outcomesFor(s, c, uid).map((o) => o.proposedBy)])]);
     // The people I share a chat with, and whoever is named in one of mine: they have left it, or a message of theirs was
     // forwarded there. Anyone else is found by their exact username. What I hold is kept, for `holds`.
@@ -506,7 +511,7 @@ export class Store {
       host: uid === s.currentUserId ? null : s.users.find((u) => u.id === s.currentUserId)?.name,
       // `met`: this person has given that agent of theirs something to do before, also where it ended in a sentence of their own and is gone from their messages. `handed`: and that was more than a question of their own.
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({ ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid) && { met: true }), ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid && !m.assist.lines) && { handed: true }),
-        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
+        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, ...(a.ownerUid !== uid && !a.revoked && this.canCome(a) && { comes: true }), ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
@@ -515,7 +520,7 @@ export class Store {
       delegate: s.delegates[uid] || null,
       devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at, link, file }) => ({ id, name, at, seen, ...(link && { link }), ...(file && { file }) })),
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
-      messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id))),
+      messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id), shown.get(m.id))),
       calls: s.calls.filter((v) => chats.has(v.conversationId) && (!v.endedAt || [v.invited, v.participants].some((uids) => uids?.includes(uid)))), settings: this.preferences(uid) };
   }
 

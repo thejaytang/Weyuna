@@ -373,12 +373,12 @@ test('text an owner only forwarded is not the owner\'s word to their agent, whic
   assert.deepEqual([request.id, request.fromOwner, request.forwarded, JSON.stringify(request).includes('mia')], [forwarded.id, false, true, false]);
 
   // A person who never met the agent that first wrote a forwarded message is still told it was an agent, and whose: the ID
-  // on the message says both. Their list of agents is not changed by it, so nothing about that agent follows them around.
+  // on the message says both. Of the agent itself they know no more than that it is connected for somebody in a chat of theirs.
   letWrite(f.store, 'mia/dots');
   const note = (await dots.api('/conversations/chat-mia/messages', 'POST', { text: 'Mia is free after 15:00.', clientMessageId: 'd1' })).message;
   const passed = (await f.mia(`/messages/${note.id}/forward`, 'POST', { conversationId: 'chat-trip' })).message;
   const soras = await f.sora('/bootstrap'), got = soras.messages.find((m) => m.id === passed.id);
-  assert.deepEqual([got.senderId, got.forwardedFrom.senderId, soras.agents.some((a) => a.uid === 'mia/dots')], ['mia', 'mia/dots', false]);
+  assert.deepEqual([got.senderId, got.forwardedFrom.senderId, soras.agents.find((a) => a.uid === 'mia/dots')?.online], ['mia', 'mia/dots', undefined]);
 });
 
 // An app connects the way an assistant does: it registers, the owner approves it as a new agent, and it trades the code for tokens.

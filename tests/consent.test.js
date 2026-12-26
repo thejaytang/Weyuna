@@ -205,9 +205,9 @@ test('a talk includes the agent of everyone the message asks; it opens once two 
   // Mia and Leo have joined, so their agents start; Sora keeps the default and joins 10 minutes after the request.
   assert.deepEqual([n.parties, n.approvedBy.sort(), Object.keys(talk(n.id).approveAt), n.status], [['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia'], ['sora'], 'open']);
   assert.equal((await decide(ava, n.id, 'approve')).status, 404);
-  // Sora can name every agent in a talk she takes part in, even ones never let into the chat; Ava learns of none of them.
-  const agents = async (client) => (await (await client('/bootstrap')).json()).agents.map((a) => a.uid);
-  assert.ok((await agents(sora)).includes('mia/dots') && !(await agents(ava)).includes('sora/kit'));
+  // Sora learns whose agents take part in a talk that she takes part in, and whether they are there; Ava knows no more of them than that they are connected.
+  const near = async (client) => (await (await client('/bootstrap')).json()).agents.filter((a) => a.online !== undefined).map((a) => a.uid);
+  assert.ok((await near(sora)).includes('mia/dots') && !(await near(ava)).includes('sora/kit'));
 
   const dots = agent(await token(mia, 'mia/dots')), kit = agent(await token(sora, 'sora/kit'));
   const say = (a, text) => a('/conversations/chat-trip/messages', 'POST', { text, negotiationId: n.id, clientMessageId: text });
@@ -351,7 +351,7 @@ test('four people: two open it, a third joins by timer, the fourth declines, and
   assert.equal((await say(pip, 'Ava drives.')).status, 404);
   assert.equal((await kit(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia cooks, Sora cleans, Leo gets firewood.' })).status, 200);
   assert.deepEqual(c.outcomes.find((o) => o.id === talk(n.id).outcomeId).required, ['leo', 'mia', 'sora']);
-  const seen = JSON.stringify(await (await ava('/bootstrap')).json());
+  const seen = JSON.stringify({ ...await (await ava('/bootstrap')).json(), agents: [] }); // that Sora has one she knows
   for (const trace of [n.id, 'Mia cooks on Saturday.', 'Sora cleans.', 'Leo gets firewood', 'sora/kit']) assert.ok(!seen.includes(trace), trace);
 });
 

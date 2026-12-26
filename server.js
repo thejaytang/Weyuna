@@ -300,7 +300,7 @@ async function answer(rows, path, given, afterBody) {
     const body = limit ? await readJson(request, limit) : null;
     if (limit) afterBody?.();
     const does = () => work({ ...given, ...parts, body }), result = await (method === 'POST' && given.once ? given.once(request.headers['x-weyuna-once'], does) : does());
-    if (given.a && status) gave(given.store, given.a, result); // a row that answers by itself says so itself
+    if (given.a && status) gave(given.store, given.a); // a row that answers by itself says so itself
     if (status === 204) response.writeHead(204, { 'cache-control': 'no-store' }).end();
     else if (status) sendJson(response, typeof status === 'function' ? status(result) : status, result ?? { ok: true });
     return true;
@@ -316,7 +316,7 @@ const AGENT_ROUTES = routes([
     if (response.destroyed) return;
     sendJson(response, 200, batch);
     // A program on duty only watches for what should start the agent, which then reads for itself.
-    if (!url.searchParams.has('duty')) gave(store, a, batch);
+    if (!url.searchParams.has('duty')) gave(store, a);
   }],
   ['POST', '/inbox', 200, 256, ({ store, a, body }) => moveInbox(store, a, body)],
   ['GET', '/conversations/:id/messages', 200, 0, ({ store, a, id, url }) => history(store, a, agentConversation(store, a, id), url.searchParams)],

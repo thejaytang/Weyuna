@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asksOthers, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
+import { agoText, asksByName, asksOthers, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -871,17 +871,17 @@ function readTicks(message) {
   return others.length ? `<button class="ticks" type="button" data-message-action="readers" data-message-id="${escapeHtml(message.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(label)}">${icon(all ? 'check-double' : 'check')}</button>` : '';
 }
 
-// Who has read it: people first, their agents apart. Never who has not. What an agent is a tap on it says.
+// Who has read it: people first, never who has not. Then the agents that those here know to have it: mine, one that I answered, one that wrote about it. For whoever else here has one a grey sentence says what such a one sees.
 function openReaders(id) {
-  const m = messageById(id), { c, others, hidden, read } = readState(m), open = app.following && elements.dialogContent.querySelector('details[open] > summary')?.dataset.uid;
-  const agents = agentsWhoRead(c, m).filter((uid) => ownerOf(uid) !== app.data.currentUserId), row = (uid, name) => `${avatarMarkup(userById(uid))}<span><strong>${escapeHtml(name)}</strong></span>`;
-  const about = (uid) => t("{agent} is {name}'s agent, an AI assistant.", { agent: agentName(uid), name: calledBy(uid) });
+  const m = messageById(id), { c, others, hidden, read } = readState(m), had = Object.entries(m.had ?? {}), row = (uid, name, note = '') => `${avatarMarkup(userById(uid))}<span><strong>${escapeHtml(name)}</strong>${note && `<small>${escapeHtml(note)}</small>`}</span>`;
+  const how = (uid, by) => (ownerOf(uid) === app.data.currentUserId ? t('Given to it by you') : by === 'answer' ? t('Your answer to it') : t('Given to it by {name}', { name: calledBy(uid) }));
+  const rest = c.memberIds.flatMap((uid) => app.data.agents.filter((a) => a.comes && a.ownerUid === uid && !keptAway(a.uid) && !had.some(([v]) => ownerOf(v) === uid)).map((a) => a.uid));
   const unknown = app.data.settings.readReceipts === false ? t("You turned off read receipts, so you don't see other people's either")
     : !read.length && hidden.length && t("You can't see whether {name} read it", { name: peopleIn(others) }); // not whose it is that hides it
   openDialog(`<h2>${t('Read by')}</h2>
-    ${read.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}</div>` : unknown ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
-    ${agents.length ? `<p class="list-caption">${t('Their agents')}</p><div class="face-rows">${agents.map((uid) => `<details${uid === open ? ' open' : ''}><summary class="face-row" data-uid="${escapeHtml(uid)}">${row(uid, agentOf(uid))}</summary><p>${escapeHtml(about(uid))}</p></details>`).join('')}</div>` : ''}
-    ${unknown ? `<p class="dialog-subtitle">${escapeHtml(unknown)}</p>` : ''}`, () => openReaders(id));
+    ${read.length || had.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}${had.map(([uid, by]) => `<button class="face-row" type="button" data-about-agents="${escapeHtml(uid)}">${row(uid, shortByline({ senderId: uid }), how(uid, by))}</button>`).join('')}</div>` : unknown ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
+    ${unknown ? `<p class="dialog-subtitle">${escapeHtml(unknown)}</p>` : ''}
+    ${rest.length ? `<button class="door-says" type="button" data-about-agents="${escapeHtml(rest.join())}">${wholeWords(haveAgents([...new Set(rest.map(calledBy))]))}</button>` : ''}`, () => openReaders(id));
 }
 
 // Ready-made goals, in the words of whoever gives one.
@@ -4041,11 +4041,21 @@ function openMark(id) {
     ${!o ? `<button class="cell is-act" type="button" data-take-back="${escapeHtml(id)}">${t('Take back')}</button>`
       : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}
     ${stands ? `<button class="cell is-act" type="button" data-stand-down="${escapeHtml(uid)}">${t('Do not answer for me again')}</button>` : ''}`, () => openMark(id));
-  const name = calledBy(uid), kept = keptAway(uid), gone = app.data.agents.find((a) => a.uid === uid)?.revoked;
   const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : o?.confirmedBy.includes(ownerOf(uid)) ? 'It wrote this, and {name} has said yes to it since.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
-  openDialog(`${title}<p>${escapeHtml([t("{agent} is {name}'s agent, an AI assistant.", { agent, name }), t(seen, { name })].join(language === 'zh-CN' ? '' : ' '))}</p>
+  openDialog(title + aboutAgent(uid, t(seen, { name: calledBy(uid) })), () => openMark(id));
+}
+// Whose a friend's agent is, and a word to keep it away from me.
+function aboutAgent(uid, seen = '') {
+  const kept = keptAway(uid), gone = app.data.agents.find((a) => a.uid === uid)?.revoked;
+  return `<p>${escapeHtml(sentences(t("{agent} is {name}'s agent, an AI assistant.", { agent: agentName(uid), name: calledBy(uid) }), seen))}</p>
     ${kept ? `<p class="dialog-subtitle">${escapeHtml(keptOut(uid))}</p>` : ''}
-    ${kept || !gone ? `<button class="cell is-act" type="button" data-${kept ? 'unblock' : 'keep-away'}="${escapeHtml(uid)}">${t(kept ? 'Undo' : 'Keep it away from me')}</button>` : ''}`, () => openMark(id));
+    ${kept || !gone ? `<button class="cell is-act" type="button" data-${kept ? 'unblock' : 'keep-away'}="${escapeHtml(uid)}">${t(kept ? 'Undo' : 'Keep it away from me')}</button>` : ''}`;
+}
+// The same without a message of its: what the sheet behind a tick leads to. Several stand there first, to choose from.
+function openAgents(uids) {
+  const [uid, ...more] = uids, mine = ownerOf(uid) === app.data.currentUserId;
+  openDialog(more.length ? `<h2>AI</h2><div class="face-rows">${uids.map((v) => `<button class="face-row" type="button" data-about-agents="${escapeHtml(v)}">${avatarMarkup(userById(v))}<span><strong>${escapeHtml(agentOf(v))}</strong></span></button>`).join('')}</div>`
+    : `<h2>AI · ${escapeHtml(agentName(uid))}</h2>${mine ? `<p>${escapeHtml(t('Sees only what you give it and what people answer it.'))}</p>` : aboutAgent(uid)}`, () => openAgents(uids));
 }
 
 // Messages my agents sent, newest first: the owner's review queue.
@@ -5220,6 +5230,8 @@ function bindStaticEvents() {
     if (send) return sendHere(send.dataset.sendHere);
     const next = event.target.closest('[data-stand-in]');
     if (next) return openStandIn(next.dataset.standIn, Number(next.dataset.done));
+    const about = event.target.closest('[data-about-agents]')?.dataset.aboutAgents;
+    if (about) return openAgents(about.split(','));
     const unblock = event.target.closest('[data-unblock]')?.dataset.unblock;
     if (unblock) return void letReachMe(unblock);
     const back = event.target.closest('[data-take-back]');

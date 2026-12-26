@@ -10,7 +10,7 @@ import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { agentsWhoRead, asksSomething, confides, openQuestion } from '../public/chat-view.js';
+import { asksSomething, confides, openQuestion } from '../public/chat-view.js';
 import { createApp } from '../server.js';
 import * as rules from '../src/agents.js';
 import { Store } from './world.js';
@@ -239,7 +239,7 @@ async function evening(t, seed) {
     }
     for (const a of agents) { await sees(a); for (const l of lines) if (l.given.has(a.uid) && !l.before && why(a, l, true) && !a.came.has(l.mark)) missed.push({ uid: a.uid, number: why(a, l, true), l }); }
     // What the friends are told an agent has read: only what those there can know anyway. A line it wrote about in the chat, a row on a list all have, my own answer to it; and to me my own agent.
-    for (const me of PEOPLE) { const { data } = await as[me]('/bootstrap'); for (const c of data.conversations) for (const m of data.messages) if (m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted) for (const uid of agentsWhoRead(c, m)) {
+    for (const me of PEOPLE) { const { data } = await as[me]('/bootstrap'); for (const c of data.conversations) for (const m of data.messages) if (m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted) for (const uid of Object.keys(m.had ?? {})) {
       const l = lines.find((v) => v.id === m.id && !v.gone); if (!l || (personOf(uid) === me && (l.given.has(uid) || l.maybe.has(uid))) || l.by === uid || lines.some((v) => v.by === uid && !v.gone && ((v.kind === 'line' && v.replyTo === m.id) || (v.kind === 'row' && v.line === m.id)))) continue;
       if (m.senderId !== me || !['a reply by hand', 'under the strip'].includes(l.given.get(uid) ?? l.maybe.get(uid))) ticks.push(`${me} is told that ${uid} has ${l.mark} of ${m.senderId}`); } }
     if (process.env.GIVEN_LINES) for (const l of lines) if (l.chat === process.env.GIVEN_LINES) console.log('LINE', l.mark, new Date(l.at).toISOString().slice(5, 19), l.by, l.kind, l.is ?? '', JSON.stringify(l.text), l.replyTo ? `to ${byId.get(l.replyTo)?.mark}` : '', l.linked ? 'linked' : '', l.mentions.length ? `@${l.mentions}` : '', l.gone ? 'GONE' : '', [...l.given].map(([u, n]) => `${u}:${n}`).join(' '), '| the app:', AGENTS.filter((u) => s.given?.[u]?.[l.id]).map((u) => `${u}:${s.given[u][l.id]}`).join(' '));
