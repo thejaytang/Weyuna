@@ -1,4 +1,4 @@
-import { agoText, asksByName, asksOthers, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
+import { agoText, asksByName, asksOthers, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, isAnswer, justYes, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -2202,9 +2202,6 @@ async function catchUp(agentUid = assistAgent()) {
   return given;
 }
 
-// A yes and nothing else.
-const BARE_YES = /^(?:可以|行|好|好的|好呀|好啊|行啊|没问题|ok|okay|yes|sure|fine|works(?: for me)?)[\s!！。.~～]*$/i;
-
 // The field is empty and locked until the answer is there; without one the words come back. Then the box is the chat's, with what I
 // had begun for it: words, their message and a file. What of it I told my agent is gone with the goal. `goes`: in a chat of two it goes and asks my
 // friend. Anything else there, Enter too, is for me to see: no key pressed from habit sends them something.
@@ -2218,7 +2215,7 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
     return showToast(t('{agent} is gone, so it did not get this. Your words are kept.', { agent: agentLabel(agentUid) }));
   }
   const card = boxCard();
-  if (card?.heldFor && BARE_YES.test(text)) { // the box had turned without me, and the word may be for my friend: nothing goes, and I read where the yes is
+  if (card?.heldFor && justYes(text)) { // the box had turned without me, and the word may be for my friend: nothing goes, and I read where the yes is
     goal.bare = true;
     syncSendSlot();
     say(element('goal-note').textContent);

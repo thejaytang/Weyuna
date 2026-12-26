@@ -1446,9 +1446,10 @@ export class Store {
     if (lost && !before) throw new HttpError(403, HEAR_FROM_YOU);
     if (![undefined, null, false].includes(input.messageId) && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
-    const { since, upTo, alone = lost || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
-    // In a chat of two with somebody who keeps it away it asks nobody. What it thinks of for me alone it still may.
-    if (c.type === 'direct' && !alone && !before && keptAway(s, c.memberIds.find((uid) => uid !== me), a.uid)) throw new HttpError(403, HEAR_FROM_YOU);
+    // In a chat of two with somebody who keeps it away it asks nobody. What it thinks of for me alone it still may, and so my answer to what it had asked me before is that now.
+    const away = c.type === 'direct' && keptAway(s, c.memberIds.find((uid) => uid !== me), a.uid);
+    const { since, upTo, alone = lost || (away && Boolean(before)) || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
+    if (away && !alone) throw new HttpError(403, HEAR_FROM_YOU);
     if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
     for (const [name, n] of Object.entries({ since, upTo })) if (n != null && !(Number.isSafeInteger(n) && n >= 0 && n <= (c.lastSeq || 0))) throw new HttpError(400, `Invalid ${name}`);
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');

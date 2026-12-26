@@ -310,6 +310,8 @@ export const withoutForWhom = (text) => text.replace(FOR_WHOM, '') || text;
 // name that is part of what it says stays, without its "@".
 const CALLED = new RegExp(`(^|[，。；：！？,.;:!?\\n]\\s*)(?:@${UID}[\\s,，、]*(?:(?:和|and )\\s*(?=@))?)+`, 'giu');
 export const bareQuestion = (text, mentions = [], nameOf = (uid) => uid) => text.replace(FOR_WHOM, '').replace(CALLED, '$1').replace(MENTIONED, (all, uid) => (mentions.includes(uid) ? nameOf(uid) : all)).replace(/[,，、]\s*(?=[.。!！?？]|$)/gu, '').trim();
+// A yes and nothing else, or that it may go: 可以的, 嗯嗯, 好，发吧, 👍.
+export const justYes = (text) => /^(?:(?:(?:可以|行|好|对|是|成|妥|没问题|挺好|不错)[的呀啊哒滴嘞了吧]?|[嗯恩]|就这样吧?|就这么[定办][了吧]?|发(?:出去)?吧|ok(?:ay)?|yes|yep|yeah|yup|sure|fine|good|great|perfect|(?:sounds|looks) good|works(?: for me)?|go ahead|send it|please|👍|👌)[\s,，!！。.~～\u{1f3fb}-\u{1f3ff}]*)+$/iu.test(text);
 export const capital = (v) => v.charAt(0).toUpperCase() + v.slice(1); // it stands at the beginning now
 // The same as a line I send myself.
 export const asMyOwn = (text, mentions, nameOf) => { const bare = bareQuestion(text, mentions, nameOf); return bare === text ? text : capital(bare); };
