@@ -561,6 +561,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .goal-to svg { flex: none; width: 14px; height: 14px; }
 :is(.goal-note, .draft-from) { margin: 8px var(--in) 0; color: var(--text-soft); font-size: var(--type-note); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; } /* it breaks where it pauses */
 .draft-from { margin-block: 2px 6px; }
+.goal-note.is-now { color: var(--text); }
 :is(.goal-note, .goal-to) .text-button { position: relative; min-width: 0; min-height: 0; padding: 0; font: inherit; white-space: nowrap; }
 :is(.goal-note, .goal-to) .text-button::after { position: absolute; inset: -12px -10px; content: ''; }
 .draft-from span { display: inline-block; }
