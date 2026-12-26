@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, asksOthers, asksSomething, asksWhen, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, sharedFirst, waitedLong, withNames, withoutForWhom } from '../public/chat-view.js';
-import { aboutCard, answersUnder, brings, isLine, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder, movesIt, onceMore } from './typed-yes.js';
+import { aboutCard, answersUnder, brings, isLine, isThing, isZone, momentIn, nodders, notAsSaid, otherwise, ownLines, ownTime, sameClock, sameThing, sameTime, speaksOf, waitsForTap, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -158,35 +158,23 @@ export function wishOn(s, c, o, uid) {
 // Whether a card that is out is about the matter of one that somebody wanted otherwise (`was`), and newer: it came in its place, or it is about the same message and like it,
 // with a time where that had one and a list where that was one. And it speaks of the same thing: whoever puts up a second card on a message has it stand in the place of
 // their first, also where the one is the stall and the other hot pot.
-export function onMatter(s, c, was, o, whole) {
+export function onMatter(s, c, was, o) {
+  if (o.over?.includes(was.id)) return true; // somebody said so
   if (o === was || o.heldFor || o.at < (was.endedAt ?? was.at)) return false;
   const list = o.text.includes('\n'), names = c.memberIds.flatMap((uid) => [actor(s, uid).displayName, firstName(actor(s, uid).displayName)]);
-  if (!list && !sameThing(o.text, was.text, names, whole)) return false;
+  if (!list && !sameThing(o.text, was.text, names)) return false;
   for (let v = o, steps = 0; v?.replaces && steps < 100; v = c.outcomes.find((w) => w.id === v.replaces), steps += 1) if (v.replaces === was.id) return true;
   return o.sourceId === was.sourceId && !o.negotiationId && Boolean(o.due) === Boolean(was.due) && list === was.text.includes('\n');
 }
-// The cards that go once I send what my agent brought, besides the one it was to replace: those on that matter that ask me too. And one of which it was told nothing, for my
-// words were not heard as a wish about it: another time for the same thing, under the same message. One matter never has two cards that wait.
-export function givesWay(s, c, o, me) {
-  const was = c.outcomes.find((v) => v.id === o.replaces), asks = c.outcomes.filter((v) => v.status === 'proposed' && !v.heldFor && v.required.includes(me) && !v.required.some((uid) => keptAway(s, uid, o.proposedBy)));
-  if (was) return asks.filter((v) => onMatter(s, c, was, v));
-  if (!o.due || o.text.includes('\n')) return [];
-  // 能不能改到周二？ typed in the chat since that card came is about its matter: what is brought under those words of mine is as if brought under its own message.
-  const q = s.messages.find((m) => m.id === o.sourceId), under = (v, sourceId) => onMatter(s, c, v, { ...o, sourceId, heldFor: undefined }, true), said = saidFor(s, c, o, q, me);
-  const same = asks.filter((v) => under(v, q?.senderId === me && q.createdAt > v.at && tellsCard(s, c, v, me, q.text) ? v.sourceId : o.sourceId));
-  return same.filter((v) => !said.again(v));
-}
-// What has been said for this card (`o`, on the message `q`) in the goal of which it came, from my first words on. `again(was)`: that it is once more, or besides that other one, which stays then: by one of us, on
-// the new card, or in so many words by whoever has written there since that message.
-function saidFor(s, c, o, q, me) {
-  const by = o.proposedBy, here = s.messages.filter((m) => m.conversationId === c.id && !m.deleted), goal = here.find((m) => m.assist?.outcomeId === o.id), ours = q?.senderId === by ? [q] : [];
-  // Each goal I gave it on that, back to its beginning. What it asked me counts, 周四那次还要吗？, but where I have said no to it.
-  for (const last of goal ? here.filter((m) => m === goal || (m.assist?.agentUid === by && m.assist.targetId && m.assist.targetId === goal.assist.targetId)) : []) for (let m = last, answer, n = 0; m?.privateTo === me && n < 50; answer = m, m = here.find((v) => v.id === m.replyToId), n += 1) if (m.senderId !== by || !answer || !movesIt(answer.text)) ours.push(m);
-  if (goal) ours.push(...linesFor(s, goal));
-  const since = here.slice(here.indexOf(q) + 1).filter((m) => !m.senderId.includes('/') && saidIn(c)(m)).slice(0, 100); // answers come soon
-  return { again: (was) => ours.some((m) => onceMore(m.text)) || (onceMore(o.text) && !onceMore(was.text)) || since.some((m) => onceMore(m.text, true)) };
-}
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
+// The other cards, the newest last, of which I am asked whether they still stand as I say yes to this one (`o`): they wait for somebody's yes, ask nobody whom this one does not ask, and came
+// before it, or before I send it. Whether two cards are one matter no words tell for sure, so I say it, and until I do both stand. Not the one that this came in place of: there I have said it. Nor where they cannot be
+// one: who brings what, and the day of the stall; or once the hour of that one is over.
+export function besides(s, c, o, me) {
+  const here = (uid) => c.memberIds.includes(uid), isList = ({ text }) => text.includes('\n');
+  return outcomesFor(s, c, me).filter((v) => v !== o && v.id !== o.replaces && v.status === 'proposed' && !v.heldFor && !waitedLong(v) && !(Date.parse(v.due) <= Date.now()) && isList(v) === isList(o) && (o.heldFor || v.at < o.at) && mayDo(s, c, v, me).some((may) => ['decline', 'keep'].includes(may))
+    && v.required.every((uid) => o.required.includes(uid) || !here(uid)) && v.required.some((uid) => here(uid) && !v.confirmedBy.includes(uid) && !v.unsaid?.includes(uid))).sort((a, b) => a.at.localeCompare(b.at));
+}
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
 // it off for everyone, which takes a yes of theirs, or having put it up. Who put it up may also go ahead without those who have not
 // answered, once somebody else has said yes. A day after its time it stays as it is. What only the agent's
@@ -1219,7 +1207,7 @@ export function history(store, a, c, params) {
 // A card as an agent gets it: its words, its day, and who has said yes, no or nothing; not the second of a yes, nor the numbers of anybody's lines. One that somebody wants otherwise is as good as declined: what
 // comes next is another. Of the line under it the ID, where its owner handed it that very card, and of the card it took the place of only if it had that.
 export function forAgents(s, c, o, a, w = wishOn(s, c, o, a.ownerUid)) {
-  const { wish: _wish, confirmedAt: _at, agreedAt: _agreed, typed: _typed, lines: _lines, seq: _seq, toldAt: _told, sourceId, replaces, ...rest } = { ...o, text: hush(s, c, o, a.uid) }, had = (list, id) => list?.some((v) => v.id === id && mayRead(s, c, v, a.uid));
+  const { wish: _wish, over: _over, confirmedAt: _at, agreedAt: _agreed, typed: _typed, lines: _lines, seq: _seq, toldAt: _told, sourceId, replaces, ...rest } = { ...o, text: hush(s, c, o, a.uid) }, had = (list, id) => list?.some((v) => v.id === id && mayRead(s, c, v, a.uid));
   return { ...rest, ...((s.given[a.uid]?.[o.id] === 'hand' || had(s.messages, sourceId)) && { sourceId }), ...(had(c.outcomes, replaces) && { replaces }), ...(w && { status: 'declined', declinedBy: w.uid }) };
 }
 export const outcomesOf = (store, a, c) => ({ outcomes: outcomesFor(store.state, c, a.uid).map((o) => forAgents(store.state, c, o, a)) });

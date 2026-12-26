@@ -773,12 +773,16 @@ test('what I tell my own agent while a card waits for my yes changes that card, 
   // What it brings is mine first; then it stands in that card's place, for the same people, who say yes anew. There is never a second one.
   const { outcome: next } = await dots(`${chat}/outcomes`, 'POST', { text: `${two} 15:00 at the stall`, due: day(3), sourceId: ask.id, people: ['leo'] }); // it may not leave Ava out
   assert.deepEqual([next.heldFor, next.replaces, next.required.toSorted(), (await cards('ava')).map(([id]) => id), (await cards('mia')).map(([id]) => id)], ['mia', card.id, ['ava', 'leo', 'mia'], [card.id], [next.id]]);
+  // Until I send it I read which card goes for it, and I alone do; no sheet asks me about that one.
+  const says = async (who, id) => { const o = (await f.view(who)).conversations.find((c) => c.id === 'chat-studio').outcomes.find((v) => v.id === id); return [o?.instead, o?.besides]; };
+  assert.deepEqual([await says('mia', next.id), await says('ava', card.id)], [[[`${one} 15:00 at the stall`], undefined], [undefined, undefined]]);
   // Told once more before I have sent it, it takes the place of the same card still.
   assert.equal((await tell(next.id, { text: 'at 4 pm' })).status, 200);
   const { outcome: last } = await dots(`${chat}/outcomes`, 'POST', { text: `${two} 16:00 at the stall`, due: day(3), sourceId: ask.id, people: ['leo'] });
   assert.deepEqual(last.required.toSorted(), ['ava', 'leo', 'mia']);
+  assert.deepEqual(await says('mia', last.id), [[`${one} 15:00 at the stall`], undefined]);
   await f.mia(`${chat}/outcomes/${last.id}`, 'PATCH', { action: 'confirm' });
-  for (const who of ['mia', 'leo', 'ava']) assert.deepEqual([last.replaces, await cards(who)], [card.id, [[last.id, 'proposed', ['mia'], undefined]]], who);
+  for (const who of ['mia', 'leo', 'ava']) assert.deepEqual([last.replaces, await cards(who), (await says(who, last.id))[0]], [card.id, [[last.id, 'proposed', ['mia'], undefined]], undefined], who);
   // Not once I have said yes to it.
   assert.equal((await tell(last.id)).status, 409);
 });
@@ -949,35 +953,110 @@ test('while my agent looks for another time the others answer the card as before
   for (const who of ['mia', 'leo', 'ava']) assert.deepEqual(await c.cards(who), [[text(3), 'proposed', ['mia'], undefined]], who);
 });
 
-test('a wish for another time that my agent got as a goal of its own: what it brings on the same message takes the place of the card that waits, and I read that before I send it; anything else leaves it', async (t) => {
-  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
-  await f.mia('/settings', 'PATCH', { timeZone: 'UTC' });
-  const ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' }), text = (n) => `${name(n)} 15:00 at the stall`, { outcome: card } = await f.leo(`${chat}/outcomes`, 'POST', { text: text(2), due: day(2), sourceId: ask.id, people: ['mia', 'ava'] }), yes = (id, who = 'mia') => f[who](`${chat}/outcomes/${id}`, 'PATCH', { action: 'confirm' });
-  await yes(card.id, 'ava');
-  const cards = async (who) => (await f.view(who)).conversations.find((c) => c.id === 'chat-studio').outcomes.filter((o) => o.sourceId === ask.id).map((o) => [o.text, o.status, o.confirmedBy.toSorted(), o.instead]);
-  const bring = async (words, body) => { await f.goal({ text: words, messageId: ask.id }, 'chat-studio'); return (await dots(`${chat}/outcomes`, 'POST', { sourceId: ask.id, people: ['leo', 'ava'], ...body })).outcome; };
-  // Something else under that message: both stand, and Ava's yes with them.
-  await yes((await bring('Ask who books the hall', { text: `The hall is booked by ${name(3)} 12:00`, due: day(3) })).id);
-  assert.deepEqual((await cards('ava')).map(([what, status]) => [what, status]), [[text(2), 'proposed'], [`The hall is booked by ${name(3)} 12:00`, 'proposed']]);
-  const mine = await bring('Tell them I would rather do Sunday', { text: text(4), due: day(4) });
-  assert.deepEqual([(await cards('mia')).at(-1), (await cards('mia'))[0].slice(0, 3)], [[text(4), 'proposed', [], text(2)], [text(2), 'proposed', ['ava', 'leo']]]);
-  await yes(mine.id);
-  for (const who of ['mia', 'leo', 'ava']) assert.deepEqual((await cards(who)).filter(([what]) => /stall/.test(what)), [[text(4), 'proposed', ['mia'], undefined]], who);
+test('what my agent brings stands beside a card that waits, under whatever message and in whatever words: as I say yes I am asked about that one, which goes only if I say so, and nobody loses a yes I did not know of', async (t) => {
+  const day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), text = (n) => `${name(n)} 15:00 at the stall`, chat = '/conversations/chat-studio';
+  // Leo's card has Ava's yes; dots brings another day, under Leo's message or under a question of mine.
+  const begin = async (question) => {
+    const f = await fixture(t), dots = await f.agent('mia/dots');
+    await f.mia('/settings', 'PATCH', { timeZone: 'UTC' });
+    const ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' }), { outcome: card } = await f.leo(`${chat}/outcomes`, 'POST', { text: text(2), due: day(2), sourceId: ask.id, people: ['mia', 'ava'] }), act = (id, body, who = 'mia') => f[who](`${chat}/outcomes/${id}`, 'PATCH', { action: 'confirm', ...body });
+    await act(card.id, {}, 'ava');
+    const source = question ? await f.say('mia', 'chat-studio', { text: question }) : ask;
+    await f.goal({ text: 'Tell them I would rather do another day', messageId: source.id }, 'chat-studio');
+    const { outcome } = await dots(`${chat}/outcomes`, 'POST', { text: text(4), due: day(4), sourceId: source.id, people: ['leo', 'ava'] }), here = async (who) => (await f.view(who)).conversations.find((c) => c.id === 'chat-studio');
+    return { card, act, here, id: outcome.id, seen: async (who) => (await here(who)).outcomes.find((o) => o.id === outcome.id), cards: async (who) => (await here(who)).outcomes.filter((o) => o.at >= card.at).map((o) => [o.text, o.confirmedBy.toSorted()]) };
+  };
+  const old = [text(2), ['ava', 'leo']], mine = [text(4), ['mia']];
+  for (const question of ['Who brings the table?', `Could we do ${name(4)} instead?`]) {
+    const { card, act, id, seen, cards } = await begin(question);
+    assert.equal((await seen('mia')).besides, card.id, question);
+    // Both: the friends get a second card, and that is all.
+    assert.equal((await act(id)).status, 200);
+    for (const who of ['mia', 'leo', 'ava']) assert.deepEqual([await cards(who), (await seen(who)).replaces, (await seen(who)).instead], [[old, mine], undefined, undefined], who);
+  }
+  const { card, act, id, here, seen, cards } = await begin();
+  // This one instead: not with a yes to the old one that I have not seen, nor in place of what is not there. Then nothing is sent.
+  for (const [status, wrong] of [[400, { instead: card.id }], [400, { instead: card.id, people: ['leo', 'ava'], action: 'cancel' }], [409, { instead: card.id, people: ['leo'] }], [409, { instead: 'nothing', people: ['leo', 'ava'] }], [409, { instead: id, people: ['leo', 'ava'] }]]) assert.equal((await act(id, wrong)).status, status, JSON.stringify(wrong));
+  assert.deepEqual([await cards('ava'), (await seen('mia')).heldFor], [[old], 'mia']);
+  const { unread } = await here('ava');
+  assert.equal((await act(id, { instead: card.id, people: ['leo', 'ava'] })).status, 200);
+  // Asked again, they read that it has changed; I, whom nobody asks, for what it stands.
+  for (const who of ['mia', 'leo', 'ava']) assert.deepEqual([await cards(who), (await seen(who)).replaces, (await seen(who)).instead], [[mine], card.id, who === 'mia' ? [text(2)] : undefined], who);
+  assert.equal((await here('ava')).unread, unread + 1);
+  assert.deepEqual([(await act(id, {}, 'ava')).status, (await seen('ava')).instead, (await act(card.id, {}, 'ava')).status], [200, undefined, 409]);
 });
 
-test('I asked the group for another day under the card, and my agent brings one under that question of mine: the card goes for it all the same, and stays where I had asked something else', async (t) => {
-  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), text = (n) => `${name(n)} 15:00 at the stall`;
-  await f.mia('/settings', 'PATCH', { timeZone: 'UTC' });
-  const ask = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' }), { outcome: card } = await f.leo(`${chat}/outcomes`, 'POST', { text: text(2), due: day(2), sourceId: ask.id, people: ['mia', 'ava'] });
-  const waiting = async () => (await f.view('ava')).conversations.find((c) => c.id === 'chat-studio').outcomes.filter((o) => o.status === 'proposed' && o.at >= card.at).map((o) => o.text);
-  for (const [question, left] of [['Who brings the table?', [text(2), text(4)]], [`Could we do ${name(4)} instead?`, [text(4)]]]) {
-    const mine = await f.say('mia', 'chat-studio', { text: question });
-    await f.goal({ text: 'See what suits them', messageId: mine.id }, 'chat-studio');
-    const { outcome } = await dots(`${chat}/outcomes`, 'POST', { text: text(4), due: day(4), sourceId: mine.id, people: ['leo', 'ava'] });
-    assert.equal((await f.mia(`${chat}/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' })).status, 200);
-    assert.deepEqual(await waiting(), left, question);
-    await f.mia(`${chat}/outcomes/${outcome.id}`, 'PATCH', { action: 'cancel' });
+test('whether I am asked about another card goes by whom the two ask, not by what they say: not about one that asks somebody else, is agreed, waits for lines only, is wanted otherwise for all to see, came later or was let lie for a week', async (t) => {
+  const f = await fixture(t), muse = await f.agent('leo/muse'), chat = '/conversations/chat-studio', c = f.store.state.conversations.find((v) => v.id === 'chat-studio'), ask = await f.say('leo', 'chat-studio', { text: 'What do we do this weekend?' });
+  c.outcomes = [];
+  const put = async (text, people = ['mia', 'ava'], who = 'leo') => c.outcomes.find((v) => v.text === text) ?? (await f[who](`${chat}/outcomes`, 'POST', { text, sourceId: ask.id, people }), c.outcomes.at(-1)), besides = async (o, who = 'mia') => (await f.view(who)).conversations.find((v) => v.id === c.id).outcomes.find((v) => v.id === o.id)?.besides;
+  const old = await put('Trying the stall'), next = await put('Hot pot'), was = structuredClone(old), week = new Date(Date.now() - 8 * 864e5).toISOString();
+  assert.deepEqual([await besides(next), await besides(old), await besides(next, 'leo')], [old.id, undefined, undefined]); // the later one asks, and nobody who has said yes to it
+  const LIST = 'Who brings what?\nLeo: the table\nMia: lamps\nAva: not said yet';
+  for (const [what, change, asked, text = 'Hot pot'] of [['asks somebody else', { required: ['leo', 'mia', 'ava', 'noah'] }], ['asks fewer', { required: ['leo', 'mia'] }, true], ['asks somebody who is gone', { required: ['leo', 'mia', 'ava', 'gone'] }, true], ['does not ask me', { required: ['leo', 'ava'] }], ['agreed', { status: 'agreed', confirmedBy: ['leo', 'mia', 'ava'] }],
+    ['called off', { status: 'cancelled' }], ['mine alone so far', { heldFor: 'mia', proposedBy: 'mia/dots' }], ['a list, and this is none', { text: LIST }], ['waits for a line', { text: LIST, confirmedBy: ['leo', 'mia'], unsaid: ['ava'] }, false, LIST], ['waits for a line and for a yes', { text: LIST, unsaid: ['ava'] }, true, LIST], ['none, and this is a list', {}, false, LIST],
+    ['a week old', { at: week }], ['a week old, for a day to come', { at: week, due: new Date(Date.now() + 864e5).toISOString() }, true], ['its hour is over', { due: new Date(Date.now() - 6e4).toISOString() }]]) {
+    Object.assign(old, change);
+    next.text = text;
+    assert.equal(await besides(next), asked ? old.id : undefined, what);
+    next.text = 'Hot pot';
+    for (const key of Object.keys(change)) if (key in was) old[key] = structuredClone(was[key]); else delete old[key];
   }
+  const third = await put('The film');
+  c.outcomes.reverse();
+  assert.equal(await besides(third), next.id); // the newest of them
+  // One in whose place my agent has brought me another is not on my page, though the others still have it.
+  assert.equal((await f.mia(`${chat}/outcomes/${next.id}`, 'PATCH', { action: 'decline', text: 'another day', agentUid: 'mia/dots' })).status, 200);
+  assert.equal(await besides(third), next.id);
+  await (await f.agent('mia/dots'))(`${chat}/outcomes`, 'POST', { text: 'Hot pot in January', sourceId: ask.id });
+  assert.equal(await besides(third), old.id);
+  assert.equal((await f.mia(`${chat}/outcomes/${c.outcomes.find((o) => o.heldFor).id}`, 'PATCH', { action: 'cancel' })).status, 200);
+  // Ava wants Leo's agent's card otherwise, which all read: that one waits for another, and for no yes.
+  c.outcomes = c.outcomes.filter((o) => o !== next && o !== old);
+  await f.leo(`${chat}/goals`, 'POST', { agentUid: 'leo/muse', text: 'a day for the film', messageId: ask.id });
+  const { outcome } = await muse(`${chat}/outcomes`, 'POST', { text: 'The market', sourceId: ask.id, people: ['mia', 'ava'] });
+  await f.leo(`${chat}/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
+  const last = await put('A walk');
+  assert.equal(await besides(last), outcome.id);
+  await f.ava(`${chat}/outcomes/${outcome.id}`, 'PATCH', { action: 'decline', text: 'A day later' });
+  assert.equal(await besides(last), third.id);
+});
+
+test('a card that is out already keeps each yes when I say yes to it instead of another, and is settled if mine was the last: whoever had the old one and is not asked again reads for what it stands, and what was still to come for that one is off', async (t) => {
+  const begin = async (yes, others = ['mia', 'ava', 'noah']) => {
+    const f = await fixture(t), dots = await f.agent('mia/dots'), chat = '/conversations/chat-studio', c = f.store.state.conversations.find((v) => v.id === 'chat-studio'), ask = await f.say('leo', 'chat-studio', { text: 'When do we have dinner?' });
+    const put = async (text, people) => (await f.leo(`${chat}/outcomes`, 'POST', { text, sourceId: ask.id, people })).outcome, act = (who, o, body) => f[who](`${chat}/outcomes/${o.id}`, 'PATCH', { action: 'confirm', ...body });
+    const old = await put('Thursday, dinner', ['mia', 'ava']), next = await put('Friday, dinner', others);
+    for (const o of { both: [old, next], old: [old], none: [] }[yes]) await act('ava', o);
+    const here = async (who) => (await f.view(who)).conversations.find((v) => v.id === c.id), seen = async (who) => { const o = (await here(who)).outcomes.filter((v) => v.at >= old.at); return [o.length, o[0].text, o[0].confirmedBy.toSorted(), Boolean(o[0].replaces), o[0].instead]; };
+    return { f, dots, c, old, next, act, here, seen, chat };
+  };
+  // Ava said yes to both: hers to Friday stands, and she learns that Thursday is off. Noah, whom only this one asks, reads of no change.
+  const a = await begin('both'), before = (await a.here('ava')).unread;
+  assert.equal((await a.act('mia', a.next, { instead: a.old.id, people: ['leo', 'ava'] })).status, 200);
+  for (const who of ['mia', 'leo', 'ava']) assert.deepEqual(await a.seen(who), [1, 'Friday, dinner', ['ava', 'leo', 'mia'], true, ['Thursday, dinner']], who);
+  assert.equal((await a.here('ava')).unread, before + 1);
+  assert.deepEqual(a.f.store.snapshot('noah').conversations.find((v) => v.id === a.c.id).outcomes.filter((o) => o.at >= a.old.at).map((o) => [o.text, o.replaces, o.instead]), [['Friday, dinner', undefined, undefined]]);
+  // She said yes to Thursday alone: she is asked, and what she had relied on turns her chat unread.
+  const b = await begin('old'), had = (await b.here('ava')).unread;
+  assert.equal((await b.f.mia(`${b.chat}/outcomes/${b.old.id}`, 'PATCH', { action: 'decline', text: 'Friday instead', agentUid: 'mia/dots' })).status, 200);
+  assert.equal((await b.act('mia', b.next, { instead: b.old.id, people: ['leo', 'ava'] })).status, 200);
+  assert.deepEqual([await b.seen('ava'), (await b.here('ava')).unread], [[1, 'Friday, dinner', ['leo', 'mia'], true, undefined], had + 1]);
+  // I had told dots to find another day for Thursday: that is over, and it brings none.
+  const goal = b.f.store.state.messages.findLast((m) => m.assist?.replaces === b.old.id);
+  assert.deepEqual([goal.assist.ended, (await b.dots(`${b.chat}/outcomes`, 'POST', { text: 'Sunday, dinner', sourceId: b.old.sourceId, goalId: goal.id })).status], ['stopped', 400]);
+  // With the goal over, the change took the card from it again; how that is kept is nobody's to read.
+  assert.deepEqual((await b.dots(`${b.chat}/outcomes`)).outcomes, []);
+  for (const v of [await b.f.view('ava'), await b.dots(`${b.chat}/outcomes`)]) assert.doesNotMatch(JSON.stringify(v), /"over"/);
+  // Ava had told an agent of hers alone that she would rather have another day for Thursday. Once Friday is settled that is over as well.
+  const d = await begin('none', ['mia', 'ava']);
+  await d.f.ava('/agents', 'POST', { action: 'create', name: 'kit' });
+  assert.equal((await d.f.ava(`${d.chat}/outcomes/${d.old.id}`, 'PATCH', { action: 'decline', text: 'Friday instead', agentUid: 'ava/kit' })).status, 200);
+  const hers = d.f.store.state.messages.findLast((m) => m.assist?.replaces === d.old.id);
+  assert.equal((await d.act('mia', d.next, { instead: d.old.id, people: ['leo'] })).status, 200);
+  assert.equal(hers.assist.ended, undefined);
+  await d.act('ava', d.next);
+  assert.deepEqual([hers.assist.ended, d.f.store.snapshot('noah').conversations.find((v) => v.id === d.c.id).outcomes.find((o) => o.id === d.next.id).replaces], ['settled', undefined]);
 });
 
 test('what my agent settles in a talk takes the place of the card I wanted otherwise, and stays the only one if the talk goes on and comes to nothing; where that card asks somebody besides, no talk begins', async (t) => {
@@ -1029,7 +1108,7 @@ test('once more is another matter than the card that waits: it stays, with every
   assert.deepEqual(await brings(ask.id), both);
 });
 
-test('somebody puts up a new card on the matter while my agent still looks for another time: once all have agreed to that one, mine is over and I alone am told; one that still waits gives way to mine', async (t) => {
+test('somebody puts up a new card on the matter while my agent still looks for another time: once all have agreed to that one, mine is over and I alone am told; one that still waits stands beside mine, and I am asked about it', async (t) => {
   const day = (n) => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T15:00:00Z`, name = (n) => new Date(day(n)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), chat = '/conversations/chat-studio';
   // Leo asks for one day, Ava says yes, and I tell dots another. `brings`: dots has brought it already.
   const begin = async (brings) => {
@@ -1051,17 +1130,18 @@ test('somebody puts up a new card on the matter while my agent still looks for a
     for (const who of ['mia', 'leo', 'ava']) assert.deepEqual([await cards(who), await told(who)], [agreed, who === 'mia' ? [[`Already agreed: ${name(4)} 15:00 at the stall`, 'mia']] : []], `${who}, ${brings}`);
     assert.deepEqual([goal().assist.ended, (await bring()).status, (await bring({ goalId: goal().id })).status, f.store.state.messages.filter((m) => m.privateTo === 'mia' && m.senderId === 'mia/dots').length], ['settled', 400, 400, 1]);
   }
-  // One that still waits: what dots brings is newer, takes its place once I send it, and asks everybody whom that one had asked.
-  const { put, yes, bring, cards, f } = await begin(), next = await put(4, ['mia', 'ava', 'noah']);
-  await yes('ava', next);
-  const { outcome: mine } = await bring();
-  assert.deepEqual((await cards('ava')).map(([text]) => text), [2, 4].map((n) => `${name(n)} 15:00 at the stall`));
-  await yes('mia', mine);
-  for (const who of ['mia', 'leo', 'ava']) assert.deepEqual(await cards(who), [[`${name(3)} 15:00 at the stall`, 'proposed', ['mia'], ['ava', 'leo', 'mia', 'noah']]], who);
-  assert.equal((await yes('ava', next)).status, 409);
+  // One that still waits: the first goes for what dots brings, and this one with everybody's yes stands beside it. I am asked about it where it asks nobody whom mine does not.
+  for (const people of [['mia', 'ava'], ['mia', 'ava', 'noah']]) {
+    const { put, yes, bring, cards, f } = await begin(), next = await put(4, people);
+    await yes('ava', next);
+    const { outcome: mine } = await bring();
+    assert.deepEqual([(await cards('ava')).map(([text]) => text), (await f.view('mia')).conversations.find((c) => c.id === 'chat-studio').outcomes.find((o) => o.id === mine.id).besides], [[2, 4].map((n) => `${name(n)} 15:00 at the stall`), people.length === 2 ? next.id : undefined]);
+    await yes('mia', mine);
+    for (const who of ['mia', 'leo', 'ava']) assert.deepEqual((await cards(who)).map(([text, , yes]) => [text, yes]), [[`${name(4)} 15:00 at the stall`, ['ava', 'leo']], [`${name(3)} 15:00 at the stall`, ['mia']]], who);
+  }
 });
 
-test('what my agent brings in place of a card ends no card that does not ask me, nor one that speaks of something else, and neither ends my goal', async (t) => {
+test('what my agent brings in place of a card ends no other that waits, whomever it asks and whatever it says, and neither ends my goal', async (t) => {
   const chat = '/conversations/chat-studio', day = (n) => new Date(Date.now() + n * 864e5).toISOString();
   const has = async (text, people, all) => {
     const f = await fixture(t), dots = await f.agent('mia/dots'), ask = await f.say('leo', 'chat-studio', { text: 'What do we do this weekend?' }), put = async (who, words, n, asked) => (await f[who](`${chat}/outcomes`, 'POST', { text: words, due: day(n), sourceId: ask.id, people: asked })).outcome, yes = (who, { id }) => f[who](`${chat}/outcomes/${id}`, 'PATCH', { action: 'confirm' });
@@ -1077,7 +1157,7 @@ test('what my agent brings in place of a card ends no card that does not ask me,
   assert.deepEqual(await has('Sunday 11:00, trying the stall', ['ava', 'nina'], ['ava']), ['proposed', ['ava', 'leo'], true, undefined]); // they go on without me
   assert.deepEqual(await has('Sunday 19:00, hot pot', ['mia', 'ava'], ['ava']), ['proposed', ['ava', 'leo'], true, undefined]);
   assert.deepEqual(await has('Sunday 19:00, hot pot', ['mia', 'ava'], ['ava', 'mia']), ['agreed', ['ava', 'leo', 'mia'], true, undefined]);
-  assert.deepEqual(await has('Sunday 11:00, trying the stall', ['mia', 'ava'], ['ava']), ['declined', ['ava', 'leo'], true, undefined]); // and this is one matter
+  assert.deepEqual(await has('Sunday 11:00, trying the stall', ['mia', 'ava'], ['ava']), ['proposed', ['ava', 'leo'], true, undefined]); // that is mine to say
   assert.deepEqual(await has('Sunday 11:00, trying the stall', ['mia', 'ava'], ['ava', 'mia']), ['agreed', ['ava', 'leo', 'mia'], false, 'sourceId must be']);
 });
 

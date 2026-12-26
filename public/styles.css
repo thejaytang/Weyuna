@@ -698,6 +698,9 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .to-type { display: block; padding: 12px; font-size: calc(14 * var(--px)); overflow-wrap: anywhere; border-radius: var(--radius-m); background: var(--fill); -webkit-user-select: all; user-select: all; }
 .qr { display: block; margin: 0 auto 16px; background: #ffffff; shape-rendering: crispEdges; } /* black on white in the dark too: not every camera reads it the other way round */
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+.dialog-content h2.still { padding-bottom: 4px; }
+.dialog-content > .still + .dialog-subtitle { margin: 0 40px; text-align: center; }
+.still ~ .dialog-actions > * { flex: 1 1 auto; min-height: 46px; padding-inline: 12px; }
 
 /* Rows: people to pick, settings, agents, results. A line parts a row from the next one, and only from that. */
 :is(.setting-row, .demo-step, .shelf li):has(+ :is(.setting-row, .demo-step, li)) { border-bottom: 1px solid var(--line); }

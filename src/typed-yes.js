@@ -265,22 +265,32 @@ export function momentIn(words, { typed, zone, before, card = '', ...about }) {
 
 // A card at another time than somebody had told their own agent: the weekday they named ('tue') if they named one and the card is on another, else 'time'. Null where it
 // fits or any time would do, undefined where their words give none. Read clause by clause: a no to a day gives none, nor does a clause with anything in it but
-// times, how one gives them and what the card is about: 周六出摊 is no time for trying it out. shortcut: words and no sense; what it does not know says nothing.
+// times, how one gives them and what the card is about: 周六出摊 is no time for trying it out. But where such a clause speaks of the card's own day, or of several, it may
+// be one I named as well, 周三晚上可以，周四下午也行, and the card says nothing. shortcut: words and no sense; what it does not know says nothing.
 const GIVES = /帮我|帮忙|问[问下]?|一下|[约找定选挑]个?|安排|时间|时候|大家|[他她]们?|都|左右|以[后前]|之[后前]|[前后]|(?<!一)起|到|或者?|[和跟]|最好|尽量|\b(?:find|set|plan|ask|see|them|everyone|every|all|any|anytime|time|day|after|before|from|or|later|onwards?|about|around|with|when|which|whether|if|only|have|can)\b/giu;
-const FREE = /哪天都|什么时候都|随便|都[行可好]|\b(?:any ?(?:day|time)|whenever|whatever)\b/i, SPAN = /[到至~～–-]|\b(?:to|until|till|through)\b/i, LATER = /以后|之后|后|(?<!一)起|\b(?:after|from|onwards?|or later)\b/i, SOONER = /以前|之前|前|\b(?:before|by|until|till)\b/i, ROUGHLY = /左右|大概|差不多|约|\b(?:around|about)\b/i;
+const FREE = /哪天都|什么时候都|随便|都[行可好]|\b(?:any ?(?:day|time)|whenever|whatever)\b/i, ANY_DAY = /(?:哪天|什么时候|几天|工作日)[都也]|随便哪天|随时|\b(?:any ?(?:day|time)|whenever)\b/i, BUT_THAT = /除了|\b(?:except|day but)\b/i, SPAN = /[到至~～–-]|\b(?:to|until|till|through)\b/i, LATER = /以后|之后|后|(?<!一)起|\b(?:after|from|onwards?|or later)\b/i, SOONER = /以前|之前|前|\b(?:before|by|until|till)\b/i, ROUGHLY = /左右|大概|差不多|约|\b(?:around|about)\b/i;
+// 不行就周四 is a no to another day than Thursday, and 也不是不行 is none at all; 别周四 is one.
+const A_DAY = `(?:${DAY.source}|${DATE.source})`, NO_NO = new RegExp(`不[行成](?:的话)?[就那再]*(?=${A_DAY})|不是不(?:行|可以|能)|\\b(?:if not|not busy|no plans|don'?t mind)\\b`, 'gi'), NOT_ON = new RegExp(`(?:别|不要)(?=${A_DAY})|别[约来定选排]|\\bnever\\b`, 'i');
 const SPOKEN = new RegExp(`\\b(?!at \\d)(after|from|before|by|until|till|around|about|at|to) (${EN_HOUR}|\\d{1,2})\\b(?!\\s*(?:[:.]\\d|[ap]\\.?m|o'?clock))`, 'gi'), spoken = (text) => text.replace(SPOKEN, "$1 $2 o'clock"); // from five
 export function notAsSaid(words, card, { names, typed, zone, due }) {
-  const on = clock(due, zone), from = clock(typed, zone), now = on.at + (on.half === 'p' ? 720 : 0), about = new Set(wordsOf(plain(card, names))), given = [];
+  const on = clock(due, zone), from = clock(typed, zone), now = on.at + (on.half === 'p' ? 720 : 0), about = new Set(wordsOf(plain(card, names))), given = [], any = { times: [], days: [], parts: [], dates: [], any: true };
+  const thatDay = (v) => v.any || v.days.some((d) => isThat(d, on, from)) || v.dates.some((w) => isDate(w, on));
   let free = false;
   for (const clause of spoken(plain(words, names)).match(CLAUSES) ?? []) {
     const { times, days, parts } = timesIn(clause, typed, zone), dates = clause.match(DATE) ?? [], bare = clause.replace(TIME, ' ').replace(DATE, ' ').replace(DAY, ' ').replace(PARTS, ' ');
-    if (!times.length && !days.length && !parts.length && !dates.length) { free ||= FREE.test(clause); continue; }
-    if (NO.test(clause.replace(NOT_NO, ' ')) || wordsOf([SOFT, ASKS, SUITS, GIVES, LAUGH, PICTURE].reduce((v, list) => v.replace(list, ' '), bare)).some((w) => !about.has(w))) continue;
-    if (!times.length && (days.length > 1 ? SPAN : days.length ? LATER : /$^/).test(bare)) { free = true; continue; } // 周三以后都行, 周三到周五
+    if (!times.length && !days.length && !parts.length && !dates.length) { if (ANY_DAY.test(clause)) given.push(any); free ||= FREE.test(clause); continue; } // 哪天都行, but not 吃什么都行
+    if (BUT_THAT.test(clause)) { if (!thatDay({ days, dates })) given.push(any); continue; } // 除了周四都行
+    if (NO.test(clause.replace(NOT_NO, ' ').replace(NO_NO, ' ')) || NOT_ON.test(clause)) continue;
+    const several = (days.length > 1 ? SPAN : days.length ? LATER : /$^/).test(bare); // 周三以后都行, 周三到周五
+    if (wordsOf([SOFT, ASKS, SUITS, GIVES, LAUGH, PICTURE].reduce((v, list) => v.replace(list, ' '), bare)).some((w) => !about.has(w))) {
+      if (several || thatDay({ days, dates })) return null;
+      continue;
+    }
+    if (!times.length && several) { given.push(any); continue; }
     if (times.length || !days.length || !SOONER.test(bare)) given.push({ times, days, parts, dates, bare });
   }
   if (!given.length) return free ? null : undefined;
-  const dated = given.filter((v) => v.days.length || v.dates.length), other = given.filter((v) => !dated.includes(v)), thatDay = (v) => v.days.some((d) => isThat(d, on, from)) || v.dates.some((w) => isDate(w, on));
+  const dated = given.filter((v) => v.any || v.days.length || v.dates.length), other = given.filter((v) => !dated.includes(v));
   const thatHour = ({ times, parts, bare }) => {
     if (!times.length) return !parts.length || parts.some((p) => ({ morning: now < 720, noon: now >= 660 && now < 840, afternoon: now >= 720 && now < 1140, evening: now >= 1020 })[p]);
     const could = times.map((m) => { const at = minutes(m), half = halfOf(m) ?? (parts.length ? (parts.includes('morning') ? 'a' : 'p') : at < 420 ? 'p' : on.half); return at + (half === 'p' ? 720 : 0); }); // 五点 is five in the afternoon, 七点 in the half of the day the card is in
@@ -299,15 +309,12 @@ export function notAsSaid(words, card, { names, typed, zone, due }) {
 const SO_MUCH = /(?:晚|早|推[迟后]|提前|延后)(?:[一二两三四半\d]+)?个?半?(?:小时|钟头|分钟|刻钟|点儿?|些)|\b(?:an|one|two|half an|\d+) (?:hours?|minutes?) (?:later|earlier)\b|\b(?:later|earlier)\b/giu, ELSEWHEN = /^\s*(?:那|还是|要不|能不能|可以|帮我)?(?:换个?(?:时间|日子)|改天|改个?(?:时间|日子|期)|换一?天)\s*[吧呗呀啊吗?？]*$|^\s*(?:maybe |rather |can we (?:find |do )?)?another (?:time|day)\b[\s?]*$/iu, CHANGES = /[改换挪调推移]|延后|提前|再|\b(?:push|shift|change|reschedule|switch|back|forward)\b/giu;
 // Whether two cards speak of the same thing: beside their days and hours, the people and their places, they have a word in common, or one of them says nothing besides.
 // shortcut: 搬桌子 and 搬家具 are two things to it, and then two cards stand; nobody's yes to hot pot is lost over the stall.
-// `whole`: all that the shorter of the two says, for where nobody has said that the one is to take the place of the other: trying the stall and painting the stall are two things.
-export function sameThing(a, b, names, whole) {
+export function sameThing(a, b, names) {
   const [x, y] = [a, b].map((text) => new Set(wordsOf(swap([TIME, DATE, DAY, PARTS, placesOf(names)].reduce((left, list) => left.replace(list, ' '), text), names)).filter((w) => w.length > 1)));
-  if (whole) return x.size > 0 && y.size > 0 && ([...x].every((w) => y.has(w)) || [...y].every((w) => x.has(w)));
   return !x.size || !y.size || [...x].some((w) => y.has(w));
 }
 // Once more, or one besides, is another matter than the card there is, 周日也试摆一次, and so is whatever keeps that one: 周四照旧. 再找个时间, 周日也行吗 and another day are the same thing at
 // another time. What stands in a clause that says why a day will not do counts only where it can mean nothing else (AGAIN): 周四我还要加班, I have another thing on Thursday.
-// `sure`: without what friends say to anything, 我也去.
 const AGAIN = /第[二三两](?!天)|[两三]次|都要(?=$|[的吧呀啊哈])|[再加多].{0,6}[一两二][次回场局顿趟个]|[再另]?加[一个]?[次场局顿]|照[旧常样]|(?<!别的|其[他它]|地[点方]|人|内容)不[变动]|留着|保留|\+ ?1|\b(?:(?:once|one) more|twice|2nd|(?<!(?:wait|just|in) )(?:a|the) second(?! of)|follow-?up|round two|repeat|besides|on top of|in addition|additional)\b/i;
 // So is what goes on without me, or comes the time after: 你们先试, 不用等我, 约个下次.
 const WITHOUT_ME = /[你他她]们(?:仨|俩|[两三四几]个)?(?:先|就|正常|继续)?(?:去|来|打|吃|开|试|看|玩|聚|搞|约|照)|别取消|照(?:打|吃|去|开|来|看|玩|试)|(?:不用|别|不必)[等管]我|别因为我|没有?我也|少我一个|下下?[次回].{0,8}(?:约|时间|哪天|什么时候)|约.{0,4}下下?[次回]|\b(?:go(?:es)? ahead|without me|don'?t wait|skip me|(?:count|leave) me (?:out|in)|(?:should|can) still|put me down|don'?t touch|next time|the next one|the one after|after that)\b/i;
@@ -315,7 +322,7 @@ const STAYS = /连着|(?:除了|除外|[之此以]外)(?!.{0,8}(?:都|随便|哪
 const ALSO = /也(?!都?[行好成可问叫喊找别]|方便|有空|没事)|又(?![改换变])|还(?:[要想]|有(?!哪|啥|什么|别|其))|每[周天个次]|再(?![找约定问挑选换改说看议晚早推])|另(?!外?[找约定问挑选换改])|\b(?:also|too(?! (?:early|late|soon|long|far|busy|tight|much|close|many))|as well|plus|weekly|every (?:week|\w+day)|another(?! (?:time|day|date|hour|morning|afternoon|evening|night|slot)))\b/i;
 const NOT_THEN_WHY = /不(?:行|能|去|来|在|了|方便|合适|太行)|[去来赶抽]不[了开过]|没(?:空|时间|法)|有(?:事|课|约|安排)|有.{0,3}会(?![议儿])|加班|上班|上课|出差|开会|值班|考试|\b(?:can(?:'|no)?t|won'?t|doesn'?t|don'?t|isn'?t|not|busy|at work|working|shift|appointment|commitment|plans|i(?:'ve| have| got))\b/i;
 const asked = (text) => text.replaceAll('’', "'").replace(/不[行成能]的话|\bif not\b/gi, ' ').replace(WHETHER, ' '); // 行不行 and 不行的话 say no no
-export const onceMore = (text, sure) => text.split(/[，,。.！!？?；;\n]|(?<=\p{sc=Han})\s+(?=\p{sc=Han})/u).some((v) => AGAIN.test(v) || WITHOUT_ME.test(v) || ((STAYS.test(v) || (!sure && ALSO.test(v))) && !NOT_THEN_WHY.test(asked(v))));
+export const onceMore = (text) => text.split(/[，,。.！!？?；;\n]|(?<=\p{sc=Han})\s+(?=\p{sc=Han})/u).some((v) => AGAIN.test(v) || WITHOUT_ME.test(v) || ((STAYS.test(v) || ALSO.test(v)) && !NOT_THEN_WHY.test(asked(v))));
 // Whether somebody says of a thing that it is to be at another time, or that this one is no good: 周四我不行, 改到周日.
 const MOVES = /[改换挪调推移]|提前|延后|(?:重新|另外?|再)[找约定挑排]|(?:别|其他|其它)的?(?:时间|时候|日子|天|晚上)|[晚早]一?[点些]|鸽|撞|pass|\b(?:move|push|shift|change|switch|earlier|later|different|other|else|another (?:time|day|date|night|evening|slot)|new (?:time|day|date|slot)|better|rather|bad|off|out|clash\w*|except|but)\b/i;
 export const movesIt = (text) => { const bare = asked(text.replace(NOT_NO, ' ')); return NO.test(bare) || MOVES.test(bare); };
