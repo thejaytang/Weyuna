@@ -58,7 +58,7 @@ const MESSAGES = [
   ['chat-ava', 'a2', 'mia', 2946, both('right by the metro exit, big tree in front', '地铁口出来右转 门口有棵大树')],
   ['chat-ava', 'a3', 'ava', 2860, both('got some. so good I could cry 😭', '买到了 好吃哭了😭'), { reactions: [{ emoji: '❤', userIds: ['mia'] }] }],
   ['chat-ava', 'a4', 'ava', 41, both('the stickers are done!', '贴纸画好了！'), photo('sticker', 102183)],
-  ['chat-ava', 'a5', 'ava', 40, both('want to show you in person, half an hour is enough. which day are you free?', '想当面给你看 半小时就行 最近哪天有空？')],
+  ['chat-ava', 'a5', 'ava', 40, both('want to show you the stickers in person, half an hour is enough. which day are you free?', '想当面给你看下贴纸 半小时就行 最近哪天有空？')],
 
   ['chat-nina', 'n1', 'nina', 190, ({ party, spoken }) => partyNight(isNext(party, spoken))],
   ['chat-nina', 'n2', 'mia', 186, both('why?', '怎么啦')],
@@ -208,7 +208,7 @@ const TOLD = {
     k6: both('The cabin is booked, and it has a fireplace. The bed beside it is already being fought over. Nothing there needs an answer.',
       '木屋订好了，有壁炉。壁炉边那张床已经有人抢了。没有要你回的。') },
   explain: { s8: both('Before the stall itself Leo would like you and Sora to set it up once at his place, to see that it works. An hour is enough. He asks which day you are free.', '正式出摊前，阿乐想请你和苏苏先去他家把摊子摆一遍，练练手，一小时就够。他在问你们哪天有空。'),
-    a5: both('Ava has something that she would like to show you in person. Half an hour is enough, and she asks which day you are free.', '小雅有样东西想当面给你看，半小时就够，在问你最近哪天有空。'),
+    a5: both('Ava would like to show you the stickers in person. Half an hour is enough, and she asks which day you are free.', '小雅想当面给你看贴纸，半小时就够，在问你最近哪天有空。'),
     s7: both('Sora is joking: otherwise “you” get to keep them all. What they are, and who she means, I cannot see.', '苏苏在开玩笑：要是卖不完，剩下的都得“你”买。这个“你”是谁，我看不到。') },
 };
 const FROM = { l6: 'l4', k6: 'k4' }; // the first line of those that it tells of

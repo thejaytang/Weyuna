@@ -326,7 +326,7 @@ test('what Mia wants to say to a friend herself dots puts into a sentence for he
     assert.deepEqual([words, draft], [sentence, true], text);
   }
   // What it is only to tell her stays a plain answer, and what the script cannot do says so.
-  for (const [targetId, text, answer] of [['a5', '翻译一下', /^want to show you/], ['a5', '这是什么意思', /^小雅有样东西想当面给你看/], [null, '帮我写首诗', /照着稿子说话/]]) { const { draft, text: words } = note(targetId, text); assert.equal(draft, undefined); assert.match(words, answer); }
+  for (const [targetId, text, answer] of [['a5', '翻译一下', /^want to show you/], ['a5', '这是什么意思', /^小雅想当面给你看贴纸/], [null, '帮我写首诗', /照着稿子说话/]]) { const { draft, text: words } = note(targetId, text); assert.equal(draft, undefined); assert.match(words, answer); }
 });
 
 test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava, it brings what she wrote, or asks her', async () => {

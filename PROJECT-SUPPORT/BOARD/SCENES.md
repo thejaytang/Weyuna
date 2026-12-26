@@ -39,7 +39,7 @@ Agents: `mia/dots`, `leo/muse`, `sora/duet`, one for each of the three that can 
 ['ava', 'a2', 'mia', 2946, both('right by the metro exit, big tree in front', '地铁口出来右转 门口有棵大树')],
 ['ava', 'a3', 'ava', 2860, both('got some. so good I could cry 😭', '买到了 好吃哭了😭')],
 ['ava', 'a4', 'ava', 41, both('the stickers are done!', '贴纸画好了！')], // photo: a sheet of small stickers
-['ava', 'a5', 'ava', 40, both('want to show you in person, half an hour is enough. which day are you free?', '想当面给你看 半小时就行 最近哪天有空？')],
+['ava', 'a5', 'ava', 40, both('want to show you the stickers in person, half an hour is enough. which day are you free?', '想当面给你看下贴纸 半小时就行 最近哪天有空？')],
 
 // 娜娜 / Nina: mia, nina. No agent let in.
 ['nina', 'n1', 'nina', 190, both('are you doing anything Friday night', '周五晚上你有事吗')],
@@ -227,7 +227,7 @@ A day or an hour counts, here and as the answer to 哪天有空, only where it s
 | 说好了什么 | the cards that came of its own goals and talks; with none of those 经我手的还没有说好的，别的卡片我看不到。 | the same; with none of those: Nothing has been agreed through me yet. Other cards I cannot see. |
 | 帮我想想怎么回, a5 or s8 | as in scene 2: 好呀 我周三五点有空 六点得走, 好呀 我周三五点以后有空 or 好呀 我（哪天？）有空 | yes! free Wednesday at five, have to go at six; sure! I'm free Wednesday after five; or (which day?) |
 | 这是什么意思, s8 | 正式出摊前，阿乐想请你和苏苏先去他家把摊子摆一遍，练练手，一小时就够。他在问你们哪天有空。 | Before the stall itself Leo would like you and Sora to set it up once at his place, to see that it works. An hour is enough. He asks which day you are free. |
-| 这是什么意思, a5 | 小雅有样东西想当面给你看，半小时就够，在问你最近哪天有空。 | Ava has something that she would like to show you in person. Half an hour is enough, and she asks which day you are free. |
+| 这是什么意思, a5 | 小雅想当面给你看贴纸，半小时就够，在问你最近哪天有空。 | Ava would like to show you the stickers in person. Half an hour is enough, and she asks which day you are free. |
 | 这是什么意思, s7 | 苏苏在开玩笑：要是卖不完，剩下的都得“你”买。这个“你”是谁，我看不到。 | Sora is joking: otherwise “you” get to keep them all. What they are, and who she means, I cannot see. |
 | 翻译, any line of the demo | the same line in the other language; the file has both | |
 
