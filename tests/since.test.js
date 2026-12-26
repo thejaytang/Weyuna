@@ -256,6 +256,11 @@ test('what somebody adds within two minutes of their answer is part of it, until
   assert.deepEqual(await adds(['sora', '', { from }]), [], 'said to somebody else, elsewhere');
   for (const spoken of [['mia', '太好了'], ['leo', '苏苏你开车吗？'], ['leo', '@sora 你开车吗？', { mentions: ['sora'] }]]) assert.deepEqual(await adds(spoken, ['sora', '好嘞']), [], spoken[1]);
   assert.deepEqual(await adds(['sora', '阿乐 开车慢点'], ['sora', '阿乐，我六点半到'], ['sora', '米粒 带上伞']), ['阿乐，我六点半到', '米粒 带上伞']);
+  // In Chinese a space parts a yes from what they ask back; what only asks back is nothing.
+  const { id } = await as('mia', () => store.sendMessage(CHAT, { text: '周五晚上火锅吗' }));
+  await as('leo', () => store.sendMessage(CHAT, { text: '行 几点' }));
+  await as('sora', () => store.sendMessage(CHAT, { text: '几点' }));
+  assert.deepEqual(questionOf(s, c, id, 'mia').missing.filter((uid) => uid !== 'ava'), ['sora']);
 });
 
 test('my question is what stood there as I handed it over: a line that goes from between makes it no longer; the words as they stand now decide what answers it', async () => {

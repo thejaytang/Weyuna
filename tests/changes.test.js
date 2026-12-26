@@ -387,6 +387,11 @@ test('a goal on what a friend wrote is its owner\'s alone, at its start and at e
   const { result: question } = await step('the agent asks', () => say('mia/dots', 'chat-studio', { text: 'Would you like to present, Ava?', replyToId: first.id, mentions: ['ava'] }), { exactly: STUDIO });
   await step('whoever wrote it answers', () => as('ava', () => store.sendMessage('chat-studio', { text: 'I would rather not.', replyToId: question.message.id })), { exactly: STUDIO });
   await step('its owner takes the goal back', () => as('mia', () => store.deleteMessage(one.id)), { exactly: PAIR }); // its question goes from under Ava's field
+  // Her own question: what Leo has typed since she gives her agent with a tap, and only her own page changes.
+  const { result: hers } = await step('she asks the group', () => as('mia', () => store.sendMessage('chat-studio', { text: 'Who brings what on Friday?' })), { exactly: STUDIO });
+  const own = await give('chat-studio', hers);
+  await step('Leo writes', () => as('leo', () => store.sendMessage('chat-studio', { text: 'The table' })), { exactly: STUDIO });
+  await step('she shows it that', () => as('mia', () => store.show(own.id)), { exactly: ['mia'] });
 
   const second = await ask('chat-studio', 'Mia, and who takes notes?', STUDIO), two = await give('chat-studio', second);
   // A question with personal details is Mia's alone until she sends it; then the chat reads it as any other.

@@ -998,7 +998,7 @@ export class Store {
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
       // With the message it was about gone there is nothing to ask them under: then it is a goal like one that came without a message, but for those the card asks (`among`), not for everybody here.
-      ...(n ? { negotiationId: n.id } : !source ? { among: o.required.filter((uid) => uid !== me) } : goal?.assist.asked ? { asked: goal.assist.asked, ...(goal.assist.lines && { lines: goal.assist.lines }) } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
+      ...(n ? { negotiationId: n.id } : !source ? { among: o.required.filter((uid) => uid !== me) } : goal?.assist.asked ? { asked: goal.assist.asked, ...(goal.assist.lines && { lines: goal.assist.lines }), ...(goal.assist.shown && { shown: goal.assist.shown }) } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
     // What an agent had held for its owner before the result would have the talk wait for that person.
     for (const m of n ? s.messages.filter((v) => v.negotiationId === n.id && v.held && !v.deleted) : []) change('message.deleted', () => this.dropHeld(m, 'discarded'));
     if (n) change('negotiation.changed', () => {

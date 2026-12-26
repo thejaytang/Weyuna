@@ -1533,6 +1533,11 @@ test('of my own question there goes with my tap what each has written since; lat
   for (let i = 0; i < 2; i += 1) assert.equal((await f.mia(`/messages/${goal.id}/show`, 'POST')).status, 200);
   assert.deepEqual([await reads(), await card(), await duty()], [['The table', 'Candles', 'thirty of them', 'and change', 'The cabin has a sauna', 'Mulled wine'], [['ava', 'leo', 'sora'], undefined, undefined], ['mentioned']], 'it is called once everybody has something there');
   assert.equal(soras(), before, 'nobody else hears of it');
+  // A list I want otherwise is made of the same lines.
+  await dots.news();
+  const { outcome: list } = await dots(`/conversations/${chat}/outcomes`, 'POST', { text: 'Saturday\nLeo: the table\nAva: candles\nSora: mulled wine', sourceId: ask.id });
+  await f.mia(`/conversations/${chat}/outcomes/${list.id}`, 'PATCH', { action: 'decline', text: 'I bring the table', agentUid: 'mia/dots' });
+  assert.deepEqual((await dots.news()).at(-1).message.answered.map((m) => m.content.text), ['The table', 'Candles', 'thirty of them', 'and change', 'The cabin has a sauna', 'Mulled wine']);
   // Who has only confided something is not called silent either: my card has its own sentence for that.
   const next = await say('mia', 'And who has a lamp?'), other = (await f.goal({ messageId: next.id, until, asksAt: null }, chat)).message;
   const told = await say('ava', 'I am ill, please keep it to yourself'), of = async () => { const { unseen, confided, answeredAt } = (await f.view('mia')).messages.find((m) => m.id === other.id).assist; return [unseen, confided, answeredAt]; };

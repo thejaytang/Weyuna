@@ -496,7 +496,7 @@ function withAnswers(s, c, q, goal, agentUid = goal?.assist.agentUid) {
   return { ...q, answers, missing, silent: missing.filter((uid) => !since.some((m) => m.senderId === uid)) };
 }
 // How a line stands to a question, by its words but for what it asks itself: it answers it (true), it says nothing, as a greeting or 我看看 does (false), or nobody can tell, and so of a picture (null).
-const placed = (question, m) => (m.attachments?.length ? null : answersUnder(question, m.text.split(/(?<=[?？!！。.;；，,\n])/).filter((v) => !asksSomething(v)).join(''))); // 我可以，你们呢？ answers; 周六行吗？ only asks
+const placed = (question, m) => (m.attachments?.length ? null : answersUnder(question, m.text.split(/(?<=[?？!！。.;；，,\n])|(?<=[\p{sc=Han}\p{Extended_Pictographic}])(?= )/u).filter((v) => !asksSomething(v)).join(''))); // 我可以，你们呢？ answers; 周六行吗？ only asks
 // What this person has written since that may be meant for whoever asked: not what says nothing, what they say to somebody else, nor what they only passed on. In the open chat no words tell more than that.
 function wroteSince(s, c, { lines: asks }, uid, since) {
   const owner = ownerOf(s, asks[0].senderId), text = asks.map((m) => m.text).join('\n');
