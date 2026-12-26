@@ -11,7 +11,7 @@ export const WORDS = {
   lookedIn: ['{count} 分钟前来看过 ·', 'Looked in {count} minutes ago ·'], firstTime: ['只有你的 AI 助手 {agent} 看得到，定下来之前先问你。', 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.'],
   remindsFirst: ['{names}到{time}还没回的话，你的 AI 助手 {agent} 在群里用你这句话提醒一次。', 'If {names} have not answered by {time}, {agent}, your AI assistant, reminds them once in the group, in your words.'],
   remindsNext: ['{names}到{time}还没回的话，它在群里用你这句话提醒一次。', 'If {names} have not answered by {time}, it reminds them once in the group, in your words.'], remindsNobody: ['它不提醒大家，只把回答带给你。', 'It reminds nobody and brings you their answers.'],
-  right: ['对的', 'Right'], looksRight: ['提到你的那行，对吗？', 'Is the line about you right?'],
+  right: ['对的', 'Right'], looksRight: ['提到你的那行，对吗？', 'Is the line about you right?'], lookItOver: ['等你看一眼', 'Look it over'], yetToLook: ['等{names}看一眼', '{names} has yet to look'], allReplied: ['都回了', 'Everyone has replied'],
   noReminder: ['不用提醒', 'No reminder'], remindOnce: ['提醒一次', 'Remind once'], tapTime: ['点一个时间，到点告诉你结果', 'Tap a time, and you get the answers then'], asksNow: ['你的 AI 助手 {agent} 现在就拿你加的去问大家，到{time}再提醒一次。', '{agent}, your AI assistant, asks the others what you add now, and reminds once at {time}.'],
   onlyIt: ['只有 {agent} 看得到。', 'Only {agent} sees this.'], onlyItAsks: ['只有 {agent} 看得到，定下来之前先问你。', 'Only {agent} sees this, and it asks you before anything is settled.'], itWrites: ['它写好，你来发。', 'It writes, you send.'],
   answersFor: ['它会替你回{name}，定下来之前先问你。', 'It answers {name} for you, and asks you before anything is settled.'], asksOthers: ['它去问大家，定下来之前先问你。', 'It asks the others, and asks you before anything is settled.'],
