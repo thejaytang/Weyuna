@@ -917,11 +917,14 @@ test('whether I am asked about another card goes by whom the two ask, not by wha
   const put = async (text, people = ['mia', 'ava'], who = 'leo') => c.outcomes.find((v) => v.text === text) ?? (await f[who](`${chat}/outcomes`, 'POST', { text, sourceId: ask.id, people }), c.outcomes.at(-1)), besides = async (o, who = 'mia') => (await f.view(who)).conversations.find((v) => v.id === c.id).outcomes.find((v) => v.id === o.id)?.besides;
   const old = await put('Trying the stall'), next = await put('Hot pot'), was = structuredClone(old), week = new Date(Date.now() - 8 * 864e5).toISOString();
   assert.deepEqual([await besides(next), await besides(old), await besides(next, 'leo')], [old.id, undefined, undefined]); // the later one asks, and nobody who has said yes to it
-  for (const [what, change, asked] of [['asks somebody else', { required: ['leo', 'mia', 'ava', 'noah'] }], ['asks fewer', { required: ['leo', 'mia'] }, true], ['asks somebody who is gone', { required: ['leo', 'mia', 'ava', 'gone'] }, true], ['does not ask me', { required: ['leo', 'ava'] }], ['agreed', { status: 'agreed', confirmedBy: ['leo', 'mia', 'ava'] }],
-    ['called off', { status: 'cancelled' }], ['mine alone so far', { heldFor: 'mia', proposedBy: 'mia/dots' }], ['waits for a line', { text: 'Who brings what?\nLeo: the table\nMia: lamps\nAva: not said yet', confirmedBy: ['leo', 'mia'], unsaid: ['ava'] }], ['waits for a line and for a yes', { text: 'Who brings what?\nLeo: the table\nMia: lamps\nAva: not said yet', unsaid: ['ava'] }, true],
-    ['a week old', { at: week }], ['a week old, for a day to come', { at: week, due: new Date(Date.now() + 864e5).toISOString() }, true], ['its day is over', { at: week, due: new Date(Date.now() - 2 * 864e5).toISOString() }]]) {
+  const LIST = 'Who brings what?\nLeo: the table\nMia: lamps\nAva: not said yet';
+  for (const [what, change, asked, text = 'Hot pot'] of [['asks somebody else', { required: ['leo', 'mia', 'ava', 'noah'] }], ['asks fewer', { required: ['leo', 'mia'] }, true], ['asks somebody who is gone', { required: ['leo', 'mia', 'ava', 'gone'] }, true], ['does not ask me', { required: ['leo', 'ava'] }], ['agreed', { status: 'agreed', confirmedBy: ['leo', 'mia', 'ava'] }],
+    ['called off', { status: 'cancelled' }], ['mine alone so far', { heldFor: 'mia', proposedBy: 'mia/dots' }], ['a list, and this is none', { text: LIST }], ['waits for a line', { text: LIST, confirmedBy: ['leo', 'mia'], unsaid: ['ava'] }, false, LIST], ['waits for a line and for a yes', { text: LIST, unsaid: ['ava'] }, true, LIST], ['none, and this is a list', {}, false, LIST],
+    ['a week old', { at: week }], ['a week old, for a day to come', { at: week, due: new Date(Date.now() + 864e5).toISOString() }, true], ['its hour is over', { due: new Date(Date.now() - 6e4).toISOString() }]]) {
     Object.assign(old, change);
+    next.text = text;
     assert.equal(await besides(next), asked ? old.id : undefined, what);
+    next.text = 'Hot pot';
     for (const key of Object.keys(change)) if (key in was) old[key] = structuredClone(was[key]); else delete old[key];
   }
   const third = await put('The film');

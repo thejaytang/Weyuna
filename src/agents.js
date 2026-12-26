@@ -111,10 +111,11 @@ export function onMatter(s, c, was, o) {
 }
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // The other cards, the newest last, of which I am asked whether they still stand as I say yes to this one (`o`): they wait for somebody's yes, ask nobody whom this one does not ask, and came
-// before it, or before I send it. Whether two cards are one matter no words tell for sure, so I say it, and until I do both stand. Not the one that this came in place of: there I have said it.
+// before it, or before I send it. Whether two cards are one matter no words tell for sure, so I say it, and until I do both stand. Not the one that this came in place of: there I have said it. Nor where they cannot be
+// one: who brings what, and the day of the stall; or once the hour of that one is over.
 export function besides(s, c, o, me) {
-  const here = (uid) => c.memberIds.includes(uid);
-  return outcomesFor(s, c, me).filter((v) => v !== o && v.id !== o.replaces && v.status === 'proposed' && !v.heldFor && !waitedLong(v) && (o.heldFor || v.at < o.at) && mayDo(s, c, v, me).some((may) => ['decline', 'keep'].includes(may))
+  const here = (uid) => c.memberIds.includes(uid), isList = ({ text }) => text.includes('\n');
+  return outcomesFor(s, c, me).filter((v) => v !== o && v.id !== o.replaces && v.status === 'proposed' && !v.heldFor && !waitedLong(v) && !(Date.parse(v.due) <= Date.now()) && isList(v) === isList(o) && (o.heldFor || v.at < o.at) && mayDo(s, c, v, me).some((may) => ['decline', 'keep'].includes(may))
     && v.required.every((uid) => o.required.includes(uid) || !here(uid)) && v.required.some((uid) => here(uid) && !v.confirmedBy.includes(uid) && !v.unsaid?.includes(uid))).sort((a, b) => a.at.localeCompare(b.at));
 }
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call

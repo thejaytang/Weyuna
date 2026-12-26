@@ -163,7 +163,7 @@ export const zh = {
   '{name} said yes': '{name}可以', '{names} said yes': '{names}都可以', 'You said yes': '你说可以了',
   'You said yes, waiting for {others}': '你说可以了，就等{others}点头', '{names} said yes, waiting for {others}': '{names}都可以，就等{others}点头',
   'Agreed: {names}': '说好了：{names}', 'That day has passed, and it was not settled': '那天已经过了，没定下来',
-  'You want another time, waiting for {agent}': '你想换个时间，等 {agent} 来', 'Never mind': '不换了', 'You want a change, waiting for {agent}': '你想改一下，等 {agent} 来', '{text}: still on?': '{text}，还要吗？', '{name} has said yes.': '{name}已经可以了', '{names} have said yes.': '{names}已经可以了', 'No, this one instead': '不要了，换成这个', 'Both': '两个都要', 'Replaces: {text}': '换掉：{text}',
+  'You want another time, waiting for {agent}': '你想换个时间，等 {agent} 来', 'Never mind': '不换了', 'You want a change, waiting for {agent}': '你想改一下，等 {agent} 来', '{text}: still on?': '{text}，还要吗？', '{name} has said yes.': '{name}已经可以了', '{names} have said yes.': '{names}已经可以了', 'No, this one instead': '不要了，换成这个', 'Keep both': '两个都留着', 'Replaces: {text}': '换掉：{text}',
   'You asked for another time': '你想换个时间', '{name} asks for another time': '{name}想换个时间', 'You asked for a change': '你想改一下', '{name} asks for a change': '{name}想改一下',
   'You called it off': '你说不约了', '{name} called it off': '{name}说不约了', 'It has changed. Waiting for {names} again': '改过了，等{names}重新点头', 'It has changed. {state}': '改过了，{state}', '{state}. If you cannot make it, open this card': '{state}。去不了就点开这张卡片', 'Not the time you said. {state}': '不是你说的时间，{state}', 'Not the {day} you said. {state}': '不是你说的{day}，{state}',
   'Works for me': '可以', 'Another time': '换个时间', 'When instead?': '换到什么时候？', 'Change it': '改一下', 'What should change?': '哪里要改？',

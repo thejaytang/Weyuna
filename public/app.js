@@ -1311,7 +1311,7 @@ function askStill(id) {
   const yes = old.confirmedBy.filter((uid) => uid !== app.data.currentUserId), title = headOf(old).replace(/[\s?？!！。.，,:：]+$/, ''), most = language === 'zh-CN' ? 40 : 80, [full, tap] = [escapeHtml(o.id), 'type="button" data-outcome-action="confirm" data-outcome-id'];
   openDialog(`<h2 class="still">${escapeHtml(t('{text}: still on?', { text: title.length > most ? `${title.slice(0, most - 2).trimEnd()}…` : title }))}</h2>
     ${yes.length ? `<p class="dialog-subtitle">${escapeHtml(t(yes.length > 1 ? '{names} have said yes.' : '{name} has said yes.', { name: capital(peopleIn(yes)), names: capital(peopleIn(yes)) }))}</p>` : ''}
-    <div class="dialog-actions"><button class="secondary-button" ${tap}="${full}" data-instead="${escapeHtml(old.id)}" data-people="${escapeHtml(yes.join())}">${t('No, this one instead')}</button><button class="primary-button" ${tap}="${full}" data-both>${t('Both')}</button></div>`, () => askStill(id) !== false || closeDialog());
+    <div class="dialog-actions"><button class="secondary-button" ${tap}="${full}" data-instead="${escapeHtml(old.id)}" data-people="${escapeHtml(yes.join())}">${t('No, this one instead')}</button><button class="primary-button" ${tap}="${full}" data-both>${t('Keep both')}</button></div>`, () => askStill(id) !== false || closeDialog());
 }
 
 // A tap on what a card offers, in the chat or in its sheet, which then closes: the card says the rest. False where it was on none of it.

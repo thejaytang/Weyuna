@@ -39,7 +39,7 @@ export default {
     await step('Leo puts up two days himself, and Sora says yes to both: my yes asks about the first. Closed, nothing is sent; both, and each stands with every yes; this one instead, and it is settled at once, and Sora reads for what it stands', async () => {
       const walk = zh ? '去散步' : 'a walk', film = zh ? '看电影' : 'the film', two = async (what) => { await put(zh ? `哪天${what}？` : `Which day for ${what}?`, what); await leo.ask('POST', '/api/conversations/stall/outcomes', { text: sunday(what), due: next(0), sourceId: ask.id, people: ['mia', 'sora'] }); await friend('sora').answer(); await me.sees(sunday(what)); await yes(sunday(what)); await me.sees(word('stillOn', { text: thursday(what) })); };
       const old = (what) => `${thursday(what)} (proposed: leo sora)`; await two(walk); await page.keyboard.press('Escape'); await page.waitForTimeout(300); await only('Once I closed it', `${old(walk)}, ${sunday(walk)} (proposed: leo sora)`);
-      await yes(sunday(walk)); await me.tap('theBoth'); await only('With both', `${old(walk)}, ${sunday(walk)} (agreed: leo mia sora)`); await sora.sees(thursday(walk));
+      await yes(sunday(walk)); await me.tap('keepBoth'); await only('With both', `${old(walk)}, ${sunday(walk)} (agreed: leo mia sora)`); await sora.sees(thursday(walk));
       await two(film); await me.tap('thisInstead'); await only('With this one instead', `${sunday(film)} (agreed: leo mia sora)`); await sora.sees(word('replaces', { text: thursday(film) }));
     });
   },
