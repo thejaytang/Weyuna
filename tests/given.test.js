@@ -10,7 +10,7 @@ import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { agentsWhoRead, confides, openQuestion } from '../public/chat-view.js';
+import { agentsWhoRead, asksSomething, confides, openQuestion } from '../public/chat-view.js';
 import { createApp } from '../server.js';
 import * as rules from '../src/agents.js';
 import { Store } from './world.js';
@@ -27,7 +27,7 @@ async function evening(t, seed) {
   let x = seed * 7919 + 17; const rnd = () => { x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff; return x / 0x80000000; }, pick = (list) => list[Math.floor(rnd() * list.length)], some = (p) => rnd() < p;
   const store = new Store({ demoReplies: false }), server = await createApp({ store, loginKeys: keys }), s = store.state; server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`, send = async (path, method, body, headers) => { const r = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) }), text = await r.text(); let data = null; try { data = JSON.parse(text); } catch { /* no JSON */ } return { ok: r.ok, headers: r.headers, text, data }; };
-  const as = {}, agents = [], lines = [], marks = new Map(), byId = new Map(), questions = [], put = [], keeps = new Map(PEOPLE.map((uid) => [uid, new Set()])), knocks = {}, trail = [], did = {}, came = {}; let n = 0;
+  const as = {}, agents = [], lines = [], marks = new Map(), byId = new Map(), questions = [], put = [], keeps = new Map(PEOPLE.map((uid) => [uid, new Set()])), trail = [], did = {}, came = {}; let n = 0;
   const finds = [], named = [], listed = [], moved = [], missed = [], ticks = [], through = []; // what must not be
   const chat = (id) => s.conversations.find((c) => c.id === id), mark = () => `zq${(n += 1).toString(36).padStart(4, '0')}`, away = (uid) => !store.connections.has(uid), count = (what) => { did[what] = (did[what] ?? 0) + 1; };
   const goalsOf = (uid, id) => s.messages.filter((m) => m.assist?.agentUid === uid && m.conversationId === id && !m.deleted), open = (uid, id, may) => goalsOf(uid, id).some(({ assist: v }) => !v.ended && (!may || v.asked || v.with || (!v.targetId && !v.alone)));
@@ -35,7 +35,7 @@ async function evening(t, seed) {
   // --- What was given, to whom, and by what ------------------------------------------------------------------------
   const note = (l) => { const one = { order: lines.length, given: new Map(), maybe: new Map(), held: new Set(), lost: new Set(), mentions: [], at: Date.now(), ...l }; one.secret = confides(one.text ?? ''); one.to = byId.get(one.replyTo); lines.push(one); marks.set(one.mark, [...(marks.get(one.mark) ?? []), one]); if (one.id) byId.set(one.id, one); return one; };
   // `maybe`: it may have it and need not, where the rule leaves it open. A confidence held back once stays so, also when it is edited to harmless words.
-  const give = (l, uid, number, sure = true) => { if (l.secret && WEAK.includes(number)) l.held.add(uid); const to = sure ? l.given : l.maybe; if (!to.has(uid) || !WEAK.includes(number)) to.set(uid, number); };
+  const give = (l, uid, number, sure = true) => { if (l.secret && WEAK.includes(number)) l.held.add(uid); const to = sure ? l.given : l.maybe; if (['handed over', 'a card handed over', 'my own question', 'catch up'].includes(number)) l.lost.delete(uid); if (!to.has(uid) || !WEAK.includes(number)) to.set(uid, number); };
   const keptAway = (a, l) => { const by = personOf(l.of ?? l.by); return by !== a.owner && (l.lost.has(by) || l.lost.has(`${by} ${a.uid}`) || Boolean(keeps.get(by)?.has(a.uid))); }; // all they had written when they kept it away stays lost
   // Why this agent may have this line now; null where it may not. `sure`: and where it has to have it.
   function why(a, l, sure = false) {
@@ -60,14 +60,14 @@ async function evening(t, seed) {
   function answers(l) {
     const to = byId.get(l.replyTo), c = chat(l.chat); if (to && AGENTS.includes(to.by) && to.kind === 'line' && !l.mentions.some((v) => v !== personOf(to.by)) && !(l.linked && toOthers(l, personOf(to.by)))) give(l, to.by, l.linked ? 'under the strip' : 'a reply by hand', !to.lost.has(to.by) && !calledIn(l).length); // to one that is no longer connected, or that asks its person by name: left open
     for (const q of questions) if (q.chat === l.chat) toQuestion(l, q);
-    for (const a of agents) if (personOf(l.by) !== a.owner && c.memberIds.includes(a.owner) && away(a.owner) && s.delegates[a.owner] === a.uid) { if (l.mentions.includes(a.owner)) give(l, a.uid, 'while away', !l.file); if (c.type === 'direct') knocks[a.uid] = (knocks[a.uid] ?? 0) + 1; } // in a chat of two only that somebody asked, until her box says who answers
+    for (const a of agents) if (personOf(l.by) !== a.owner && c.memberIds.includes(a.owner) && away(a.owner) && s.delegates[a.owner] === a.uid) { const asks = c.type !== 'direct' ? l.mentions.includes(a.owner) : l.is ? ['day', 'open', 'calls', 'secret'].includes(l.is) : asksSomething(l.text ?? ''); if (asks && !l.by.includes('/')) give(l, a.uid, 'while away', Boolean(l.is) && !l.file); } // what a person writes, under whose field it stood who answers: in a group by the @, in a chat of two what asks something
     return l;
   }
   // Talks and what came of them, from the moment its person has let it in.
   const letIn = (v, uid) => v.parties.includes(uid) && (!v.approvedBy || v.approvedBy.includes(personOf(uid)));
   function talks() {
     for (const c of s.conversations) for (const v of c.negotiations ?? []) for (const uid of AGENTS) if (letIn(v, uid)) {
-      if (byId.has(v.topicId)) give(byId.get(v.topicId), uid, 'its talk'); for (const l of lines) if (l.talk === v.id) give(l, uid, l.kind === 'card' ? 'came of its talk' : 'its talk');
+      if (byId.has(v.topicId)) { if (['open', 'pending'].includes(v.status)) byId.get(v.topicId).lost.delete(uid); give(byId.get(v.topicId), uid, 'its talk'); } for (const l of lines) if (l.talk === v.id) give(l, uid, l.kind === 'card' ? 'came of its talk' : 'its talk');
     }
   }
   // An edit reaches it while a goal on that line is open; later it takes the line from it.
@@ -80,9 +80,9 @@ async function evening(t, seed) {
   function anew(l) {
     for (const q of questions) if (q.chat === l.chat && (q.lines.includes(l.id) || (q.asked.includes(personOf(l.by)) && l.order > q.from))) recount(q);
   }
-  function recount(q) { asksFor(q); q.first = {}; q.unsure = {}; for (const v of lines.filter((v) => v.chat === q.chat && !v.gone).sort((a, b) => a.order - b.order)) toQuestion(v, q); }
-  // What my question asks for, in its words as they stand; one that sounds like a confidence may ask for a day or not.
-  function asksFor(q) { const now = q.lines.map((id) => byId.get(id)).filter((l) => l && !l.gone); q.is = now.some((l) => ['day', 'secret'].includes(l.is)) ? 'day' : 'open'; q.vague = now.some((l) => l.is === 'secret'); return q; }
+  function recount(q) { if (q.over() === 'over') return; asksFor(q); q.first = {}; q.unsure = {}; for (const v of lines.filter((v) => v.chat === q.chat && !v.gone).sort((a, b) => a.order - b.order)) toQuestion(v, q); }
+  // What my question asks for, in its words as they stand; one that sounds like a confidence may ask for a day or not, and so may "are you all right?", which asks for a yes to something else.
+  function asksFor(q) { const now = q.lines.map((id) => byId.get(id)).filter((l) => l && !l.gone); q.is = now.some((l) => ['day', 'secret', 'calls'].includes(l.is)) ? 'day' : 'open'; q.vague = now.some((l) => l.is === 'secret') || (now.some((l) => l.is === 'calls') && !now.some((l) => l.is === 'day')); return q; }
   // What the server made of something typed on a card or sent by an agent, by the word in it.
   const adopt = (w, more) => { const m = s.messages.findLast((v) => v.text?.includes(w)); return note({ mark: w, id: m?.id, text: m?.text ?? '', chat: m?.conversationId, seq: m?.seq, ...(m?.negotiationId && { talk: m.negotiationId }), ...more }); };
 
@@ -100,7 +100,7 @@ async function evening(t, seed) {
     const a = pick(agents.filter((v) => v.owner === uid)), w = mark(), about = more.messageId && byId.get(more.messageId), text = !about || some(0.6) ? `${words ?? pick(['find a day', '帮我问问', 'what does this mean?', '约个时间'])} ${w}` : undefined, last = chat(id).lastSeq;
     const r = await as[uid](`/conversations/${id}/goals`, 'POST', { agentUid: a.uid, ...more, text }); if (!r.ok) return `  refused: ${r.text.slice(0, 90)}`; const goal = r.data.message;
     if (text) give(note({ mark: w, id: goal.id, chat: id, by: uid, kind: 'goal', text }), a.uid, 'my words to it'); if (about) give(about, a.uid, 'handed over'); if (goal.assist?.targetId !== more.messageId && byId.has(goal.assist?.targetId)) give(byId.get(goal.assist.targetId), a.uid, 'handed over'); // I go on from its note, and so with the line that was about, in its words as they stand now
-    if (more.since !== undefined) { const unread = lines.filter((l) => l.chat === id && l.kind === 'line' && !l.talk && l.seq > more.since && l.seq <= last), from = Math.min(...unread.map((l) => l.order)); for (const l of unread) give(l, a.uid, 'catch up', personOf(l.by) !== uid); for (const l of lines) if (l.chat === id && l.kind === 'card' && l.order > from) give(l, a.uid, 'catch up', false); }
+    if (more.since !== undefined) { const unread = lines.filter((l) => l.chat === id && l.kind === 'line' && !l.talk && l.seq > more.since && l.seq <= last), from = Math.min(...unread.map((l) => l.order)); for (const l of unread) give(l, a.uid, 'catch up', personOf(l.by) !== uid); const first = Math.min(...unread.filter((l) => personOf(l.by) !== uid).map((l) => l.at)); for (const l of lines) if (l.chat === id && l.kind === 'card' && (l.order > from || (chat(id).outcomes ?? []).some((o) => o.id === l.id && [o.at, o.agreedAt, o.endedAt].some((v) => Date.parse(v) >= Math.floor(first))))) give(l, a.uid, 'catch up', false); }
     const mine = goal.assist?.asked && chat(id).type === 'group' && openQuestion(s.messages.filter((m) => m.conversationId === id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted), uid, people(id).filter((v) => v !== uid), { id: goal.assist.targetId, since: chat(id).since, alone: chat(id).alone });
     if (mine && mine.lines[0].senderId === uid) {
       const about = goal.assist.targetId, all = () => goalsOf(a.uid, id).filter((m) => m.assist.asked && m.assist.targetId === about), asked = mine.lines.map((m) => m.id), of = asked.map((v) => byId.get(v)).filter(Boolean);
@@ -213,7 +213,7 @@ async function evening(t, seed) {
   // --- The evening --------------------------------------------------------------------------------------------------
   const total = Object.values(friends).reduce((v, [k]) => v + k, 0), step = async () => { let at = rnd() * total; const [name, [, act]] = Object.entries(friends).find(([, [k]]) => (at -= k) < 0), what = await act(); if (what) { trail.push(what); count(name); } talks(); };
   // All that this agent has a part in, as it stands: where nothing of it changes, nothing it can see may change.
-  const part = (a) => JSON.stringify([lines.filter((l) => why(a, l)).map((l) => [l.mark, l.id]), s.messages.filter((m) => m.assist?.agentUid === a.uid || m.senderId === a.uid), [...keeps].map(([, set]) => set.has(a.uid)), knocks[a.uid], a.head,
+  const part = (a) => JSON.stringify([lines.filter((l) => why(a, l)).map((l) => [l.mark, l.id]), s.messages.filter((m) => m.assist?.agentUid === a.uid || m.senderId === a.uid), [...keeps].map(([, set]) => set.has(a.uid)), a.head,
     s.conversations.map((c) => [has(a, c.id) && c.title, open(a.uid, c.id, true) && c.memberIds, (c.outcomes ?? []).filter((o) => o.proposedBy === a.uid || lines.some((l) => l.id === o.id && why(a, l))), (c.negotiations ?? []).filter((v) => v.parties.includes(a.uid))]),
     questions.filter((q) => q.agent === a.uid).map((q) => [q.over(), q.asked.filter((uid) => lines.some((l) => l.chat === q.chat && l.order > q.from && personOf(l.by) === uid))])]); // the app names to it who has written nothing at all since
   try {
@@ -230,6 +230,7 @@ async function evening(t, seed) {
     for (const me of PEOPLE) { const { data } = await as[me]('/bootstrap'); for (const c of data.conversations) for (const m of data.messages) if (m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted) for (const uid of agentsWhoRead(c, m)) {
       const l = lines.find((v) => v.id === m.id && !v.gone); if (!l || (personOf(uid) === me && (l.given.has(uid) || l.maybe.has(uid))) || l.by === uid || lines.some((v) => v.by === uid && !v.gone && ((v.kind === 'line' && v.replyTo === m.id) || (v.kind === 'row' && v.line === m.id)))) continue;
       if (m.senderId !== me || !['a reply by hand', 'under the strip'].includes(l.given.get(uid))) ticks.push(`${me} is told that ${uid} has ${l.mark} of ${m.senderId}`); } }
+    if (process.env.GIVEN_LINES) for (const l of lines) if (l.chat === process.env.GIVEN_LINES) console.log('LINE', l.mark, new Date(l.at).toISOString().slice(5, 19), l.by, l.kind, l.is ?? '', JSON.stringify(l.text), l.replyTo ? `to ${byId.get(l.replyTo)?.mark}` : '', l.linked ? 'linked' : '', l.mentions.length ? `@${l.mentions}` : '', l.gone ? 'GONE' : '', [...l.given].map(([u, n]) => `${u}:${n}`).join(' '), '| the app:', AGENTS.filter((u) => s.given?.[u]?.[l.id]).map((u) => `${u}:${s.given[u][l.id]}`).join(' '));
     return { finds, named, listed, moved, missed, ticks, through, did, came, trail, lines: lines.length };
   } finally { server.closeAllConnections(); await new Promise((done) => server.close(done)); }
 }

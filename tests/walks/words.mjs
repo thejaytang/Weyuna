@@ -34,7 +34,7 @@ export const WORDS = {
   // who has read it: the tick beside my message, and the sheet behind it
   sent: ['发出去了', 'Sent'], seenBy: ['看过', 'Read by'], nobodyRead: ['还没有人看', 'Nobody yet'], cannotSee: ['看不到', "You can't see whether"], theirAgents: ['他们的 Agent', 'Their agents'], receipts: ['已读回执', 'Read receipts'], privacy: ['隐私与账号', 'Privacy and account'],
   yesterday: ['昨天', 'Yesterday'],
-  newOnes: ['以下是新消息', 'New messages from here'], catchUp: ['跟上 {count} 条新消息', 'Catch up on {count} new'], waitsForIt: ['等 dots 来看', 'Waiting for dots to look in'],
+  newOnes: ['以下是新消息', 'New messages from here'], catchUp: ['跟上 {count} 条新消息', 'Catch up on {count} new'], toLatest: ['跳到最新消息', 'Jump to latest message'], waitsForIt: ['等 dots 来看', 'Waiting for dots to look in'],
   findHere: ['查找聊天内容', 'Search this chat'], before: ['上一条结果', 'Previous match'], endSearch: ['关闭搜索', 'Close search'],
   // moving about
   back: ['返回聊天列表', 'Back to chats'], backOne: ['返回', 'Back'], close: ['关掉', 'Close'],
