@@ -40,6 +40,12 @@ async function fixture(t, { demo = false } = {}) {
       inbox: async () => (await send('/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check_inbox', arguments: {} } }, { authorization })).body.result.structuredContent };
   };
   f.say = async (who, chat, text, extra) => (await f[who](`/conversations/${chat}/messages`, 'POST', { text, ...extra })).message;
+  // Ava answers what dots once asked her for a goal that is over: such an answer is meant for dots, and for no goal.
+  f.replies = async (dots) => {
+    const goal = (await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'Ask her for the file' })).message, asks = await dots.say('chat-mia', { text: 'Asking for Mia: which file is it?', goalId: goal.id });
+    await f.mia(`/messages/${goal.id}`, 'DELETE');
+    return (text) => f.say('ava', 'chat-mia', text, { replyToId: asks.id });
+  };
   f.agent = (uid) => store.state.agents.find((a) => a.uid === uid);
   f.row = async (who, uid) => (await f[who]('/bootstrap')).agents.find((a) => a.uid === uid);
   // Who is told of each coming and going, and nobody else is sent anything.
@@ -59,7 +65,7 @@ test('an agent is home while it waits for news and a moment after, and only thos
   const poll = dots.api(`/sync?wait=30&cursor=${nextCursor}`, 'GET', undefined, hang.signal).catch(() => {});
   await until(online);
   // Mia alone is told, and nobody else could read it.
-  assert.deepEqual([f.told, (await f.row('ava', 'mia/dots')).online], [[['mia']], undefined]);
+  assert.deepEqual([f.told, (await f.row('ava', 'mia/dots'))?.online], [[['mia']], undefined]);
   // Between two polls it is still home, and nothing is sent.
   const next = dots.api(`/sync?wait=1&cursor=${nextCursor}`);
   hang.abort();
@@ -88,7 +94,7 @@ test('a program on duty says what it starts and what that may read, for its owne
   const f = await fixture(t), dots = await f.client('mia/dots');
   const { nextCursor, language } = await dots.duty('&folder=map-app');
   assert.equal(language, 'en');
-  assert.deepEqual([(await f.row('mia', 'mia/dots')).onDuty, (await f.row('ava', 'mia/dots')).onDuty], [{ app: 'Test', folder: 'map-app' }, undefined]);
+  assert.deepEqual([(await f.row('mia', 'mia/dots')).onDuty, (await f.row('ava', 'mia/dots'))?.onDuty], [{ app: 'Test', folder: 'map-app' }, undefined]);
   const first = dots.api(`/sync?duty=Test&wait=30&cursor=${nextCursor}`);
   await pause(30);
   const second = dots.api(`/sync?duty=Test&wait=1&cursor=${nextCursor}`);
@@ -100,11 +106,13 @@ test('a program on duty says what it starts and what that may read, for its owne
 test('what waits is what needs an answer from the agent now and is new to its inbox', async (t) => {
   const f = await fixture(t), dots = await f.client('mia/dots');
   assert.deepEqual(await dots.waiting(), []);
-  // Its owner asks in private, someone mentions it, someone asks its owner who is here: the first two are for it.
+  // Its owner asks in private, someone answers it, someone asks its owner who is here: the first two are for it.
+  const reply = await f.replies(dots);
+  assert.deepEqual(await dots.waiting(), []);
   const asked = (await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'What is open?', alone: true })).message;
-  const mention = await f.say('ava', 'chat-mia', 'dots, which file?', { mentions: ['mia/dots'] });
+  const answer = await reply('Which files are there?');
   await f.say('ava', 'chat-mia', 'Mia, lunch?', { mentions: ['mia'] });
-  const both = [[asked.id, 'assist', true], [mention.id, 'mentioned', false]];
+  const both = [[asked.id, 'assist', true], [answer.id, 'mentioned', false]];
   assert.deepEqual(await dots.waiting(), both);
   // Read is not answered, but it is not new. A run that failed gives it back; what is answered stays away.
   const { inbox: before } = await dots.duty();
@@ -113,12 +121,11 @@ test('what waits is what needs an answer from the agent now and is new to its in
   await dots.say('chat-mia', { text: 'The plan.', replyToId: asked.id });
   const back = await dots.api('/inbox', 'POST', { again: before });
   assert.deepEqual([back.status, back.body.inbox, await dots.waiting()], [200, before, [both[1]]]);
-  const { waiting, otherUpdates } = await dots.inbox();
-  assert.deepEqual([waiting.map((e) => e.message.id), otherUpdates > 0], [[mention.id], true]);
+  assert.deepEqual((await dots.inbox()).waiting.map((e) => e.message.id), [answer.id]);
   // Neither moves it the other way, and a cursor nobody gave out is refused.
   const { inbox: now, nextCursor } = await dots.duty();
   assert.equal((await dots.api('/inbox', 'POST', { done: before })).body.inbox, now);
-  await f.say('ava', 'chat-mia', 'dots, and the title?', { mentions: ['mia/dots'] });
+  await reply('And the title?');
   assert.equal((await dots.api('/inbox', 'POST', { again: (await dots.duty()).nextCursor })).body.inbox, now);
   assert.equal((await dots.waiting()).length, 1);
   await dots.api('/inbox', 'POST', { done: (await dots.duty()).nextCursor });
@@ -159,11 +166,11 @@ test('a goal on what a friend asked waits for the agent again when the friend an
 
 test('what was held for the owner is open again once they discard it, for a goal and in a talk, but no other answer is', async (t) => {
   const f = await fixture(t), dots = await f.client('mia/dots'), muse = await f.client('leo/muse');
-  const mention = await f.say('ava', 'chat-mia', 'dots, how do I reach Mia?', { mentions: ['mia/dots'] });
+  const answer = await (await f.replies(dots))('How do I reach Mia?');
   const ask = await f.say('ava', 'chat-studio', 'Mia, when do we ship?', { mentions: ['mia'] });
   const { message: request } = await f.mia('/conversations/chat-studio/goals', 'POST', { messageId: ask.id, agentUid: 'mia/dots' });
   await dots.inbox();
-  const held = [await dots.say('chat-mia', { text: 'mia@example.com', replyToId: mention.id }), await dots.say('chat-studio', { text: 'Write to mia@example.com', replyToId: ask.id })];
+  const held = [await dots.say('chat-mia', { text: 'mia@example.com', replyToId: answer.id }), await dots.say('chat-studio', { text: 'Write to mia@example.com', replyToId: ask.id })];
   assert.deepEqual([held.map((m) => m.held.reason), await dots.waiting()], [['an email address', 'an email address'], []]);
   for (const m of held) await f.mia(`/messages/${m.id}/held`, 'POST', { action: 'discard' });
   assert.deepEqual(await dots.waiting(), [[request.id, 'assist', true]]);
@@ -189,14 +196,14 @@ test('what was held for the owner is open again once they discard it, for a goal
 test('an agent away for longer than the journal goes back is told all that is still unanswered', async (t) => {
   const f = await fixture(t), dots = await f.client('mia/dots');
   await dots.inbox();
-  const mention = await f.say('ava', 'chat-mia', 'dots, which file?', { mentions: ['mia/dots'] });
-  for (let i = 0; i < 1030; i++) await f.store.requestUser.run('ava', () => f.store.sendMessage('chat-mia', { text: `Note ${i}` }));
+  const { id: messageId } = await f.say('ava', 'chat-mia', 'Which file?'), { message: goal } = await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', messageId, text: 'Ask her' });
+  for (let i = 0; i < 1030; i++) await f.store.requestUser.run('ava', () => f.store.editMessage(messageId, `Which file? ${i}`)); // each comes to it
   const { waiting, inbox } = await dots.duty();
-  assert.deepEqual([waiting.map((v) => v.messageId), inbox], [[mention.id], 'u0']);
+  assert.deepEqual([waiting.map((v) => v.messageId), inbox], [[goal.id], 'u0']);
   await dots.inbox();
   assert.deepEqual(await dots.waiting(), []);
   // Nobody waits any more for what is older than a week.
-  f.store.state.messages.find((m) => m.id === mention.id).createdAt = new Date(Date.now() - 8 * 86_400_000).toISOString();
+  f.store.state.messages.find((m) => m.id === goal.id).createdAt = new Date(Date.now() - 8 * 86_400_000).toISOString();
   await dots.api('/inbox', 'POST', { again: 'u0' });
   assert.deepEqual(await dots.waiting(), []);
 });

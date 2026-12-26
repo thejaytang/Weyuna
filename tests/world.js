@@ -1,5 +1,5 @@
 // The people and chats the tests are written about. The demo has others (src/demo.js) and can change without them.
-import { accessible, agentConversation, authenticate, digest, joinsFor, readNegotiation } from '../src/agents.js';
+import { accessible, authenticate, digest, give, joined, joinsFor, readNegotiation, saidIn } from '../src/agents.js';
 import { Store as Weyuna, initials } from '../src/store.js';
 
 const PEOPLE = [
@@ -14,15 +14,15 @@ const PEOPLE = [
 // The marks on a chat itself are Ava's; Mia's stand under `preferences`.
 const UNMARKED = { pinned: false, muted: false, archived: false, unread: 0 };
 const CHATS = [
-  { id: 'chat-mia', type: 'direct', title: 'Mia Laurent', memberIds: ['ava', 'mia'], pinned: true, unread: 2, openAgents: ['mia/dots', 'mia/duvet'] },
+  { id: 'chat-mia', type: 'direct', title: 'Mia Laurent', memberIds: ['ava', 'mia'], pinned: true, unread: 2 },
   { id: 'chat-studio', type: 'group', title: 'Product Studio', description: 'Weekly product critique, notes, and release coordination.',
-    memberIds: ['ava', 'mia', 'noah', 'nina', 'leo'], color: '#7665d8', pinned: true, unread: 4, openAgents: ['mia/dots', 'mia/duvet'],
+    memberIds: ['ava', 'mia', 'noah', 'nina', 'leo'], color: '#7665d8', pinned: true, unread: 4,
     preferences: { mia: { ...UNMARKED, unread: 1, mentions: 1 } } }, // Leo's question mentions her
   { id: 'chat-design', type: 'group', title: 'Design Dispatch', description: 'Curated notes on product craft and interface design.',
     memberIds: ['ava', 'mia', 'sora', 'nina'], color: '#e1a74b', unread: 1 },
   { id: 'chat-noah', type: 'direct', title: 'Noah Williams', memberIds: ['ava', 'noah'] },
   { id: 'chat-trip', type: 'group', title: 'Alpine Weekend', description: 'Train times, cabins, and the all-important packing list.',
-    memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#439b8b', unread: 2, openAgents: ['leo/muse'], preferences: { mia: { ...UNMARKED, unread: 2, mentions: 0 } } },
+    memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#439b8b', unread: 2, preferences: { mia: { ...UNMARKED, unread: 2, mentions: 0 } } },
   { id: 'chat-sora', type: 'direct', title: 'Sora Kim', memberIds: ['ava', 'sora'] },
 ];
 
@@ -90,6 +90,16 @@ export class Store extends Weyuna {
   constructor(options) { super({ seed, ...options }); }
 }
 
+// An agent has only what it was given. Where a test is about something else it hands these lines over as their person would (the message in the strip), and no goal is made of them.
+export function hand(store, uid, ...ids) {
+  const { state: s } = store;
+  for (const m of s.messages.filter((v) => ids.includes(v.id) && saidIn(s.conversations.find((c) => c.id === v.conversationId))(v))) give(s, uid, m, 'hand');
+}
+// An agent has written in a chat: from then on the people there know it, and may keep it away.
+export const meet = (store, uid, chatId) => store.commit('message.created', () => store.post({ conversationId: chatId, senderId: uid, text: 'Hello from an agent.' }));
+// All that was said in a chat until now.
+export const handAll = (store, uid, chatId) => hand(store, uid, ...store.state.messages.filter((m) => m.conversationId === chatId).map((m) => m.id));
+
 // An agent writes to people, or puts something up, for a goal of its owner or to answer somebody. A test about what becomes of it wakes the
 // agent first: once (`woken`), or, for one it lets write on (`letWrite`), before each message and result (`forGoal`), as `asAgent` and `asTool` do.
 let wakes = 0; // each time in other words: the same twice within two minutes are one goal
@@ -101,6 +111,7 @@ export async function forGoal(store, uid, chatId, body) {
   const a = store.state.agents.find((v) => v.uid === uid), c = store.state.conversations.find((v) => v.id === chatId), key = `${uid} ${chatId} ${body?.clientMessageId}`, { uids, goals } = writing.get(store) ?? {};
   if (!uids?.has(uid) || !accessible(c, a) || !body || typeof body !== 'object' || body.private || body.negotiationId != null || body.goalId) return body;
   if (store.state.messages.find((m) => m.id === body.replyToId)?.privateTo === a.ownerUid) return body;
+  hand(store, uid, body.replyToId, body.sourceId, ...(Array.isArray(body.cites) ? body.cites : []));
   const goalId = (body.clientMessageId && goals.get(key)) || (await woken(store, uid, chatId)).id; // a retry is the same message
   goals.set(key, goalId);
   return { ...body, goalId };
@@ -128,9 +139,12 @@ export async function talkVia(...given) {
 
 // No agent asks for a talk by itself. A test about talks has the server do it, for the agent with this token, and gets what a tool would answer.
 export async function askTalk(store, token, { chatId = 'chat-trip', ...input }) {
-  const a = authenticate(store, `Bearer ${token}`);
+  const a = authenticate(store, `Bearer ${token}`), c = store.state.conversations.find((v) => v.id === chatId && accessible(v, a));
   try {
-    const result = { negotiation: readNegotiation(store, a, chatId, (await store.agentRequestTalk(a, agentConversation(store, a, chatId), input)).id).negotiation };
+    if (!c) throw Object.assign(new Error('Conversation unavailable'), { status: 404 });
+    hand(store, a.uid, input.messageId);
+    const { id } = await store.agentRequestTalk(a, c, input), n = c.negotiations.find((v) => v.id === id), waits = { ...joinsFor(n, a.ownerUid), topic: null, parties: n.parties.map((uid) => ({ uid })), maySpeak: false };
+    const result = { negotiation: joined(store.state, n).includes(a.uid) ? readNegotiation(store, a, chatId, id).negotiation : waits }; // it can wait for its own owner, and until then the agent hears nothing of it
     return { isError: false, structuredContent: result, content: [{ type: 'text', text: JSON.stringify(result) }] };
   } catch (error) {
     if (!error.status) throw error;

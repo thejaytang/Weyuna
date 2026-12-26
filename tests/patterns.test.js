@@ -11,7 +11,7 @@ const names = { mia: ['米粒', 'Mia'], leo: ['阿乐', 'Leo'] }, day = '帮米�
 const about = { names: ['米粒', 'Leo'], hers: ['米粒'], asker: ['Leo'], asked: '2026-12-25T10:00:00Z', typed: '2026-12-25T10:05:00Z', before: '2027-01-01T00:00:00Z', zone: 'Asia/Shanghai', due: '2026-12-26T06:00:00Z', matter: '' };
 const reads = {
   answersUnder: (v) => typed.answersUnder(day, v), answersThings: (v) => typed.answersUnder(things, v), isLine: (v) => typed.isLine(v, things), brings: typed.brings, isThing: typed.isThing, otherwise: (v) => typed.otherwise(card, v, about),
-  aboutCard: (v) => typed.aboutCard(v, card, about), yesTo: (v) => typed.yesTo(day, v, about), yesUnder: (v) => typed.yesUnder(card, v, about), asQuestion: (v) => typed.yesTo(v, '可以', about), momentIn: (v) => typed.momentIn(v, about), notAsSaid: (v) => typed.notAsSaid(v, card, about),
+  aboutCard: (v) => typed.aboutCard(v, card, about), onceMore: typed.onceMore, yesTo: (v) => typed.yesTo(day, v, about), yesUnder: (v) => typed.yesUnder(card, v, about), asQuestion: (v) => typed.yesTo(v, '可以', about), momentIn: (v) => typed.momentIn(v, about), notAsSaid: (v) => typed.notAsSaid(v, card, about),
   nodders: (v) => typed.nodders(`${things}\n阿乐：${v}`, things, {}, names), isAnswer: (v) => view.isAnswer({ text: v }, day), asksSomething: view.asksSomething, asksOthers: view.asksOthers, asksWhen: view.asksWhen, asksTheSame: (v) => view.asksTheSame(v, v), confides: view.confides, withoutForWhom: view.withoutForWhom, withoutNames: (v) => view.withoutNames(`hello ${v}`), sensitive,
 };
 

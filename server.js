@@ -210,7 +210,7 @@ const perEvent = new WeakMap();
 function stateEvent(store, uid, event) {
   const state = { ...store.snapshot(uid), sync: { n: store.eventCount(uid) } };
   // The line a chat keeps when an agent starts or stops reading it, or somebody leaves, is only a refresh: people see it there, and nothing rings.
-  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => ['message.created', 'message.forwarded'].includes(v?.type) && !['reads', 'left', 'gone'].includes(v.payload?.system?.kind))
+  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => ['message.created', 'message.forwarded'].includes(v?.type) && v.payload?.system?.kind !== 'gone')
     .map((v) => v.payload?.id);
   const m = created.length ? state.messages.findLast((v) => created.includes(v.id)) : null;
   return `event: state\ndata: ${JSON.stringify({ type: m ? 'message.created' : 'refresh', state,
@@ -300,7 +300,7 @@ async function answer(rows, path, given, afterBody) {
     const body = limit ? await readJson(request, limit) : null;
     if (limit) afterBody?.();
     const does = () => work({ ...given, ...parts, body }), result = await (method === 'POST' && given.once ? given.once(request.headers['x-weyuna-once'], does) : does());
-    if (given.a && status) gave(given.store, given.a, result); // a row that answers by itself says so itself
+    if (given.a && status) gave(given.store, given.a); // a row that answers by itself says so itself
     if (status === 204) response.writeHead(204, { 'cache-control': 'no-store' }).end();
     else if (status) sendJson(response, typeof status === 'function' ? status(result) : status, result ?? { ok: true });
     return true;
@@ -316,13 +316,13 @@ const AGENT_ROUTES = routes([
     if (response.destroyed) return;
     sendJson(response, 200, batch);
     // A program on duty only watches for what should start the agent, which then reads for itself.
-    if (!url.searchParams.has('duty')) gave(store, a, batch);
+    if (!url.searchParams.has('duty')) gave(store, a);
   }],
   ['POST', '/inbox', 200, 256, ({ store, a, body }) => moveInbox(store, a, body)],
   ['GET', '/conversations/:id/messages', 200, 0, ({ store, a, id, url }) => history(store, a, agentConversation(store, a, id), url.searchParams)],
   ['POST', '/conversations/:id/messages', (sent) => (sent.replay ? 200 : 201), 32_000, ({ store, a, id, body }) =>
     agentSend(store, a, body.negotiationId != null ? store.state.conversations.find((c) => c.id === id) : agentConversation(store, a, id), body)],
-  ['GET', '/conversations/:id/participants', 200, 0, ({ store, a, id, url }) => participants(store, agentConversation(store, a, id), url.searchParams)],
+  ['GET', '/conversations/:id/participants', 200, 0, ({ store, a, id, url }) => participants(store, agentConversation(store, a, id), url.searchParams, a)],
   ['GET', '/conversations/:id/negotiations/:nid', 200, 0, ({ store, a, id, nid }) => readNegotiation(store, a, id, nid)],
   // 202: its owner has it first. The talk stays open, or nobody else has the outcome, until they send it.
   ['POST', '/conversations/:id/negotiations/:nid/conclude', (made) => (made.held ? 202 : 200), 4096, ({ store, a, id, nid, body }) => concludeNegotiation(store, a, id, nid, body)],
@@ -479,8 +479,6 @@ const PERSON_ROUTES = routes([
 
   ['GET', '/api/agents', 200, 0, ({ store }) => ({ agents: lastUse(store.state, store.viewer) })],
   ['POST', '/api/agents', 200, 4096, ({ store, body }) => manageAgent(store, store.viewer, body)],
-  ['PATCH', '/api/conversations/:id/agents', 200, 16_384, async ({ store, id, body }) => { await store.setAccess(id, body); }],
-  ['PATCH', '/api/conversations/:id/request', 200, 1024, async ({ store, id, body }) => { await store.answerRequest(id, body); }],
   ['POST', '/api/blocks', 200, 1024, ({ store, body }) => store.keepAway(body.uid)],
   ['DELETE', '/api/blocks/:uid', 200, 0, ({ store, uid }) => store.unblock(uid)],
   ['POST', '/api/connect', 201, 0, ({ store, origin, agentOrigin, demo }) => (demo ? { agents: [], seconds: 900, standIn: true } : waysIn(store, store.viewer, agentOrigin ?? origin, !!agentOrigin))],
@@ -490,6 +488,8 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id/negotiations/:nid', 200, 1024, async ({ store, id, nid, body }) => ({ negotiation: joinsFor(await store.updateNegotiation(id, nid, body), store.viewer) })],
   ['POST', '/api/messages/:id/held', 200, 256, ({ store, id, body }) => store.releaseHeld(id, body.action)],
   ['POST', '/api/messages/:id/self', 200, 0, ({ store, id }) => store.doMyself(id)],
+  ['POST', '/api/messages/:id/show', 200, 256, async ({ store, id, body }) => { await store.show(id, body.upTo); return {}; }],
+  ['GET', '/api/conversations/:id/along', 200, 0, ({ store, id, url }) => store.goesAlong(id, url.searchParams.get('agent'), url.searchParams.get('message'))],
   ['POST', '/api/conversations/:id/goals', 201, 4096, ({ store, id, body }) => said(store, store.giveGoal(id, body))],
   ['POST', '/api/conversations/:id/outcomes', 201, 4096, async ({ store, id, body }) => ({ outcome: await store.proposeOutcome(id, body) })],
   ['POST', '/api/conversations/:id/outcomes/:oid/about', 200, 4096, ({ store, id, oid, body }) => ({ about: store.isAbout(id, oid, body) })],

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { demoNote } from '../src/demo.js';
-import { Store, asAgent, asTool, askTalk, letWrite } from './world.js';
+import { Store, asAgent, asTool, askTalk, hand, letWrite } from './world.js';
 import { createApp } from '../server.js';
 
 // Alpine Weekend has four members. Mia put her agent dots on Leo's question, and Leo's agent muse settled it with dots:
@@ -45,8 +45,6 @@ async function fixture(t) {
 // Sora's own agent, let into Alpine Weekend by Ava, who owns the group. Returns its token.
 async function soraAgent(f) {
   const { token } = await (await f.sora('/agents', 'POST', { action: 'create', name: 'kit' })).json();
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   return token;
 }
 
@@ -124,6 +122,7 @@ test('a live talk reaches only the people taking part: its turns over live updat
   const f = await fixture(t);
   const nid = f.open();
   const dots = f.agent(await f.token('mia', 'mia/dots'));
+  await dots('/sync'); // that Mia has one, people may know
   // Sora and Ava are in the chat and outside the talk. None of them hears that another came.
   const toSora = await listen(t, f, f.sora), toAva = await listen(t, f, f.ava), toMia = await listen(t, f, f.mia);
   assert.deepEqual([toSora.heard, toAva.heard], [[], []]);
@@ -162,6 +161,7 @@ test('the agent of someone taking no part gets nothing of it: history, outcomes,
   const f = await fixture(t);
   const kitToken = await soraAgent(f), museToken = await f.token('leo', 'leo/muse');
   const kit = f.agent(kitToken), muse = f.agent(museToken), dots = f.agent(await f.token('mia', 'mia/dots'));
+  hand(f.store, 'sora/kit', 'm-trip-1', 'm-trip-ask'); // also the message that talk is about, and nothing of the talk comes with it
   const cursors = await Promise.all([kit, muse].map(async (a) => (await (await a('/sync')).json()).nextCursor));
   await f.mcp(kitToken, 'check_inbox');
 
@@ -227,17 +227,19 @@ test('a hidden turn moves no number someone outside the talk sees: the chat\'s c
 
   const dots = f.agent(await f.token('mia', 'mia/dots')), nid = f.open();
   const turn = (await (await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia pays on Thursday.', clientMessageId: 't1', negotiationId: nid })).json()).message;
-  assert.equal(turn.seq, count);
+  const numberOf = ({ id }) => f.store.state.messages.find((m) => m.id === id).seq;
+  assert.equal(numberOf(turn), count);
   assert.equal((await f.trip(f.sora)).lastSeq, count);
   await f.mia('/conversations/chat-trip', 'PATCH', { read: true });
   assert.equal((await f.trip(f.sora)).reads.mia, count);
   const next = (await (await f.ava('/conversations/chat-trip/messages', 'POST', { text: 'Sauna at six.' })).json()).message;
   assert.equal(next.seq, count + 1);
   assert.deepEqual(await numbers(f.sora), Array.from({ length: count + 1 }, (_, i) => i + 1));
-  const seen = (await (await kit('/conversations/chat-trip/messages?limit=100')).json()).messages.map((m) => m.seq);
-  assert.deepEqual(seen.slice(-2), [count, count + 1]);
+  // An agent gets no number at all: the gaps would tell it how much is said around what it was given.
+  hand(f.store, 'sora/kit', next.id);
+  assert.deepEqual((await (await kit('/conversations/chat-trip/messages?limit=100')).json()).messages.map((m) => [m.id, 'seq' in m]), [[next.id, false]]);
 
-  // Leo's agent reads the turns too, and paging back never splits a number shared by a message and its turns.
+  // Leo's agent reads the turns too, page by page.
   const pages = [];
   for (let before = ''; ;) {
     const page = await (await muse(`/conversations/chat-trip/messages?limit=2${before}`)).json();
@@ -266,7 +268,7 @@ async function privateNotes(f) {
 
 test('a note only its owner sees moves no number others in the chat see: the chat\'s count, later message numbers, read positions', async (t) => {
   const f = await fixture(t), { count, notes } = await privateNotes(f);
-  assert.deepEqual(notes.map((m) => [m.seq, m.private ?? !!m.privateTo]), [[count, true], [count, true], [count, true]]);
+  assert.deepEqual(notes.map(({ id }) => f.store.state.messages.find((m) => m.id === id)).map((m) => [m.seq, m.privateTo]), [[count, 'leo'], [count, 'leo'], [count, 'leo']]);
   assert.equal((await f.trip(f.sora)).lastSeq, count);
   await f.leo('/conversations/chat-trip', 'PATCH', { read: true });
   assert.equal((await f.trip(f.sora)).reads.leo, count);
@@ -305,7 +307,7 @@ test('the owner of a private note finds it as before: where it sits, what it add
   assert.deepEqual(pages, all.map((m) => m.id));
 });
 
-test('someone who declines or never joins gets nothing further, and their agent gets nothing it was sent before', async (t) => {
+test('someone who declines or never joins gets nothing further, and their agent never hears that they were asked', async (t) => {
   const f = await fixture(t);
   for (const [client, agentTalks] of [[f.leo, 'now'], [f.mia, 'now'], [f.sora, 'ask']]) await client('/settings', 'PATCH', { agentTalks });
   // Mia's new agent quill speaks for her in talks; it is open in no chat, so Sora meets it only through a talk.
@@ -342,10 +344,9 @@ test('someone who declines or never joins gets nothing further, and their agent 
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Leo takes Friday', 'Leo brings', 'declinedBy']) assert.ok(!text.includes(trace), trace);
   // Only that the talk she was asked into, and did not decline, is over.
   assert.deepEqual((await f.trip(f.sora)).missed.map((v) => [v.subject, v.settled]), [['Firewood', false]]);
-  assert.ok(!s.agents.some((a) => a.uid === 'mia/quill'));
-  // The one thing her agent is told of the talk she declined, and of the one that ended before she joined: that it is out of
-  // each, by the talk's ID and nothing else.
-  const sent = JSON.stringify(await told(f, kit, kitToken, cursor, [sauna.id, firewood.id]));
+  assert.equal(s.agents.find((a) => a.uid === 'mia/quill')?.online, undefined); // no more than that Mia has it
+  // Her agent is told nothing: she had let it into neither.
+  const sent = JSON.stringify(await told(f, kit, kitToken, cursor, []));
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood']) assert.ok(!sent.includes(trace), trace);
   for (const nid of [sauna.id, firewood.id]) assert.equal((await kit(`/conversations/chat-trip/negotiations/${nid}`)).status, 404);
 });

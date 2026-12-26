@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { joined } from '../src/agents.js';
-import { Store, asAgent, askTalk, letWrite, talkVia, toolArgs } from './world.js';
+import { Store, asAgent, askTalk, hand, letWrite, talkVia, toolArgs } from './world.js';
 import { createApp } from '../server.js';
 
 // Someone hostile or careless, with only the HTTP API and the MCP tools, tries to read agent talks they take no part in and to
@@ -54,10 +54,7 @@ const synced = async (f, secret) => {
 // Ava's pip is open in her own group at once; Sora's kit is let in by Ava; Leo's muse may ask for talks.
 async function cast(f) {
   const pip = await f.create('ava', 'pip');
-  await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
   const kit = await f.create('sora', 'kit');
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const owl = await f.create('noah', 'owl');
   const muse = await f.token('leo', 'leo/muse'), dots = await f.token('mia', 'mia/dots');
   letWrite(f.store, 'leo/muse');
@@ -228,9 +225,9 @@ test('consent is each owner\'s own: nobody approves for another, rejoins after l
   // Approving for someone else is approving for yourself: Sora and Leo have joined, so there is nothing for them to approve.
   for (const client of [f.sora, f.leo]) assert.equal((await client(path, 'PATCH', { action: 'approve', uid: 'mia' })).status, 409);
   assert.ok(!live().approvedBy.includes('mia'));
-  // Mia's agent cannot speak or conclude before she joins, over HTTP or MCP.
-  assert.equal((await turn(f, a.dots, keysTalk.id, 'Mia has a key.')).status, 409);
-  assert.equal((await f.agent(a.dots)(`${path}/conclude`, 'POST', { summary: 'Mia has it' })).status, 409);
+  // Mia's agent cannot speak or conclude before she joins, over HTTP or MCP: for it there is no such talk.
+  assert.equal((await turn(f, a.dots, keysTalk.id, 'Mia has a key.')).status, 404);
+  assert.equal((await f.agent(a.dots)(`${path}/conclude`, 'POST', { summary: 'Mia has it' })).status, 404);
   assert.ok(refusedTool(await f.mcp(a.dots, 'conclude_negotiation', { chatId: 'chat-trip', negotiationId: keysTalk.id, summary: 'Mia has it' })));
   // Sora stops her side; she cannot rejoin or decline, and her kit cannot speak or read it.
   assert.equal((await turn(f, a.kit, keysTalk.id, 'Sora drops them back.')).status, 201);
@@ -283,6 +280,7 @@ test('an agent cannot consent for its owner: no approval, setting or goal throug
   // Nor does it put up what nobody asked it for.
   assert.ok(refusedTool(await f.mcp(a.pip, 'propose_outcome', { chatId: 'chat-trip', text: 'x', sourceId: 'm-trip-ask' })));
   const said = await (await f.leo('/conversations/chat-trip/messages', 'POST', { text: 'Who drives?' })).json();
+  hand(f.store, 'ava/pip', said.message.id);
   assert.equal((await f.agent(a.pip)('/conversations/chat-trip/outcomes', 'POST', { text: 'x', sourceId: said.message.id })).status, 403);
 });
 
@@ -497,8 +495,6 @@ const askFor = (f, who, messageId, agentUid, chat = 'chat-trip') => talkVia(f.st
 test("a goal is about a message that the chat can read and that stands, for one of my own agents, and what else its body says brings nobody into a talk", async (t) => {
   const f = await fixture(t), a = await cast(f), give = (who, body, chat = 'chat-trip') => f[who](`/conversations/${chat}/goals`, 'POST', body);
   await settings(f, { leo: 'ask', mia: 'ask', sora: 'ask' });
-  await f.mia('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['mia/dots'] });
-  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'mia/dots', decision: 'accept' });
   const talks = () => f.chat().negotiations.length, before = talks();
   // Leo's alone: his question to muse, and a post of muse's that waits for his approval. And one that is gone.
   const asked = (await (await give('leo', { agentUid: 'leo/muse', text: 'What should I ask Mia?', alone: true })).json()).message;
@@ -521,28 +517,25 @@ test("a goal is about a message that the chat can read and that stands, for one 
   assert.deepEqual([r.status, talks(), n.parties, n.startedBy, n.topicId, n.subject], [201, before + 1, ['leo/muse', 'mia/dots'], 'mia', real.id, undefined]);
 });
 
-test("a talk about a person's message shows their agent the message and the talk, nothing else of a chat it is not open in, and it joins only when its owner does", async (t) => {
+test("a talk about a person's message shows their agent nothing before they join it, and then the message and the talk, nothing else of the chat", async (t) => {
   const f = await fixture(t), a = await cast(f);
   await settings(f, { leo: 'ask', mia: 'now' });
-  // Product Studio has Ava, Mia, Noah, Nina and Leo. Leo's muse is not open there.
+  // Product Studio has Ava, Mia, Noah, Nina and Leo.
   const ask = await say(f, 'leo', 'Mia, can you take the release notes?', ['mia'], 'chat-studio');
   const r = await askFor(f, 'mia', ask.id, 'mia/dots', 'chat-studio'), n = (await r.json()).negotiation;
   assert.deepEqual([r.status, n.status, n.parties, n.approvedBy], [201, 'pending', ['leo/muse', 'mia/dots'], ['mia']]);
   await say(f, 'noah', 'The release budget is 4000.', [], 'chat-studio');
-  const muse = f.agent(a.muse), path = `/conversations/chat-studio/negotiations/${n.id}`;
-  // Asked but not joined: muse reads the talk, and neither speaks nor concludes until Leo joins.
-  const read = await (await muse(path)).json();
-  assert.deepEqual([read.negotiation.you, read.negotiation.maySpeak, read.negotiation.topic.id, read.messages], ['invited', false, ask.id, []]);
-  assert.equal((await muse('/conversations/chat-studio/messages', 'POST', { text: 'Leo can wait.', clientMessageId: 's1', negotiationId: n.id })).status, 409);
-  assert.equal((await muse(`${path}/conclude`, 'POST', { summary: 'Mia takes them.' })).status, 409);
-  // The chat itself stays closed to it.
-  for (const [route, method, body] of [['/conversations/chat-studio/messages?limit=100'], ['/conversations/chat-studio/participants'], ['/conversations/chat-studio/outcomes'],
-    ['/conversations/chat-studio/messages', 'POST', { text: 'Hello all', clientMessageId: 's2' }],
-    ['/conversations/chat-studio/outcomes', 'POST', { text: 'Mia writes them', sourceId: ask.id, people: ['mia'] }]]) {
-    assert.equal((await muse(route, method, body)).status, 404, route);
-  }
-  const all = JSON.stringify([read, await synced(f, a.muse), await f.mcp(a.muse, 'check_inbox'), await f.mcp(a.muse, 'read_messages', { chatId: 'chat-studio' })]);
-  for (const words of ['budget is 4000', 'Ship room is open', 'responsive shell', 'Preview build']) assert.ok(!all.includes(words), words);
+  const muse = f.agent(a.muse), path = `/conversations/chat-studio/negotiations/${n.id}`, chat = '/conversations/chat-studio';
+  // What muse reads of the chat by every route.
+  const all = async () => {
+    const read = JSON.stringify([...await Promise.all([`${chat}/messages?limit=100`, `${chat}/participants`, `${chat}/outcomes`].map(async (route) => (await muse(route)).json())), await synced(f, a.muse), await f.mcp(a.muse, 'check_inbox'), await f.mcp(a.muse, 'read_messages', { chatId: 'chat-studio' })]);
+    for (const words of ['budget is 4000', 'Ship room is open', 'responsive shell', 'Preview build']) assert.ok(!read.includes(words), words);
+    return read;
+  };
+  // Asked but not joined: for muse there is no such talk.
+  for (const [route, method, body] of [[path], [`${path}/conclude`, 'POST', { summary: 'Mia takes them.' }], [`${chat}/messages`, 'POST', { text: 'Leo can wait.', clientMessageId: 's1', negotiationId: n.id }]]) assert.equal((await muse(route, method, body)).status, 404, route);
+  const before = await all();
+  assert.ok(![n.id, 'release notes'].some((words) => before.includes(words)));
 
   // Leo declines: it ends, Mia hears of it as unread, and muse has no turn in it.
   const unread = async () => (await (await f.mia('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-studio').unread;
@@ -550,7 +543,14 @@ test("a talk about a person's message shows their agent the message and the talk
   assert.equal((await f.leo(path, 'PATCH', { action: 'decline' })).status, 200);
   assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-studio').negotiations.find((v) => v.id === n.id).status, 'declined');
   assert.equal(await unread(), was + 1);
-  assert.equal((await muse('/conversations/chat-studio/messages', 'POST', { text: 'Too late.', clientMessageId: 's3', negotiationId: n.id })).status, 409);
+  assert.equal((await muse(`${chat}/messages`, 'POST', { text: 'Too late.', clientMessageId: 's3', negotiationId: n.id })).status, 404);
+
+  // The next one he joins: muse has the message it is about, and may speak.
+  const next = await say(f, 'leo', 'Mia, who opens the ship room?', ['mia'], 'chat-studio'), m = (await (await askFor(f, 'mia', next.id, 'mia/dots', 'chat-studio')).json()).negotiation;
+  assert.equal((await f.leo(`${chat}/negotiations/${m.id}`, 'PATCH', { action: 'approve' })).status, 200);
+  const read = await (await muse(`${chat}/negotiations/${m.id}`)).json();
+  assert.deepEqual([read.negotiation.maySpeak, read.negotiation.topic.id, read.negotiation.topic.fromOwner, read.messages], [true, next.id, true, []]);
+  assert.ok(!(await all()).includes('release notes'));
 });
 
 test('when the asker declines the talk on their own request, their agent is out: a three-way talk goes on without them and they get nothing of it, a two-way talk ends', async (t) => {

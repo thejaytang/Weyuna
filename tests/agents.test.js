@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { request } from 'node:http';
 import { upgrade } from '../src/agents.js';
 import { demoNote } from '../src/demo.js';
-import { Store, asAgent, letWrite, talkOn, woken } from './world.js';
+import { Store, asAgent, handAll, letWrite, talkOn, woken } from './world.js';
 import { createApp } from '../server.js';
 
 async function fixture(t, loginKeys) {
@@ -45,20 +45,21 @@ test('interface language belongs to one human, supports switching back, and reje
   assert.equal((await settings(ava)).language, 'en');
 });
 
-test('one mention, two independent deliveries, scoped full history and idempotent agent reply', async (t) => {
-  const { ava, mia, agent, credential, call } = await fixture(t);
+test('an answer calls the agent it is for and nobody else\'s; pages hold what it was given; its reply is idempotent', async (t) => {
+  const { ava, mia, agent, credential, call, store } = await fixture(t);
   const token = await credential('mia/dots');
   const dots = agent(token), duvet = agent(await credential('mia/duvet'));
   const init = await (await dots('/sync')).json();
   assert.equal(init.self.uid, 'mia/dots');
-  assert.deepEqual(init.conversations.find((c) => c.type === 'direct').peer,
-    { uid: 'ava', type: 'human', displayName: 'Ava Chen' });
-  assert.equal(init.conversations.find((c) => c.type === 'group').ownerUid, 'ava');
-  const path = '/conversations/chat-mia/messages';
+  // Of a chat in which it was given nothing it does not hear that there is one. In the other it is in a talk.
+  const path = '/conversations/chat-mia/messages', trip = { id: 'chat-trip', type: 'group', title: 'Alpine Weekend' };
+  assert.deepEqual([init.conversations, (await dots(path)).status], [[trip], 404]);
+  handAll(store, 'mia/dots', 'chat-mia');
+  assert.deepEqual((await (await dots('/sync')).json()).conversations, [{ id: 'chat-mia', type: 'direct', peer: { uid: 'ava', type: 'human', displayName: 'Ava Chen' } }, trip]);
   const { messages: latest, nextCursor } = await (await dots(`${path}?limit=2`)).json();
   const older = await (await dots(`${path}?limit=4&before=${nextCursor}`)).json();
-  assert.equal(older.messages.length, 3);
-  assert.ok(older.messages.every((m) => m.seq < latest[0].seq));
+  assert.deepEqual([older.messages.length, older.nextCursor, nextCursor, [...older.messages, ...latest].some((m) => 'seq' in m)], [3, null, latest[0].id, false]);
+  assert.ok(older.messages.every((m) => m.sentAt < latest[0].sentAt));
   assert.equal(older.messages[1].content.attachments[0].name, 'onboarding-preview.png');
   assert.equal((await dots('/conversations/chat-sora/messages')).status, 404);
   assert.equal((await call('/bootstrap')).status, 401);
@@ -66,16 +67,21 @@ test('one mention, two independent deliveries, scoped full history and idempoten
   assert.equal((await mia('/conversations/chat-sora/messages', 'POST', { text: 'wrong chat' })).status, 404);
   const syncPath = `/sync?wait=1&cursor=${init.nextCursor}`;
   const waiting = dots(syncPath);
-  const { message: question } = await (await ava(path, 'POST', { text: '@mia/dots Hello?', mentions: ['mia/dots'] })).json();
-  const [{ events: [first] }, { events: [second] }] = await Promise.all([waiting, duvet(syncPath)].map(async (r) => (await r).json()));
-  assert.equal(first.message.sender.type, 'human');
-  assert.equal(first.delivery, 'mentioned');
-  assert.equal(second.delivery, 'context');
-  assert.deepEqual(first.message, second.message);
-  assert.equal(first.message.mentions[0].ownerUid, 'mia');
+  store.connections.set('mia', 1); // she is here, so nothing goes to it for her
+  await woken(store, 'mia/dots', 'chat-mia');
+  const { message: line } = await (await dots(path, 'POST', { text: 'Mia is on her way', clientMessageId: 'line' })).json();
+  await waiting;
+  const from = (await (await dots('/sync')).json()).nextCursor, other = (await (await duvet('/sync')).json()).nextCursor;
+  // Nobody calls an agent by its name: that goes to the chat, and to no agent.
+  const { message: named } = await (await ava(path, 'POST', { text: '@mia/dots Hello?', mentions: ['mia/dots'] })).json();
+  const { message: question } = await (await ava(path, 'POST', { text: 'With @Mia herself?', mentions: ['mia'], replyToId: line.id })).json();
+  const [{ events: [first, ...rest] }, { events: none }] = await Promise.all([dots(`/sync?cursor=${from}`), duvet(`/sync?cursor=${other}`)].map(async (r) => (await r).json()));
+  assert.deepEqual([named.mentions, first.delivery, first.message.id, first.message.sender, rest, none], [[], 'mentioned', question.id, { uid: 'ava', type: 'human', displayName: 'Ava Chen' }, [], []]);
+  // Who is meant in it stands there as words, and by no ID.
+  assert.deepEqual([first.message.replyToId, 'mentions' in first.message, first.message.content.text], [line.id, false, 'With @Mia herself?']);
   assert.ok(Number.isFinite(Date.parse(first.message.sentAt)));
   const body = { replyToId: question.id, text: 'Hello Ava', clientMessageId: 'reply-1', senderId: 'ava' };
-  assert.equal((await duvet(path, 'POST', body)).status, 403);
+  assert.equal((await duvet(path, 'POST', body)).status, 404);
   const sent = await dots(path, 'POST', body);
   assert.equal(sent.status, 201);
   const { message } = await sent.json();
@@ -89,44 +95,26 @@ test('one mention, two independent deliveries, scoped full history and idempoten
   const humanView = await (await ava('/bootstrap')).json();
   assert.equal(humanView.messages.filter((m) => m.id === message.id).length, 1);
   assert.ok(!JSON.stringify(humanView).includes('"hash"'));
+  // Taken back, it is told by its number; of a line that was never its own it hears nothing.
   const since = (await (await dots('/sync')).json()).nextCursor;
-  await ava(`/messages/${question.id}`, 'PATCH', { text: '@mia/dots Updated?' });
-  assert.equal((await (await dots(`/sync?cursor=${since}`)).json()).events[0].type, 'message.updated');
-  await ava(`/messages/${question.id}`, 'DELETE');
+  for (const { id } of [named, question]) await ava(`/messages/${id}`, 'DELETE');
   const removed = (await (await dots(`/sync?cursor=${since}`)).json()).events;
-  assert.equal(removed.length, 1);
-  assert.equal(removed[0].type, 'message.deleted');
-  assert.equal(removed[0].message.content, null);
+  assert.deepEqual(removed.map((e) => [e.type, e.message.id, e.message.content]), [['message.deleted', question.id, null]]);
 });
 
-test('binding, per-chat grants, access changes, rotation and revocation also cover pending polls', async (t) => {
-  const { ava, mia, agent } = await fixture(t);
+test('an agent learns who is in a chat with a goal that may ask them, and its key ends at once for a poll that waits as well', async (t) => {
+  const { mia, agent } = await fixture(t);
   const account = await (await mia('/agents', 'POST', { action: 'create', name: 'my-client' })).json();
   assert.equal(account.uid, 'mia/my-client');
-  const client = agent(account.token);
-  const first = await (await client('/sync')).json();
-  assert.equal(first.conversations.length, 0);
-  const path = '/conversations/chat-mia/agents';
-  assert.equal((await ava(path, 'PATCH', { openAgents: [account.uid] })).status, 403);
-  assert.equal((await mia(path, 'PATCH', { openAgents: [account.uid] })).status, 200);
-  assert.equal((await client('/conversations/chat-mia/messages')).status, 404);
-  assert.equal((await ava('/conversations/chat-mia/request', 'PATCH', { uid: account.uid, decision: 'accept' })).status, 200);
-  const change = await (await client(`/sync?cursor=${first.nextCursor}`)).json();
-  assert.equal(change.events.find((e) => e.type === 'access.changed').accessible, true);
-  // Nothing of what was said before: the line that says it came in, with whose leave, is the first it reads.
-  assert.deepEqual((await (await client('/conversations/chat-mia/messages')).json()).messages.map((m) => m.system), [{ kind: 'reads', uid: account.uid }]);
-  // Another agent coming in is no news about its own access: the line in the chat says it.
-  assert.equal((await mia(path, 'PATCH', { openAgents: [account.uid, 'mia/dots'] })).status, 200);
-  assert.deepEqual((await (await client(`/sync?cursor=${change.nextCursor}`)).json()).events.map((e) => e.type), []);
-  const roster = await (await client('/conversations/chat-mia/participants?q=my-client')).json();
-  assert.equal(roster.participants[0].uid, account.uid);
-  const humans = await (await client('/conversations/chat-mia/participants?q=Ava')).json();
-  assert.equal(humans.participants[0].mentionable, true);
-  await mia(path, 'PATCH', { openAgents: [] });
-  const lost = await (await client(`/sync?cursor=${change.nextCursor}`)).json();
-  assert.equal(lost.events[0].accessible, false);
-  assert.equal((await client('/conversations/chat-mia/messages')).status, 404);
-  const pending = client(`/sync?cursor=${lost.nextCursor}&wait=3`);
+  const client = agent(account.token), first = await (await client('/sync')).json();
+  // It has been given nothing: of no chat of Mia's does it hear that there is one.
+  assert.deepEqual([first.conversations, (await client('/conversations/chat-mia/messages')).status], [[], 404]);
+  const goal = async (alone) => (await (await mia('/conversations/chat-mia/goals', 'POST', { agentUid: account.uid, text: 'Find a day', alone })).json()).message.id, who = async (q) => { const r = await client(`/conversations/chat-mia/participants?q=${q}`); return r.status === 200 ? (await r.json()).participants.map((v) => [v.uid, v.mentionable]) : r.status; };
+  await goal(true);
+  assert.equal(await who('Ava'), 403);
+  await goal(false);
+  assert.deepEqual([await who('my-client'), await who('Ava')], [[[account.uid, false]], [['ava', true]]]);
+  const pending = client(`/sync?cursor=${(await (await client('/sync')).json()).nextCursor}&wait=3`);
   const rotated = await (await mia('/agents', 'POST', { action: 'rotate', uid: account.uid })).json();
   assert.equal((await pending).status, 401);
   assert.equal((await agent(rotated.token)('/sync')).status, 200);
@@ -134,17 +122,19 @@ test('binding, per-chat grants, access changes, rotation and revocation also cov
   assert.equal((await agent(rotated.token)('/sync')).status, 401);
 });
 
-test('an away agent answers what is for its owner: anything in a direct chat, a mention of them in a group; presence is checked again on send', async (t) => {
+test('an away agent answers what asks its owner: a question in a direct chat, a mention of them in a group; presence is checked again on send', async (t) => {
   const { mia, ava, agent, credential } = await fixture(t);
   const dots = agent(await credential('mia/dots'));
   const dm = '/conversations/chat-mia/messages', group = '/conversations/chat-studio/messages';
-  const send = async (path, mentions = []) => (await (await ava(path, 'POST', { text: 'What time?', mentions })).json()).message;
+  const send = async (path, mentions = [], more) => (await (await ava(path, 'POST', { text: 'What time?', mentions, ...more })).json()).message;
   const reply = (path, m) => dots(path, 'POST', { replyToId: m.id, clientMessageId: m.id, text: 'Can help' });
-  assert.equal((await reply(dm, await send(dm))).status, 201);
-  assert.equal((await reply(group, await send(group))).status, 403);
-  assert.equal((await reply(group, await send(group, ['leo']))).status, 403);
+  assert.equal((await reply(dm, await send(dm, [], { text: 'I am home' }))).status, 404);
+  const helped = await reply(dm, await send(dm)), { message: mine } = await helped.json();
+  assert.equal(helped.status, 201);
+  assert.equal((await reply(group, await send(group))).status, 404);
+  assert.equal((await reply(group, await send(group, ['leo']))).status, 404);
   assert.equal((await reply(group, await send(group, ['mia']))).status, 201);
-  assert.equal((await reply(group, await send(group, ['mia/dots']))).status, 201);
+  assert.equal((await reply(group, await send(group, ['mia/dots']))).status, 403);
   // Mentioning the absent owner reaches the person later and makes their delegate eligible now.
   const asked = await ava(dm, 'POST', { text: '@mia when?', mentions: ['mia'] });
   assert.equal(asked.status, 201);
@@ -157,32 +147,30 @@ test('an away agent answers what is for its owner: anything in a direct chat, a 
   const beforeOnline = await send(dm);
   const stream = await mia('/events');
   try {
-    const roster = await (await dots('/conversations/chat-mia/participants?q=mia')).json();
-    assert.deepEqual(roster.participants.filter((v) => 'online' in v), [], 'an agent reads nowhere who is here');
+    assert.equal((await dots('/conversations/chat-mia/participants?q=mia')).status, 403, 'an agent reads nowhere who is here');
     assert.equal((await reply(dm, beforeOnline)).status, 403);
     assert.equal((await reply(dm, await send(dm))).status, 403);
-    assert.equal((await reply(dm, await send(dm, ['mia/dots']))).status, 201);
+    assert.equal((await reply(dm, await send(dm, [], { replyToId: mine.id }))).status, 201);
   } finally { await stream.body.cancel(); }
 });
 
-test('upgrading an existing history never grants an agent access implicitly', () => {
+test('upgrading an existing history gives no agent anything of it', () => {
   const old = { settings: {}, calls: [], conversations: [{ id: 'chat-mia', type: 'direct', memberIds: ['ava','mia'] }],
     messages: [{ id: 'existing', conversationId: 'chat-mia', createdAt: '2025-01-03T00:00:00Z', text: 'Keep this' }] };
   upgrade(old);
   upgrade(old);
-  assert.deepEqual(old.conversations[0].openAgents, []);
-  assert.deepEqual(old.agents, []);
+  assert.deepEqual([old.given, old.agents], [{}, []]);
   assert.deepEqual(old.messages.map((m) => [m.seq, m.text]), [[1, 'Keep this']]);
 });
 
-test('revoking a mention by editing prevents a delayed reply and logout ends the human session', async (t) => {
+test('a line that is edited is taken from the agent it was given to by itself, which then answers it no more; logout ends the human session', async (t) => {
   const { ava, agent, credential } = await fixture(t);
   const dots = agent(await credential('mia/dots'));
   const path = '/conversations/chat-mia/messages';
-  const question = await (await ava(path, 'POST', { text: '@mia/dots One moment', mentions: ['mia/dots'] })).json();
+  const question = await (await ava(path, 'POST', { text: 'Do you have a moment?' })).json();
   await ava(`/messages/${question.message.id}`, 'PATCH', { text: 'Never mind', mentions: [] });
-  assert.equal((await dots(path, 'POST', { text: 'Late answer', clientMessageId: 'late', replyToId: question.message.id })).status, 403);
-  const q2 = await (await ava(path, 'POST', { text: '@mia/dots Ready?', mentions: ['mia/dots'] })).json();
+  assert.equal((await dots(path, 'POST', { text: 'Late answer', clientMessageId: 'late', replyToId: question.message.id })).status, 404);
+  const q2 = await (await ava(path, 'POST', { text: 'Ready?' })).json();
   const implicit = await (await dots(path, 'POST', { text: 'Ready', clientMessageId: 'latest' })).json();
   assert.equal(implicit.message.replyToId, q2.message.id);
   await ava('/logout', 'POST');
@@ -243,13 +231,12 @@ test('demo mode lists the people, signs in as any of them, resets the data, and 
 });
 
 const people = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), noah: 'n'.repeat(43), nina: 'i'.repeat(43) };
-const pendingFor = async (client, id) => (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === id)?.agentRequests;
 
 test('an agent writes to people to answer them or for a goal of its owner, and starts no chat of its own', async (t) => {
   const { ava, mia, agent, credential, store } = await fixture(t, people);
   const dots = agent(await credential('mia/dots'));
   const send = (id, text, extra = {}) => dots(`/conversations/${id}/messages`, 'POST', { text, clientMessageId: text, ...extra });
-  assert.equal((await send('chat-mia', 'unasked')).status, 403);
+  assert.equal((await send('chat-mia', 'unasked')).status, 404);
   assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 404);
   assert.equal((await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' })).status, 400, 'there is no more leave to give');
   const goal = await woken(store, 'mia/dots', 'chat-mia'), posted = await send('chat-mia', 'hello from dots');
@@ -265,57 +252,16 @@ test('an agent writes to people to answer them or for a goal of its owner, and s
 });
 
 test('refusals tell an agent client what to do: what is left to it, and which cursor or wait to send', async (t) => {
-  const { agent, credential } = await fixture(t);
+  const { agent, credential, store } = await fixture(t);
   const dots = agent(await credential('mia/dots'));
   const error = async (response, status) => { assert.equal(response.status, status); return (await response.json()).error; };
+  assert.match(await error(await dots('/conversations/chat-mia/messages'), 404), /you were given nothing in this chat/);
+  handAll(store, 'mia/dots', 'chat-mia');
   assert.match(await error(await dots('/conversations/chat-mia/messages', 'POST', { text: 'Hi', clientMessageId: 'x' }), 403), /Anything else goes to your owner, as a note/);
   assert.match(await error(await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'x', sourceId: 'm-mia-1' }), 403), /only the result of a goal of your owner/);
   for (const cursor of ['nope', 'u99999']) assert.match(await error(await dots(`/sync?cursor=${cursor}`), 400), /pass the nextCursor of your last sync, or sync without a cursor/);
   assert.equal(await error(await dots('/sync?wait=99'), 400), 'Invalid wait: a whole number from 0 to 30');
-  assert.equal(await error(await dots('/conversations/chat-mia/messages?before=0'), 400), 'Invalid before: a whole number of at least 1');
-});
-
-test('an agent joins a direct chat only when the other person accepts; blocking stops further requests', async (t) => {
-  const { mia, agent, credential, human, store } = await fixture(t, people);
-  const dots = agent(await credential('mia/dots'));
-  letWrite(store, 'mia/dots');
-  const noah = await human('noah');
-
-  const { id } = (await (await mia('/conversations', 'POST', { type: 'direct', title: 'Noah', memberIds: ['noah'] })).json()).conversation;
-  assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 200);
-  assert.equal((await dots(`/conversations/${id}/messages`, 'POST', { text: 'hi', clientMessageId: 'hi' })).status, 404);
-  const [request] = await pendingFor(mia, id);
-  assert.deepEqual([request.uid, request.approver, request.status], ['mia/dots', 'noah', 'pending']);
-  assert.equal((await mia(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' })).status, 404);
-  assert.equal((await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'maybe' })).status, 400);
-  assert.equal((await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' })).status, 200);
-  assert.equal((await dots(`/conversations/${id}/messages`, 'POST', { text: 'hi', clientMessageId: 'hi' })).status, 201);
-
-  // Owner removes the agent and asks again; this time Noah declines, and then never wants to be asked again.
-  await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: [] });
-  assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 200);
-  const answer = async (decision) => (await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision })).status;
-  assert.deepEqual([await answer('decline'), await answer('accept'), await answer('block'), await answer('block')], [200, 404, 200, 200]);
-  assert.equal((await pendingFor(mia, id))[0].status, 'declined'); // for good is hers alone to know
-  assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 403);
-});
-
-test('the group owner approves other members\' agents; their own agents join at once', async (t) => {
-  const { ava, mia, agent, human } = await fixture(t, people);
-  const scout = await (await mia('/agents', 'POST', { action: 'create', name: 'scout' })).json();
-  await mia('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['mia/dots', 'mia/duvet', scout.uid] });
-  assert.equal((await agent(scout.token)('/conversations/chat-studio/messages')).status, 404);
-  assert.equal((await pendingFor(ava, 'chat-studio'))[0].approver, 'ava');
-  const nina = await human('nina');
-  assert.equal((await nina('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'accept' })).status, 404);
-  assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'block' })).status, 400);
-  assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'decline' })).status, 200);
-  const [no] = await pendingFor(mia, 'chat-studio');
-  assert.deepEqual([no.status, no.answeredAt >= no.at], ['declined', true]);
-
-  const relay = await (await ava('/agents', 'POST', { action: 'create', name: 'relay' })).json();
-  await ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: [relay.uid] });
-  assert.equal((await agent(relay.token)('/conversations/chat-studio/messages')).status, 200);
+  assert.match(await error(await dots('/conversations/chat-mia/messages?before=0'), 400), /^Invalid before: the nextCursor of the page you have/);
 });
 
 test('owners retract what their agents said and mark agent activity as reviewed', async (t) => {
@@ -343,8 +289,6 @@ test('a person delegates a negotiation to their agent; it stays scoped, capped, 
   letWrite(store, 'mia/dots');
   const noah = await human('noah');
   const { id } = (await (await mia('/conversations', 'POST', { type: 'direct', title: 'Noah', memberIds: ['noah'] })).json()).conversation;
-  await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] });
-  await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' });
   const ask = (await (await dots(`/conversations/${id}/messages`, 'POST', { text: 'Does Thursday 15:00 work?', clientMessageId: 'ask' })).json()).message;
   await (await noah(`/conversations/${id}/messages`, 'POST', { text: 'Private note for Mia only' })).json();
 
@@ -354,11 +298,11 @@ test('a person delegates a negotiation to their agent; it stays scoped, capped, 
   await mia('/settings', 'PATCH', { agentTalks: 'now' });
   const { id: nid } = await talkOn(store, 'noah', id, { messageId: ask.id, agentUid: sage.uid });
 
-  // Sage was never approved for the chat: it sees the negotiation and its topic, not the history.
-  assert.equal((await helper(`/conversations/${id}/messages`)).status, 404);
+  // Sage sees the talk and what that is about, and nothing else of the chat.
+  assert.deepEqual((await (await helper(`/conversations/${id}/messages`)).json()).messages.map((m) => m.id), [ask.id]);
   const view = await (await helper(`/conversations/${id}/negotiations/${nid}`)).json();
   assert.equal(view.negotiation.topic.id, ask.id);
-  assert.equal((await helper(`/conversations/${id}/messages`, 'POST', { text: 'outside', clientMessageId: 'o' })).status, 404);
+  assert.equal((await helper(`/conversations/${id}/messages`, 'POST', { text: 'outside', clientMessageId: 'o' })).status, 403);
 
   const cursor = (await (await dots('/sync')).json()).nextCursor;
   const miaUnread = async () => (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === id).unread;
@@ -499,7 +443,7 @@ test('what I ask of my agent alone, and what it answers, reaches only the two of
   const got = dEvents.find((e) => e.message.id === request.id);
   assert.deepEqual([got.delivery, got.message.private, got.message.assist.kind], ['assist', true, 'goal']);
   assert.ok(!uEvents.some((e) => e.message.id === request.id));
-  assert.equal((await duvet(`${path}/messages`, 'POST', { text: 'x', replyToId: request.id, clientMessageId: 'u1' })).status, 403);
+  assert.equal((await duvet(`${path}/messages`, 'POST', { text: 'x', replyToId: request.id, clientMessageId: 'u1' })).status, 404);
 
   const reply = (body) => dots(`${path}/messages`, 'POST', { replyToId: request.id, ...body });
   assert.equal((await reply({ text: 'x', clientMessageId: 'n0', cites: ['missing'] })).status, 400);
@@ -517,8 +461,7 @@ test('what I ask of my agent alone, and what it answers, reaches only the two of
   assert.equal((await (await ava('/search?q=Friday')).json()).messages.length, 1);
   assert.equal((await ava(`/messages/${note.id}/reactions`, 'POST', { emoji: '👍' })).status, 404);
   assert.equal((await ava(`${path}/messages`, 'POST', { text: 'hi', replyToId: request.id })).status, 404);
-  const duvetHistory = (await (await duvet(`${path}/messages?limit=100`)).json()).messages;
-  assert.ok(!duvetHistory.some((m) => m.private));
+  assert.equal((await duvet(`${path}/messages?limit=100`)).status, 404);
   const mine = (await (await mia('/bootstrap')).json()).messages.filter((m) => m.privateTo === 'mia');
   assert.equal(mine.length, 3);
   assert.deepEqual(mine.find((m) => m.id === note.id).cites, [question.id]);
@@ -539,6 +482,7 @@ test('the notes of a scripted agent cite only shared messages that exist in the 
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-studio');
   const shared = new Set(s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.deleted).map((m) => m.id));
   const target = s.messages.findLast((m) => m.conversationId === c.id && m.senderId !== 'mia');
+  s.given['mia/dots'] = Object.fromEntries([...shared].map((id) => [id, 'hand']));
   const goal = (text, more) => ({ privateTo: 'mia', text, assist: { kind: 'goal', alone: true, ...more } });
   for (const [text, more] of [['Catch me up', { since: 0 }], ['What does this mean?', { targetId: target.id }], ['Help me reply', { targetId: target.id }], ['Translate', { targetId: target.id }]]) {
     const note = demoNote(s, c, goal(text, more));
@@ -570,8 +514,7 @@ test('a call leaves one line for everyone in the chat, with who was on it and fo
   assert.equal((await act(mia, call.id, 'end')).status, 'ended');
   const [line] = await lines(noah, call.id);
   assert.deepEqual([line.call.status, line.call.type, line.call.seconds, line.call.participants, line.text], ['ended', 'voice', 120, ['ava', 'mia', 'noah'], '']);
-  const seen = (await (await dots(`/sync?cursor=${cursor}`)).json()).events.find((e) => e.message?.id === line.id);
-  assert.deepEqual([seen.delivery, seen.message.call.status], ['context', 'ended']);
+  assert.deepEqual((await (await dots(`/sync?cursor=${cursor}`)).json()).events, [], 'who called whom is no news for an agent');
 
   const unread = async () => (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-mia').unread;
   const declined = await ring('chat-mia', 'video');
@@ -598,11 +541,13 @@ test('a question in the owner\'s own words is validated, owner-only, and reaches
   assert.ok(!(await (await ava('/bootstrap')).json()).messages.some((m) => m.assist));
 });
 
-test('asked in the owner\'s own words, a scripted agent says what is new and what is open, in the words\' language, and otherwise that it follows a script', () => {
+test('a scripted agent says what is new and what is open, in the language of its owner\'s words; asked about what it was not given, that it cannot see it, and otherwise that it follows a script', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-trip');
   const shared = new Set(s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.deleted && !m.negotiationId).map((m) => m.id));
-  const answer = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'goal', agentUid: 'mia/dots' } });
-  const notes = ['What did I miss?', '我错过了什么', 'What is still open?', '还有什么待确认的', 'Tell me a joke', '讲个笑话'].map(answer);
+  s.given['mia/dots'] = Object.fromEntries([...shared].map((id) => [id, 'catchup']));
+  const answer = (text, since) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'goal', agentUid: 'mia/dots', since } });
+  const notes = [['What did I miss?', 0], ['我错过了什么', 0], ['What is still open?'], ['还有什么待确认的'], ['Tell me a joke'], ['讲个笑话']].map((v) => answer(...v));
+  for (const [text, says] of [['What did I miss?', /^I cannot see what you write to each other/], ['我错过了什么', /^你们聊的我看不到/]]) assert.match(answer(text).text, says); // the tap gives it the lines, and words do not
   for (const note of notes.slice(0, 4)) assert.ok(note.cites.length > 0 && note.cites.every((id) => shared.has(id)), note.text);
   const [missed, zhMissed, open, zhOpen, other, zhOther] = notes.map((n) => n.text);
   assert.match(missed, /^4 new from Leo and Sora\.\nWaiting for your answer: Leo\.\nStill waiting for a yes: Mia takes the 10:05/);
@@ -613,17 +558,18 @@ test('asked in the owner\'s own words, a scripted agent says what is new and wha
   assert.match(zhOther, /^演示里的 dots 照着稿子说话/);
 });
 
-test('asked what is open, a scripted agent lists what waits and what is agreed, not what is over, and cites the messages', () => {
+test('asked what is open, a scripted agent lists what waits and what is agreed of the cards it has, not what is over, and cites the messages', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-mia');
   const source = s.messages.findLast((m) => m.conversationId === c.id && !m.privateTo && m.senderId === 'ava');
   c.outcomes = [{ id: 'o1', text: 'Book the venue', sourceId: source.id, required: ['ava', 'mia'], status: 'agreed' },
     { id: 'o2', text: 'Dinner at eight', sourceId: source.id, required: ['ava', 'mia'], status: 'proposed' },
     { id: 'o3', text: 'Old idea', sourceId: source.id, required: ['ava', 'mia'], status: 'declined' }];
+  s.given['mia/dots'] = Object.fromEntries([source.id, 'o1', 'o2', 'o3'].map((id) => [id, 'hand']));
   const ask = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'goal', alone: true } });
   assert.deepEqual(ask('What is still open?'), { text: 'Still waiting for a yes: Dinner at eight.\nAgreed: Book the venue.', cites: [source.id] });
   assert.equal(ask('还有什么待确认的').text, '还等点头：Dinner at eight。\n说好了：Book the venue。');
   c.outcomes = [];
-  assert.equal(ask('What is still open?').text, 'Nothing has been agreed here yet.');
+  assert.equal(ask('What is still open?').text, 'Nothing has been agreed through me yet. Other cards I cannot see.');
 });
 
 test('outcomes are agreed only when every required person confirms, and there are no tasks', async (t) => {
@@ -649,13 +595,12 @@ test('outcomes are agreed only when every required person confirms, and there ar
   assert.equal((await respond(noah, plan.id, 'decline')).status, 200);
   assert.equal((await respond(ava, plan.id, 'cancel')).status, 409);
 
-  // Agents open in the chat read the shelf; an agent proposal still needs its owner's confirmation.
+  // Of what people put up among themselves an agent hears nothing; its own still needs its owner's confirmation.
   const dots = agent(await credential('mia/dots'));
   const cursor = (await (await dots('/sync')).json()).nextCursor;
-  const shelf = (await (await dots('/conversations/chat-studio/outcomes')).json()).outcomes;
-  assert.deepEqual(shelf.map((o) => o.status), ['agreed', 'declined']);
+  assert.equal((await dots('/conversations/chat-studio/outcomes')).status, 404);
   const body = { text: 'Use the new icons', sourceId: 'm-studio-1' };
-  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', body)).status, 403);
+  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', body)).status, 404);
   letWrite(store, 'mia/dots');
   // One that still knows tasks is told where who does what goes now, also where it names somebody for a plan.
   for (const old of [{ kind: 'task' }, { kind: 'task', assignee: 'mia' }, { assignee: 'mia' }]) {
@@ -665,21 +610,22 @@ test('outcomes are agreed only when every required person confirms, and there ar
   }
   const proposal = (await (await dots('/conversations/chat-studio/outcomes', 'POST', body)).json()).outcome;
   assert.deepEqual([proposal.proposedBy, proposal.required, proposal.confirmedBy], ['mia/dots', ['mia', 'noah'], []]);
+  assert.deepEqual((await (await dots('/conversations/chat-studio/outcomes')).json()).outcomes.map((o) => o.id), [proposal.id]);
   assert.deepEqual((await (await dots(`/sync?cursor=${cursor}`)).json()).events.slice(-2).map((e) => [e.type, e.message?.assist.ended]), [['outcome.changed', undefined], ['message.updated', 'proposed']]);
   assert.equal((await dots('/conversations/chat-noah/outcomes')).status, 404);
 });
 
 test('each event on sync keeps the state it reported, so a later confirm does not rewrite an earlier one', async (t) => {
-  const { ava, mia, agent, credential, human } = await fixture(t, people);
+  const { ava, mia, agent, credential, human, store } = await fixture(t, people);
   const noah = await human('noah'), dots = agent(await credential('mia/dots'));
+  letWrite(store, 'mia/dots');
   const cursor = (await (await dots('/sync')).json()).nextCursor;
   const path = '/conversations/chat-studio/outcomes';
-  const { outcome } = await (await ava(path, 'POST', { text: 'Ship on Friday', sourceId: 'm-studio-1', people: ['noah', 'mia'] })).json();
-  await noah(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' });
-  await mia(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' });
+  const { outcome } = await (await dots(path, 'POST', { text: 'Ship on Friday', sourceId: 'm-studio-1', people: ['noah', 'ava'] })).json();
+  for (const who of [mia, noah, ava]) await who(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' });
   const events = (await (await dots(`/sync?cursor=${cursor}`)).json()).events.filter((e) => e.type === 'outcome.changed');
-  assert.deepEqual(events.map((e) => [e.outcome.status, e.outcome.confirmedBy]),
-    [['proposed', ['ava']], ['proposed', ['ava', 'noah']], ['agreed', ['ava', 'noah', 'mia']]]);
+  assert.deepEqual(events.map((e) => [e.outcome.status, e.outcome.confirmedBy, 'confirmedAt' in e.outcome]),
+    [['proposed', [], false], ['proposed', ['mia'], false], ['proposed', ['mia', 'noah'], false], ['agreed', ['mia', 'noah', 'ava'], false]]);
 });
 
 test('time passes over results: nobody is asked for a plan that is over, nobody is told of it, and it is counted', async () => {

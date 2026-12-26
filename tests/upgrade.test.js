@@ -75,7 +75,7 @@ for (const name of JOURNAL_FILES) {
     const shared = await as('ava', () => store.sendMessage('chat-trip', { text: 'Bring towels.' }));
     assert.equal(shared.seq, last + 1);
     const turn = await agentSend(store, s.agents.find((a) => a.uid === 'mia/dots'), trip, { negotiationId: n.id, text: 'Thursday it is.', clientMessageId: 'up-1' });
-    assert.equal(turn.message.seq, last + 1);
+    assert.equal(s.messages.find((m) => m.id === turn.message.id).seq, last + 1);
     assert.equal(trip.lastSeq, last + 1);
     assert.equal(unreadOf(s, trip, 'sora'), sora + 1);
     await as('mia', () => store.updateConversation('chat-trip', { read: true }));
@@ -216,7 +216,6 @@ test('state-pre-agents.json: a file from before agents is numbered once, in time
     const list = s.messages.filter((m) => m.conversationId === c.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     assert.deepEqual(list.map((m) => m.seq), list.map((_, i) => i + 1), c.id);
     assert.equal(c.lastSeq, list.length);
-    assert.deepEqual(c.openAgents, []);
     if (c.type === 'group') assert.equal(c.ownerUid, c.memberIds[0]);
     // The one person this version knew keeps their unread count; nobody else gains one.
     for (const uid of c.memberIds) {
@@ -301,6 +300,20 @@ test('state-with-data-urls.json: a start stopped before its save leaves the data
   await next.writeQueue;
   assert.ok(!(await readFile(dataFile, 'utf8')).includes('data:'));
   assert.equal((await readdir(join(dir, 'files'))).length, 3);
+});
+
+test('of a time when agents were let into a chat, a no stands until its own person has let the agent in after it; a yes of whoever had owned the group before is not theirs', () => {
+  const line = (n, conversationId, senderId, system) => ({ id: `let-${n}`, conversationId, senderId, system, text: '', seq: n, createdAt: new Date(Date.now() + n * 60_000).toISOString() });
+  const kept = (...later) => {
+    const s = new Store({ demoReplies: false }).state, chat = (id) => s.conversations.find((c) => c.id === id);
+    chat('chat-studio').openAgents = ['leo/muse'];
+    chat('chat-studio').ownerUid = chat('chat-trip').ownerUid = 'ava';
+    s.messages.push(line(1, 'chat-trip', 'ava', { kind: 'left', uid: 'leo/muse' }), ...later);
+    upgrade(s);
+    assert.equal(chat('chat-studio').openAgents, undefined);
+    return (s.agentBlocks?.ava ?? []).map((h) => h.uid);
+  }, yes = line(3, 'chat-studio', 'leo', { kind: 'reads', uid: 'leo/muse' }), passed = (n) => line(n, 'chat-studio', 'mia', { kind: 'gone', uid: 'mia', owner: 'ava' });
+  assert.deepEqual([kept(), kept(yes), kept(yes, passed(4)), kept(passed(2), yes)], [['leo/muse'], [], ['leo/muse'], []]);
 });
 
 test('tasks of a state from before open like any result: what was agreed or done stands, what waited waits, and nothing of them is lost', () => {

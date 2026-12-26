@@ -4,11 +4,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
+import { asksSomething, confides, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedOf, asksMe, awaited, calledIn, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, givesWay, goalNamed, hearing, heir, inOwnWords, isHome, joined, joinsFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, noOneBack, noTasks, notBefore, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, saidIn, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod } from './agents.js';
-import { concerns, isZone, unsaidIn, withLine } from './typed-yes.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, givesWay, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes } from './agents.js';
+import { concerns, isZone, unsaidIn, withLine, movesIt, onceMore } from './typed-yes.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -19,7 +19,7 @@ export const LIVE = ['pending', 'open'];
 // The line a call leaves is stored as the caller's message, but it is the chat's record of the call: nobody edits or deletes it,
 // the caller included.
 const CALL_RECORD = "A call's line is its record in the chat. It cannot be edited or deleted.";
-// So is a line the chat itself keeps (who joined by a link, an agent that no longer reads the chat): it is stored as a message
+// So is a line the chat itself keeps (who joined by a link, who left): it is stored as a message
 // of whoever it is about, and neither they nor the owner of an agent it names may reword it or take it away.
 const CHAT_RECORD = "This line is the chat's own record. It cannot be edited or deleted.";
 // To the owner of an agent that somebody keeps away (see keptAway in src/agents.js).
@@ -78,7 +78,7 @@ function assertText(value, field, maxLength) {
   return text;
 }
 
-// Each person's read position is the highest message seq they have seen. Agents have runs instead (gave in agents.js).
+// Each person's read position is the highest message seq they have seen.
 function seedReads(state) {
   for (const c of state.conversations) {
     if (c.reads) continue;
@@ -282,31 +282,9 @@ export class Store {
     for (const uid of uids) if (this.chatPrefs(c, uid).unread) this.chatPrefs(c, uid).news = o.id;
   }
 
-  // Inside a change: this person is asked something that can be taken back and asked again (`what`: the agent to
-  // let in). It adds to their unread once until they have read the chat; repeating it would raise the count without end and leave
-  // nothing there to read.
-  bumpOnce(c, uid, what) {
-    const prefs = this.chatPrefs(c, uid);
-    if (prefs.asked?.includes(what) && prefs.unread) return;
-    this.bump(c, uid);
-    prefs.asked = [...(prefs.asked || []), what];
-  }
-  // Taken back before they read it: nothing of it is left to find, so it counts no more.
-  unbump(c, uid, what) {
-    const prefs = this.chatPrefs(c, uid);
-    if (!prefs.asked?.includes(what) || !prefs.unread) return;
-    prefs.asked = prefs.asked.filter((v) => v !== what);
-    prefs.unread--;
-  }
-  // Inside a change: these agents do not ask to come in any more.
-  dropRequests(c, dropped) {
-    if (!c.agentRequests?.some(dropped)) return;
-    for (const r of c.agentRequests) if (r.status === 'pending' && dropped(r)) this.unbump(c, r.approver, r.uid);
-    c.agentRequests = c.agentRequests.filter((r) => !dropped(r));
-  }
   // They have read the chat, or written in it.
   markRead(c, uid, upTo = c.lastSeq || 0) {
-    Object.assign(this.chatPrefs(c, uid), { unread: 0, mentions: 0, news: undefined, asked: undefined });
+    Object.assign(this.chatPrefs(c, uid), { unread: 0, mentions: 0, news: undefined });
     (c.reads ||= {})[uid] = upTo;
   }
 
@@ -346,10 +324,14 @@ export class Store {
   // What each agent made of a message (`delivery`) is not for the chat: "context" on one that mentions an agent would tell
   // everyone that its sender keeps that agent away. Only an answer they can read says that it was given for an absent owner.
   // The name its sender gave it is theirs: so their app knows that what it waits to send has arrived.
-  humanMessage({ signature, clientMessageId, delivery, goalId, ...m }, uid = this.viewer, answeredBy = []) {
+  humanMessage({ signature, clientMessageId, delivery, goalId, ...m }, uid = this.viewer, answeredBy = [], shown) {
     const away = answeredBy.filter((a) => delivery?.[a] === 'delegation_candidate');
     const wants = m.held && !m.negotiationId && !m.deleted && wantsOwner(this.state, this.state.conversations.find((c) => c.id === m.conversationId), m);
-    return { ...m, ...(wants && { wantsOwner: wants }), ...(goalId && ownerOf(this.state, m.senderId) === uid && { goalId }), ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }),
+    const goal = m.assist && askedOf(m.assist) && hears(this.state, m); // as long as an answer to it still counts, my page says who has given one
+    // `had`: which agents have this line of mine. A friend's goes by their choice about read receipts, and by mine.
+    const mine = ownerOf(this.state, m.senderId) === uid && !m.privateTo && !m.negotiationId && !m.system && !m.deleted && this.state.agents.some((a) => has(this.state, a.uid, m.id));
+    const had = Object.entries(mine ? whoHas(this.state, this.state.conversations.find((v) => v.id === m.conversationId), m, uid, shown) : {}).filter(([a]) => ownerOf(this.state, a) === uid || (this.sharesReads(ownerOf(this.state, a)) && this.sharesReads(uid)));
+    return { ...m, ...(had.length && { had: Object.fromEntries(had) }), ...(goal && { assist: { ...m.assist, ...heardFrom(this.state, m) } }), ...(wants && { wantsOwner: wants }), ...(goalId && ownerOf(this.state, m.senderId) === uid && { goalId }), ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }),
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
   }
 
@@ -470,13 +452,11 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
-    const { preferences, negotiations: all, outcomes, passed: _passed, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, agentReads: _agentReads, demoHint, ...shared } = c;
+    const { preferences, negotiations: all, outcomes, passed: _passed, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, reads: _reads, demoHint, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0, news, passed } = this.chatPrefs(c, uid), asks = asksMe(this.state, c, uid, passed);
     // Who shares no receipts, or everyone when this person shares none, has no entry: 0 is someone who has read nothing.
-    // An agent goes by its owner's choice.
     const shares = (id) => id === uid || (this.sharesReads(id) && this.sharesReads(uid));
     const reads = Object.fromEntries(c.memberIds.filter(shares).map((id) => [id, c.reads?.[id] ?? 0]));
-    const agentReads = Object.fromEntries(this.state.agents.filter((a) => c.agentReads?.[a.uid] && accessible(c, a) && shares(a.ownerUid)).map((a) => [a.uid, c.agentReads[a.uid]]));
     const negotiations = (all || []).filter((n) => mayRead(this.state, c, n, uid));
     // Someone asked into a talk that went on without them is told that it is over and, once everyone confirmed, settled: never what.
     const missed = negotiations.filter((n) => ownersOf(this.state, n.absent ?? []).includes(uid)).map((n) => ({ ...(n.topicId ? { topicId: n.topicId } : { subject: n.subject, at: n.at }),
@@ -488,14 +468,16 @@ export class Store {
     // `settles`: what I named for it will be my yes, so that nobody asks me again (willSettle).
     const first = (n) => LIVE.includes(n.status) && n.approvedBy && !n.approvedBy.includes(uid) && this.setting(uid, 'agentTalks') === '10m' && !n.approveAt?.[uid] && !this.haveAllTalked(uid, ownersOf(this.state, n.parties));
     const waits = (n) => { const heldFor = awaited(this.state, n); return { ...n, ...(first(n) && { first: true }), ...(n.status === 'open' && { turn: turnIn(this.state, n), ...(heldFor.length && { heldFor }), ...(willSettle(this.state, c, n, uid) && { settles: true }) }) }; };
-    // `may`: what I can do about a result, `goesTo`: the agent that takes what I want otherwise, and `wantsOwner`: who would rather hear from
+    // `may`: what I can do about a result, `goesTo`: the agent of mine that takes what I want otherwise (writesTo), and `wantsOwner`: who would rather hear from
     // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send. `offer`: what I typed and may put into my open row (offeredLine).
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id && !(['proposed', 'agreed'].includes(o.status) && v.heldFor && v.endedAt)) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
-      .map((o) => { const may = mayDo(this.state, c, o, uid), wish = wishOn(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o), offer = may.includes('say') && offeredLine(this.state, c, o, uid); return { ...o, wish: wish ? { by: wish.uid, agent: wish.agent, ...(wish.uid === uid && wish.own && { goal: wish.goal }) } : undefined, may, ...(!o.replaces && may.includes('confirm') && o.heldFor && { instead: givesWay(this.state, c, o, uid).map((v) => v.text)[0] }), ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(offer && { offer: offer.id }), ...(!o.heldFor && (o.status === 'agreed' ? may.includes('leave') : o.status === 'proposed' && may.includes('confirm')) && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
+      .map((o) => { const may = mayDo(this.state, c, o, uid), wish = wishOn(this.state, c, o, uid), a = may.includes('decline') && this.writesTo(c, o, uid); const typed = this.typed(c, o, uid), off = o.status === 'proposed' && may.includes('confirm') && offWhatISaid(this.state, c, o, uid), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o), offer = may.includes('say') && offeredLine(this.state, c, o, uid); return { ...o, wish: wish ? { by: wish.uid, agent: wish.agent, ...(wish.uid === uid && wish.own && { goal: wish.goal }) } : undefined, may, ...(!o.replaces && may.includes('confirm') && o.heldFor && { instead: givesWay(this.state, c, o, uid).map((v) => v.text)[0] }), ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined, ...(offer && { offer: offer.id }), ...(!o.heldFor && (o.status === 'agreed' ? may.includes('leave') : o.status === 'proposed' && may.includes('confirm')) && typedOtherwise(this.state, c, o, uid) && { otherwise: true }), ...(off && { off }) }; });
     // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
     const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
+    // `myQuestion`: what I asked this group last, for the box of my agent. `awayFirst`: whose agent has the line that asks them while they are away, which stands under the field of whoever writes it.
+    const myQuestion = askedGroup(this.state, c, uid), awayFirst = c.memberIds.filter((who) => who !== uid && this.answersFirst(c, who, uid));
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
-      ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
+      ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(myQuestion && { myQuestion }), ...(awayFirst.length && { awayFirst }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
@@ -504,15 +486,18 @@ export class Store {
     const s = this.state;
     const conversations = s.conversations.filter((c) => c.memberIds.includes(uid));
     const chats = new Map(conversations.map((c) => [c.id, c]));
-    const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted && !m.reminder && !m.asked)) && // `reminder`: of a task, `asked`: that somebody asked for me in person, when there were such
+    const messages = s.messages.filter((m) => chats.has(m.conversationId) && !['reads', 'left'].includes(m.system?.kind) && (!m.privateTo || (m.privateTo === uid && !m.deleted && !m.reminder && !m.asked)) && // `reminder`: of a task, `asked`: that somebody asked for me in person, when there were such
       mayRead(s, chats.get(m.conversationId), m, uid));
     const answers = new Map();
     for (const m of messages) if (m.replyToId && m.senderId.includes('/')) answers.set(m.replyToId, [...(answers.get(m.replyToId) ?? []), m.senderId]);
-    // Agents I may meet: senders I can read, agents open in my chats, the parties of talks I take part in, and whoever put up a result
-    // I am sent: its card stands on their side, also once they have been taken out of the chat.
+    // Which agents everybody there knows to have a line: they wrote about it in the chat, or it stands in a row of a list of theirs.
+    const shown = new Map(), show = (id, agent) => shown.set(id, [...(shown.get(id) ?? []), agent]);
+    for (const m of messages) if (m.replyToId && m.senderId.includes('/') && !m.privateTo && !m.negotiationId && !m.deleted) show(m.replyToId, m.senderId);
+    for (const c of conversations) for (const o of outcomesFor(s, c, uid)) if (!o.heldFor && o.proposedBy.includes('/')) for (const id of [o.lines, o.typed].flatMap((v) => Object.values(v ?? {}).flat())) show(id, o.proposedBy);
+    // Agents I may meet: senders I can read, the parties of talks I take part in, whoever put up a result I am sent, and any that is connected for somebody in one of my chats: people see of each other that they have one.
     // The agents I keep away are mine alone to see; I hold a row for each, so I can always undo that.
     const kept = keptBy(s, uid);
-    const used = new Set([...messages.map((m) => m.senderId), ...kept, ...conversations.flatMap((c) => [...(c.openAgents || []),
+    const used = new Set([...messages.map((m) => m.senderId), ...kept, ...s.agents.filter((a) => conversations.some((c) => accessible(c, a)) && this.comes(a)).map((a) => a.uid), ...conversations.flatMap((c) => [
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties), ...outcomesFor(s, c, uid).map((o) => o.proposedBy)])]);
     // The people I share a chat with, and whoever is named in one of mine: they have left it, or a message of theirs was
     // forwarded there. Anyone else is found by their exact username. What I hold is kept, for `holds`.
@@ -524,9 +509,9 @@ export class Store {
     return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u, uid)), agentBlocks: kept.map((v) => ({ uid: v })),
       // Whoever came first runs this on their computer: what a page says of it when it does not answer. null: it is mine.
       host: uid === s.currentUserId ? null : s.users.find((u) => u.id === s.currentUserId)?.name,
-      // `met`: this person has given that agent of theirs something to do before, also where it ended in a sentence of their own and is gone from their messages.
-      agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({ ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid) && { met: true }),
-        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
+      // `met`: this person has given that agent of theirs something to do before, also where it ended in a sentence of their own and is gone from their messages. `handed`: and that was more than a question of their own.
+      agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({ ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid) && { met: true }), ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid && !m.assist.lines) && { handed: true }),
+        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, ...(a.ownerUid !== uid && !a.revoked && this.comes(a) && { comes: true }), ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
@@ -535,7 +520,7 @@ export class Store {
       delegate: s.delegates[uid] || null,
       devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at, link, file }) => ({ id, name, at, seen, ...(link && { link }), ...(file && { file }) })),
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
-      messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id))),
+      messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id), shown.get(m.id))),
       calls: s.calls.filter((v) => chats.has(v.conversationId) && (!v.endedAt || [v.invited, v.participants].some((uids) => uids?.includes(uid)))), settings: this.preferences(uid) };
   }
 
@@ -874,33 +859,6 @@ export class Store {
     });
   }
 
-  async answerRequest(id, input) {
-    const c = this.getConversation(id);
-    // Never again is said after a no as well.
-    const req = c.agentRequests?.find((r) => r.uid === input.uid && r.approver === this.viewer && ['pending', input.decision === 'block' && 'declined'].includes(r.status));
-    if (!req) throw new HttpError(404, 'No pending agent request');
-    if (!['accept', 'decline', 'block'].includes(input.decision) || (input.decision === 'block' && c.type !== 'direct')) {
-      throw new HttpError(400, 'Decision must be accept or decline, or block in a direct chat');
-    }
-    const s = this.state, me = this.viewer, block = input.decision === 'block';
-    let result;
-    await this.commitAll((change) => {
-      result = change('access.changed', () => {
-        if (input.decision === 'accept') {
-          c.agentRequests = c.agentRequests.filter((r) => r !== req);
-          c.openAgents = [...new Set([...(c.openAgents || []), req.uid])];
-        } else {
-          Object.assign(req, { status: 'declined', answeredAt: new Date().toISOString() });
-        }
-        return { conversationId: id, audience: [req.uid] };
-      });
-      const a = s.agents.find((v) => v.uid === req.uid);
-      if (input.decision === 'accept') change('message.created', () => this.accessLine(c, a, 'reads'));
-      if (block && !keptAway(s, me, a.uid)) this.keepFrom(change, a);
-    });
-    return clone(result);
-  }
-
   // Somebody else's agent is to leave me alone, in every chat, until I undo it (keptAway in src/agents.js). Only one that I meet, so the answer
   // never tells whether one I cannot see exists.
   async keepAway(uid) {
@@ -960,12 +918,14 @@ export class Store {
     return clone(message);
   }
   // The same inside commitAll.
-  write(change, type, c, fields, line) {
+  write(change, type, c, fields, line, to = []) {
     const me = this.viewer, message = change(type, () => {
       for (const uid of c.memberIds) if (uid !== me) this.bump(c, uid, fields.mentions?.includes(uid));
       this.chatPrefs(c).archived = false;
       this.markRead(c, me, (c.lastSeq || 0) + 1); // the number recordChange gives this message right after
-      return this.post({ conversationId: c.id, senderId: me, ...fields });
+      const m = this.post({ conversationId: c.id, senderId: me, ...fields });
+      for (const uid of to) give(this.state, uid, m, 'card');
+      return m;
     });
     // What I answer in the chat my agent need not take up any more. A laugh alone is no answer.
     for (const n of (c.negotiations ?? []).filter((v) => v.bySetting && LIVE.includes(v.status) && takesPart(this.state, v, me) && !v.approvedBy.includes(me))) {
@@ -1021,11 +981,18 @@ export class Store {
     });
   }
 
+  // Whom I write to where I want a card otherwise: my agent that has the matter, else the first of mine that can come, whoever put the card up; not one that somebody asked for it keeps away. What only I have, or what a talk came to,
+  // stays with the agent that has it. None: into the chat.
+  writesTo(c, o, uid) {
+    const s = this.state, takes = takesOn(s, c, o, uid), mine = takes?.ownerUid === uid && (o.heldFor || this.canCome(takes)) ? takes : null;
+    return mine ?? (o.heldFor || o.negotiationId ? null : s.agents.find((a) => a.ownerUid === uid && !a.revoked && this.canCome(a) && !o.required.some((who) => who !== uid && keptAway(s, who, a.uid))) ?? null);
+  }
+
   // Inside a commit: I want a result otherwise and say how. An agent in the matter (takesOn) comes back with a new one. My own has my
   // words as its next goal, for it alone, and in a talk it goes first. Otherwise they are my message in the chat, which the agent
   // that put the result up, if one did, gets with its goal: that is its again.
-  goOn(change, c, o, { text, mentions }, by) {
-    const s = this.state, me = this.viewer, a = by ?? takesOn(s, c, o, me), n = negotiationOf(c, o.negotiationId), deadline = new Date(Date.now() + DAY).toISOString();
+  goOn(change, c, o, { text, mentions }, a) {
+    const s = this.state, me = this.viewer, n = negotiationOf(c, o.negotiationId), deadline = new Date(Date.now() + DAY).toISOString();
     const goal = a && s.messages.findLast((m) => m.assist?.agentUid === a.uid && !m.deleted && (n ? m.assist.negotiationId === n.id : m.assist.outcomeId === o.id));
     const source = this.sharedMessage(c, o.sourceId)?.id;
     if (a?.ownerUid !== me) {
@@ -1033,11 +1000,12 @@ export class Store {
         const { ended, outcomeId, ...open } = goal.assist;
         goal.assist = { ...open, deadline, replaces: o.id };
       }
-      return this.write(change, 'message.created', c, { text, mentions, replyToId: source ?? null, ...(!n && { declines: o.id }) }); // of a talk's result only those in it know
+      // Of a talk's result only those in it know, so the line does not say what it is about; their agents get it all the same.
+      return this.write(change, 'message.created', c, { text, mentions, replyToId: source ?? null, ...(!n && { declines: o.id }) }, undefined, n?.parties);
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
       // With the message it was about gone there is nothing to ask them under: then it is a goal like one that came without a message, but for those the card asks (`among`), not for everybody here.
-      ...(n ? { negotiationId: n.id } : !source ? { among: o.required.filter((uid) => uid !== me) } : goal?.assist.asked ? { asked: goal.assist.asked } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
+      ...(n ? { negotiationId: n.id } : !source ? { among: o.required.filter((uid) => uid !== me) } : goal?.assist.asked ? { asked: goal.assist.asked, ...(goal.assist.lines && { lines: goal.assist.lines }), ...(goal.assist.shown && { shown: goal.assist.shown }) } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
     // What an agent had held for its owner before the result would have the talk wait for that person.
     for (const m of n ? s.messages.filter((v) => v.negotiationId === n.id && v.held && !v.deleted) : []) change('message.deleted', () => this.dropHeld(m, 'discarded'));
     if (n) change('negotiation.changed', () => {
@@ -1129,7 +1097,7 @@ export class Store {
     const found = sensitive(subject);
     if (found) throw new HttpError(400, `The topic contains ${found}; leave it out, or let your owner share it themselves`);
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
-    if (topic) notBefore(goalOn(s, topic, a), s, people);
+    if (topic) sayNothingYet(s, goalOn(s, topic, a));
     // A talk's result is a proposal on its message, and this agent proposes nothing on a request that was sent back to its owner.
     if (topic && sentBack(s, topic, a)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: ask for no talk about it');
     // The same door for an agent: its owner stepped out of a talk about this message, so it asks for no other about it.
@@ -1158,7 +1126,14 @@ export class Store {
   }
 
   // Whether anything acts as this agent: the script, a connected app, or a token of its own. One that is disconnected never comes.
+  // Whether this person's agent answers here for them while they are away, but for those who keep it away.
+  answersFirst(c, who, uid) {
+    const a = this.state.agents.find((v) => v.uid === this.state.delegates[who]);
+    return Boolean(a && accessible(c, a) && this.canCome(a) && !keptAway(this.state, uid, a.uid));
+  }
   canCome(a) { return a.demo || connectionsOf(this.state, a.uid).length > 0 || (!!a.hash && !tokenEnded(a)); }
+  // What a friend is said to have is one that has been here: a key that nobody has used yet is no assistant.
+  comes(a) { return Boolean(a.demo || a.lookedAt) && this.canCome(a); }
 
   // What somebody's agent asks on its owner's word, by name or in a chat of two, goes to the agent of whoever chose that theirs takes it up
   // (`agentTalks`): a talk as any other, at once or after ten minutes. Only to one that reads the chat; without it nothing is promised. Two
@@ -1176,6 +1151,9 @@ export class Store {
 
   // A talk starts as a request; each owner approves by their setting, and it opens once two have. `also` changes more with it.
   async requestTalk(c, { parties, startedBy, askedBy, topicId, subject, approvedBy, within = 24, bySetting }, also) {
+    // Another time for a card is for everybody whom that one asks: where a talk would leave one of them out, they all answer in the chat, and what comes of it asks them all.
+    const card = bySetting && c.outcomes?.find((o) => o.id === this.goalOf({ topicId })?.assist.replaces);
+    if (card && card.required.some((uid) => c.memberIds.includes(uid) && !ownersOf(this.state, parties).includes(uid))) return null;
     // Nobody is put in a talk with an agent they keep away. What that agent asks for is refused, and a goal of its owner's asks nobody
     // (giveGoal). What anyone else asks for goes ahead, since refusing it would tell a third person what is not theirs to know: whoever
     // keeps the agent away then joins only by hand, whatever their setting, and so decides knowing it is there.
@@ -1281,7 +1259,7 @@ export class Store {
   // All that is due is one save and one event: after a pause or a restart that can be every talk there is.
   async expireNegotiations(now = Date.now()) {
     // The note only says what happened, in the owner's language.
-    const unsettled = (owner) => (this.setting(owner, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.');
+    const unsettled = (owner) => (this.setting(owner, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.'), sent = [];
     await this.commitAll((change) => {
       for (const c of this.state.conversations) {
         for (const n of c.negotiations || []) {
@@ -1292,10 +1270,7 @@ export class Store {
           else this.endUnsettled(change, c, n, 'expired', { senderId: n.parties.find((uid) => ownerOf(this.state, uid) === n.startedBy), expired: n.id, text: unsettled(n.startedBy) }, now);
         }
       }
-      for (const m of this.goalsAsking().filter((v) => toRemind(this.state, v, now))) change('message.updated', () => {
-        m.assist.calledAt = new Date(now).toISOString();
-        return m;
-      });
+      for (const m of this.goalsAsking().filter((v) => toRemind(this.state, v, now))) sent.push(this.remindIn(change, m, now));
       // A goal with people comes back the same way.
       for (const m of this.goalsAsking().filter((v) => Date.parse(v.assist.deadline) <= now && !v.assist.negotiationId)) {
         const c = this.state.conversations.find((v) => v.id === m.conversationId), list = c.outcomes?.find((o) => o.id === m.assist.outcomeId);
@@ -1310,7 +1285,24 @@ export class Store {
           text: unsettled(m.privateTo), createdAt: new Date(now).toISOString() }));
       }
     });
+    for (const m of sent) await this.takenUp(m);
   }
+
+  // Whoever has written nothing since I asked is reminded once, in my words and under my agent's name. It hears only that this was done: who has written something else meanwhile is not its to know. Inside commitAll.
+  remindIn(change, goal, now = Date.now()) {
+    const c = this.state.conversations.find((v) => v.id === goal.conversationId), due = reminderOf(this.state, goal);
+    change('message.updated', () => { goal.assist.calledAt = new Date(now).toISOString(); return goal; });
+    return due && change('message.created', () => {
+      for (const uid of c.memberIds) if (uid !== goal.privateTo) this.bump(c, uid, due.mentions.includes(uid));
+      return this.post({ conversationId: c.id, senderId: goal.assist.agentUid, replyToId: goal.assist.targetId, goalId: goal.id, reminds: true, ...due });
+    });
+  }
+  async remind(goal) {
+    let m;
+    await this.commitAll((change) => { m = this.remindIn(change, goal); });
+    await this.takenUp(m);
+  }
+  async takenUp(m) { if (m) await this.takeUp(this.state.conversations.find((c) => c.id === m.conversationId), m); }
 
   async updateNegotiation(id, nid, input) {
     const c = this.getConversation(id), n = negotiationOf(c, nid);
@@ -1379,7 +1371,7 @@ export class Store {
       if (n?.status !== 'open' || !joined(s, n).includes(a.uid)) throw new HttpError(409, 'This talk is no longer open');
     } else if (send) {
       // An agent that was revoked or taken out says nothing more in the chat, whoever sends it.
-      if (!accessible(c, a)) throw new HttpError(409, 'This agent no longer reads the chat, so this can only be discarded');
+      if (!accessible(c, a)) throw new HttpError(409, 'This agent is gone, so this can only be discarded');
       // Nor to whoever wants to hear it from its owner by now: it is still the agent speaking.
       if (wantsOwner(s, c, held)) throw new HttpError(403, HEAR_FROM_YOU);
     }
@@ -1421,27 +1413,36 @@ export class Store {
   // What it can do alone it answers in private. On what a person wrote it may also ask them in the chat (`with`), whether or not
   // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this and it
   // was not taken out of the chat since.
+  // What this agent of mine gets with that line of the chat, for my box before I send anything: nothing of whoever would rather hear from me (`away`), and in a chat of two with them it asks nothing either; of my own question who has yet to answer, and what goes along.
+  goesAlong(id, agentUid, messageId) {
+    const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === agentUid && v.ownerUid === me), m = this.sharedMessage(c, messageId), other = c.type === 'direct' && c.memberIds.find((uid) => uid !== me);
+    if (!a) throw new HttpError(404, 'No such agent of yours');
+    const away = other && keptAway(s, other, a.uid) ? other : m && lostTo(s, a.uid, m) ? ownerOf(s, m.senderId) : null, question = m?.senderId === me && askedGroup(s, c, me, m.id, a);
+    return { ...(away && { away }), ...(question && { question }) };
+  }
   async giveGoal(id, input) {
     const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === input.agentUid && v.ownerUid === me);
-    if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
+    if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents');
     // It may go on from what stands between the two alone, an earlier goal or what the agent told its owner: then it is about the same message.
     const before = input.messageId == null ? null : s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && m.privateTo === me && [m.senderId, m.assist?.agentUid].includes(a.uid));
     const first = before && (before.assist ? before : s.messages.find((m) => m.id === before.replyToId && m.assist));
     const last = before && !before.assist ? s.messages.findLast((m) => m.assist && m.replyToId === before.id && !m.deleted) ?? first : first; // a question answered twice, on two devices
-    const about = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), lost = about && lostTo(s, a.uid, about), topic = lost ? null : about, text = typeof input.text === 'string' ? input.text.trim() : '';
+    const about = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), lost = about && lostTo(s, a.uid, about), topic = lost || about?.system || about?.call ? null : about, text = typeof input.text === 'string' ? input.text.trim() : '';
     // Whoever wrote it keeps this agent away: it gets the message by no hand. What I say on what stands between the two of us it still gets, for me alone.
     if (lost && !before) throw new HttpError(403, HEAR_FROM_YOU);
     if (![undefined, null, false].includes(input.messageId) && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
-    const { since, alone = lost || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
+    const { since, upTo, alone = lost || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
     if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
-    if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
+    for (const [name, n] of Object.entries({ since, upTo })) if (n != null && !(Number.isSafeInteger(n) && n >= 0 && n <= (c.lastSeq || 0))) throw new HttpError(400, `Invalid ${name}`);
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     if (ownerSends != null && (typeof ownerSends !== 'boolean' || (ownerSends && !(alone && c.type === 'direct')))) throw new HttpError(400, 'ownerSends goes with alone, in a chat of two');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
-    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(last?.assist.replaces && !last.assist.ended && { replaces: last.assist.replaces }), ...(since != null && { since }), ...(alone && { alone }), ...(ownerSends && { ownerSends, ...((input.messageId === false || first?.assist.targetId === null) && { targetId: null }) }) }; // null: they took her message out, now or in the wish this goes on from
+    // I wanted a card otherwise, and say now that it stays, or yes where its agent asked me whether it does: then this is something besides.
+    const stays = onceMore(text) || (before && !before.assist && onceMore(before.text) && !movesIt(text));
+    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(last?.assist.replaces && !last.assist.ended && !stays && { replaces: last.assist.replaces }), ...(since != null && { since, upTo: upTo ?? (c.lastSeq || 0) }), ...(alone && { alone }), ...(ownerSends && { ownerSends, ...((input.messageId === false || first?.assist.targetId === null) && { targetId: null }) }) }; // null: they took her message out, now or in the wish this goes on from
     // In a chat of two there is one to ask, whichever of us wrote it.
-    const by = topic && !topic.call && !topic.system && (c.type === 'direct' ? c.memberIds.find((uid) => uid !== me) : ownerOf(s, topic.senderId)), theirs = by && s.agents.find((v) => v.uid === topic.senderId && v.ownerUid !== me);
+    const by = topic && (c.type === 'direct' ? c.memberIds.find((uid) => uid !== me) : ownerOf(s, topic.senderId)), theirs = by && s.agents.find((v) => v.uid === topic.senderId && v.ownerUid !== me);
     // The earlier one, if the agent still has it, goes on as this one: it has one goal on the matter, not two.
     const ask = (assist) => {
       if (last && !last.assist.ended && !last.assist.negotiationId) this.endGoal(last, 'continued');
@@ -1455,9 +1456,9 @@ export class Store {
     // My own question to the group: it asks those I asked. What I add to it later, or answer it meanwhile, leaves the time I named as it is.
     // The same for what it asked them itself, for a goal that came without a message.
     const itsOwn = topic?.senderId === a.uid && hearing(s, c, a).findLast((m) => m.assist.asked && m.assist.targetId === topic.id);
-    const mine = !alone && (itsOwn ? itsOwn.assist : c.type !== 'direct' && topic?.senderId === me && !topic.call && !topic.system && questionOf(s, c, topic.id, me));
+    const mine = !alone && (itsOwn ? itsOwn.assist : c.type !== 'direct' && topic?.senderId === me && questionOf(s, c, topic.id, me, undefined, a.uid));
     const q = mine && mine.asked.length > 0 && mine; // before anybody has come it asks nobody
-    // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
+    // Nobody to ask when the answer is for me alone, about my own words, nor someone who left, or who wants me and not my agent;
     // nor a second talk where I am in one about this message or left it: it may still be going on, unseen by me, and its people would be asked twice.
     const nobody = alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a.uid) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
       (theirs && (keptAway(s, me, theirs.uid) || this.liveTalkOn(c, topic, me) || this.leftRequests(c, me).includes(topic.id)));
@@ -1474,12 +1475,19 @@ export class Store {
       await this.saveUnsaved(); // as for a message (sendMessage)
       return clone(one);
     }
-    if (q) return this.commit('message.created', () => {
+    if (q) {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
-      for (const m of was) this.endGoal(m, 'continued');
-      return ask({ ...goal, asked: q.asked, deadline: runs ? runs.assist.deadline : deadline, ...(runs && runs.assist.asksAt === null ? { asksAt: null } : remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt)), ...(list && { outcomeId: list }) });
-    });
+      // With my question goes what people have written since, no more of it than my box said (`upTo`).
+      const now = new Date().toISOString(), shown = Object.assign(Object.fromEntries((q.answers ? goesWith(s, q, a.uid) : []).filter((m) => m.seq <= (upTo ?? c.lastSeq)).map((m) => [m.id, now])), ...was.map((m) => m.assist.shown));
+      const given = await this.commit('message.created', () => {
+        for (const m of was) this.endGoal(m, 'continued');
+        return ask({ ...goal, asked: q.asked, ...(q.lines && { lines: q.lines.map((m) => m.id) }), ...(Object.keys(shown).length && { shown }), deadline: runs ? runs.assist.deadline : deadline, ...(runs && runs.assist.asksAt === null ? { asksAt: null } : remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt)), ...(list && { outcomeId: list }) });
+      });
+      // The hour has come already: now. A script has a clock of its own, and with words of mine to ask it asks those.
+      if (given.assist.asksAt === undefined && !text && !itsOwn && !this.quick(a)) await this.remind(s.messages.find((m) => m.id === given.id));
+      return given;
+    }
     // Without a message it may ask everybody here: until when, and when it reminds them, counts from its question on (asksAround).
     const kept = !until && last && !last.assist.ended ? last.assist : {};
     if (!topic && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
@@ -1505,9 +1513,19 @@ export class Store {
     return clone(made);
   }
 
+  // What people have written since a goal of mine asked them, and nobody gave my agent: I give it that, and nothing that came after what my card said (`upTo`).
+  async show(id, upTo = Infinity) {
+    const s = this.state, goal = s.messages.find((m) => m.id === id && m.privateTo === this.viewer && m.assist && !m.deleted), lines = goal && hears(s, goal) ? unseenBy(s, goal).filter((m) => m.seq <= upTo) : [];
+    if (!goal) throw new HttpError(404, 'Message not found');
+    if (lines.length) await this.commit('message.given', () => {
+      goal.assist.shown = { ...goal.assist.shown, ...Object.fromEntries(lines.map((m) => [m.id, new Date().toISOString()])) };
+      return { id: lines.at(-1).id, uid: goal.assist.agentUid };
+    });
+  }
+
   request(c, a, assist, text, replyToId = null) {
-    // Of what I want to catch up on, whatever this agent does not read since its writer keeps it away. Told to me alone, never to the agent.
-    const leftOut = assist.since == null ? [] : this.state.messages.filter((m) => saidIn(c)(m) && m.seq > assist.since && lostTo(this.state, a.uid, m)).map((m) => m.id);
+    // Of what I want to catch up on, whatever this agent is not given: its writer keeps it away, or confides in us. Told to me alone, never to the agent.
+    const leftOut = assist.since == null ? [] : this.state.messages.filter((m) => saidIn(c)(m) && newTo(this.state, c, this.viewer, m, assist.since, assist.upTo) && (lostTo(this.state, a.uid, m) || (confides(m.text) && !has(this.state, a.uid, m.id)))).map((m) => m.id);
     return this.post({ conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist: { ...assist, agentUid: a.uid }, ...(leftOut.length && { leftOut }), text, replyToId });
   }
 
@@ -1519,7 +1537,7 @@ export class Store {
     noTasks(input);
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
-    const source = this.sharedMessage(c, input.sourceId, agent?.uid);
+    const source = agent ? lineFor(s, c, input.sourceId, agent) : this.sharedMessage(c, input.sourceId);
     if (!source && agent) refuseLost(s, c, input.sourceId, agent, 'propose nothing on it');
     if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
     // What they put up about this message before, if it came to nothing or its owner has yet to send it: this takes its place, and asks
@@ -1635,18 +1653,19 @@ export class Store {
     const waits = (uid) => uid !== me && o.required.includes(uid) && !o.confirmedBy.includes(uid);
     if (action === 'without' && !(Array.isArray(people) && people.length && people.every(waits))) throw new HttpError(409, 'people must name those who have not answered yet. This has changed since: nobody was left out');
     const words = action === 'decline' && text != null && { text: assertText(text, 'text', 500), mentions: validateMentions(this, c, named) };
-    // Written for whoever had it then (`goesTo`, null for the chat): with my agent gone since, the same words would be a message to all.
-    if (words && goesTo !== undefined && goesTo !== (takesOn(this.state, c, o, me)?.uid ?? null)) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
-    // Or I told an agent of mine, while the card waits for my yes: it takes it on, whoever's agent put it up. What my own agent showed me first, or came of a talk, stays with
-    // the one that has it.
-    const by = agentUid == null ? null : this.state.agents.find((a) => a.uid === agentUid && a.ownerUid === me);
+    // Written at its sheet, for an agent of mine or for the chat (`goesTo`, null): with my agent gone since, the same words would be a message to all.
+    const takes = takesOn(this.state, c, o, me), sheet = words && goesTo !== undefined && this.writesTo(c, o, me);
+    if (sheet !== false && goesTo !== (sheet?.uid ?? null)) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
+    // Or at the box (`agentUid`), while the card waits for my yes: that one takes it on, whoever's agent put it up. What my own agent showed me first, or came of a talk, stays with the one that has it.
+    const by = sheet || (agentUid == null ? null : this.state.agents.find((a) => a.uid === agentUid && a.ownerUid === me));
     if (agentUid != null) {
-      if (!words || !by || !accessible(c, by)) throw new HttpError(400, 'agentUid goes with action decline and text, and is one of your agents that is open in this chat');
-      if (!mayDo(this.state, c, o, me).includes('confirm') || ((o.heldFor || o.negotiationId) && takesOn(this.state, c, o, me) !== by)) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
+      if (!words || !by || !accessible(c, by)) throw new HttpError(400, 'agentUid goes with action decline and text, and is one of your agents');
+      if (!mayDo(this.state, c, o, me).includes('confirm') || ((o.heldFor || o.negotiationId) && takes !== by)) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
       // What I meant for something new would take everybody's yes from this one: in doubt it stays as it is.
       if (!tellsCard(this.state, c, o, me, words.text)) throw new HttpError(409, 'These words name no other time and say no to nothing, so they are not about that result: give them as a goal. Nothing was changed');
       for (const uid of o.required) if (uid !== me) turnedAway(this.state, uid, by);
     }
+    const to = by ?? (goesTo === null && takes?.ownerUid === me ? null : takes); // into the chat, also where one of mine that is gone had put it up
     let result;
     await this.commitAll((change) => {
       // My answer to a list ends what still runs for it; a line put into it does not, as a reply would not.
@@ -1659,16 +1678,16 @@ export class Store {
         return;
       }
       // While an agent is to bring another, this one stays as it is.
-      const brings = words && !o.heldFor && (by ?? takesOn(this.state, c, o, me));
+      const brings = words && !o.heldFor && to;
       if (brings && this.brings(c, o, brings)) {
         // Where my own agent goes, and nobody had relied on a yes of mine, nobody but me knows of it: nor by a wish of before that came to nothing.
         const quiet = brings.ownerUid === me && !o.negotiationId && !o.confirmedBy.includes(me);
         if (quiet) delete o.wish;
         result = quiet ? { ...o, conversationId: c.id } : this.wish(change, c, o, me);
-        return void this.goOn(change, c, o, words, by);
+        return void this.goOn(change, c, o, words, to);
       }
       result = this.answer(change, c, o, action, me, action === 'without' ? people : [me]);
-      if (words) this.goOn(change, c, o, words, by);
+      if (words) this.goOn(change, c, o, words, to);
       else if (action === 'decline') this.resumeGoal(change, c, o);
     });
     return result;
@@ -1749,7 +1768,7 @@ export class Store {
         this.takeTyped(c, o);
         delete o.heldFor;
         delete o.reason;
-        Object.assign(o, { at: now, seq: c.lastSeq || 0, releasedBy: me });
+        Object.assign(o, { madeAt: o.at, at: now, seq: c.lastSeq || 0, releasedBy: me });
         for (const uid of o.required) if (uid !== me && !o.confirmedBy.includes(uid)) this.bump(c, uid);
       }
       if (action === 'confirm') this.confirm(c, o, o.unsaid?.includes(me) ? [] : [me], now, [me]); // my own row may still be open as I send it: then I am asked for my line as well
@@ -1835,63 +1854,15 @@ export class Store {
     this.emit('typing', { conversationId: c.id, uid: this.viewer, to: c.memberIds.filter((uid) => uid !== this.viewer) });
   }
 
-  // `openAgents`: which of my own agents read this chat. `remove`: other people's, for whoever decides who comes in here:
-  // what they let in they can end, and only they or the agent's owner.
-  async setAccess(id, input) {
-    const c = this.getConversation(id), me = this.viewer;
-    const before = c.openAgents || [], own = this.state.agents.filter((a) => a.ownerUid === me && !a.revoked), mine = (uid) => own.some((a) => a.uid === uid);
-    const { openAgents = before.filter(mine), remove = [] } = input;
-    if (!Array.isArray(openAgents) || !openAgents.every(mine)) throw new HttpError(403, 'Choose only your own active agents');
-    if (!Array.isArray(remove) || remove.some((uid) => mine(uid) || approverOf(c, ownerOf(this.state, uid)) !== me)) {
-      throw new HttpError(403, 'Only its owner or whoever let it in can take an agent out');
-    }
-    const after = [...new Set([...before.filter((uid) => !mine(uid) && !remove.includes(uid)), ...openAgents])];
-    const added = after.filter((uid) => !before.includes(uid)).map((uid) => this.state.agents.find((a) => a.uid === uid));
-    if (c.type === 'direct' && added.some((a) => keptAway(this.state, approverOf(c, a.ownerUid), a.uid))) throw new HttpError(403, HEAR_FROM_YOU);
-    const gone = before.filter((uid) => !after.includes(uid)).map((uid) => this.state.agents.find((a) => a.uid === uid)).filter(Boolean);
-    let result;
-    await this.commitAll((change) => {
-      result = change('access.changed', () => {
-        c.openAgents = after.filter((uid) => before.includes(uid));
-        this.dropRequests(c, (r) => !after.includes(r.uid) && mine(r.uid));
-        // Whoever approves a request finds the chat unread, as anyone a talk waits for does; otherwise only the open chat says it.
-        // Saving the same choice while it still waits asks nobody again.
-        for (const a of added) {
-          const waits = c.agentRequests?.some((r) => r.uid === a.uid && r.status === 'pending');
-          if (requestJoin(c, a) === 'pending' && !waits) this.bumpOnce(c, approverOf(c, a.ownerUid), a.uid);
-        }
-        // News for the agents let in, asked for or taken out.
-        return { conversationId: id, audience: [...added, ...gone].map((a) => a.uid) };
-      });
-      for (const a of gone) {
-        change('message.created', () => {
-          if (a.ownerUid !== me) this.bump(c, a.ownerUid); // news to them; what they do themself is not
-          return this.accessLine(c, a, 'left', me);
-        });
-        this.dropWork(change, a, [c], me);
-      }
-      for (const a of added) if (c.openAgents.includes(a.uid)) change('message.created', () => this.accessLine(c, a, 'reads'));
-    });
-    return clone(result);
-  }
-
-  // Inside a change: the line a chat keeps when an agent starts to read it (`reads`: from this line on, so everyone should know
-  // from when) or no longer can (`left`), so nobody goes on writing for a reader that is gone. It says nothing about why and
-  // turns nothing unread. Stored as a message of the owner, whose doing it is, and not as one that the agent wrote.
-  accessLine(c, a, kind, by = a.ownerUid) {
-    if (kind === 'reads') (c.agentSince ||= {})[a.uid] = (c.lastSeq || 0) + 1;
-    return this.post({ conversationId: c.id, senderId: by, system: { kind, uid: a.uid }, text: '' });
-  }
-
   // I go from a group, and my agents with me. What waits for my yes or my answer goes on among the others, a talk too, or ends with
   // too few of them left; what was agreed stands. What I wrote stays. If the group was mine it is now whoever's has been there
   // longest, and with the last one it goes itself. `by`: I did not go, whoever made the group took me out.
   async leaveConversation(id, by) {
-    const me = this.viewer, s = this.state, mine = (uid) => ownerOf(s, uid) === me;
+    const me = this.viewer, s = this.state;
     if (this.getConversation(id).type !== 'group') throw new HttpError(409, 'Only a group can be left');
     const call = this.liveCall(id);
     if (call?.joined.includes(me)) await this.endCall(call.id);
-    const c = this.getConversation(id), agents = (c.openAgents || []).filter(mine); // again: I may have left on another device meanwhile
+    const c = this.getConversation(id); // again: I may have left on another device meanwhile
     const files = [];
     await this.commitAll((change) => {
       // Also a result its owner has not sent yet.
@@ -1902,22 +1873,11 @@ export class Store {
         if (m.assist.asked) m.assist.asked = rest;
         return rest.length || m.assist.ended ? m : this.endGoal(m, 'stopped');
       });
-      if (agents.length) change('access.changed', () => {
-        c.openAgents = c.openAgents.filter((uid) => !mine(uid));
-        return { conversationId: id, audience: agents };
-      });
       const passes = c.ownerUid === me && c.memberIds.length > 1;
       change('conversation.left', () => {
         if (by) s.invites = s.invites.filter((v) => v.conversationId !== id); // or one that is out would bring me back
-        this.dropRequests(c, (r) => mine(r.uid));
         c.memberIds = c.memberIds.filter((uid) => uid !== me);
-        if (passes) {
-          c.ownerUid = heir(s, c.memberIds);
-          for (const r of c.agentRequests ?? []) if (r.approver === me) {
-            r.approver = c.ownerUid;
-            if (r.status === 'pending') this.bumpOnce(c, c.ownerUid, r.uid);
-          }
-        }
+        if (passes) c.ownerUid = heir(s, c.memberIds);
         if (!c.memberIds.length) {
           const here = (v) => v.conversationId === id;
           files.push(...s.messages.filter(here).flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id)));
@@ -1975,7 +1935,6 @@ export class Store {
         type,
         title,
         memberIds: uniqueMembers,
-        openAgents: [],
         ...(type === 'group' ? { ownerUid: this.viewer } : {}),
         description:
           typeof input.description === 'string' ? input.description.trim().slice(0, 280) : '',
@@ -2053,7 +2012,7 @@ export class Store {
     if (chat?.memberIds.includes(uid)) return { conversationId: chat.id };
     const face = ({ avatar, color, picture, photo }) => ({ avatar, color, picture: photo ? `/api/invites/${token}/photo/${photo}` : picture });
     return { by: { name: user(v.by).name, ...face(user(v.by)) }, chat: c ? { title: c.title, avatar: c.avatar, color: c.color, people: c.memberIds.length,
-      faces: c.memberIds.slice(0, 9).map((id) => face(user(id))), readers: ownersOf(this.state, c.openAgents ?? []).map((id) => user(id).name) } : null };
+      faces: c.memberIds.slice(0, 9).map((id) => face(user(id))), readers: ownersOf(this.state, [...new Set(this.state.messages.filter(saidIn(c)).map((m) => m.senderId))].filter((v) => this.state.agents.some((a) => a.uid === v && accessible(c, a)))).map((id) => user(id).name) } : null };
   }
 
   // The photos on the door: of those in the chat behind the link, or of whoever sent it, for as long as it opens.
@@ -2101,7 +2060,7 @@ export class Store {
     if (!chat || !chat.memberIds.includes(uid)) {
       await this.commit('message.created', (st) => {
         if (!chat) {
-          chat = { id: randomUUID(), type: 'direct', title: inviter.name, memberIds: [v.by, uid], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
+          chat = { id: randomUUID(), type: 'direct', title: inviter.name, memberIds: [v.by, uid], pinned: false, muted: false, archived: false, unread: 0 };
           st.conversations.unshift(chat);
         } else {
           if (nobodyYet(chat, s.messages.filter((m) => m.conversationId === chat.id))) chat.alone = chat.lastSeq || 0;
@@ -2140,7 +2099,7 @@ export class Store {
     // Held messages and the agent messages they are compared with come from the same chats; talk turns count on both sides.
     const turns = s.messages.filter((m) => recent(m.createdAt) && m.negotiationId && !m.privateTo && agentIds.has(m.senderId));
     const held = s.messages.filter((m) => m.held && recent(m.createdAt));
-    const withAgents = chats.filter((c) => c.openAgents?.length).flatMap((c) => c.memberIds.map((uid) => this.chatPrefs(c, uid).muted));
+    const withAgents = chats.filter((c) => byAgents.some((m) => m.conversationId === c.id)).flatMap((c) => c.memberIds.map((uid) => this.chatPrefs(c, uid).muted));
     const rate = (n, d) => (d ? Math.round((n / d) * 100) : null), median = (v) => (v.length ? Math.round(v[v.length >> 1]) : null);
     return {
       window: '7 days',

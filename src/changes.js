@@ -38,7 +38,7 @@ const mine = () => (result) => only([result.by]);
 
 const RULES = {
   'message.created': message, 'message.forwarded': message, 'message.updated': message, 'message.deleted': message, 'reaction.updated': message,
-  'access.changed': members, 'call.started': members, 'call.updated': members, 'call.ended': members,
+  'call.started': members, 'call.updated': members, 'call.ended': members,
   // A link shows in nobody's view.
   'invite.created': () => () => only([]),
   'conversation.created': () => (result) => only(result.memberIds),
@@ -60,11 +60,8 @@ const RULES = {
       return only(moved && store.sharesReads(me) ? [me, ...c.memberIds.filter((uid) => store.sharesReads(uid))] : [me]);
     };
   },
-  // What an agent has read shows to its owner and, where both share read receipts, to the others in the chat.
-  'agent.read': (store) => ({ uid, chats }) => {
-    const owner = uid.split('/')[0];
-    return only([owner, ...(store.sharesReads(owner) ? chats.flatMap((id) => chatOf(store.state, id).memberIds).filter((v) => store.sharesReads(v)) : [])]);
-  },
+  'agent.looked': (store) => ({ uid }) => only(around(store.state, uid.split('/')[0])),
+  'message.given': () => ({ uid }) => only([uid.split('/')[0]]),
   // A talk drops whoever declines, stops their side or never joined when it concludes: they lose it and its turns, so the
   // parties before the change count as well as those after. Whoever asked for it hears of a decline as unread.
   'negotiation.dropped': () => ({ people }) => only(people),
@@ -90,10 +87,10 @@ const RULES = {
     return () => only(store.sharesReads(me) === shared ? [me] : around(store.state, me));
   },
   'agent.changed': (store) => (result) => only(around(store.state, store.state.agents.find((a) => a.uid === result.uid).ownerUid)),
-  // Connected apps show only to an agent's owner, in the agent's row.
+  // Connected apps show only to an agent's owner, in the agent's row; whether there is any, so that the agent can come, to whoever shares a chat with them.
   'oauth.changed'(store) {
-    const s = store.state, apps = () => new Map(s.agents.map((a) => [a, JSON.stringify(connectionsOf(s, a.uid))])), was = apps();
-    return () => only([...apps()].filter(([a, now]) => now !== was.get(a)).map(([a]) => a.ownerUid));
+    const s = store.state, look = () => new Map(s.agents.map((a) => [a, [store.comes(a), JSON.stringify(connectionsOf(s, a.uid))]])), was = look();
+    return () => only([...look()].flatMap(([a, [comes, apps]]) => { const [came, had] = was.get(a) ?? []; return comes !== Boolean(came) ? around(s, a.ownerUid) : apps !== had ? [a.ownerUid] : []; }));
   },
 };
 

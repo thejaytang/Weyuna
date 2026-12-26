@@ -209,12 +209,13 @@ export function questionToMe(said, me, alone) {
 
 // What I last asked this group within a day, or the line with this `id`, and with it what else I asked in the ten minutes before, as long
 // as nobody else wrote in between: these are one question. It asks whoever I name in it, or else everybody (`people`, without me) who
-// had come by then. What my agent asked them for me, by its `id`, is one message and stands alone.
+// had come by then. What my agent asked them for me, by its `id`, is one message and stands alone. A line of mine that asks nothing is none.
 export function openQuestion(said, me, people, { id, now = Date.now(), since, alone } = {}) {
   const typed = (m) => m.senderId === me && !m.forwardedFrom, mine = (m) => typed(m) || m.senderId.startsWith(`${me}/`), at = (m) => Date.parse(m.createdAt);
   let i = said.findLastIndex((m) => (id ? m.id === id && mine(m) : typed(m) && asksSomething(m.text) && now - at(m) <= 864e5));
   if (i < 0) return null;
   const lines = [said[i]];
+  if (typed(said[i]) && !asksSomething(said[i].text)) return null;
   while (typed(lines[0]) && i-- > 0 && typed(said[i]) && at(lines[0]) - at(said[i]) <= 6e5) if (asksSomething(said[i].text)) lines.unshift(said[i]);
   const there = thereAt({ memberIds: people, since, alone }, lines.at(-1)), named = there.filter((uid) => lines.some((m) => m.mentions?.includes(uid))), asked = named.length ? named : there;
   return { lines, asked, missing: silentSince(said, lines.at(-1).id, asked) };
@@ -287,10 +288,6 @@ export function remindAt(asked, until, now = new Date()) {
   if (at.getHours() >= 22 || at.getHours() < 9) at.setHours(at.getHours() >= 22 ? 33 : 9, 0, 0, 0);
   return at < new Date(until) ? at.toISOString() : null;
 }
-
-// The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.
-export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
-  .filter(([uid, runs]) => uid !== m.senderId && runs.some(([from, to]) => from <= m.seq && m.seq <= to)).map(([uid]) => uid);
 
 // Whose a message is: always a person's. What one of their agents wrote is theirs too, and `via` is that agent's name.
 export function speakerView(sender, viewer, owner, delivery) {

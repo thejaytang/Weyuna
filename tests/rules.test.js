@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { delta } from '../src/agents.js';
-import { Store, asAgent, asTool, askTalk, letWrite, talkVia } from './world.js';
+import { Store, asAgent, asTool, askTalk, letWrite, talkVia, woken } from './world.js';
 import { createApp } from '../server.js';
 
 // Rules that earlier attempts found loose (tests/abuse.test.js, a developer connecting their own agent). Each test fails without
@@ -59,7 +59,7 @@ test('a revoked agent leaves a talk that goes on without it: its owner is out as
   const n = (await (await f.askFor('mia', ask.id, 'mia/dots')).json()).negotiation;
   assert.deepEqual([n.status, n.parties, n.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia', 'sora']]);
   assert.equal(await turn(f, kit, n.id, 'Sora can drive.'), 201);
-  const cursor = f.store.state.agentCursor, unread = f.unread('mia'), agent = f.store.state.agents.find((a) => a.uid === 'sora/kit');
+  const cursor = f.store.state.agentCursor, from = (await (await f.agent(muse)('/sync')).json()).nextCursor, unread = f.unread('mia'), agent = f.store.state.agents.find((a) => a.uid === 'sora/kit');
   const events = [], heard = f.store.subscribe((e) => events.push(e.type));
   assert.equal((await revoke(f, 'sora', 'sora/kit')).status, 200);
   heard();
@@ -72,7 +72,7 @@ test('a revoked agent leaves a talk that goes on without it: its owner is out as
   assert.ok(!(await sees(f, 'sora', n.id)) && await sees(f, 'mia', n.id));
   assert.deepEqual([await turn(f, dots, n.id, 'Then Mia rides with Sora.'), await turn(f, kit, n.id, 'Still here?')], [201, 401]);
   // The others' agents are told who left. Nothing is addressed to kit after it was revoked, not even that it is out.
-  const told = (await (await f.agent(muse)(`/sync?cursor=u${cursor}`)).json()).events.find((e) => e.type === 'negotiation.changed');
+  const told = (await (await f.agent(muse)(`/sync?cursor=${from}`)).json()).events.find((e) => e.type === 'negotiation.changed');
   assert.deepEqual([told.negotiation.parties.map((p) => p.uid), told.negotiation.stoppedBy], [['leo/muse', 'mia/dots'], 'sora']);
   assert.ok(!f.store.state.agentJournal.some((e) => e.n > cursor && e.audience.includes('sora/kit')));
   assert.deepEqual(delta(f.store, agent, cursor).events, []);
@@ -86,23 +86,6 @@ test('a revoked agent leaves a talk that goes on without it: its owner is out as
   assert.equal((await revoke(f, 'sora', 'sora/fox')).status, 200);
   assert.deepEqual([f.talk(m.id).status, f.talk(m.id).parties, f.talk(m.id).declinedBy], ['open', ['leo/muse', 'mia/dots'], 'sora']);
   assert.equal((await f.decide('sora', m.id, 'approve')).status, 404);
-});
-
-test('an agent taken out of a chat leaves its talk there; one it has in another chat goes on', async (t) => {
-  const f = await fixture(t), kit = await f.create('sora', 'kit');
-  f.store.haveTalked = () => true;
-  await f.settings({ mia: 'now', sora: 'now' });
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' });
-  const ask = await f.say('sora', 'Mia, do you have the map?', ['mia']);
-  const n = (await (await f.askFor('mia', ask.id, 'mia/dots')).json()).negotiation;
-  assert.deepEqual([n.status, await turn(f, kit, n.id, 'It is in the car.')], ['open', 201]);
-  const other = f.store.state.conversations.find((c) => c.id !== 'chat-trip' && c.memberIds.includes('sora'));
-  (other.negotiations ||= []).push({ ...structuredClone(f.talk(n.id)), id: 'n-elsewhere', topicId: null });
-  assert.equal((await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: [] })).status, 200);
-  assert.deepEqual([f.talk(n.id).status, f.talk(n.id).stoppedBy, f.talk('n-elsewhere', other.id).status], ['stopped', 'sora', 'open']);
-  // It is told that it is out, and reads nothing more of the talk either.
-  assert.equal(await turn(f, kit, n.id, 'Still here?'), 404);
 });
 
 test('revoking an agent ends a talk nobody else could carry on, and one its owner asked for; a talk that already ended is left as it is', async (t) => {
@@ -215,7 +198,7 @@ test('deleting or retracting a request ends every live talk about it for everyon
   assert.deepEqual([...stopped(n.id), f.unread('mia')], ['stopped', 'leo', true, unread + 1]);
   assert.equal(await turn(f, dots, n.id, 'Mia can book it.'), 409);
   const told = (await (await f.agent(dots)(`/sync?cursor=${cursor}`)).json()).events.filter((e) => e.type === 'negotiation.changed').at(-1);
-  assert.deepEqual([told.negotiation.status, told.negotiation.stoppedBy, told.negotiation.topic.content], ['stopped', 'leo', null]);
+  assert.deepEqual([told.negotiation.status, told.negotiation.stoppedBy, told.negotiation.topic], ['stopped', 'leo', null]);
   assert.equal((await f.mia('/conversations/chat-trip/goals', 'POST', { messageId: ask.id, agentUid: 'mia/dots' })).status, 400);
   // A day later it is still stopped: it did not wait for its deadline, and nothing comes back as "not settled in time".
   await f.store.expireNegotiations(Date.now() + 25 * HOUR);
@@ -276,38 +259,39 @@ test("a call's line is a record: nobody edits or deletes it, and it stays in its
   assert.equal((await f.ava(`/messages/${own.id}`, 'DELETE')).status, 200);
 });
 
-test('an agent answers one mention at most three times; notes to its owner and a talk\'s turns are not held by it', async (t) => {
+test('an agent answers one message at most three times; notes to its owner and a talk\'s turns are not held by it', async (t) => {
   const f = await fixture(t);
-  // Ava's pip is open in her own group. Mia mentions it.
+  // Ava's pip asks for her in her own group. Mia replies to it.
   const pip = await f.create('ava', 'pip'), api = f.agent(pip);
-  await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
   const post = (client, body) => client('/conversations/chat-trip/messages', 'POST', body);
   const reply = (to, text, extra = {}) => post(api, { text, clientMessageId: text, replyToId: to, ...extra });
-  const mention = await f.say('mia', 'pip, which train does Ava take?', ['ava/pip']);
-  for (const text of ['The 10:05.', 'It arrives 14:30.', 'Platform 4.']) assert.equal((await reply(mention.id, text)).status, 201, text);
+  const { id: goalId } = await woken(f.store, 'ava/pip'), asked = (await (await post(api, { text: 'Asking for Ava: when do you come?', clientMessageId: 'q', goalId })).json()).message;
+  const says = (text) => f.say('mia', text, [], 'chat-trip', { replyToId: asked.id }), answer = await says('Which train does Ava take?');
+  await f.ava(`/messages/${goalId}`, 'DELETE'); // it answers her all the same
+  for (const text of ['The 10:05.', 'It arrives 14:30.', 'Platform 4.']) assert.equal((await reply(answer.id, text)).status, 201, text);
   // The fourth is refused over HTTP and MCP, and says what the limit is and what to do.
-  const fourth = await reply(mention.id, 'One more thing.');
+  const fourth = await reply(answer.id, 'One more thing.');
   assert.equal(fourth.status, 429);
-  assert.match((await fourth.json()).error, /^You have replied to this message three times, .* Wait until you are mentioned again; a note to your owner \(private: true\) is not limited$/);
-  const tool = await f.mcp(pip, 'send_message', { chatId: 'chat-trip', text: 'And another.', replyToId: mention.id });
+  assert.match((await fourth.json()).error, /^You have replied to this message three times, .* Wait until they answer you again; a note to your owner \(private: true\) is not limited$/);
+  const tool = await f.mcp(pip, 'send_message', { chatId: 'chat-trip', text: 'And another.', replyToId: answer.id });
   assert.ok(refused(tool) && /three times/.test(tool.result.content[0].text));
-  const sent = () => f.store.state.messages.filter((m) => m.senderId === 'ava/pip' && !m.privateTo && !m.negotiationId).length;
+  const sent = () => f.store.state.messages.filter((m) => m.senderId === 'ava/pip' && m.replyToId === answer.id && !m.privateTo && !m.negotiationId).length;
   assert.equal(sent(), 3);
   // Sending one of the three again with its clientMessageId is still answered as the replay it is.
-  const again = await reply(mention.id, 'Platform 4.');
+  const again = await reply(answer.id, 'Platform 4.');
   assert.deepEqual([again.status, (await again.json()).replay], [200, true]);
   // Its owner retracting a reply gives no reply back, and text that would be held for its owner is refused the same.
   const last = f.store.state.messages.findLast((m) => m.senderId === 'ava/pip');
   assert.equal((await f.ava(`/messages/${last.id}`, 'DELETE')).status, 200);
-  assert.equal((await reply(mention.id, 'Platform 5, sorry.')).status, 429);
-  assert.equal((await reply(mention.id, 'Call Ava on +44 20 7946 0958.')).status, 429);
+  assert.equal((await reply(answer.id, 'Platform 5, sorry.')).status, 429);
+  assert.equal((await reply(answer.id, 'Call Ava on +44 20 7946 0958.')).status, 429);
   // Notes only Ava sees are not replies in the chat: as many as it likes, about the same message.
-  for (const text of ['Note 1', 'Note 2', 'Note 3', 'Note 4', 'Note 5']) assert.equal((await reply(mention.id, text, { private: true })).status, 201, text);
+  for (const text of ['Note 1', 'Note 2', 'Note 3', 'Note 4', 'Note 5']) assert.equal((await reply(answer.id, text, { private: true })).status, 201, text);
   assert.equal(sent(), 3);
-  // A new mention is a new message to answer; the old one stays used up.
-  const next = await f.say('mia', 'pip, and the return?', ['ava/pip']);
+  // Another answer is a new message to reply to; the old one stays used up.
+  const next = await says('And the return?');
   assert.equal((await reply(next.id, 'The 17:20 on Sunday.')).status, 201);
-  assert.equal((await reply(mention.id, 'About the first one again.')).status, 429);
+  assert.equal((await reply(answer.id, 'About the first one again.')).status, 429);
 
   // A talk's turns are not held by it: dots answers the same turn four times.
   await f.settings({ leo: 'now', mia: 'now' });
@@ -325,9 +309,6 @@ test('whoever steps out of a talk that goes on begins no second one on the same 
   await f.settings({ leo: 'now', mia: 'ask', sora: 'ask', ava: 'ask' }); // while muse asks, or their agents would have it at once
   const muse = await f.token('leo', 'leo/muse', 'writes'), dots = await f.token('mia', 'mia/dots');
   const post = (secret, body) => f.agent(secret)('/conversations/chat-trip/messages', 'POST', body);
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
-  assert.equal((await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] })).status, 200);
   // muse asks Mia, Sora and Ava. Mia wants a talk on it: muse, dots and kit join, and Ava's pip is invited.
   const ask = (await (await post(muse, { text: 'Who brings what to the cabin?', mentions: ['mia', 'sora', 'ava'], clientMessageId: 'cabin' })).json()).message;
   await f.settings({ sora: 'now' });
@@ -374,8 +355,6 @@ test('a decline that ends the talk leaves the message with everyone, and a talk 
   await f.create('sora', 'kit');
   await f.settings({ leo: 'ask', mia: 'now', sora: 'ask' });
   const muse = await f.token('leo', 'leo/muse', 'writes');
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const begins = async (messageId) => !!(await (await f.sora('/conversations/chat-trip/goals', 'POST', { messageId, agentUid: 'sora/kit' })).json()).message.assist.negotiationId;
   const ask = (await (await f.agent(muse)('/conversations/chat-trip/messages', 'POST', { text: 'Who drives on Saturday?', mentions: ['mia', 'sora'], clientMessageId: 'drive' })).json()).message;
   const n = (await (await f.askFor('mia', ask.id, 'mia/dots')).json()).negotiation;

@@ -4,9 +4,9 @@ import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { agentsWhoRead } from '../public/chat-view.js';
-import { Store } from './world.js';
+import { Store, hand } from './world.js';
 import { createApp } from '../server.js';
+import { agentSend, manageAgent } from '../src/agents.js';
 
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43) };
 
@@ -44,93 +44,93 @@ test('check_inbox saves the state only when it returned events; after a restart 
   const persist = store.persist.bind(store);
   store.persist = () => { writes++; return persist(); };
 
-  await ava('/conversations/chat-mia/messages', 'POST', { text: 'Dots, when is Mia free?', mentions: ['mia/dots'] });
+  await ava('/conversations/chat-mia/messages', 'POST', { text: 'When are you free?' });
   writes = 0;
   assert.equal((await inbox(token)).waiting.length, 1);
-  assert.equal(writes, 2); // where it has got to, and that it has read this
+  assert.equal(writes, 1); // where it has got to
   assert.equal((await inbox(token)).waiting.length, 0);
   // Ava writes to Noah, a chat dots is not in: the event is not for dots, so the cursor moves without a write.
   await ava('/conversations/chat-noah/messages', 'POST', { text: 'See you at noon' });
   writes = 0;
   const quiet = await inbox(token);
-  assert.deepEqual([quiet.waiting.length, quiet.otherUpdates, writes], [0, 0, 0]);
+  assert.deepEqual([quiet.waiting.length, writes], [0, 0]);
   const dots = () => store.state.agents.find((a) => a.uid === 'mia/dots');
   assert.equal(dots().inboxCursor, store.state.agentCursor);
 
-  // A restart from the file: the saved cursor is the one after the mention, so dots does not get the mention again.
+  // A restart from the file: the saved cursor is the one after the question, so dots does not get it again.
   await store.writeQueue;
   const again = new Store({ demoReplies: false, dataFile });
   const restarted = await serve(t, again);
   const after = await restarted.inbox(token);
-  assert.deepEqual([after.waiting.length, after.otherUpdates], [0, 0]);
+  assert.equal(after.waiting.length, 0);
   await again.writeQueue; // the token's first use after the restart is being saved; the folder must not go meanwhile
 });
 
-test('what waits behind a busy group comes with the first check', async (t) => {
-  const store = new Store({ demoReplies: false }), { human, inbox } = await serve(t, store), say = (uid, text, mentions) => store.requestUser.run(uid, () => store.sendMessage('chat-studio', { text, mentions }));
+test('what waits behind much that asks nothing comes with the first check', async (t) => {
+  const store = new Store({ demoReplies: false }), { human, inbox } = await serve(t, store), as = (uid, work) => store.requestUser.run(uid, work);
   const { token } = await (await (await human('mia'))('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
+  const { id } = await as('ava', () => store.sendMessage('chat-studio', { text: 'Who books the room?' })), give = (more) => as('mia', () => store.giveGoal('chat-studio', { agentUid: 'mia/dots', ...more }));
+  await give({ messageId: id, text: 'Ask them' });
   await inbox(token);
-  for (let i = 0; i < 130; i++) await say('ava', `Chatter ${i}`);
-  await say('ava', 'Dots, when is Mia free?', ['mia/dots']);
+  for (let i = 0; i < 130; i++) await as('ava', () => store.editMessage(id, `Who books the room? ${i}`)); // each comes to it, as long as its goal on that is open
+  await give({ text: 'What is open here?' });
   const news = await inbox(token);
-  assert.deepEqual([news.waiting.map((e) => e.message.content.text), news.otherUpdates, news.hasMore], [['Dots, when is Mia free?'], 130, false]);
+  assert.deepEqual([news.waiting.map((e) => e.message.content.text), news.hasMore], [['What is open here?'], false]);
 });
 
 test('an agent that was away for longer than the news is kept is told that it missed some', async (t) => {
   const store = new Store({ demoReplies: false }), { human, inbox } = await serve(t, store);
   const { token } = await (await (await human('mia'))('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
   assert.equal((await inbox(token)).missed, undefined);
-  await store.requestUser.run('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?', mentions: ['mia/dots'] }));
-  store.state.agentJournal = [{ ...store.state.agentJournal.at(-1), n: store.state.agentCursor + 5 }]; // what lies between is no longer kept
-  store.state.agentCursor += 5;
+  // Only news of its own counts: whatever happens elsewhere it hears nothing of, not even that much did.
+  const { id } = await store.requestUser.run('ava', () => store.sendMessage('chat-studio', { text: 'Who books the room?' })), changes = async () => { for (let i = 0; i < 1100; i += 1) await store.requestUser.run('ava', () => store.editMessage(id, `Who books the room? ${i}`)); };
+  await changes();
+  assert.equal((await inbox(token)).missed, undefined);
+  await store.requestUser.run('mia', () => store.giveGoal('chat-studio', { agentUid: 'mia/dots', messageId: id, text: 'Ask them' }));
+  await changes();
   assert.match((await inbox(token)).missed, /read_messages/);
   assert.equal((await inbox(token)).missed, undefined);
+  // Also where it has never looked before.
+  const { token: other } = await (await (await human('mia'))('/agents', 'POST', { action: 'rotate', uid: 'mia/duvet' })).json();
+  await store.requestUser.run('mia', () => store.giveGoal('chat-studio', { agentUid: 'mia/duvet', messageId: id, text: 'And you?' }));
+  await changes();
+  assert.match((await inbox(other)).missed, /read_messages/);
 });
 
-// "Read" is said of an agent only for what the server gave it. Its inbox passes over most messages, and a page of the chat leaves out
-// what came before it, so neither may count as read.
-test('an agent has read what it was given, and nothing else', async (t) => {
-  const store = new Store({ demoReplies: false });
-  const { base, human, inbox } = await serve(t, store);
-  const ava = await human('ava'), mia = await human('mia');
-  const { token } = await (await mia('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
-  const dots = async (path) => (await fetch(`${base}/api/agent/v1${path}`, { headers: { authorization: `Bearer ${token}` } })).json();
-  await mia('/agents', 'POST', { action: 'undelegate', uid: 'mia/dots' }); // or everything Ava writes here is for dots while Mia is away
-  const write = async (text, more) => (await (await ava('/conversations/chat-mia/messages', 'POST', { text, ...more })).json()).message;
-  // Which of these messages dots has read, as this person's app is told.
-  const read = async (who, ...messages) => {
-    const c = (await (await who('/bootstrap')).json()).conversations.find((v) => v.id === 'chat-mia');
-    return messages.filter((m) => agentsWhoRead(c, m).includes('mia/dots')).map((m) => m.text);
-  };
-  const { nextCursor } = await dots('/sync');
-  const one = await write('one'), two = await write('two'), three = await write('three', { mentions: ['mia/dots'] });
-  assert.deepEqual(await read(ava, one, two, three), [], 'let in, but it never came for them');
-  await dots('/sync?duty=claude');
-  await dots(`/sync?duty=claude&cursor=${nextCursor}`);
-  assert.deepEqual(await read(ava, one, two, three), [], 'a program that watches for it is not the agent');
-
-  assert.deepEqual((await inbox(token)).waiting.map((e) => e.message.content.text), ['three']);
-  assert.deepEqual(await read(ava, one, two, three), ['three'], 'the inbox gives what is meant for it');
-  await dots('/conversations/chat-mia/messages?limit=2');
-  const four = await write('four');
-  assert.deepEqual(await read(ava, one, two, three, four), ['two', 'three'], 'a page of the chat, and nothing newer');
-  await mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'What is open here?' });
-  assert.deepEqual((await inbox(token)).waiting.map((e) => e.message.content.text), ['What is open here?']);
-  assert.deepEqual(await read(ava, four), [], 'nor by a note that shares its number');
-  await dots(`/sync?cursor=${nextCursor}`);
-  assert.deepEqual(await read(ava, one, two, three, four), ['one', 'two', 'three', 'four']);
-  const kept = store.state.conversations.find((c) => c.id === 'chat-mia').agentReads['mia/dots'];
-  assert.deepEqual(kept, [[one.seq, four.seq]], 'runs that touch are one');
-
-  // Its owner's choice about read receipts is its own, and whoever shows none sees none.
-  await mia('/settings', 'PATCH', { readReceipts: false });
-  assert.deepEqual([await read(ava, four), await read(mia, four)], [[], ['four']]);
-  await mia('/settings', 'PATCH', { readReceipts: true });
-  await ava('/settings', 'PATCH', { readReceipts: false });
-  assert.deepEqual([await read(ava, four), await read(mia, four)], [[], ['four']]);
-  await ava('/settings', 'PATCH', { readReceipts: true });
-  assert.deepEqual(await read(ava, four), ['four']);
-  // Out of the chat, it is no longer among those who read here.
-  await mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: [] });
-  assert.deepEqual([await read(ava, four), await read(mia, four)], [[], []]);
+// Who has a line is told of an agent only where those there can know it anyway: never what a friend showed theirs for themselves.
+test('behind the tick: my own agent, one that I answered, one that wrote about my line or has it in a row everybody sees, and of the others only that there is one', async (t) => {
+  const store = new Store({ demoReplies: false }), { human } = await serve(t, store), ava = await human('ava'), mia = await human('mia'), json = async (r) => (await r).json();
+  await mia('/agents', 'POST', { action: 'undelegate', uid: 'mia/dots' }); // or what Ava asks here is for dots while Mia is away
+  await ava('/agents', 'POST', { action: 'create', name: 'pip' });
+  const chat = 'chat-mia', dots = store.state.agents.find((a) => a.uid === 'mia/dots'), c = store.state.conversations.find((v) => v.id === chat);
+  const write = async (text, more) => (await json(ava(`/conversations/${chat}/messages`, 'POST', { text, ...more }))).message, give = (who, agentUid, messageId) => who(`/conversations/${chat}/goals`, 'POST', { agentUid, messageId, text: 'And?' });
+  const had = async (who, id) => (await json(who('/bootstrap'))).messages.find((m) => m.id === id).had, page = async (who) => { const { sync: _sync, ...v } = await json(who('/bootstrap')); return JSON.stringify(v); };
+  const one = await write('Shall we meet at six?'), two = await write('Two'), before = await page(ava);
+  const { message: goal } = await json(give(mia, 'mia/dots', one.id));
+  await agentSend(store, dots, c, { text: 'You could say yes', private: true, replyToId: goal.id, clientMessageId: 'd1' });
+  assert.equal(await page(ava), before, 'that Mia showed it to hers is hers');
+  await give(ava, 'ava/pip', two.id);
+  assert.deepEqual([await had(ava, two.id), await had(mia, two.id)], [{ 'ava/pip': 'given' }, undefined], 'mine shows to me alone');
+  // dots asks about the first in the chat, so everybody knows; and what Ava answers it she knows herself.
+  const { message: again } = await json(give(mia, 'mia/dots', one.id)), { message: { id } } = await agentSend(store, dots, c, { text: 'Asking for Mia: six in the morning?', replyToId: one.id, goalId: again.id, clientMessageId: 'd2' });
+  const three = await write('In the evening', { replyToId: id });
+  assert.deepEqual([await had(ava, one.id), await had(ava, three.id), await had(mia, one.id)], [{ 'mia/dots': 'given' }, { 'mia/dots': 'answer' }, undefined]);
+  // Read receipts are a choice of each, and whoever shows none sees none; of my own agent I am told all the same.
+  for (const who of [mia, ava]) {
+    await who('/settings', 'PATCH', { readReceipts: false });
+    assert.deepEqual([await had(ava, three.id), await had(ava, two.id)], [undefined, { 'ava/pip': 'given' }]);
+    await who('/settings', 'PATCH', { readReceipts: true });
+  }
+  // A row of a list that all have.
+  const four = await write('I bring the lamp'), list = { id: 'o-list', text: 'Party\n- Ava: the lamp', proposedBy: 'mia/dots', status: 'proposed', required: ['ava', 'mia'], confirmedBy: [], at: new Date().toISOString(), seq: c.lastSeq, sourceId: goal.id, lines: { ava: [four.id] } };
+  hand(store, 'mia/dots', four.id);
+  assert.equal(await had(ava, four.id), undefined);
+  c.outcomes = [{ ...list, heldFor: 'mia' }];
+  assert.equal(await had(ava, four.id), undefined, 'nor by a list that only Mia has');
+  c.outcomes = [list];
+  assert.deepEqual(await had(ava, four.id), { 'mia/dots': 'given' });
+  // That somebody in a chat of mine has one that is connected, used here or not, is all that is said of the rest.
+  await manageAgent(store, 'mia', { action: 'create', name: 'spare' }, { token: false });
+  const agents = async () => Object.fromEntries((await json(ava('/bootstrap'))).agents.map((a) => [a.uid, a.comes ?? false]));
+  assert.deepEqual(await agents(), { 'mia/dots': true, 'mia/duvet': true, 'leo/muse': true, 'ava/pip': false });
 });
