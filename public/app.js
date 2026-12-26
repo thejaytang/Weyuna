@@ -1916,7 +1916,7 @@ const saidIn = (c) => conversationMessages(c.id).filter((m) => !m.privateTo && !
 // older one once it stands in the box (askAlong). Not once an agent of mine is on it or a result came of it.
 function myQuestion(c, id) {
   const me = app.data.currentUserId, others = c.memberIds.filter((uid) => uid !== me), known = [along().question, c.myQuestion].find((v) => v && (!id || v.lines.includes(id)));
-  const q = c.type === 'direct' || (id && messageById(id)?.senderId !== me) ? null : known ? { ...known, lines: known.lines.map(messageById).filter((m) => m && !m.deleted) } : id ? openQuestion(saidIn(c), me, others, { id, since: c.since, alone: c.alone }) : null;
+  const q = c.type === 'direct' || (id && messageById(id)?.senderId !== me) ? null : known ? { ...known, lines: known.lines.map(messageById).filter((m) => m && !m.deleted) } : id ? openQuestion(saidIn(c), me, others, { id, since: c.since, alone: c.alone }) : null; // until the server has answered
   const about = (v) => q.lines.some((m) => m.id === v);
   return q?.lines.length && q.asked.length && (id || q.open) && !conversationMessages(c.id).some((m) => m.assist && !m.assist.ended && !m.deleted && about(m.assist.targetId)) &&
     !c.outcomes.some((o) => ['proposed', 'agreed'].includes(o.status) && about(o.sourceId)) ? q : null;
@@ -2076,7 +2076,7 @@ const twoWays = () => Boolean(app.goal) && activeConversation().type === 'direct
 const remindsAt = ({ lines }) => untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt;
 // What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded. I may
 // want that (`silent`), which stands at its end.
-function remindNote({ lines, silent: quiet }, text, agent) {
+function remindNote({ lines, missing, silent: quiet = missing }, text, agent) {
   const silent = app.goal.silent, at = remindsAt({ lines }), now = Date.parse(at) <= serverNow(), who = metMine() ? t('it') : t('{agent}, your AI assistant,', { agent });
   if (text) return sentences(seesIt(agent), at && !now && !silent ? t('What you add it asks now, and at {time} it reminds once.', { time: hourOf(at) }) : t('What you add it asks now.'));
   if (!at || (!quiet.length && !silent)) return null; // whoever has written something else since is reminded of nothing

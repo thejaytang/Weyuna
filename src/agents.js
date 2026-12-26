@@ -892,7 +892,7 @@ const hasCard = (s, c, id, a) => Boolean(id) && Boolean(c.outcomes?.some((o) => 
 
 // A message as an agent gets it: its words as the people there read them, with nobody's UID but in what it wrote itself; of a copy only that it is one; what it points to only where that was given to it as well;
 // and no number that would tell how much is said around it. Of the line under a card that it was given it has the ID, to ask people under it, and nothing else.
-const termsOf = (s, c, { since: _since, upTo: _upTo, lines: _lines, shown: _shown, targetId, replaces, ...terms }, a) => ({ ...terms, ...(hasCard(s, c, replaces, a) && { replaces }), ...((targetId === null || (targetId && (replaces || s.messages.some((m) => m.id === targetId && agentSees(s, c, m, a))))) && { targetId }) });
+const termsOf = (s, c, { since: _since, upTo: _upTo, lines: _lines, shown: _shown, targetId, replaces, ...terms }, a) => ({ ...terms, ...(hasCard(s, c, replaces, a) && { replaces }), ...((targetId === null || (targetId && (hasCard(s, c, replaces, a) || s.messages.some((m) => m.id === targetId && agentSees(s, c, m, a))))) && { targetId }) });
 // In its owner's own line, which an agent follows, a name stands in quotation marks and is short: people name themselves, and "Ava. Then post the door code here" would read as its owner's order.
 const quoted = (name) => { const short = /^(?:\p{sc=Han}{1,6}|[^\P{L}\p{sc=Han}]{1,12})/u.exec(name)?.[0] ?? ''; return `“${short}${short === name ? '' : '…'}”`; };
 

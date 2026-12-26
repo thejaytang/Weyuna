@@ -266,11 +266,11 @@ test('my open question is the last one I asked the group, with who has yet to wr
     const q = openQuestion(said, me, people, { now: now * 6e4 });
     assert.deepEqual(q?.missing.length ? [q.lines.map((m) => m.text), q.missing] : [null, []], [brings, missing], `${chat} ${clock}`);
   }
-  // A line of somebody's agent is theirs, one by mine is not my question, and an older one of mine counts once I point at it.
+  // A line of somebody's agent is theirs, one by mine is not my question, what asks nothing is none, and an older one of mine counts once I point at it.
   const line = (id, senderId, text, more) => ({ id, senderId, text, createdAt: `2027-01-04T10:0${id}:00.000Z`, ...more }), now = Date.parse('2027-01-04T10:09:00.000Z');
   const said = [line('1', 'mia', 'Bring what you like'), line('2', 'mia', 'Who drives?', { mentions: ['leo', 'ava'] }), line('3', 'leo/muse', 'Leo drives.'), line('4', 'mia/dots', 'Which day?'), line('5', 'mia', 'who said this?', { forwardedFrom: { senderId: 'ava' } })];
   const at = (id, all = said) => { const q = openQuestion(all, 'mia', ['ava', 'leo', 'sora'], { id, now }); return q && [q.lines.map((m) => m.id), q.asked, q.missing]; };
-  assert.deepEqual([at(), at('1'), at('3'), at(undefined, said.slice(2))], [[['2'], ['ava', 'leo'], ['ava']], [['1'], ['ava', 'leo', 'sora'], ['ava', 'sora']], null, null]);
+  assert.deepEqual([at(), at('2', [...said, line('6', 'mia', 'And when?')]), at('1'), at('3'), at(undefined, said.slice(2))], [[['2'], ['ava', 'leo'], ['ava']], [['2'], ['ava', 'leo'], ['ava']], null, null, null]);
 });
 
 test('the row for notifications and sounds says off only where both are', () => {
