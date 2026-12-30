@@ -5,7 +5,7 @@ export const WORDS = {
   mia: ['米粒', 'Mia'], leo: ['阿乐', 'Leo'], sora: ['苏苏', 'Sora'], ava: ['小雅', 'Ava'],
   stall: ['摆摊小分队', 'Stall crew'], ski: ['周末滑雪', 'Ski weekend'],
   // the message box: mine, and the same box while it is for my agent
-  box: [/^发[给到].+的消息$/, /^Message to /], forAgent: ['交给 {name}', 'For {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], askGroup: ['在群里问', 'Ask the group'], writeIt: ['写好给我看', 'Write it for me'], goAsk: ['去问{name}', 'Ask {name}'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
+  box: [/^发[给到].+的消息$/, /^Message to /], forAgent: ['交给 {name}', 'For {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], askGroup: ['去问大家', 'Ask everyone'], writeIt: ['写好给我看', 'Write it for me'], goAsk: ['去问{name}', 'Ask {name}'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
   answerIt: ['回答 {name}', 'Answer {name}'], leaveOut: ['不带这条消息', 'Leave this message out'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
   // what stands at that box: the grey words of its empty field, a switch, and how it stands
   whatToDo: ['想让它办什么？', 'What should it do?'], howReply: ['想怎么回？', 'What should it say?'], anythingElse: ['还有别的要一起问吗？', 'Anything else to ask?'],
@@ -69,7 +69,7 @@ export const WORDS = {
   // who may read here
   askFriend: ['问{name}', 'Ask {name}'], letRead: ['让它看', 'Let it'], agentsHere: ['这里的 Agent', 'Agents here'],
   // a friend's agent that comes to me, and what I have chosen for that under Me
-  aboutMe: ['我', 'Me'], chats: ['聊天', 'Chats'], comesToMe: ['别人的 Agent 找我时', 'When another agent comes to me'], tenMinutes: ['10 分钟没回，就让我的 Agent 去商量', 'My agent takes it up after 10 minutes'], atOnce: ['直接让我的 Agent 去商量', 'My agent takes it up at once'], ifNot: [/^\d{1,2}:\d{2} dots 去商量$/, /^dots takes it up at \d{1,2}:\d{2}( [AP]M)?$/],
+  aboutMe: ['我', 'Me'], chats: ['聊天', 'Chats'], comesToMe: ['别人的 Agent 找我时', 'When another agent comes to me'], tenMinutes: ['10 分钟没回，就让我的 Agent 去商量', 'My agent takes it up after 10 minutes'], atOnce: ['直接让我的 Agent 去商量', 'My agent takes it up at once'], ifNot: [/^你不回的话，\d{1,2}:\d{2} dots 去商量$/, /^If you don't answer, dots takes it up at \d{1,2}:\d{2}( [AP]M)?$/],
   notIn: ['不要', 'No'],
   keepAway: ['别让它找我', 'Keep it away from me'], keptAway: ['不会再找你', 'will not contact you again'], undo: ['恢复', 'Undo'],
   backOnline: ['又连上了', 'Connected again'], newFrom: ['{name}发来了消息', 'New message from {name}'], newIn: ['{group}有新消息', 'New messages in {group}'], namedIn: ['{group}里有人@你', 'You were mentioned in {group}'], offline: ['你已离线', 'You are offline'], unshown: ['这条显示不出来', 'This one cannot be shown'],
