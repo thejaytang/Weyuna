@@ -3272,7 +3272,7 @@ async function openOtherDevice() {
   if (!r || at !== whereIAm()) return;
   if (r.start) return startOtherwise(t('Use on another phone or computer'), r);
   openDialog(`<h2>${t('Use on another phone or computer')}</h2>
-    <p class="dialog-subtitle">${t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.')}</p>
+    <p class="dialog-subtitle">${t('Whoever opens it is you, so give it to nobody else. Valid for 10 minutes.')}</p>
     <input class="form-input" id="device-link" readonly aria-label="${t('Link')}">
     <div class="dialog-actions"><button class="primary-button" type="button" data-copy="device-link">${t('Copy link')}</button></div>`);
   const link = element('device-link');
@@ -5248,10 +5248,9 @@ function bindStaticEvents() {
   });
   for (const box of [elements.dialogContent, element('me-page'), element('arrival')]) box.addEventListener('click', (event) => { // a page of mine offers what a dialog about the same thing does
     const sure = event.target.closest('[data-sure]');
-    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [!inDemo() && t(otherDevices().length ? 'To come back, make a link where you are still in.'
-      : 'You are in nowhere else. Without your sign-in file you cannot come back to this account.'),
+    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [!inDemo() && !otherDevices().length && t('You are in nowhere else. Without your sign-in file you cannot come back to this account.'),
       [...app.outbox.values()].flat().length && t('What says "Not sent" will be lost.')].filter(Boolean);
-    if (leaving && lost.length && !sure) return ask(t('Sign out?'), lost, t('Sign out'), 'data-dialog-action="logout"');
+    if (leaving && (lost.length || !inDemo()) && !sure) return ask(t('Sign out?'), lost, t('Sign out'), 'data-dialog-action="logout"');
     if (leaving) return void safely(async () => {
       await endCall();
       app.eventSource.close(); // its end would be taken for a sign-in that ran out
@@ -5309,7 +5308,7 @@ function bindStaticEvents() {
       const file = app.data.devices.find((d) => d.id === device)?.file;
       await api(`/api/devices/${encodeURIComponent(device)}`, { method: 'DELETE' });
       await refresh();
-      showToast(file ? 'It is signed out. The sign-in file it had saved no longer works either: save a new one.' : 'It is signed out');
+      showToast(file ? 'It is signed out, and the sign-in file it had saved no longer works' : 'It is signed out');
     });
     const kept = event.target.closest('[data-kept]');
     if (kept) return openKept(kept.dataset.kept);
@@ -5596,9 +5595,9 @@ const deadLink = () => {
 function showComeIn(token, { name, here, last, ...face }) {
   speakAsBrowser();
   const say = (...lines) => lines.filter(Boolean).map((line) => escapeHtml(t(line, { name, here }))).join('<br>');
-  elements.boot.innerHTML = `${notHere()}<div class="invitation">${avatarMarkup(face)}<h1>${escapeHtml(name)}</h1><p>${say('{name} made this link for their own use.', 'If you are not {name}, leave it.')}</p></div>
-    ${here ? `<span>${say('{here} is in here now.', 'When you come in, {here} is signed out.', last && 'Without a sign-in file there is no way back for {here}.')}</span>` : ''}
-    <div class="join-form"><button class="primary-button" type="button" id="come-in">${t('Come in')}</button>
+  elements.boot.innerHTML = `${notHere()}<div class="invitation">${avatarMarkup(face)}<h1>${escapeHtml(name)}</h1><p>${say('{name} made this link for their own use.')}</p></div>
+    ${here ? `<span>${say('{here} is in here now.', last && 'Without a sign-in file there is no way back for {here}.')}</span>` : ''}
+    <div class="join-form"><button class="primary-button" type="button" id="come-in">${escapeHtml(t('Continue as {name}', { name }))}</button>
     ${here ? `<button class="secondary-button" type="button" id="stay-out">${t('Not now')}</button>` : ''}</div>
     <small id="login-error" role="alert"></small>`;
   focusAt(elements.boot.querySelector('h1'));
@@ -5629,8 +5628,7 @@ function showComeIn(token, { name, here, last, ...face }) {
 function showSignIn(people, ended) {
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna</h1>${ended ? `<span>${t('You are signed out here.')}</span>` : ''}
     ${people ? `<span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>`
-    : `<span>${t('First time here? Open the link a friend sent you.')}</span>
-      <label class="form-field"><span>${t('If you have been here, tap Me > Privacy and account > Use on another phone or computer where you are still in, and paste the link here.')}</span>
+    : `<label class="form-field"><span>${t('Paste the link')}</span>
       <input class="form-input" id="login-link" inputmode="url" autocomplete="off" placeholder="https://" aria-describedby="login-error"></label>`}
     <label class="secondary-button login-key">${t('Choose sign-in file')}<input type="file" id="login-key" accept=".key"></label>
     <small id="login-error" role="alert"></small>`;
