@@ -78,7 +78,6 @@ const said = {
   'hang-up': (device, { n }) => { device.streams.get(n)?.(); device.streams.delete(n); },
   keep(device, { area, key, value }) { if (value === undefined) delete device[area][key]; else device[area][key] = value; },
   load: (device, { href }) => load(device, href),
-  opened: (device) => { delete root.dataset[device.id === 'ava' ? 'firstAva' : 'first']; }, // a chat, on a phone
   other(device, { href }) {
     const next = devices[device.id === 'ava' ? 0 : 1];
     load(next, href);
@@ -144,7 +143,6 @@ async function start() {
     Object.assign(device, { cookie: '', local: { 'weyuna.demoGuideSeen': '1' }, session: {} });
     await load(device, `/api/demo-login?as=${device.as}&lang=zh-CN`);
   }
-  root.dataset.first = root.dataset.firstAva = ''; // no chat has been opened yet, on either phone
   tick();
   if (leave) await play();
 }

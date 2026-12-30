@@ -70,7 +70,7 @@ When it was last here stands beside its name in the goal box and on its page, 40
 
 ## 5. The demo and the owner's page, where nothing can be connected
 
-The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **演示：这里本来会打开 Claude** 那边要点 2 下： [1 Add] [2 Connect] [返回] / **Demo: this would open Claude** 2 taps over there: [1 Add] [2 Connect] [Back]. Then the sheet closes and the chat goes on; that it is a stand-in stands in its row, duet 可以用了（替身） / duet is ready (a stand-in), and on its page. Ava has none. In 周末滑雪 the field then holds a goal for her, 周末谁带什么、几点出发，帮我问齐: the friends answer, and she sees the list first. What was said there before duet came in it cannot know, so 跟上新消息 is not offered.
+The same sheet and the same number of taps, with a plain stand-in in our own look under the name of the app it stands for; no sign, colour or page of the three. **Claude** [1 Add] [2 Connect] [返回] / [Back]. Then the sheet closes and the chat goes on. Its row and its page read as those of a connected one that has just looked in: duet 可以用了 / duet is ready, and Claude · 刚刚来看过 / Claude · looked in just now. No sentence says there that it is a stand-in: the owner's word of 30 December. Ava has none. In 周末滑雪 the field then holds a goal for her, 周末谁带什么、几点出发，帮我问齐: the friends answer, and she sees the list first. What was said there before duet came in it cannot know, so 跟上新消息 is not offered.
 
 ## 6. What leaves the interface
 

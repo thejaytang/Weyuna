@@ -27,8 +27,8 @@ export default {
     for (let day = 0; day < 7; day += 1) {
       const time = new Date(); time.setDate(time.getDate() + day); time.setHours(...AT[time.getDay()], 0, 0); const today = `周${DAYS[time.getDay()]}`;
       await step(today, async () => {
-        const { mia, page, quick, soon, now, leave } = await visitor({ time }), box = mia.field(word('forAgent', { name: 'dots' })), problem = (v) => wrong.push(`${today}: ${v}`);
-        await page.getByRole('button', { name: '试什么' }).click(); const steps = await page.getByRole('dialog').getByRole('listitem').allInnerTexts(); await page.getByRole('button', { name: '知道了' }).click();
+        const { mia, quick, soon, guide, now, leave } = await visitor({ time }), box = mia.field(word('forAgent', { name: 'dots' })), problem = (v) => wrong.push(`${today}: ${v}`);
+        const steps = []; for (const n of [1, 2, 3, 4]) steps.push(await guide(n));
         const toSend = steps.map((s) => /(?:发出去|发|写)一句“([^”]+)”/.exec(s)?.[1]), example = /比如“([^”]+)”/.exec(steps[0])?.[1];
         // In each chat a date that somebody names says which day is meant there. A weekday alone, in a line of theirs or in what the guide has me write, must not be another.
         const dates = {}; for (const [name, mine] of [['周末滑雪', toSend[3]], ['摆摊小分队', toSend[1]]]) {
