@@ -13,9 +13,11 @@ async function decide(body) {
   const response = await fetch('/api/oauth/decision', { method: 'POST', headers: { 'content-type': 'application/json', 'x-weyuna-person': owner }, body: JSON.stringify({ query, ...body }) });
   if (response.status === 401 || response.headers.has('x-weyuna-person')) return load(); // the sign-in ended meanwhile, or somebody else came in here
   const data = await response.json();
-  if (!response.ok) return showError(t(data.error));
+  if (!response.ok) return showError(t(reason(data.error)));
   location.replace(data.redirect);
 }
+// What the server says at length, for whoever connects apps: whoever stands here needs to know that this one does not come in.
+const reason = (error) => (/remove Weyuna and add it again/.test(error) ? 'This app cannot be connected' : error);
 const run = (step) => step().catch(() => showError(t('Could not reach Weyuna')));
 
 async function load() {
@@ -29,7 +31,7 @@ async function load() {
   const data = await response.json();
   if (!response.ok) {
     root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(t('This request cannot continue'))}</h1>`;
-    return showError(t(data.error));
+    return showError(t(reason(data.error)));
   }
   if (data.redirect) return location.replace(data.redirect);
   owner = data.owner;
@@ -40,12 +42,12 @@ async function load() {
   const { name, redirectHost: host, local } = data.client;
   root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(local ? t('An app on this device wants to connect') : t('{name} wants to connect', { name: host }))}</h1>
     ${name ? `<p class="dialog-subtitle">${t('It calls itself “{name}”.', { name: `<strong><bdi>${escape(name)}</bdi></strong>` })}</p>` : ''}
-    ${local ? `<p class="consent-warning">${escape(t('Weyuna cannot tell which app on this device ({host}) is asking. Allow it only if you just started this yourself.', { host }))}</p>` : ''}
-    <p class="dialog-subtitle">${escape(t('It acts as one of your agents, never as you, and sees only what you give that agent and what people answer it. Disconnect it any time under Me > My agents.'))}</p>
+    ${local ? `<p class="consent-warning">${escape(t('Allow it only if you just started this yourself.'))}</p>` : ''}
+    <p class="dialog-subtitle">${escape(t('Sees: what you give it, what people answer it'))}</p>
     <form id="consent-form"><fieldset><legend>${escape(t('Act as'))}</legend>
       ${data.agents.map((a, i) => `<label class="agent-choice"><input type="radio" name="agent" value="${escape(a.uid)}" ${i ? '' : 'checked'}> ${escape(a.uid.split('/')[1])}</label>`).join('')}
       <label class="agent-choice"><input type="radio" name="agent" value="" ${data.agents.length ? '' : 'checked hidden'}> ${escape(t('New agent'))}
-        <input class="form-input" name="name" maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" title="${escape(t('Lowercase letters a to z, digits, - and _'))}" autocapitalize="none" placeholder="helper" aria-label="${escape(t('New agent'))}"></label>
+        <input class="form-input" name="name" maxlength="32" autocapitalize="none" placeholder="helper" aria-label="${escape(t('New agent'))}"></label>
     </fieldset>
     <div class="dialog-actions"><button type="button" class="secondary-button" id="deny">${escape(t('Deny'))}</button>
       <button class="primary-button" type="submit">${escape(t('Allow'))}</button></div></form>`;
