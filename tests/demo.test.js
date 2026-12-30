@@ -1017,9 +1017,9 @@ test('a friend answers the line Mia writes, whatever stands above it: only a yes
   for (const [id, uid, lines] of [['chat-ava', 'ava', [['你在哪', '在家画画'], ['晚安', '晚安'], ['谢谢你', '客气啥'], ['在吗', '在的'], ['晚上吃什么', '想吃面'], ['好呀', '行呀'], ['都行', '行呀'], ['周四一起吃饭吗', '那天不行 周五上午十点可以吗']]],
     ['chat-stall', 'leo', [['周四晚上火锅吗', '行 几点'], ['周五晚上火锅吗', '周五晚上娜娜生日呀 换一天？'], ['周五晚上你有空吗', '周五晚上娜娜生日呀 换一天？'], ['周五晚上七点行吗', '周五晚上娜娜生日呀 换一天？'], ['今晚打游戏吗', leo], ['周二晚上唱歌去吧？', '周二我不行 周三晚上呢'], ['周六会下雨吗', '我想想'], ['好冷啊', '是啊']]],
     [null, 'leo', [['周日晚上火锅吗', '行 几点'], ['周日晚上七点火锅吗', '可以呀'], ['有人要奶茶吗', '我要！']]]]) for (const [text, reply] of lines) {
-    const d = await demo({ chinese: true }), { store, as, said, until, chat } = d, chatId = id ?? (await as('mia', () => store.createConversation({ type: 'group', title: '周末', memberIds: ['leo', 'ava'] }))).id, before = said(chatId).length;
+    const asked = !id && text === '周日晚上火锅吗', d = await demo({ chinese: true, ...(asked && { replyDelay: UNHURRIED }) }), { store, as, said, until, chat } = d, chatId = id ?? (await as('mia', () => store.createConversation({ type: 'group', title: '周末', memberIds: ['leo', 'ava'] }))).id, before = said(chatId).length;
     store.connections.set('mia', 1); // she is there, or dots would answer in her place
-    if (!id && text === '周日晚上火锅吗') {
+    if (asked) {
       // Dots asks the other one, and the list settles something.
       assert.equal((await own(d, text, 5, '', chatId)).plan.text, '周日晚上火锅吗\n阿乐：行 几点\n小雅：我可以');
       continue;
