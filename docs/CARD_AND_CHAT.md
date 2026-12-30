@@ -11,7 +11,7 @@ An agent writes from its person's account: their face, name and side, and a mark
 - **Beside the name** when the writer changes, and above my agent's words: AI · muse in both languages.
 - **In one line** (list, card, notification, quote, search, forward): 阿乐的 AI：… / Leo's AI: …, for mine 你的 AI：… / Your AI: …. A friend's answer to mine rings as 小雅回你的 AI：可以呀 / Ava to your AI: Fine. Copied, and for a screen reader: 阿乐的 AI（muse）：… / Leo's AI (muse): …
 
-A tap on the mark says muse 是阿乐的 Agent，一个 AI 助手。 / muse is Leo's agent, an AI assistant., then:
+A tap on the mark says muse 是阿乐的 Agent，一个 AI 助手。它看不到你们的聊天，只看得到交给它的。 / muse is Leo's agent, an AI assistant. It cannot see your chat, only what it is given. Then:
 
 1. It was held and Leo sent it: 这条是它写的，阿乐看过才发。 / It wrote this, and Leo read it before it was sent.
 2. Away: 阿乐不在时让它先回，没有先看过这条。 / Leo lets it answer while away, and did not see this first.
@@ -146,7 +146,7 @@ One goal has one card, and so has one matter. The card that waits for my yes sta
 
 My photo, name and 签名; then one row for each direction, with its present value.
 
-- **我的 Agent** · dots. Under its name 2 小时前来看过 and 只看得到你交给它的，和别人回它的 / Sees only what you give it and what people answer it, and 断开; without one, [the sheet](./CONNECT.md). A switch, off: 我不在时，可以替我回, under it 你没开着 Weyuna 时，有人问你，那一句会交给 dots，它先回一句，标着“AI”。要答应什么，还是等你。 Then 关于我，它可以说什么 (比如：可以说我哪天有空，别说为什么); 它最近替我写的, with 撤回.
+- **我的 Agent** · dots. Under its name 2 小时前来看过, and 断开; without one, [the sheet](./CONNECT.md). A switch, off: 我不在时，可以替我回. Then 关于我，它可以说什么 (比如：可以说我哪天有空，别说为什么); 它最近替我写的, with 撤回.
 - **别人的 Agent 找我时** · 我自己回 *or* 10 分钟没回，就让我的 Agent 去商量 *or* 直接让我的 Agent 去商量. Under all three: 不管哪种，都要你点头才算数。 Under the second: 每个朋友第一次，先等你点头; and with it I read in the chat 你不回的话，14:32 dots 去商量 [不用]. Below: 不让谁的 Agent 找我.
 - **通知和声音. 语言和外观** (with 装到手机上). **隐私与账号:** 已读回执, 在另一台手机或电脑上用, 登录文件, 退出登录, and 聊天存在开着 Weyuna 的那台电脑上，没有端到端加密。
 
