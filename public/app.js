@@ -1207,7 +1207,7 @@ function talkCard(n) {
   return { c, id: n.id, own: true, invited, working: isLive(n) && !held && !invited, body: aside?.text, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
     lines: state === sure ? [keeps && replacing(keeps)].filter(Boolean) : [(at || first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), keeps ? replacing(keeps) : was && outcomeState(was), youSaid(said, title)].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : (keeps ? keepWord(keeps) : '') + (come?.words ?? ''), come, again: goOn(goal, mine, source),
-    cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
+    cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'))] };
 }
 
 // A goal my agent sees to alone, or asks somebody in the chat about. Once it has a talk, a result or an answer, that says the rest.
@@ -1235,7 +1235,7 @@ function goalCard(m) {
     brief: held || waits ? '' : reachable(mine) && !come && person && !wrote ? t('about to write') : state,
     words: held ? held.words : ended ? (canAsk(agentUid) ? askAgain(m.id, agent) : '') : (keeps ? keepWord(keeps) : '') + (reachable(mine) ? come?.words ?? '' : `<button type="button" data-connect>${t('Connect again')}</button>`), come: !ended && come, again: goOn(m, agentUid, source),
     cells: [!ended && reachable(mine) && cellTo('data-message-action="tell" data-message-id', m.id, t('Tell {agent} more', { agent })),
-      ended ? cellTo('data-stop', m.id, t('Close')) : cellTo('data-stop', m.id, t('Stop'), question ? t('What was sent stays') : '')] };
+      ended ? cellTo('data-stop', m.id, t('Close')) : cellTo('data-stop', m.id, t('Stop'))] };
   const unseen = !asked && !held && !ended && notShown(m.assist);
   if (unseen) return { ...card, asks: unseen, gives: rowsUnseen(m.assist), state: waits ? '' : card.state, brief: '', words: showWord(m.id, m.assist) + card.words };
   return asked && !held ? questionCard(m, card, come, reachable(mine)) : card;
@@ -1381,12 +1381,11 @@ function openChange(id) {
   const [c, o] = outcomeById(id);
   if (!o?.may.includes('decline')) return;
   const friend = askedAlone(c, o)?.uid, asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks)), agent = o.goesTo && agentLabel(o.goesTo), theirs = !agent && o.proposedBy.includes('/') && ownerOf(o.proposedBy); // what I write at a card of a friend's agent it reads as well
-  const asked = o.heldFor ? [] : o.required.filter((uid) => uid !== app.data.currentUserId && !o.unsaid?.includes(uid)), names = peopleIn(asked);
-  const field = `<textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${asks}" placeholder="${escapeHtml(messageById(o.sourceId)?.demoHint ?? '')}" aria-describedby="change-note"></textarea>`;
+  const field = `<textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${asks}" placeholder="${escapeHtml(messageById(o.sourceId)?.demoHint ?? '')}"${theirs ? ' aria-describedby="change-note"' : ''}></textarea>`;
   openDialog(`<h2>${asks}</h2>
     <form id="change-form" data-outcome="${escapeHtml(id)}" data-goes-to="${escapeHtml(o.goesTo ?? '')}" data-says="${escapeHtml(friend ? calledBy(friend) : '')}">
       ${agent ? `<div class="to-agent"><span>@${escapeHtml(agent)}</span>${field}</div>` : field}
-      <p class="dialog-subtitle" id="change-note"${agent || theirs ? '' : ' hidden'}>${agent ? wholeWords(asked.length > 0 && t(asked.length > 1 ? '{names} are asked again.' : '{name} is asked again.', { name: names, names })) : theirs ? escapeHtml(t("Also to {name}'s AI.", { name: calledBy(theirs) })) : ''}</p>
+      ${theirs ? `<p class="dialog-subtitle" id="change-note">${escapeHtml(t("Also to {name}'s AI.", { name: calledBy(theirs) }))}</p>` : ''}
       <div class="change-end">${o.heldFor ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button>`}<button class="primary-button" type="submit">${agent ? t('Tell it') : toWhom(c)}</button></div>
     </form>`);
   const box = elements.dialogContent.querySelector('textarea'), name = agent && box.previousElementSibling;
@@ -1436,10 +1435,9 @@ function openProposeOutcome(message) {
   const c = conversationById(message.conversationId), me = app.data.currentUserId, people = [message.senderId, ...(message.mentions || [])].map(ownerOf);
   openDialog(`<h2>${t('Make a plan')}</h2>
     <form id="outcome-form" class="outcome-form" data-message-id="${escapeHtml(message.id)}">
-      <textarea name="text" maxlength="500" rows="2" dir="auto" required aria-label="${t('Make a plan')}" placeholder="${t('What? Such as: Friday 19:00, hot pot at the usual place')}">${escapeHtml(wordsOf(message))}</textarea>
-      <label>${t('When? (optional)')}<input type="datetime-local" name="due" min="${escapeHtml(localInput(Date.now()))}"></label>
+      <textarea name="text" maxlength="500" rows="2" dir="auto" required aria-label="${t('Make a plan')}" placeholder="${t('What?')}">${escapeHtml(wordsOf(message))}</textarea>
+      <label>${t('When?')}<input type="datetime-local" name="due" min="${escapeHtml(localInput(Date.now()))}"></label>
       ${c.type === 'group' ? `<fieldset><legend>${t('Who?')}</legend>${c.memberIds.filter((uid) => uid !== me).map((uid) => `<label class="agent-choice"><input type="checkbox" name="people" value="${escapeHtml(uid)}" ${people.includes(uid) ? 'checked' : ''}> ${escapeHtml(personName(uid))}</label>`).join('')}</fieldset>` : ''}
-      <p class="dialog-subtitle">${t('It goes to the chat, and counts once everyone says yes')}</p>
       <div class="dialog-actions"><button class="primary-button" type="submit">${t('Send')}</button></div>
     </form>`);
 }
@@ -5301,7 +5299,7 @@ function bindStaticEvents() {
     if (tapCard(event)) return;
     const off = event.target.closest('[data-call-off]')?.dataset.callOff;
     const others = off && outcomeById(off)[1].required.filter((uid) => uid !== app.data.currentUserId);
-    if (off) return ask(t('Call it off?'), [escapeHtml(t(others.length > 1 ? '{names} will see it, and it no longer counts.' : '{name} will see it, and it no longer counts.', { name: peopleIn(others), names: peopleIn(others) }))],
+    if (off) return ask(t('Call it off?'), [escapeHtml(t(others.length > 1 ? '{names} will see it' : '{name} will see it', { name: peopleIn(others), names: peopleIn(others) }))],
       t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
     const out = event.target.closest('[data-take-out]')?.dataset.takeOut;
     if (out && !sure) return ask(escapeHtml(t('Take {name} out of the group?', { name: personName(out) })), [t('The old link stops working too.'), t('What was read stays read.')], t('Take out'), `data-take-out="${escapeHtml(out)}"`);
