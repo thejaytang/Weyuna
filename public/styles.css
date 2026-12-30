@@ -492,6 +492,8 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .slip-words :is(button, a) { position: relative; min-height: 44px; padding: 0; color: inherit; font-size: var(--type-body); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
 .slip .slip-words :is(button, a)::after { position: absolute; inset: 0 -11px; content: ''; }
 .slip-words > :last-child { color: var(--accent); }
+.slip-words > [data-message-action="dismiss"] { color: var(--text-soft); }
+.is-note .slip-state { margin: 0; }
 .slip-words a { display: grid; place-items: center; text-decoration: none; }
 :is(.slip-open, .slip-words :is(button, a)):focus-visible { outline-offset: -3px; }
 
@@ -505,10 +507,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .is-note .message-text { display: block; white-space: pre-line; }
 .reply-quote svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
 .is-note .reply-quote { justify-self: start; }
-.is-note .slip-state { display: flex; justify-content: space-between; gap: 16px; margin: 0; }
 .is-note .slip-open > .text-button { padding-inline: 0; }
-.is-note .slip-state button { position: relative; flex: none; padding: 0; color: inherit; font-size: inherit; border: 0; background: none; }
-.is-note .slip-state button::after { position: absolute; inset: -14px -12px; content: ''; }
 /* The answers my agent brought with its question: a row each, as a few words can be wider than half a slip. */
 .slip-ready { display: grid; margin: 0 12px; border-top: .5px solid var(--line); }
 .slip-ready button { min-height: 44px; padding: 8px 0; color: var(--accent); font-size: var(--type-body); line-height: 1.35; text-align: left; border: 0; border-bottom: .5px solid var(--line); background: none; }
@@ -533,7 +532,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .composer.is-named:has(> #plus-button:not([hidden])) > #send-button { visibility: hidden; }
 @media not all and (min-width: 821px) and (min-height: 600px) and (hover: hover) {
   .composer > #plus-button { width: 64px; }
-  .composer > #send-button { min-width: 52px; padding: 0 6px; }
+  .composer > #send-button { min-width: 52px; padding: 0 clamp(6px, 2.5vw, 10px); }
   .composer.is-named { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: end; }
   .composer.is-named > :is(#plus-button, #send-button) { grid-area: 1 / 4; justify-self: end; }
   .composer.is-named > #send-button { padding: 0 10px; white-space: nowrap; }

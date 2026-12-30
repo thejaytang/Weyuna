@@ -114,7 +114,6 @@ export const zh = {
   'You see it first': '先给你看',
   'Ask {name} alone': '单独问{name}', '{name} has answered you alone': '{name}单独回你了', 'What did {name} say?': '{name}怎么说？', "I'll do it myself": '我自己来', '{agent} has not looked in yet': '{agent} 还没来看过',
   'You: {text}': '你：{text}', 'To your AI: {text}': '回你的 AI：{text}', '{name} to your AI: {text}': '{name}回你的 AI：{text}', 'Nobody has answered yet': '还没人回', '{names} has not answered': '{names}还没回', '{names} have not answered': '{names}还没回', '{count} people have not answered': '还有 {count} 个人没回',
-  'Asks now': '现在就去问',
   'Reminds at {time}, tells you at {until}': '{time}提醒一次，{until}告诉你', noon: '中午', '{hour} am': '上午 {hour} 点', '{hour} pm': '下午 {hour} 点', "{hour} o'clock": '{hour} 点',
   '{hour} tonight': '今晚 {hour} 点', '{hour} tomorrow night': '明晚 {hour} 点', '{hour} tomorrow': '明天{hour}',
   'When do you want the answers?': '什么时候告诉你', 'Remind whoever has not answered': '提醒没回的人', 'at noon': '今天中午', 'tomorrow at noon': '明天中午', 'at 10 tonight': '今晚 10 点', 'at 10 tomorrow night': '明晚 10 点',

@@ -1593,8 +1593,8 @@ function renderNote(m) {
         ${cites.map(quoteMarkup).join('')}
         ${(held?.lines ?? []).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
         ${request?.leftOut?.length ? leftOutMarkup(request.leftOut) : ''}
-        <p class="slip-state"><span>${escapeHtml((held ? held.state : goes?.brief) || '')}${held ? '' : `<span class="sr-only">${t('Only you see this')}</span>`}</span>${held || asks || goes ? '' : noteAct('data-message-action="dismiss" data-message-id', m, t('Close'))}</p></div>
-      ${answersTo(m.text, asks ? readyRows(m) : '', words)}</div>`, true, matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
+        <p class="slip-state">${escapeHtml((held ? held.state : goes?.brief) || '')}${held ? '' : `<span class="sr-only">${t('Only you see this')}</span>`}</p></div>
+      ${answersTo(m.text, asks ? readyRows(m) : '', (held || asks || goes ? '' : noteAct('data-message-action="dismiss" data-message-id', m, t('Close'))) + words)}</div>`, true, matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
 
 // `previous` is what the same run may go on from: none after a pause, a line or a card.
@@ -2339,9 +2339,9 @@ function syncSendSlot() {
     : asks ? [`<p>${t('When do you want the answers?')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, capital(formatSoon(iso).replace(/^at /, ''))))]
     : readyGoals().map((key) => choice(`data-ready="${key}"`, t(key)))).join(''));
   const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
-  // How it stands, and nothing of what will be: when my agent was last here, that what I add is asked at once, and whether it reminds whoever has not answered.
+  // How it stands, and nothing of what will be: when my agent was last here, and whether it reminds whoever has not answered.
   const at = goal && gone(goal.agentUid) && lastHere(goal.agentUid).at, late = at && serverNow() - Date.parse(at) >= 10 * 60_000; // that it was here just now helps nobody
-  const states = unsent ? notSent() : [late && capital(t('looked in {ago}', { ago: agoText(at) })), asks && typed && t('Asks now')].filter(Boolean).join(' · ');
+  const states = unsent ? notSent() : late ? capital(t('looked in {ago}', { ago: agoText(at) })) : '';
   const reminds = asks && !unsent && remindsAt(asks) && (goal.silent || (asks.silent ?? asks.missing).length);
   element('goal-note').hidden = !states && !reminds;
   draw(element('goal-note'), escapeHtml(states) + (reminds ? `<label class="reminds">${t('Remind whoever has not answered')}<span class="switch-control"><input type="checkbox" role="switch" data-reminds ${goal.silent ? '' : 'checked'}><span class="switch"></span></span></label>` : ''));
