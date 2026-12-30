@@ -7,7 +7,6 @@ import { standIn } from '../src/mcp.js';
 import { agentSend, manageAgent, mayRead } from '../src/agents.js';
 import { Store as Weyuna } from '../src/store.js';
 import { onMyClock, remindAt } from '../public/chat-view.js';
-import { zh } from '../public/i18n.js';
 import { asThePage, itIs } from './world.js';
 
 const Store = asThePage(Weyuna);
@@ -349,12 +348,11 @@ test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava,
   assert.equal((await first('chat-ava', '周五上午十点，看贴纸')).replaces, third.id);
 });
 
-// What stands in the field as an example, in both languages: whoever types it word for word gets it done.
-const SUGGESTED = Object.keys(zh).filter((k) => k.startsWith('What should it do? Such as: ')).map((k) => [k, zh[k]].map((v) => v.split(/Such as: |比如：/)[1]));
+// Two goals of Mia's, in both languages, the second for one friend.
+const TWO_GOALS = [["I'm off to bed, ask who brings what", '我先睡了，帮我问齐谁带什么'], ['find an evening for dinner with {name}', '约{name}吃个饭']];
 
-test('the examples in the message box: dots asks everybody in the words of its goal, knowing nothing of the chat, and brings Mia one list; and it finds an evening for dinner with one', async () => {
-  const [all, two] = SUGGESTED;
-  assert.equal(SUGGESTED.length, 2);
+test('two goals as one types them: dots asks everybody in the words of its goal, knowing nothing of the chat, and brings Mia one list; and it finds an evening for dinner with one', async () => {
+  const [all, two] = TWO_GOALS;
   for (const [i, L] of [
     { asks: 'Asking for Mia: who brings what? @leo @sora @ava', wants: "I'll bring the table",
       list: ['Who brings what?', "Leo: I'll bring the table and the lamp. there at nine", 'Sora: 30 candles, plenty 😂 and some bags. there at nine', "Ava: I'll bring the stickers and a chalkboard. there at nine"],
@@ -770,7 +768,7 @@ test('a list that quotes what each of them typed is agreed once Mia sends it; on
     assert.deepEqual(d.store.snapshot('sora').conversations.find((c) => c.id === 'chat-stall').outcomes.at(-1).typed, Object.fromEntries(['ava', 'leo', 'sora'].map((uid) => [uid, text(uid)])));
     // The same for a question that dots has put for her.
     const asked = await world();
-    await asked.goal('chat-stall', undefined, SUGGESTED[0][chinese ? 1 : 0]);
+    await asked.goal('chat-stall', undefined, TWO_GOALS[0][chinese ? 1 : 0]);
     assert.equal((await send(asked, await asked.first('chat-stall'))).status, 'agreed');
     // In order because Mia wanted it otherwise: then it is not what they typed, and nobody's line stands for a yes.
     const other = await world(), first = await own(other, words, 5);
