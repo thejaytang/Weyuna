@@ -6,7 +6,7 @@ export const WORDS = {
   stall: ['摆摊小分队', 'Stall crew'], ski: ['周末滑雪', 'Ski weekend'],
   // the message box: mine, and the same box while it is for my agent
   box: [/^发[给到].+的消息$/, /^Message to /], forAgent: ['交给 {name}', 'For {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], writeIt: ['写好给我看', 'Write it for me'], goAsk: ['去问{name}', 'Ask {name}'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
-  jumps: [/^演示快进：/, /^Demo, fast forward: /], answerIt: ['回答 {name}', 'Answer {name}'], leaveOut: ['不带这条消息', 'Leave this message out'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
+  answerIt: ['回答 {name}', 'Answer {name}'], leaveOut: ['不带这条消息', 'Leave this message out'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
   // what stands at that box: who reads it, whom it asks, and what each button does
   lookedIn: ['{count} 分钟前来看过 ·', 'Looked in {count} minutes ago ·'], firstTime: ['只有你的 AI 助手 {agent} 看得到，定下来之前先问你。', 'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.'],
   remindsFirst: ['{names}到{time}还没回的话，你的 AI 助手 {agent} 在群里用你这句话提醒一次。', 'If {names} have not answered by {time}, {agent}, your AI assistant, reminds them once in the group, in your words.'],

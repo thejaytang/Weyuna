@@ -565,7 +565,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
 // A line the chat itself keeps, in the reader's language.
 function systemLine(message) {
   if (message.system.kind === 'named') return t(message.senderId === app.data.currentUserId ? 'You renamed the group "{group}"' : '{name} renamed the group "{group}"', { name: personName(message.senderId), group: message.system.title });
-  if (message.system.kind === 'jump') return t('Demo, fast forward: {time}', { time: hourOf(message.system.at, null, message.createdAt) }); // its clock is quick
+  if (message.system.kind === 'jump') return hourOf(message.system.at, null, message.createdAt); // the demo's clock is quick: from here on it is that hour
   if (message.system.kind === 'took') return t('You took {name} out of the group', { name: personName(message.system.uid) });
   if (message.system.kind === 'gone') {
     const { owner } = message.system;
