@@ -82,7 +82,7 @@ test('on whatever day and at whatever hour the demo is opened its story lies ahe
       // The ski trip a week later by its date too. Nobody says 周六 for the stall, which a visitor would take for the next one.
       const trip = new Date(stall); trip.setDate(trip.getDate() + 7);
       assert.equal(text('k4'), `木屋订好了！${trip.getMonth() + 1}月${trip.getDate()}号 有壁炉🔥`, now);
-      assert.deepEqual([...s.messages.filter((m) => m.id !== 's1').map((m) => m.text), ...s.conversations.flatMap((c) => Object.values(c.demoHint ?? {}))].filter((v) => /周六|周末/.test(v)), [], now);
+      assert.deepEqual(s.messages.filter((m) => m.id !== 's1').map((m) => m.text).filter((v) => /周六|周末/.test(v)), [], now);
       await goal('chat-stall', 's8', '周三五点以后');
       const run = checks(await waiting('chat-stall'), 'the practice run');
       assert.ok(Date.parse(run.due) < stall.getTime(), `${now}: ${run.due} is not before ${stall}`);
@@ -117,20 +117,20 @@ test('what happened in the night was last night, by the clock of whoever the dem
 });
 
 test('scene 1: three agents find a time from what Mia wrote, and nothing counts until she says yes', async () => {
-  for (const [chinese, example, words, talk, result, laterExample, later, again, resultLater] of [
-    [false, 'When are you free? Such as: Wednesday after five', 'Wednesday after five', ['Mia is free Wednesday after five.', 'Sora is free on Wednesday from six.', "Come to Leo's, the living room is big enough."],
-      "Wednesday 18:00, trying the stall out at Leo's", 'Such as: an hour later?', 'An hour later?', ['Mia would like it an hour later. Would that work?', 'Sora is free then.', "Leo is free then too, still at Leo's."], "Wednesday 19:00, trying the stall out at Leo's"],
-    [true, '你哪天有空？比如：周三五点以后', '周三五点以后', ['米粒周三五点以后有空。', '苏苏周三六点以后有空。', '来阿乐家吧，客厅摆得下。'],
-      '周三 18:00 在阿乐家试摆一次', '比如：晚一小时行吗？', '晚一小时行吗？', ['米粒想晚一小时，行吗？', '苏苏那时候有空。', '阿乐那时候也有空，还是来阿乐家。'], '周三 19:00 在阿乐家试摆一次'],
+  for (const [chinese, asked, words, talk, result, later, again, resultLater] of [
+    [false, 'Which day are you free?', 'Wednesday after five', ['Mia is free Wednesday after five.', 'Sora is free on Wednesday from six.', "Come to Leo's, the living room is big enough."],
+      "Wednesday 18:00, trying the stall out at Leo's", 'An hour later?', ['Mia would like it an hour later. Would that work?', 'Sora is free then.', "Leo is free then too, still at Leo's."], "Wednesday 19:00, trying the stall out at Leo's"],
+    [true, '你哪天有空？', '周三五点以后', ['米粒周三五点以后有空。', '苏苏周三六点以后有空。', '来阿乐家吧，客厅摆得下。'],
+      '周三 18:00 在阿乐家试摆一次', '晚一小时行吗？', ['米粒想晚一小时，行吗？', '苏苏那时候有空。', '阿乐那时候也有空，还是来阿乐家。'], '周三 19:00 在阿乐家试摆一次'],
   ]) {
     const { store, as, chat, goal, waiting, s } = await demo({ chinese }), topic = s.messages.find((m) => m.id === 's8');
     const turns = () => s.messages.filter((m) => m.negotiationId === chat('chat-stall').negotiations[0].id && !m.privateTo).map((m) => [m.senderId, m.text]);
-    assert.equal(topic.demoHint, example); // what the empty box shows; the words are Mia's own
+    assert.equal(topic.demoHint, asked); // in the empty box, for as long as nothing has come of it
     await goal('chat-stall', 's8', words);
     const first = await waiting('chat-stall');
     assert.deepEqual(turns(), ['mia/dots', 'sora/duet', 'leo/muse'].map((uid, i) => [uid, talk[i]]));
-    assert.deepEqual([first.text, first.sourceId, first.required, first.confirmedBy, first.status, topic.demoHint], [result, 's8', ['leo', 'mia', 'sora'], ['leo', 'sora'], 'proposed', laterExample]);
-    // Another time: the example there is an hour later. The same three go on, and each person says yes again.
+    assert.deepEqual([first.text, first.sourceId, first.required, first.confirmedBy, first.status, topic.demoHint], [result, 's8', ['leo', 'mia', 'sora'], ['leo', 'sora'], 'proposed', undefined]);
+    // Another time, an hour later. The same three go on, and each person says yes again.
     await as('mia', () => store.respondOutcome('chat-stall', first.id, { action: 'decline', text: later }));
     const second = await waiting('chat-stall', 1);
     assert.deepEqual([turns().slice(3), second.text, second.replaces], [['mia/dots', 'sora/duet', 'leo/muse'].map((uid, i) => [uid, again[i]]), resultLater, first.id]);
@@ -507,7 +507,7 @@ test('a plan with friends, written to dots with no message brought along, is ask
     ['dinner on Wednesday with everybody', 'Asking for Mia: Wednesday for dinner, would that work? @leo @sora @ava', 'Wednesday 19:00, dinner together'], ['ask Leo about tennis on Sunday', 'Asking for Mia: Sunday for a match, would that work? @leo', 'Sunday 10:00, a match together'], ['plan a hike with everyone', 'Asking for Mia: which day suits you all for a hike? @leo @sora @ava', 'Friday 10:00, a hike together'],
   ]) assert.deepEqual(await run(text, id), [asks, card, note], text);
   // Whom she names may not be here, and that evening may be taken.
-  for (const [text, id, says] of [['约小雅周四下午看贴纸', 'chat-leo', '小雅不在这个聊天里。打开跟小雅的聊天，在那边点 AI 再说一遍就行。'], ['约大家周五晚上吃饭', 'chat-stall', '那晚你有约。你还有哪天有空？']]) assert.deepEqual(await run(text, id), [undefined, undefined, says], text);
+  for (const [text, id, says] of [['约小雅周四下午看贴纸', 'chat-leo', '小雅不在这个聊天里。'], ['约大家周五晚上吃饭', 'chat-stall', '那晚你有约。你还有哪天有空？']]) assert.deepEqual(await run(text, id), [undefined, undefined, says], text);
   for (const text of ['上周日打球打输了', '周日那家咖啡店关门', '周四的电影好看吗', '周四的聚餐吃得好撑', '周日打球的场地贵不贵', '小雅周日去滑雪摔了', '周日别忘了还电影票', 'I played tennis on Sunday', 'the drinks on Thursday were expensive', 'is there a bus to the museum on Sunday', 'the picnic on Sunday got cancelled'])
     assert.deepEqual((await run(text)).slice(0, 2), [undefined, undefined], text);
   // What stands on a card names the same thing again, once somebody wants another day for it.
@@ -920,8 +920,8 @@ test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whe
 
 test('dots says when it cannot follow a longer answer, and to a weekend it asks which of the two, and keeps the half of the day', async () => {
   for (const [first, notes, answers, card] of [
-    ['周三要去医院，周四下午可以', ['小雅问别的天行不行。能告诉她“周三要去医院”吗？', '我没听懂，点“可以说”或“别说”就行。'], ['可以说，但别说太细，就说家里有事', '可以说'], '周四下午三点，看贴纸'],
-    ['周三要去医院，周四下午可以', ['小雅问别的天行不行。能告诉她“周三要去医院”吗？', '我没听懂，点“可以说”或“别说”就行。'], ['可以告诉她，不过别讲太细', '别说，接着约'], '周四下午三点，看贴纸'],
+    ['周三要去医院，周四下午可以', ['小雅问别的天行不行。能告诉她“周三要去医院”吗？', '我没听懂。'], ['可以说，但别说太细，就说家里有事', '可以说'], '周四下午三点，看贴纸'],
+    ['周三要去医院，周四下午可以', ['小雅问别的天行不行。能告诉她“周三要去医院”吗？', '我没听懂。'], ['可以告诉她，不过别讲太细', '别说，接着约'], '周四下午三点，看贴纸'],
     ['这周末下午都行', ['周六还是周日？'], ['周日'], '周日下午三点，看贴纸'], ['这周末找个下午跟小雅见一面', ['周六还是周日？'], ['周六'], '周六下午三点，看贴纸']]) {
     const world = await demo({ chinese: true }), mine = () => world.s.messages.filter((m) => m.senderId === 'mia/dots' && m.privateTo === 'mia' && m.conversationId === 'chat-ava');
     await world.goal('chat-ava', 'a5', first);
@@ -971,17 +971,18 @@ test('scene 3: what dots answered in the night can be taken back, and caught up 
 });
 
 // The owner's word of 30 December: the demo shows the app as it is, and nothing on it explains that it is one and how it works.
-test('no sentence of the script says that it is one', async () => {
+test('no sentence of the script says that it is one, and dots never says where to tap', async () => {
   const said = (await readFile(new URL('../src/demo.js', import.meta.url), 'utf8')).replace(/(^|\s)\/\/.*$/gm, '');
   assert.doesNotMatch(said, /演示里|照着稿子|替身|\b(this|the) demo\b|follows a script|stand-in/i);
+  assert.doesNotMatch(/\nconst WORDS = \{.*?\n\};/s.exec(said)[0], /点[“开下]|再点|点 AI|\btap\b/i);
 });
 
 test('dots explains and translates the demo\'s own lines for Mia alone, and says where it has none', async () => {
   const { store, as, goal, answer } = await demo(), tell = async (chat, id, text) => (await answer(await goal(chat, id, text, { alone: true }))).text;
   assert.equal(await tell('chat-stall', 's7', 'What does this mean?'), 'Sora is joking: otherwise “you” get to keep them all. What they are, and who she means, I cannot see.'); // it has that one line
   assert.equal(await tell('chat-stall', 's8', 'Help me reply'), "sure! I'm free (which day?)");
-  // Without a message it has none, and says how to give it one.
-  for (const words of ['Help me reply', 'What does this mean?', 'Translate', 'What did I miss?']) assert.match(await tell('chat-ava', undefined, words), /^I cannot see what you write to each other.*tap Reply on it and then AI\.$/, words);
+  // Without a message it has none, and says so.
+  for (const words of ['Help me reply', 'What does this mean?', 'Translate', 'What did I miss?']) assert.equal(await tell('chat-ava', undefined, words), 'I cannot see what you write to each other, only what you give me.', words);
   assert.equal(await tell('chat-stall', 's8', 'Translate'), '帮阿乐问一下：出摊前先来阿乐家试摆一次？一小时就够，@Mia @Sora 哪天有空');
   const own = await as('ava', () => store.sendMessage('chat-stall', { text: 'Vi ses på lørdag' }));
   assert.equal(await tell('chat-stall', own.id, 'Translate'), "I can't translate this one.");
@@ -1234,13 +1235,13 @@ test('told a time once the practice run is settled, called off or its agent shut
     await goal('chat-stall', 's8', say('Thursday at three', '周四下午三点'));
     const card = await waiting('chat-stall');
     await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'confirm' }));
-    assert.equal(await told(say('Wednesday after five', '周三五点以后')), say(`This is agreed already: ${card.text}. To change it, open the card and tap “Another time”.`, `这件已经说好了：${card.text}。想改就点开卡片，点“换个时间”。`));
+    assert.equal(await told(say('Wednesday after five', '周三五点以后')), say(`This is agreed already: ${card.text}.`, `这件已经说好了：${card.text}。`));
     assert.match(await told(say('tell me what Leo eats on Friday', '告诉我阿乐周五吃了什么')), /^(I can't do this one|这件我办不了)/); // about something else
     await as('mia', () => store.respondOutcome('chat-stall', card.id, { action: 'cancel' }));
     assert.equal(await told(say('Wednesday after five', '周三五点以后')), say(`You called this off: ${card.text}. So I asked nobody.`, `这件说过不约了：${card.text}。所以我没去问。`));
     const other = await demo({ chinese });
     await other.as('mia', () => other.store.keepAway('leo/muse'));
-    assert.equal((await other.answer(await other.goal('chat-stall', 's8', say('Wednesday after five', '周三五点以后')))).text, say("You told Leo's muse to leave you alone, so I cannot talk to it. Tap “Undo” under its message to let it.", '你不让阿乐的 muse 找你了，我没法跟它商量。在它那句话下面点“恢复”就行。'));
+    assert.equal((await other.answer(await other.goal('chat-stall', 's8', say('Wednesday after five', '周三五点以后')))).text, say("You told Leo's muse to leave you alone, so I cannot talk to it.", '你不让阿乐的 muse 找你了，我没法跟它商量。'));
   }
 });
 
@@ -1480,12 +1481,11 @@ test('what Ava\'s own agent brings waits for her as long as somebody has her app
   }
 });
 
-test('the box shows Ava alone what her own agent may do, and it asks in the words of the goal when they leave', async () => {
-  for (const [chinese, example, words, asks, list] of [
-    [false, 'What should it do? Such as: who brings what', 'Who brings what this weekend, and when do we leave? Ask everyone for me', 'Asking for Ava: who brings what this weekend, and when do we leave? @leo @sora @mia', /^Who brings what this weekend, and when do we leave\?\nLeo: snow chains and the big pan\. we leave at seven\nSora: I'll bring snacks for the whole way 😋 seven is fine\n/],
-    [true, '想让它办什么？比如：谁带什么', '周末谁带什么、几点出发，帮我问齐', '帮小雅问一下：周末谁带什么、几点出发？@leo @sora @mia', /^周末谁带什么、几点出发？\n阿乐：防滑链和大锅 七点出发\n苏苏：零食我包了😋 七点就七点\n/]]) {
-    const world = await demo({ chinese }), { store, chat, said, until } = world, shows = (uid) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-ski').demoHint, give = await avasOwn(world);
-    assert.deepEqual([shows('ava'), shows('mia')], [example, undefined]);
+test('the agent that Ava lets in asks in the words of her goal who brings what and when they leave', async () => {
+  for (const [chinese, words, asks, list] of [
+    [false, 'Who brings what this weekend, and when do we leave? Ask everyone for me', 'Asking for Ava: who brings what this weekend, and when do we leave? @leo @sora @mia', /^Who brings what this weekend, and when do we leave\?\nLeo: snow chains and the big pan\. we leave at seven\nSora: I'll bring snacks for the whole way 😋 seven is fine\n/],
+    [true, '周末谁带什么、几点出发，帮我问齐', '帮小雅问一下：周末谁带什么、几点出发？@leo @sora @mia', /^周末谁带什么、几点出发？\n阿乐：防滑链和大锅 七点出发\n苏苏：零食我包了😋 七点就七点\n/]]) {
+    const world = await demo({ chinese }), { store, chat, said, until } = world, give = await avasOwn(world);
     store.connections.set('ava', 1);
     await give(words);
     assert.match((await until('a list', () => chat('chat-ski').outcomes?.at(-1))).text, list);

@@ -452,7 +452,7 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
-    const { preferences, negotiations: all, outcomes, passed: _passed, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, reads: _reads, demoHint, ...shared } = c;
+    const { preferences, negotiations: all, outcomes, passed: _passed, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, reads: _reads, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0, news, passed } = this.chatPrefs(c, uid), asks = asksMe(this.state, c, uid, passed);
     // Who shares no receipts, or everyone when this person shares none, has no entry: 0 is someone who has read nothing.
     const shares = (id) => id === uid || (this.sharesReads(id) && this.sharesReads(uid));
@@ -482,7 +482,7 @@ export class Store {
     // `myQuestion`: what I asked this group last, for the box of my agent. `awayFirst`: whose agent has the line that asks them while they are away, which stands under the field of whoever writes it, but while the question of an agent waits for them there.
     const myQuestion = askedGroup(this.state, c, uid), awayFirst = c.memberIds.filter((who) => who !== uid && this.answersFirst(c, who, uid));
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map((n) => joinsFor(waits(n), uid)), outcomes: results,
-      ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(myQuestion && { myQuestion }), ...(awayFirst.length && { awayFirst }), ...(news && { news }), ...(demoHint?.[uid] && { demoHint: demoHint[uid] }) };
+      ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions, ...(asks.length && { asksMe: asks }), ...(myQuestion && { myQuestion }), ...(awayFirst.length && { awayFirst }), ...(news && { news }) };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
