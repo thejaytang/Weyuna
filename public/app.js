@@ -534,8 +534,18 @@ function redrawIn(old, fresh) {
 }
 
 // The server's reasons are written for agents as well, and only those a person is likely to meet are in Chinese: for the rest,
-// what could not be done has to do.
-const reasonOf = (error, fallback) => (error.message && (language !== 'zh-CN' || Object.hasOwn(zh, error.message)) ? error.message : fallback);
+// what could not be done has to do. Some tell an agent what to do next, which a person sees: to them they are said in short.
+const IN_SHORT = {
+  'Too many files are waiting to be sent. Send them first, or try again in an hour.': 'Too many files are waiting to be sent',
+  'This list waits for your line, not for a yes: answer its question in the chat': 'This list waits for your line',
+  'This has changed since. Open it again: nothing was sent': 'This has just changed, nothing was sent',
+  'This has just changed. Look again: nothing was sent': 'This has just changed, nothing was sent',
+  'People are asked to confirm something about this message. You can edit it once they have answered.': 'It cannot be changed now',
+  'Agents are talking about this message. You can edit it once their talk ends.': 'It cannot be changed now',
+  "A call's line is its record in the chat. It cannot be edited or deleted.": 'The record of a call cannot be changed',
+  'Too many tries in a short time. Try again in a few minutes.': 'Too many tries in a short time',
+};
+const reasonOf = (error, fallback) => { const said = IN_SHORT[error.message] ?? error.message; return said && (language !== 'zh-CN' || Object.hasOwn(zh, said)) ? said : fallback; };
 
 // Over plain http, as on a phone that opened the demo over Wi-Fi, a page is offered no clipboard; the old way still copies there.
 // It also copies at once (`now`), which a tap that opens another page needs.
@@ -1358,11 +1368,11 @@ function tapCard({ target }) {
     if (elements.dialog.open) closeDialog();
     if (told.answer) void once(target, () => giveGoal(activeConversation(), { agentUid: note.senderId, text: note.answers[told.answer], messageId: note.id }));
     else if (told.messageAction === 'tell') wake(note.assist?.agentUid ?? note.senderId, note.id);
-    else void once(target, () => api(`/api/messages/${encodeURIComponent(note.id)}/self`, { method: 'POST' }), 'That did not work. Try again');
+    else void once(target, () => api(`/api/messages/${encodeURIComponent(note.id)}/self`, { method: 'POST' }), 'That did not work');
   }
   if (result?.outcomeAction === 'confirm' && !result.instead && result.both == null && askStill(result.outcomeId) !== false) return true;
   const { show, of } = target.closest('[data-show]')?.dataset ?? {};
-  if (show) void once(target, async () => { await api(`/api/messages/${encodeURIComponent(show)}/show`, { method: 'POST', body: { lines: of.split(',') } }); await refresh(); }, 'That did not work. Try again');
+  if (show) void once(target, async () => { await api(`/api/messages/${encodeURIComponent(show)}/show`, { method: 'POST', body: { lines: of.split(',') } }); await refresh(); }, 'That did not work');
   const act = result || talk || again || stop || show, v = act && !show && matterOf(result?.outcomeId ?? talk?.negotiationId ?? again?.again ?? stop.stop);
   if (v) void once(target, async () => {
     if (result) await patch(chat(v.c, `outcomes/${encodeURIComponent(result.outcomeId)}`), result.outcomeAction, { ...(result.people && { people: result.people.split(',') }), ...(result.instead && { instead: result.instead, people: result.people.split(',').filter(Boolean) }), ...(result.line && { messageId: result.line }) });
@@ -1371,7 +1381,7 @@ function tapCard({ target }) {
     else return void await giveGoal(v.c, v.again);
     if (elements.dialog.open) closeDialog();
     await refresh();
-  }, 'That did not work. Try again');
+  }, 'That did not work');
   return Boolean(open || look || change || alone || line || row || note || act);
 }
 
@@ -2182,7 +2192,7 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
   if (text.length > 500) return showToast('Say it in 500 characters');
   if (!ownedAgents().some((a) => a.uid === agentUid)) { // I removed it elsewhere
     closeGoal();
-    return showToast(t('{agent} is gone, so it did not get this. Your words are kept.', { agent: agentLabel(agentUid) }));
+    return showToast(t('{agent} is gone, so it did not get this', { agent: agentLabel(agentUid) }));
   }
   const card = boxCard();
   if (card?.heldFor && justYes(text)) { // the box had turned without me, and the word may be for my friend: nothing goes, and I read where the yes is
@@ -2219,7 +2229,7 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
 }
 
 // Offline, what I wrote stays in its field, and the line under the field says so until I am connected again.
-const notSent = () => t('Not sent. Send it once you are connected again.');
+const notSent = () => t('It did not go out');
 function stays(goalOrEdit) {
   app.unsent = goalOrEdit;
   if (!navigator.onLine) say(notSent());
@@ -3144,7 +3154,7 @@ function renderMe() {
 async function smallPhoto(file) {
   const photo = new Image(), canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), size = canvas.width = canvas.height = 256;
   photo.src = URL.createObjectURL(file);
-  await photo.decode().catch(() => { throw new Error('This photo cannot be opened. Try another one'); }).finally(() => URL.revokeObjectURL(photo.src));
+  await photo.decode().catch(() => { throw new Error('This photo cannot be opened'); }).finally(() => URL.revokeObjectURL(photo.src));
   const { naturalWidth: w, naturalHeight: h } = photo, side = Math.min(w, h);
   Object.assign(pen, { fillStyle: '#fff', imageSmoothingQuality: 'high' });
   pen.fillRect(0, 0, size, size); // behind a picture that lets light through
@@ -3157,7 +3167,7 @@ const savePhoto = (file) => safely(async () => {
   await api('/api/profile/photo', file ? { method: 'PUT', body: await smallPhoto(file) } : { method: 'DELETE' });
   await refresh();
   showToast('Saved');
-}, 'Not saved. Try again');
+}, 'Not saved');
 
 function myProfile() {
   const me = currentUser();
@@ -3633,7 +3643,7 @@ function runDemoStep(step) {
 async function saveSettings(patch) {
   const result = await safely(
     () => api('/api/settings', { method: 'PATCH', body: patch }),
-    'Not saved. Try again',
+    'Not saved',
   );
   if (!result) return false;
   app.data.settings = result.settings;
@@ -3889,7 +3899,7 @@ function wentOut(id, message) {
 // Before what I have written since, and over an edit that is open only once that ends.
 function takeBack(id, message) {
   const now = draftsFor().get(id);
-  if (message.attachment && now?.attachment) return showToast('A message carries one file. Send or remove the one in the box first.', 'error');
+  if (message.attachment && now?.attachment) return showToast('A message carries one file', 'error');
   app.outbox.set(id, outboxOf(id).filter((m) => m !== message));
   message.take?.();
   app.taken = { ...message, to: id };
@@ -4254,7 +4264,7 @@ function handleAttachment(files) {
   const file = files?.[0];
   if (!file) return;
   if (app.goal?.turned) closeGoal(); // its question came while I was choosing the picture for my friends
-  if (app.goal) return showToast('Your agent cannot open files. Send it in the chat instead.', 'error');
+  if (app.goal) return showToast('Your agent cannot open files', 'error');
   if (file.size > 10 * 1024 * 1024) {
     showToast('Choose a file smaller than 10 MB', 'error');
     return;
@@ -4264,7 +4274,7 @@ function handleAttachment(files) {
   const type = file.type || 'application/octet-stream';
   const supported = /^(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/|text\/(plain|csv|markdown)$)/i.test(type) && !/[/+]xml$|xhtml|javascript|ecmascript/i.test(type);
   if (!supported) {
-    showToast('You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files', 'error');
+    showToast('This kind of file cannot be sent', 'error');
     return;
   }
   dropAttachment();
@@ -4273,7 +4283,7 @@ function handleAttachment(files) {
   renderComposerBanner();
   // A screen reader hears what is now in the box, in the box's words; the upload finishing says nothing more.
   say(`${file.name} · ${formatSize(file.size)} · ${t('Uploading…')}`);
-  if (files.length > 1) showToast(t('A message carries one file. Only {name} was added', { name: file.name }));
+  if (files.length > 1) showToast('A message carries one file');
 }
 
 // Whoever speaks, calls or leaves the chat hears no voice message meanwhile (see stopRecording); nor beside another one (`but`). A bubble
@@ -5309,7 +5319,7 @@ function bindStaticEvents() {
     });
     const kept = event.target.closest('[data-kept]');
     if (kept) return openKept(kept.dataset.kept);
-    if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
+    if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work');
     const copy = event.target.closest('[data-copy]');
     if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
     const given = event.target.closest('[data-copy-text]')?.dataset;
@@ -5405,7 +5415,7 @@ function bindStaticEvents() {
       target.defaultValue = target.value; // the page follows again
       await refresh();
       showToast('Saved');
-    }, 'Not saved. Try again');
+    }, 'Not saved');
   });
   element('me-page').addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.target.matches('input') && !event.isComposing && event.keyCode !== 229) event.target.blur(); }); // Enter leaves the field
   elements.dialogContent.addEventListener('submit', (event) => {
@@ -5421,7 +5431,7 @@ function bindStaticEvents() {
         await refresh();
         closeDialog();
         showCard(outcome.id);
-      }, 'That did not work. Try again');
+      }, 'That did not work');
     }
     if (event.target.id === 'change-form') return sendChange(event.target);
     if (event.target.id === 'new-group-form') return void createGroup(event.target);
@@ -5732,7 +5742,7 @@ async function begin(opened) {
     followClock();
     setInterval(followClock, 30_000);
     for (const key of ['weyuna.ended', 'weyuna.open']) sessionStorage.removeItem(key); // not before: signing in by hand comes first, and loads the page again
-    if (ended === 'file') showToast('That file expired. Choose it again.', 'error');
+    if (ended === 'file') showToast('That file expired', 'error');
     if (own) taken(); // whoever is in here already needs no link
     if (invite) { taken(); acceptInvite(invite); }
     // The guide is for the demo's own people; someone who joined by link sees just their chats.
