@@ -60,7 +60,6 @@ const EXPLAINED = [
   'An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only what you give it and what people answer it. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. Your friends see that you have an AI assistant. The one you tap is the one you connect.',
   'This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works.',
   '{names} have AI assistants of their own, which see only the lines the {count} give them.', '{name} has an AI assistant, which sees only the lines {name} gives it.',
-  'You are {mia}. Your AI assistant, called an agent here, is dots from ChatGPT. {leo} uses muse from Meta, {sora} uses duet from Claude, {ava} has none yet. Everybody here is a stand-in and follows a script.',
   "{agent} is {name}'s agent, an AI assistant."];
 test('the interface has one word for an agent, and assistant or 助手 only explain it', () => {
   const said = Object.entries(zh).filter(([en, cn]) => /assistant/i.test(en) || cn.includes('助手')).map(([en]) => en);
