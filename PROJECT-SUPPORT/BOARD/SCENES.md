@@ -222,7 +222,7 @@ Whether a line is an answer at all the app says, as for the strip in her box, an
 
 **A line that names one friend is for that friend,** and so is a question about what is theirs: 蜡烛做了多少根了 is answered by 苏苏 (30 个 应该够了 / 30 of them, that has to do), 贴纸画好了吗 by 小雅 (都画好啦 / all done!), 摊位在哪 by 阿乐 (靠门口 一进去就看到 / right by the entrance, you cannot miss it). 苏苏 周三你行吗？ is no answer of yours about the stall. Else whoever wrote last says something.
 
-**While you have 小雅's phone in hand** nothing is written in her name: the one that is on the screen, or of two the one you touched last. What you have looked at there waits for you, also once you have put it down: no word and no tap comes for her, and her tab keeps its dot. What came meanwhile and you have not opened she answers by herself. Her side says so until a chat is opened there: 演示：你是小雅，朋友都是替身。你没看过的，替身会回。 For 米粒 nobody ever answers.
+**While you have 小雅's phone in hand** nothing is written in her name: the one that is on the screen, or of two the one you touched last. What you have looked at there waits for you, also once you have put it down: no word and no tap comes for her, and her tab keeps its dot. What came meanwhile and you have not opened she answers by herself. For 米粒 nobody ever answers.
 
 **What you add to a question, or want changed on a list,** dots takes only where it can do it as you wrote it: a time that you want (七点出发吧, not 今天天气怎么样), quoted words to take out (把“好嘞”去掉), a row to write in (再加上 米粒：桌布和零钱盒), what you bring yourself. For anything else it says for you alone which part it did not ask or write in. The days that you name for a dinner go along: 约阿乐这周末吃个饭 asks 阿乐这周末哪天晚上有空？一起吃个饭.
 
