@@ -101,7 +101,7 @@ First the owner alone, then a circle. All numbers here are my judgement, written
 
 ### The owner's first half hour, on the page
 
-On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back? One of us walked it on 24 December without the guide and then with it: a time for three takes five taps and one's own day typed, who brings what four and the question, and the guide's four steps together a minute and a half. *To be built:* a step of the guide that is done has a ✓. The row with the owner's own Claude nobody has walked yet.
+On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back? One of us walked it on 24 December without the guide and then with it: a time for three takes five taps and one's own day typed, who brings what four and the question, and the guide's four steps together a minute and a half. *To be built:* a step of the guide that is done has a ✓. The row with the owner's own Claude nobody has walked.
 
 | Minutes | What the owner does | What it has to show |
 |---|---|---|
@@ -178,21 +178,22 @@ Four need the owner: the first now, the second soon, the third after the half ho
 
 **Built as recommended, and the owner may turn either back.** Both came with 只看交给它的 and were put to the owner four times on 25 December, without an answer; each is a commit of its own.
 
-- **A friend is told, not asked.** Under an agent's first message in a chat one small grey line says whose it is and what it sees, and one tap keeps it away. With it 11 of 12 readers in 小雅's place knew that it does not see their earlier talk, without it none; they minded not having been asked 2 of 5 (language models). *Turned back:* the first time it would write to her, 小雅 is asked, and the goal waits for her tap.
+- **A friend is not asked** before somebody's agent writes to them. Whose it is and what it sees stood in small print under its first message until 30 December, and stands behind its mark now, with the word that keeps it away. *The price:* with that line 11 of 12 readers in 小雅's place knew that it does not see their earlier talk, without it none (language models). *Turned back:* the first time it would write to her, 小雅 is asked, and the goal waits for her tap.
 - **The tick names an agent only where people can know it anyway;** otherwise 看过 ends with one general sentence. It narrows the owner's word of 23 December, who and which agents. *Turned back:* every line that was given names it, so 小雅 reads there that 米粒 showed it 你还喜欢我吗？, and the box has to warn 米粒.
 
 **Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; 不行 on the card in place of 换个时间; whether 周五晚上吧, typed under a card, may change it for everybody.
 
-**Decided on 24 to 26 December 2026,** in the owner's words:
+**Decided on 24 to 30 December 2026,** in the owner's words:
 
+- 这种话都不要了 (30 December): the app explains nothing on its surface. Names, marks, words to tap and how things stand remain; the rest is behind a tap.
 - 卡片改成 A: [the card](./CARD_AND_CHAT.md#3-the-card) says one sentence with the names, without a hairline or a bar. Thirty of thirty readers knew who had said yes. Worded as a friend asks it is out: five of ten saw 审批进度 in it.
 - 只看交给它的 (25 December, 17:20 UTC): [an agent sees](./CARD_AND_CHAT.md#4-what-an-agent-reads) what its person hands it and what it is answered, nothing else of a chat, and no other line reaches its maker. Where it read everything, twenty of twenty readers in 小雅's place (language models) kept private things out from then on. *The price,* as the owner was told: what was said that morning it does not know, and now and then it asks again. Nor does it learn that somebody changed their mind in the chat without answering it.
-- 只给明显的回答 (26 December, 11:38 UTC): by itself only [what is plainly an answer](./CARD_AND_CHAT.md#4-what-an-agent-reads) reaches a friend's agent, for a line about a bakery had gone too; about a line that may be one its person is asked. *The price:* many an answer waits for a tap.
+- 只给明显的回答 (26 December, kept on the 30th): by itself only [what is plainly an answer](./CARD_AND_CHAT.md#4-what-an-agent-reads) reaches a friend's agent, for a line about a bakery had gone too. *The price:* six answers in ten wait for a tap.
 - 输入框也改: [the box for the agent](./CARD_AND_CHAT.md#2-the-message-box) has no heading; @dots stands in the field, a grey row says who sees it and whom it asks, and 写好给我看 and 去问小雅 say what each does. Ten of ten language models knew that the first puts a sentence into their own box, with the box before none; it tasted of work to 7 of 20, that one to 15.
 
 **Decided on 23 December 2026:**
 
-- An agent speaks from its person's account, marked "AI · muse". It starts only with a goal, at the message box.
+- An agent speaks from its person's account, marked "AI · muse". It starts only with a goal, at the box.
 - Light like WeChat, not like work. The owner's picture is what gets built; faces are photographs.
 - Tabs: Chats, Contacts, Me. What was agreed stands behind a chat's ···. Settings go by direction.
 - The read tick shows people and agents. Voice mode is out. When another's agent comes to me I answer myself, unless I chose otherwise.
@@ -233,4 +234,4 @@ Four need the owner: the first now, the second soon, the third after the half ho
 - Once a day one of the made-up friends starts something for several people, unannounced, as in section 7.
 - `/api/metrics` counts, without contents: goals given and by whom, how long each waited, confirmed as it came, changed, without a result, taken back, never looked at. `PUSH_WHEN_CLOSED`, if the owner agrees.
 
-**6. Before the circle:** a server without the made-up people ([FIRST_MINUTES.md](./FIRST_MINUTES.md)). A friend comes in [as the words have it](./COMING_IN.md), and [an evening with one friend](./FIRST_CIRCLE.md#an-evening-with-one-friend) has shown that it opens in another house. Two of us rehearsed the hour.
+**6. Before the circle:** a server without the made-up people ([FIRST_MINUTES.md](./FIRST_MINUTES.md)). A friend comes in [as the words have it](./COMING_IN.md), and [an evening with one friend](./FIRST_CIRCLE.md#an-evening-with-one-friend) has shown that it opens in another house. Two of us rehearsed it.

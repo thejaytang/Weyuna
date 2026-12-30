@@ -33,12 +33,11 @@ Every sentence for whoever is not in yet, in both languages. What the one sees w
 
 ## 3. An agent
 
-**Nobody is asked whether it may come,** since it gets no line of a chat but what its person hands it and what it is answered ([the rule](./CARD_AND_CHAT.md#4-what-an-agent-reads)). A friend is told once, and can end it alone. How it is connected: [CONNECT.md](./CONNECT.md).
+**Nobody is asked whether it may come,** since it gets no line of a chat but what its person hands it and what it is answered ([the rule](./CARD_AND_CHAT.md#4-what-an-agent-reads)). A friend is not told either, for the app explains nothing on its surface (the owner, 30 December): what it sees stands behind its mark, with the word that ends it. How it is connected: [CONNECT.md](./CONNECT.md).
 
 | | 中文 | English |
 |---|---|---|
-| **Under its first message in a chat,** once, small and grey, for everybody but me | dots 是米粒的 AI 助手，只看得到米粒交给它的，和你回它的。 *in a group* …和大家回它的。 *it answers the last thing I wrote* …米粒交给它的，比如你上面那句，和你回它的。 | dots is Mia's AI assistant. It sees only what Mia gives it and what you answer it. *in a group* …and what people here answer it. *it answers the last thing I wrote* …what Mia gives it, such as your line above, and what you answer it. |
-| **A tap on that line, or on its mark** | 别让它找我 *then* 米粒的 dots 不会再找你，也看不到你写的。[恢复] | Keep it away from me *then* Mia's dots will not contact you again, and does not get what you write. [Undo] |
+| **A tap on its mark,** AI · dots | dots 是米粒的 Agent，一个 AI 助手。它看不到你们的聊天，只看得到交给它的。 [别让它找我] *then* 米粒的 dots 不会再找你，也看不到你写的。[恢复] | dots is Mia's agent, an AI assistant. It cannot see your chat, only what it is given. [Keep it away from me] *then* Mia's dots will not contact you again, and does not get what you write. [Undo] |
 | **Behind the tick of a line** ([where it stands](./CARD_AND_CHAT.md#6-who-has-read-it)), beside the agent | 米粒交给它的 *or* 你回它的 *for my own agent* 你交给它的 | Given to it by Mia *or* Your answer to it *for my own agent* Given to it by you |
 | **Under the field of whoever it asks,** only while the line they are writing goes to it | 也发给米粒的 AI × *read aloud as* 不发给它 | Also to Mia's AI × *read aloud as* Not to it |
 | **In the same place,** where mine may answer when I am away; in a group from @米粒 on | 米粒不在时，米粒的 AI 先回你 | When Mia is away, Mia's AI answers first |
@@ -48,6 +47,6 @@ Every sentence for whoever is not in yet, in both languages. What the one sees w
 | **It lacks something,** to me alone | 你们早上聊的我看不到。是哪个周六？ | I can't see what you talked about this morning. Which Saturday? |
 
 - **Who keeps it away** does so in every chat, and nobody else reads of it. Whoever had said 不要 to an agent, or ended it, before 25 December keeps it away from then on.
-- **Gone with the decision:** the question whether dots may read and the wait for Ava's yes; the grey lines when an agent came or went; the sign beside a chat's name, the sheet 这里的 Agent and 不让它看了.
+- **Gone with the decision:** the question whether dots may read and the wait for Ava's yes; the grey lines when an agent came or went; the sign beside a chat's name, the sheet 这里的 Agent and 不让它看了. **On 30 December:** the small grey line under its first message.
 - **At the door** stand those whose agent has written in that group. In grey at the end of 看过 it stands for everybody else there who has one, used there or not, or it would tell of the use. *One alone:* 米粒有自己的 AI 助手，只看得到米粒交给它的那几句。 / Mia has an AI assistant, which sees only the lines Mia gives it.
 - **With a real one** its company stands behind the mark, because the lines go there and stay there: dots 是米粒的 Agent，ChatGPT 里的一个 AI 助手。 / dots is Mia's agent, an AI assistant in ChatGPT. *(to be added)*
