@@ -100,12 +100,12 @@ both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐�
 - Tapped with nothing written, dots asks you alone: 你哪天有空？ / Which day are you free?, and goes on with what you answer. So it does with 帮我约个时间 or 周三不行. 都行 and 你看着办 are any day: 米粒哪天都有空。 / Mia is free on any day. A day that comes only with the stall or after it: 1月2号就出摊了，那之前你哪天有空？ / The stall is on 2 January. Which day before it? 阿乐 says the same to a day typed in the group: 1月2号就出摊了😂 那之前呢 / the stall is on 2 January 😂 any day before that?
 - After 换个时间 you write 晚一小时行吗？ / An hour later?, and it comes back as 周三 19:00 / Wednesday 19:00. Any other time comes back as the day and the hour in it: 周四 19:00 在阿乐家试摆一次 / Thursday 19:00, trying the stall out at Leo's.
 
-**2 A friend asks you (小雅).** You open the box: a5 is brought along, the field is empty. You tap 帮我想想怎么回. After 2 seconds the box is an ordinary one again, with dots' sentence in it, and above it in grey: 时间是你刚才跟它说的，六点你要去阿乐家。 / The time is what you told it before; at six you are at Leo's. You send it; it carries no mark, since it is yours.
+**2 A friend asks you (小雅).** You open the box: a5 is brought along, the field is empty. You tap 帮我想想怎么回. After 2 seconds the box is an ordinary one again, with dots' sentence in it and nothing over it. You send it; it carries no mark, since it is yours.
 
 ```js
 // into your message box, private until you send it: when you are free, as you told dots in the first scene today, and when you have to go to what you said yes to
 'yes! free Wednesday at five, have to go at six', '好呀 我周三五点有空 六点得走'
-// before that yes, or with nothing else on that day; above it then only 时间是你刚才跟它说的。 / The times are what you told it before.
+// before that yes, or with nothing else on that day
 "sure! I'm free Wednesday after five", '好呀 我周三五点以后有空'
 ['ava', "Wednesday at five. I'll bring them over", '周三五点吧 我带过去'],
 ```
