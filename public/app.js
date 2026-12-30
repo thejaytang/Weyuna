@@ -3008,7 +3008,7 @@ function openNewGroup() {
   const users = contacts();
   openDialog(`<h2>${t('New group')}</h2>
     <form id="new-group-form">
-      <label class="form-field"><span>${t('Group name')}</span><input class="form-input" name="title" maxlength="120" placeholder="${t('Such as: Saturday stall')}" autocomplete="off" required autofocus></label>
+      <label class="form-field"><span>${t('Group name')}</span><input class="form-input" name="title" maxlength="120" autocomplete="off" required autofocus></label>
       ${users.length ? `<span class="form-label">${t('Choose people')}</span>
       <div class="member-picker">${users.map((user) => `<button type="button" class="member-option" data-member-id="${escapeHtml(user.id)}" aria-pressed="false">
         ${avatarMarkup(user)}<span class="member-option-copy"><strong>${escapeHtml(user.name)}</strong>${twin(user) && `<small>${escapeHtml(twin(user))}</small>`}</span>
@@ -3270,7 +3270,7 @@ const nameOf = ({ name }) => name.split(' · ').map((v) => t(v)).join(' · ') ||
 async function openOtherDevice() {
   const at = whereIAm(), [r, { qrCode }] = await Promise.all([safely(() => api('/api/devices/link', { method: 'POST' })), onPhone ? {} : import('./qr.js').catch(() => ({}))]);
   if (!r || at !== whereIAm()) return;
-  if (r.start) return startOtherwise(t('Use on another phone or computer'), 'For now only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r);
+  if (r.start) return startOtherwise(t('Use on another phone or computer'), r);
   openDialog(`<h2>${t('Use on another phone or computer')}</h2>
     <p class="dialog-subtitle">${t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.')}</p>
     <input class="form-input" id="device-link" readonly aria-label="${t('Link')}">
@@ -3304,24 +3304,24 @@ async function openInvite(c = null, instead = false) {
   const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null, instead } }), 'Could not create an invite link');
   if (!r || at !== whereIAm()) return;
   const title = t(c ? 'Bring your friends in' : 'Invite a friend to chat');
-  if (r.start) return startOtherwise(title, 'Your friends cannot open it yet: only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r);
-  const { hostname, protocol } = new URL(r.url), [plain, tailscale] = c
+  if (r.start) return startOtherwise(title, r);
+  const { hostname } = new URL(r.url), [plain, tailscale] = c
     ? ['The group "{group}" is here:', 'The group "{group}" is here. Turn Tailscale on first, then open this:']
     : ['Come and chat with me here:', 'Come and chat with me here. Turn Tailscale on first, then open this:'];
   const words = t(hostname.endsWith('.ts.net') ? tailscale : plain, { group: c?.title });
   openDialog(`<h2>${title}</h2>
     <div class="to-send" role="group" aria-label="${t('Message to send')}">${escapeHtml(words)}<span>${escapeHtml(r.url.replace(/^https?:\/\//, ''))}</span></div>
-    <p class="dialog-subtitle">${t(protocol === 'http:' ? 'Whoever has the link and is on this Wi-Fi can come in, for 7 days.' : 'Whoever has the link can come in, for 7 days.')}</p>
-    <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Send to friends')}</button>` : ''}<button class="primary-button" type="button" data-copy-text="${escapeHtml(`${words}\n${r.url}`)}"${c ? ' data-for-group' : ''}>${t('Copy')}</button></div>
-    ${instead || r.older ? `<p class="new-link">${instead ? t('The old link no longer works. Send this one') : `${t('Sent it to the wrong place?')} <button class="text-button" type="button" data-new-link="${escapeHtml(c?.id ?? '')}">${t('New link')}</button>`}</p>` : ''}`);
-  if (instead) say(t('The old link no longer works. Send this one'));
+    <p class="dialog-subtitle">${t('Valid for 7 days')}</p>
+    <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Send to friends')}</button>` : ''}<button class="primary-button" type="button" data-copy-text="${escapeHtml(`${words}\n${r.url}`)}">${t('Copy')}</button></div>
+    ${instead || r.older ? `<p class="new-link">${instead ? t('The old link no longer works') : `<button class="text-button" type="button" data-new-link="${escapeHtml(c?.id ?? '')}">${t('New link')}</button>`}</p>` : ''}`);
+  if (instead) say(t('The old link no longer works'));
 }
 
 // Opened on the computer it runs on, with no other address known, Weyuna has none that a phone could open. Then no link is offered, but
 // what to type there so that there is one.
 const onlyHere = (url) => /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname);
-function startOtherwise(title, words, { start, tailnet }) {
-  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${t(tailnet ? 'Weyuna does not know its address in Tailscale yet. Stop it on its computer, then start it like this:' : words)}</p>
+function startOtherwise(title, { start }) {
+  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${t('For now only this computer gets in')}</p>
     <code class="to-type">${escapeHtml(start)}</code>
     <div class="dialog-actions"><button class="primary-button" type="button" data-copy-text="${escapeHtml(start)}">${t('Copy')}</button></div>`);
 }
@@ -4020,7 +4020,7 @@ function renderMentionPicker() {
     <strong>${escapeHtml(r.label)}</strong><small>${escapeHtml(r.note)}</small></button>`).join(''));
   // The list shows how to use it; the hint speaks only when the list is cut short or empty.
   const hint = element('mention-hint');
-  hint.textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total })
+  hint.textContent = total > rows.length ? t('{count} of {total}', { count: rows.length, total })
     : total ? '' : t('No matches in this chat');
   hint.hidden = !hint.textContent;
   picker.dataset.query = token.query;
@@ -5297,7 +5297,7 @@ function bindStaticEvents() {
     if (off) return ask(t('Call it off?'), [escapeHtml(t(others.length > 1 ? '{names} will see it' : '{name} will see it', { name: peopleIn(others), names: peopleIn(others) }))],
       t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
     const out = event.target.closest('[data-take-out]')?.dataset.takeOut;
-    if (out && !sure) return ask(escapeHtml(t('Take {name} out of the group?', { name: personName(out) })), [t('The old link stops working too.'), t('What was read stays read.')], t('Take out'), `data-take-out="${escapeHtml(out)}"`);
+    if (out && !sure) return ask(escapeHtml(t('Take {name} out of the group?', { name: personName(out) })), [], t('Take out'), `data-take-out="${escapeHtml(out)}"`);
     if (out) return void safely(() => api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}/members/${encodeURIComponent(out)}`, { method: 'DELETE' }), 'Could not take them out of the group').then((done) => done && closeDialog());
     const left = event.target.closest('[data-leave-group]')?.dataset.leaveGroup;
     if (left) return void leaveGroup(left);
@@ -5317,7 +5317,7 @@ function bindStaticEvents() {
     const copy = event.target.closest('[data-copy]');
     if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
     const given = event.target.closest('[data-copy-text]')?.dataset;
-    if (given) return void copyText(given.copyText).then(() => showToast('forGroup' in given ? 'Copied. Paste it where you usually chat' : 'Copied'), () => showToast('Could not copy', 'error'));
+    if (given) return void copyText(given.copyText).then(() => showToast('Copied'), () => showToast('Could not copy', 'error'));
     const record = event.target.closest('[data-copy-record]')?.dataset.copyRecord;
     if (record) return void (async () => {
       const c = app.data.conversations.find((v) => v.outcomes.some((o) => o.id === record));
@@ -5370,7 +5370,7 @@ function bindStaticEvents() {
     if (member && app.dialogDraft) {
       const { memberIds } = app.dialogDraft, id = member.dataset.memberId, chosen = !memberIds.delete(id), name = element('new-group-form').elements.title;
       if (chosen) memberIds.add(id);
-      Object.assign(name, { required: !memberIds.size, placeholder: memberIds.size ? groupOf(memberIds) : t('Such as: Saturday stall') });
+      Object.assign(name, { required: !memberIds.size, placeholder: memberIds.size ? groupOf(memberIds) : '' });
       member.classList.toggle('is-selected', chosen);
       return void member.setAttribute('aria-pressed', chosen);
     }
