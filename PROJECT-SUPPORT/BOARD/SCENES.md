@@ -118,7 +118,7 @@ both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐�
 
 **3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Tap the mark AI · dots on l5: 撤回 / Take back.
 
-**4 Who brings what (摆摊小分队).** It shows what a goal is for: one line to dots, three friends who answer as always, and a list. dots asks in the words of the goal; of the candles and the stickers it knows nothing, for nobody gave it those lines. The three have nothing to tap before the list. You write 我先睡了，帮我问齐谁带什么 / I'm off to bed, ask who brings what, and get a list 谁带什么？ Or with the hour in it too, 我先睡了，出摊谁带什么、几点到，帮我问齐 / I'm off to bed, ask who brings what to the stall and when we meet, and tap 在群里问 / Ask everyone.
+**4 Who brings what (摆摊小分队).** It shows what a goal is for: one line to dots, three friends who answer as always, and a list. dots asks in the words of the goal; of the candles and the stickers it knows nothing, for nobody gave it those lines. The three have nothing to tap before the list. You write 我先睡了，帮我问齐谁带什么 / I'm off to bed, ask who brings what, and get a list 谁带什么？ Or with the hour in it too, 我先睡了，出摊谁带什么、几点到，帮我问齐 / I'm off to bed, ask who brings what to the stall and when we meet, and tap 去问大家 / Ask everyone.
 
 ```js
 // in the chat, on your side, with the mark; it begins with whom it asks for, no numbers
