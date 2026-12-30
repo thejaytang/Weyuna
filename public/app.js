@@ -4145,7 +4145,7 @@ function openMark(id) {
 // Whose a friend's agent is, what it sees, and a word to keep it away from me.
 function aboutAgent(uid, seen = '') {
   const kept = keptAway(uid), gone = app.data.agents.find((a) => a.uid === uid)?.revoked;
-  return `<p>${escapeHtml(sentences(t("{agent} is {name}'s agent, an AI assistant.", { agent: agentName(uid), name: calledBy(uid) }), t('It sees only what {name} gives it and what people answer it.', { name: calledBy(uid) }), seen))}</p>
+  return `<p>${escapeHtml(sentences(t("{agent} is {name}'s agent, an AI assistant.", { agent: agentName(uid), name: calledBy(uid) }), t('It cannot see your chat, only what it is given.'), seen))}</p>
     ${kept ? `<p class="dialog-subtitle">${escapeHtml(keptOut(uid))}</p>` : ''}
     ${kept || !gone ? `<button class="cell is-act" type="button" data-${kept ? 'unblock' : 'keep-away'}="${escapeHtml(uid)}">${t(kept ? 'Undo' : 'Keep it away from me')}</button>` : ''}`;
 }
