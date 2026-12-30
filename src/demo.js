@@ -36,9 +36,8 @@ const CHATS = [
   { id: 'chat-nina', type: 'direct', title: 'Nina', memberIds: ['mia', 'nina'], preferences: { nina: { ...UNMARKED, unread: 1 } } },
   { id: 'chat-leo', type: 'direct', title: 'Leo', memberIds: ['mia', 'leo'], unread: 2, reads: { mia: 3, leo: 6 } },
   { id: 'chat-birthday', type: 'group', title: both("Nina's birthday (shh)", '娜娜生日（嘘）'), memberIds: ['mia', 'noah', 'leo', 'sora', 'ava'], color: '#e1a74b' },
-  // The agent that Ava connects has something to do for her at once: the message box says what, as an example.
   { id: 'chat-ski', type: 'group', title: both('Ski weekend', '周末滑雪'), memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#7665d8', muted: true,
-    preferences: { ava: { ...UNMARKED, unread: 3 } }, demoHint: { ava: both('What should it do? Such as: who brings what', '想让它办什么？比如：谁带什么') } },
+    preferences: { ava: { ...UNMARKED, unread: 3 } } },
 ];
 
 // Chat, ID, who wrote it, how many minutes ago (`night`: since Mia slept, 23:41 or so), the text, and what else the
@@ -132,7 +131,7 @@ export function seed({ now = Date.now(), offset = new Date(now).getTimezoneOffse
     // Before s8 stands what Leo had muse ask, for him alone.
     messages: MESSAGES.flatMap(([conversationId, id, senderId, when, text, more]) => [...(id === 's8' ? [{ id: 's8-goal', conversationId, senderId: 'leo', privateTo: 'leo', text: STALL.asks, createdAt: ago(21),
       assist: { kind: 'goal', agentUid: senderId, targetId: id, asked: more.mentions, deadline: ago(21 - 24 * 60) } }] : []), { id, conversationId, senderId, text: said(text, when), createdAt: ago(typeof when === 'function' ? when(night) : when),
-      ...structuredClone(more), ...(id === 's8' && { demoHint: WHEN_FREE, goalId: 's8-goal' }) }]),
+      ...structuredClone(more), ...(id === 's8' && { demoHint: WHICH_DAY, goalId: 's8-goal' }) }]),
     settings: { theme: 'system', sound: true, demoReplies: true, agentTalks: 'ask' },
     calls: [],
   };
@@ -140,7 +139,6 @@ export function seed({ now = Date.now(), offset = new Date(now).getTimezoneOffse
   // Until the owner connects their own, Mia has no agent, and what dots did for her she did herself.
   const message = (id) => state.messages.find((m) => m.id === id);
   Object.assign(state, { friends, delegates: {}, agents: state.agents.filter((a) => a.ownerUid !== 'mia') });
-  for (const c of state.conversations) delete c.demoHint;
   Object.assign(state.conversations.find((c) => c.id === 'chat-leo'), { unread: 1, reads: { mia: 5, leo: 6 } });
   Object.assign(message('l5'), { senderId: 'mia', text: BY_HAND });
   delete message('l4').delivery;
@@ -173,7 +171,7 @@ export async function speakChinese(store) {
   translate(s.messages.filter((m) => !m.clientMessageId || scriptWrote(m)), 'text', 'demoHint');
   for (const m of s.messages.filter((v) => v.answers && scriptWrote(v))) m.answers = m.answers.map((v) => ZH[v] ?? v);
   translate(s.conversations, 'title');
-  for (const c of s.conversations) { translate(c.negotiations, 'summary'); translate(c.outcomes, 'text'); translate([c.demoHint ?? {}], 'mia', 'ava'); }
+  for (const c of s.conversations) { translate(c.negotiations, 'summary'); translate(c.outcomes, 'text'); }
   if (!any) return;
   for (const u of ours) { store.preferences(u.id).language = 'zh-CN'; u.avatar = initials(u.name); }
   for (const c of s.conversations) if (c.avatar) c.avatar = initials(c.title);
@@ -182,8 +180,8 @@ export async function speakChinese(store) {
 }
 
 // The first scene: a goal about s8, on which three agents find a time, Sora's joining a moment after Mia's. What day suits her Mia writes
-// herself: the box only shows an example (`demoHint`), and once there is a result, the field for another time does. Told nothing, dots asks her.
-const WHEN_FREE = both('When are you free? Such as: Wednesday after five', '你哪天有空？比如：周三五点以后'), HOUR_LATER = both('Such as: an hour later?', '比如：晚一小时行吗？'), WHICH_DAY = both('Which day are you free?', '你哪天有空？');
+// herself: the empty box asks that (`demoHint`) until there is a result. Told nothing, dots asks her.
+const WHICH_DAY = both('Which day are you free?', '你哪天有空？');
 const STALL = { asks: both('Ask Mia and Sora which day suits them for a practice run at mine before the stall', '问问米粒和苏苏，出摊前哪天有空来我家试摆一次'), joins: 'sora/duet',
   says: { sora: both('Sora is free on Wednesday from six.', '苏苏周三六点以后有空。'), // when somebody is free, never what sounds like their yes: that they give themselves, on the card
     leo: both("Come to Leo's, the living room is big enough.", '来阿乐家吧，客厅摆得下。') },
@@ -195,7 +193,7 @@ const STALL = { asks: both('Ask Mia and Sora which day suits them for a practice
 // The second: Mia answers a5 herself, with the sentence dots thought of, and Ava comes by at the time in it. Or dots asks Ava. Given no day it asks
 // Mia for one first; and what she says besides, "周三要去医院，周四下午可以", it keeps: Ava reads of the Thursday alone. She asks
 // whether no other day would do, and names none, for nobody has told her of one; and dots asks Mia whether it may pass on her own words, with two answers to tap. If Mia has said 别说 already, it does not even ask.
-const STICKERS = both('seeing the stickers', '看贴纸'), UNCLEAR = both('I did not get that. Just tap one of the two.', '我没听懂，点“可以说”或“别说”就行。'), WHICH_OF_TWO = both('Saturday or Sunday?', '周六还是周日？'), TWO_DAYS = [both('Saturday', '周六'), both('Sunday', '周日')], MAY_I = [both("Don't say why, go on", '别说，接着约'), both('You may say it', '可以说')];
+const STICKERS = both('seeing the stickers', '看贴纸'), UNCLEAR = both('I did not get that.', '我没听懂。'), WHICH_OF_TWO = both('Saturday or Sunday?', '周六还是周日？'), TWO_DAYS = [both('Saturday', '周六'), both('Sunday', '周日')], MAY_I = [both("Don't say why, go on", '别说，接着约'), both('You may say it', '可以说')];
 const WHY_NOT = /为什么|为啥|怎么(不|没)|不(行|可以|方便)(吗|嘛|么)|\bwhy\b|\bno other day\b|\bnot (on )?\w+day\b.*\?/i, ILL = /医院|看病|手术|\b(hospital|doctor|surgery)\b/i;
 
 // What an agent tells its person alone about these messages, out of nothing else; to catch up, for as long as they are the last. Whence it knows the time in a draft:
@@ -705,7 +703,7 @@ export function simulate(store) {
   const confirm = (c, id) => {
     const s = store.state, o = c.outcomes?.find((v) => v.id === id);
     if (o?.status !== 'proposed' || wishOn(s, c, o) || o.required.some(off)) return; // where all know that somebody's agent is to bring another, nobody is asked meanwhile
-    if (o.sourceId === 's8' && !s.friends) s.messages.find((m) => m.id === 's8').demoHint = voice(s, s.currentUserId).say(HOUR_LATER); // for when it does not suit; saved with the first yes
+    if (o.sourceId === 's8' && !s.friends) delete s.messages.find((m) => m.id === 's8').demoHint; // that day is found; saved with the first yes
     (o.heldFor ? [o.heldFor] : o.required).filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
       const waits = () => o.status === 'proposed' && !wishOn(s, c, o) && !o.confirmedBy.includes(uid) && !seen(uid, c, o.at), key = `${o.id} ${uid}`;
       const party = partyOf(s), offset = s.friends?.offset, thatEvening = party && o.due && !o.negotiationId && o.id !== party.id && party.required.includes(uid) && dayAt(offset, Date.parse(o.due)) === dayAt(offset, Date.parse(party.due)) && Math.abs(Date.parse(o.due) - Date.parse(party.due)) < 3 * HOUR;
@@ -1410,11 +1408,11 @@ const WORDS = {
     goAhead: (me) => `Nothing more from ${me}'s side. Everybody can be asked to confirm it.`,
     news: (n, who) => `${n} new from ${who.join(' and ')}.`, nothingNew: 'Nothing new here.', waits: (who) => `Waiting for your answer: ${who.join(' and ')}.`, calm: 'Nothing there needs an answer.',
     agreed: (list) => `Agreed: ${list.join('; ')}.`, open: (list) => `Still waiting for a yes: ${list.join('; ')}.`, openLists: (list) => `Still waiting for replies: ${list.join('; ')}`, none: 'Nothing has been agreed through me yet. Other cards I cannot see.', gone: 'That message is gone.',
-    cannotSee: 'I cannot see what you write to each other, only what you give me. To show me a line, tap Reply on it and then AI.',
+    cannotSee: 'I cannot see what you write to each other, only what you give me.',
     wait: 'let me check, back in a bit', ok: 'haha ok', question: (who) => `${who} is asking something and waits for an answer.`, remark: (who) => `Just something ${who} said. Nothing to answer.`,
-    already: (plan) => `This is agreed already: ${plan}. To change it, open the card and tap “Another time”.`, calledOff: (plan) => `You called this off: ${plan}. So I asked nobody.`, shutOut: (who, agent) => `You told ${who}'s ${agent} to leave you alone, so I cannot talk to it. Tap “Undo” under its message to let it.`,
+    already: (plan) => `This is agreed already: ${plan}.`, calledOff: (plan) => `You called this off: ${plan}. So I asked nobody.`, shutOut: (who, agent) => `You told ${who}'s ${agent} to leave you alone, so I cannot talk to it.`,
     script: "I can't do this one.",
-    notHere: (who) => `${who} is not in this chat. Open your chat with ${who}, tap AI there and say it once more.`,
+    notHere: (who) => `${who} is not in this chat.`,
     leftOut: (words) => `Not all of this was asked: “${words}”`, notAsked: (words) => `This was not asked: "${words}"`, notChanged: (words) => `This did not go into the list: "${words}"`,
     noWords: "I can't translate this one." },
   zh: { elsewhere: (them) => `${them}那晚有事，想换一天。你还有哪天有空？`, notThat: (them, when, he) => `${them}${when}不行。换哪天问${he ? '他' : '她'}？`, either: (a, b) => `${a}和${b}`, oneOf: (me, a, b) => `帮${me}问一下：${a}还是${b}，哪天行？`, takes: (when) => `${when}吧`, whatTime: (them, when) => `${them}${when}可以。几点好？`, asksTime: (them) => `${them}问几点。你想几点？`, halfDay: (day, half) => `${day}${half}`, yours: (them) => `${them}回了。你来回吧。`, busyThen: (day) => `${/明/.test(day) ? '明晚' : `${dayWord(day)}晚上`}我有事 换一天？`, party: (day) => `${/明/.test(day) ? '明晚' : `${dayWord(day)}晚上`}娜娜生日呀 换一天？`, atHour: (when, at) => `${when}${/[早午晚]/.test(when) ? '' : parseInt(at) < 12 ? '上午' : at === '12:00' ? '中午' : parseInt(at) < 18 ? '下午' : '晚上'}${spoken(at, 0)}`,
@@ -1434,11 +1432,11 @@ const WORDS = {
     goAhead: (me) => `${me}这边没别的了，放上来等大家点头吧。`,
     news: (n, who) => `${who.join('、')}发了 ${n} 条。`, nothingNew: '没有新消息。', waits: (who) => `${who.join('、')}在等你回。`, calm: '没有要你回的。',
     agreed: (list) => `说好了：${list.join('；')}。`, open: (list) => `还等点头：${list.join('；')}。`, openLists: (list) => `还等人回：${list.join('；')}`, none: '经我手的还没有说好的，别的卡片我看不到。', gone: '那条消息不在了。',
-    cannotSee: '你们聊的我看不到，只看得到你交给我的。想让我看哪句，先回复那句，再点 AI。',
+    cannotSee: '你们聊的我看不到，只看得到你交给我的。',
     wait: '我看一下 晚点回你', ok: '哈哈 好', question: (who) => `${who}在问一件事，等人回。`, remark: (who) => `${who}随口一说，不用回。`,
-    already: (plan) => `这件已经说好了：${plan}。想改就点开卡片，点“换个时间”。`, calledOff: (plan) => `这件说过不约了：${plan}。所以我没去问。`, shutOut: (who, agent) => `你不让${who}的 ${agent} 找你了，我没法跟它商量。在它那句话下面点“恢复”就行。`,
+    already: (plan) => `这件已经说好了：${plan}。`, calledOff: (plan) => `这件说过不约了：${plan}。所以我没去问。`, shutOut: (who, agent) => `你不让${who}的 ${agent} 找你了，我没法跟它商量。`,
     script: '这件我办不了。',
-    notHere: (who) => `${who}不在这个聊天里。打开跟${who}的聊天，在那边点 AI 再说一遍就行。`,
+    notHere: (who) => `${who}不在这个聊天里。`,
     leftOut: (words) => `这句没问全：“${words}”`, notAsked: (words) => `这句没问：“${words}”`, notChanged: (words) => `这句没写进去：“${words}”`,
     noWords: '这句我翻不了。' },
 };

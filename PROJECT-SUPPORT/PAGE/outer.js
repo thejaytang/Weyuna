@@ -140,7 +140,7 @@ async function start() {
   store.seen = (uid, c, at) => (looked.get(`${uid} ${c.id}`) ?? 0) >= Date.parse(at);
   server = await createApp({ demo: true, store });
   for (const device of devices) {
-    Object.assign(device, { cookie: '', local: { 'weyuna.demoGuideSeen': '1' }, session: {} });
+    Object.assign(device, { cookie: '', local: {}, session: {} });
     await load(device, `/api/demo-login?as=${device.as}&lang=zh-CN`);
   }
   tick();
