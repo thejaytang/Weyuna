@@ -16,7 +16,7 @@ async function decide(body) {
   if (!response.ok) return showError(t(data.error));
   location.replace(data.redirect);
 }
-const run = (step) => step().catch(() => showError(t('Could not reach Weyuna. Check the connection and try again.')));
+const run = (step) => step().catch(() => showError(t('Could not reach Weyuna')));
 
 async function load() {
   const response = await fetch(`/api/oauth/request?${query}`);

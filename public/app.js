@@ -399,7 +399,7 @@ async function request(path, options = {}) {
   // Whom this page belongs to: after someone else signs in in another tab, nothing it still sends goes out under their name.
   if (app.data) headers.set('x-weyuna-person', app.data.currentUserId);
   // The browser's own words for a lost connection ("Failed to fetch", "Load failed") never reach the person.
-  const lost = () => { throw Object.assign(new Error('Could not reach Weyuna. Check the connection and try again.'), { offline: true }); };
+  const lost = () => { throw Object.assign(new Error('Could not reach Weyuna'), { offline: true }); };
   if (!raw) expectWord(15_000);
   const response = await fetch(path, {
     signal: raw ? undefined : app.line?.signal, // no answer comes on a line that is gone, and whoever waits for one may try again
@@ -557,7 +557,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
   } catch (error) {
     console.error(fallbackMessage, error);
     // Offline, the connection line already says so; whatever was being sent stays where it was (a message stays in the box).
-    if (!(error.offline && !navigator.onLine)) showToast((error.offline && noAnswer()?.[0]) || reasonOf(error, fallbackMessage), 'error');
+    if (!(error.offline && !navigator.onLine)) showToast((error.offline && noAnswer()) || reasonOf(error, fallbackMessage), 'error');
     return null;
   }
 }
@@ -3554,20 +3554,17 @@ function syncBadge() {
   else navigator.clearAppBadge?.().catch(() => {});
 }
 
-// Weyuna runs on somebody's computer: what to say when that does not answer, first in a line, then what to do. Whose it is and in
-// which language, this browser was told while it did.
+// Weyuna runs on somebody's computer: what to say when that does not answer. Whose it is and in which language, this browser was told while it did.
 const keptHost = () => JSON.parse(localStorage.getItem('weyuna.host')) ?? {};
 function noAnswer() {
-  const { name } = keptHost(), tailnet = location.hostname.endsWith('.ts.net');
-  if (name === undefined || onlyHere(location.href)) return null;
-  if (!name) return [t('Cannot reach your computer'), t(tailnet ? 'First see whether Tailscale is on. If it is, that computer is asleep: wake it.' : 'It is probably asleep: wake it.')];
-  return [t("Cannot reach {name}'s computer", { name }), t(tailnet ? 'First see whether Tailscale is on. If it is, that computer is asleep: tell {name}.' : 'Weyuna runs on that computer. It is probably asleep: tell {name}.', { name })];
+  const { name } = keptHost();
+  return name === undefined || onlyHere(location.href) ? null : name ? t("Cannot reach {name}'s computer", { name }) : t('Cannot reach your computer');
 }
 
 // One line at the top says the connection is down, for as long as it is, on every device: offline while the device is, else
 // reconnecting while live updates are, and after half a minute whose computer it is. It is announced once when it appears, and so is its end.
 function showConnection() {
-  const down = !navigator.onLine ? t('You are offline') : !app.reconnecting ? '' : (Date.now() - app.reconnecting > 30_000 && noAnswer()?.[0]) || t('Reconnecting…');
+  const down = !navigator.onLine ? t('You are offline') : !app.reconnecting ? '' : (Date.now() - app.reconnecting > 30_000 && noAnswer()) || t('Reconnecting…');
   const was = elements.app.dataset.offlineText;
   if (down !== (was ?? '')) say(down || t('Connected again'));
   elements.app.dataset.offlineText = down;
@@ -5778,9 +5775,9 @@ function couldNotOpen(error) {
   if (!offline && !error.offline) console.error('Weyuna could not start', error);
   if (spoken) setLanguage(document.documentElement.lang = spoken);
   else speakAsBrowser();
-  const [head, more] = offline ? [t('You are offline'), t('Weyuna opens when this device is back online.')] : (error.offline && noAnswer()) || [t('Could not open Weyuna'), t(reasonOf(error, ''))];
+  const [head, more = ''] = offline ? [t('You are offline')] : error.offline ? [noAnswer() ?? t('Could not reach Weyuna')] : [t('Could not open Weyuna'), t(reasonOf(error, ''))];
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
-    <h1>${escapeHtml(head)}</h1><span>${escapeHtml(more)}</span>
+    <h1>${escapeHtml(head)}</h1>${more && `<span>${escapeHtml(more)}</span>`}
     <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;
   element('retry-boot').addEventListener('click', again);
   if (offline) addEventListener('online', again, { once: true });
