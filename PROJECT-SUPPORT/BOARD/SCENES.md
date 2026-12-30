@@ -84,7 +84,7 @@ On Ava's phone the list is 摆摊小分队 (1 unread), 米粒, 娜娜生日（�
 
 People answer after 3 to 8 seconds, agents after 2. The made-up people say yes by themselves.
 
-**1 A time for three (摆摊小分队).** You open the box: s8 is brought along. After @dots the field is empty and asks 你哪天有空？ / Which day are you free? You write 周三五点以后 / Wednesday after five, and tap 在群里问 / Ask the group. No word of yours stands anywhere that you have not written or tapped.
+**1 A time for three (摆摊小分队).** You open the box: s8 is brought along. After @dots the field is empty and asks 你哪天有空？ / Which day are you free? You write 周三五点以后 / Wednesday after five, and tap 开始 / Start: dots answers 阿乐's agent there, and asks nobody. No word of yours stands anywhere that you have not written or tapped.
 
 ```js
 // The talk about s8. Sora woke her agent a moment after you.
@@ -142,7 +142,7 @@ What the guide says:
 
 | 中文 | English |
 |---|---|
-| **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，写上你哪天有空，比如“周三五点以后”，点“在群里问”。等几秒，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Ask the group. Wait a few seconds. If it suits you, tap Works for me. |
+| **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，写上你哪天有空，比如“周三五点以后”，点“开始”。等几秒，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Start. Wait a few seconds. If it suits you, tap Works for me. |
 | **你自己问大家。** 在“摆摊小分队”里先发出去一句“出摊谁带什么？”，再点 AI，点第一个时间。它问“也给 dots 看吗？”，就点“给它看”。单子来了，先给你看。 | **You ask everyone yourself.** In Stall crew, first send “Who brings what to the stall?”, then tap AI and the first of the two times. When its card asks whether dots may see an answer, tap the green word. Then the list comes, and you see it first. |
 | **朋友来问你。** *On the page:* 还在米粒的手机上， 打开小雅的聊天，点 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Open the chat with Ava, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it. |
 | **接上自己的 Agent。** 小雅还没有。换成小雅，打开“周末滑雪”，依次点 AI、Duet、Add、Connect，写一句“谁带什么”，点“在群里问”。只差米粒：换回米粒，在“周末滑雪”里答一句，小雅那边就齐了。 | **An agent of your own.** Ava has none yet. As Ava, open Ski weekend, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Ask the group. Then only Mia is missing: as Mia, answer in Ski weekend, and Ava's list is complete. |
