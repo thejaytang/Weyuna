@@ -534,7 +534,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .composer.is-named:has(> #plus-button:not([hidden])) > #send-button { visibility: hidden; }
 @media not all and (min-width: 821px) and (min-height: 600px) and (hover: hover) {
   .composer > #plus-button { width: 64px; }
-  .composer:not(.is-private) > #send-button { min-width: 52px; padding: 0 6px; }
+  .composer > #send-button { min-width: 52px; padding: 0 6px; }
   .composer.is-named { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: end; }
   .composer.is-named > :is(#plus-button, #send-button) { grid-area: 1 / 4; justify-self: end; }
   .composer.is-named > #send-button { padding: 0 10px; white-space: nowrap; }
@@ -560,16 +560,15 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .goal-to svg { flex: none; width: 14px; height: 14px; }
 :is(.goal-note, .draft-from) { margin: 8px var(--in) 0; color: var(--text-soft); font-size: var(--type-note); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; } /* it breaks where it pauses */
 .draft-from { margin-block: 2px 6px; }
-.goal-note.is-now { color: var(--text); }
-:is(.goal-note, .goal-to) .text-button { position: relative; min-width: 0; min-height: 0; padding: 0; font: inherit; white-space: nowrap; }
-:is(.goal-note, .goal-to) .text-button::after { position: absolute; inset: -12px -10px; content: ''; }
+.reminds { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; color: var(--text); font-size: calc(15 * var(--px)); cursor: pointer; }
+.goal-to .text-button { position: relative; min-width: 0; min-height: 0; padding: 0; font: inherit; white-space: nowrap; }
+.goal-to .text-button::after { position: absolute; inset: -12px -10px; content: ''; }
 .draft-from span { display: inline-block; }
 .goal-ready { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px var(--in) 0; }
 .goal-ready p { flex-basis: 100%; margin: 0; font-size: var(--type-note); }
 .goal-ready .secondary-button { min-height: 36px; padding: 0 12px; font-weight: 400; font-size: var(--type-note); border-radius: 18px; background: var(--surface-raised); }
-/* In a chat of two my words for it end in one of two, and each says what comes of it: neither is filled, so neither is urged on me. */
-.goal-ready.is-two .secondary-button { flex: 1; flex-direction: column; gap: 0; min-width: fit-content; max-width: 100%; min-height: 52px; padding: 4px 10px; font-size: calc(16 * var(--px)); border-radius: var(--radius-m); }
-.goal-ready small { color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; }
+/* In a chat of two my words for it end in one of two: neither is filled, so neither is urged on me. */
+.goal-ready.is-two .secondary-button { flex: 1; min-width: fit-content; max-width: 100%; min-height: 44px; padding: 4px 10px; font-size: calc(16 * var(--px)); border-radius: var(--radius-m); }
 .plus-panel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 0; max-width: 400px; margin-top: 6px; padding: 20px 4px 12px; }
 .plus-panel::before { position: absolute; right: 0; left: 0; height: 1px; margin-top: -21px; content: ''; background: var(--line); }
 .plus-panel button { display: grid; align-content: start; justify-items: center; gap: 7px; padding: 0; color: var(--text-soft); font-size: var(--type-small); border: 0; background: none; }
@@ -937,7 +936,7 @@ summary.face-row { cursor: pointer; }
   #agent-button { grid-area: agent; }
   .composer > #message-input { grid-area: field; align-self: stretch; min-height: 0; margin: 4px 14px 0 7px; padding: 0; background: none; }
   .composer > #send-button { grid-area: send; align-self: end; justify-self: end; min-height: 34px; margin: 0 14px 0 0; }
-  .composer.is-named > #send-button { max-width: none; white-space: nowrap; } /* wider than its place: it reaches over the free one on its left */
+  .composer:is(.is-named, .is-private) > #send-button { max-width: none; white-space: nowrap; } /* wider than its place: it reaches over the free one on its left */
   .goal-to { position: relative; top: 0; left: 0; grid-area: field; align-self: start; justify-self: start; margin: 11px 0 0 20px; }
   .composer.is-private > #message-input { field-sizing: fixed; margin: 2px 14px 8px 7px; padding: 8px 12px; }
   .outbox { grid-area: out; }
@@ -945,8 +944,9 @@ summary.face-row { cursor: pointer; }
   .recording-bar { grid-area: field; align-self: start; margin-right: 14px; }
   .reply-banner { grid-area: about; justify-self: start; max-width: calc(100% - var(--in) - 48px); margin: 0 48px 0 var(--in); } /* its × keeps away from Send, also where the question is long */
   :is(.goal-note, .draft-from) { grid-area: note; margin-block: 6px 0; }
+  .reminds { justify-content: flex-start; }
   .goal-ready { grid-area: ready; margin-top: 8px; }
-  .goal-ready.is-two .secondary-button { flex: none; flex-direction: row; gap: 9px; min-height: 36px; padding: 0 20px; font-size: calc(15 * var(--px)); }
+  .goal-ready.is-two .secondary-button { flex: none; min-height: 36px; padding: 0 20px; font-size: calc(15 * var(--px)); }
   /* What a phone has behind + stands open: a file, which may be a photo, and the two calls. */
   #plus-button, .plus-panel::before, .plus-panel [data-plus="photo"], .composer-wrap:has(#voice-button[hidden], > .composer[hidden]) .plus-panel { display: none !important; }
   .plus-panel { display: contents !important; }
