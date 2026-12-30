@@ -1595,17 +1595,6 @@ function renderNote(m) {
       ${answersTo(m.text, asks ? readyRows(m) : '', words)}</div>`, true, matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
 
-// Under the first message of a friend's agent in this chat stands once whose it is and what it sees, for everybody but that friend. Where it writes under a line of mine that it has (`had`), and
-// I had written nothing between the two, I read that. A tap opens what its mark opens.
-function whoseItIs(m) {
-  const said = m.senderId.includes('/') && ownerOf(m.senderId) !== app.data.currentUserId ? conversationMessages(m.conversationId).filter((v) => !v.privateTo && !v.negotiationId && !v.system) : [];
-  if (said.find((v) => v.senderId === m.senderId) !== m) return '';
-  const me = app.data.currentUserId, two = conversationById(m.conversationId).type === 'direct', to = messageById(m.replyToId), mine = to?.senderId === me && Boolean(to.had?.[m.senderId]) && !said.slice(said.indexOf(to) + 1, said.indexOf(m)).some((v) => v.senderId === me);
-  const words = t(two ? (mine ? "{agent} is {name}'s AI assistant. It sees only what {name} gives it, such as your line above, and what you answer it." : "{agent} is {name}'s AI assistant. It sees only what {name} gives it and what you answer it.")
-    : mine ? "{agent} is {name}'s AI assistant. It sees only what {name} gives it, such as your line above, and what people here answer it." : "{agent} is {name}'s AI assistant. It sees only what {name} gives it and what people here answer it.", { agent: agentName(m.senderId), name: calledBy(m.senderId) });
-  return `<button class="who-line" type="button" data-message-action="mark" data-message-id="${escapeHtml(m.id)}" aria-haspopup="dialog">${wholeWords(words)}</button>`;
-}
-
 // `previous` is what the same run may go on from: none after a pause, a line or a card.
 function renderMessage(message, previous) {
   // What came to nothing moves to the end, where my agent says so.
@@ -1638,7 +1627,6 @@ function renderMessage(message, previous) {
         ${parts.join('')}
         ${message.replyToId && !message.linked && !reply?.deleted && !goesOn && !under ? quoteMarkup(reply) : ''}
         ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
-        ${whoseItIs(message)}
         <button class="message-more" data-message-action="more" data-message-id="${id}" aria-haspopup="menu" aria-label="${t('More')}" title="${t('More')}">${icon('more')}</button>`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
 
@@ -4157,10 +4145,10 @@ function openMark(id) {
   const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : o?.confirmedBy.includes(ownerOf(uid)) ? 'It wrote this, and {name} has said yes to it since.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
   openDialog(title + aboutAgent(uid, t(seen, { name: calledBy(uid) })), () => openMark(id));
 }
-// Whose a friend's agent is, and a word to keep it away from me.
+// Whose a friend's agent is, what it sees, and a word to keep it away from me.
 function aboutAgent(uid, seen = '') {
   const kept = keptAway(uid), gone = app.data.agents.find((a) => a.uid === uid)?.revoked;
-  return `<p>${escapeHtml(sentences(t("{agent} is {name}'s agent, an AI assistant.", { agent: agentName(uid), name: calledBy(uid) }), seen))}</p>
+  return `<p>${escapeHtml(sentences(t("{agent} is {name}'s agent, an AI assistant.", { agent: agentName(uid), name: calledBy(uid) }), t('It sees only what {name} gives it and what people answer it.', { name: calledBy(uid) }), seen))}</p>
     ${kept ? `<p class="dialog-subtitle">${escapeHtml(keptOut(uid))}</p>` : ''}
     ${kept || !gone ? `<button class="cell is-act" type="button" data-${kept ? 'unblock' : 'keep-away'}="${escapeHtml(uid)}">${t(kept ? 'Undo' : 'Keep it away from me')}</button>` : ''}`;
 }

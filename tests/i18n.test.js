@@ -57,8 +57,6 @@ test('a name or a number in a Chinese text gets a space beside it only where Han
 const EXPLAINED = [
   'Whoever has not answered by {time} is reminded once in the group by {agent}, your AI assistant, in your words.', '{agent}, your AI assistant,',
   'Only {agent}, your AI assistant, sees this, and it asks you before anything is settled.', 'Only {agent}, your AI assistant, sees this.', 
-  "{agent} is {name}'s AI assistant. It sees only what {name} gives it and what you answer it.", "{agent} is {name}'s AI assistant. It sees only what {name} gives it, such as your line above, and what you answer it.",
-  "{agent} is {name}'s AI assistant. It sees only what {name} gives it and what people here answer it.", "{agent} is {name}'s AI assistant. It sees only what {name} gives it, such as your line above, and what people here answer it.",
   'An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only what you give it and what people answer it. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. Your friends see that you have an AI assistant. The one you tap is the one you connect.',
   'This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works.',
   '{names} have AI assistants of their own, which see only the lines the {count} give them.', '{name} has an AI assistant, which sees only the lines {name} gives it.',
