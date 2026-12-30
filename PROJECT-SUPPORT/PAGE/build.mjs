@@ -42,7 +42,7 @@ await writeFile(join(out, 'app.js'), swap(await readFile(join(out, 'app.js'), 'u
   ['"/assets/', '"assets/'],
   ['/^\\/(assets|api\\/messages)\\//', '/^(assets|\\/(assets|api\\/messages))\\//', 1], // servedUrl: the photographs in the chats, as below
   ['if (!memberIds.length) await openInvite(conversationById(id));', '', 1], // a link to a group of one, which nobody could open
-  ['麦克风需要安全地址：HTTPS，或本机的 localhost。', '这个演示页里用不了麦克风，所以不能通话和录音。', 1],
+  ['麦克风需要安全地址：HTTPS，或本机的 localhost。', '这里用不了麦克风。', 1],
   ['${standalone() ? "" : ', '${standalone() ? `<div class="cells"><button class="cell" type="button" data-photographers>${cell("照片作者")}</button></div>` : ', 1], // here the app always counts as installed
   ['if (event.target.closest("[data-demo-guide]"))', `if (event.target.closest("[data-photographers]")) return openDialog(${JSON.stringify(`<h2>照片作者</h2><p>${credit}</p>`)});\n      if (event.target.closest("[data-demo-guide]"))`, 1],
 ]));
