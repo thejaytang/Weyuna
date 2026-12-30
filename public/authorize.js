@@ -17,7 +17,7 @@ async function decide(body) {
   location.replace(data.redirect);
 }
 // What the server says at length, for whoever connects apps: whoever stands here needs to know that this one does not come in.
-const reason = (error) => (/remove Weyuna and add it again/.test(error) ? 'This app cannot be connected' : error);
+const NOT_IN = 'This app cannot be connected', reason = (error) => (/remove Weyuna and add it again/.test(error) ? NOT_IN : error);
 const run = (step) => step().catch(() => showError(t('Could not reach Weyuna')));
 
 async function load() {
@@ -30,8 +30,8 @@ async function load() {
   }
   const data = await response.json();
   if (!response.ok) {
-    root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(t('This request cannot continue'))}</h1>`;
-    return showError(t(reason(data.error)));
+    root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(t(NOT_IN))}</h1>`;
+    return reason(data.error) === NOT_IN || showError(t(data.error));
   }
   if (data.redirect) return location.replace(data.redirect);
   owner = data.owner;

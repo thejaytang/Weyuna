@@ -177,7 +177,6 @@ export const zh = {
   'Allow it only if you just started this yourself.': '只在你刚刚自己发起接入时才允许。',
   'Name the new agent': '请为新 Agent 命名',
   'Sign in to Weyuna first': '请先登录 Weyuna', 'Open Weyuna': '打开 Weyuna', Continue: '继续',
-  'This request cannot continue': '这个请求无法继续',
   'Finish the call first': '请先结束通话',
   'Unmute microphone': '打开麦克风',
   'The microphone is blocked': '麦克风被阻止了',
