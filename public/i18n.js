@@ -227,7 +227,7 @@ export const zh = {
   'Your photo did not arrive': '头像没存上',
   'Connect your agent': '接入你的 Agent', 'Copied': '已复制', 'Fill in what is in brackets first': '先把括号里的填上', 'A message holds 4,000 characters. The rest was left out.': '一条消息最多 4,000 字，多出的部分没有放进来。',
   'In Claude tap Add, then Connect.': '在 Claude 里点 Add，再点 Connect。',
-  'Not connected yet': '还没接上',
+  'Not connected yet': '还没接上', 'Open it again': '再打开一次',
   '{agent} is in, one sentence to go': '{agent} 接上了，还差一句话', '{agent} is in, it still has to look in once': '{agent} 接上了，等它来看一眼',
   '{agent} is ready': '{agent} 可以用了',
   'Open {agent}': '打开 {agent}',

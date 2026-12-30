@@ -51,7 +51,7 @@ export const WORDS = {
   // me on two devices
   otherDevice: ['在另一台手机或电脑上用', 'Use on another phone or computer'], copyLink: ['复制链接', 'Copy link'], signItOut: ['退出那台', 'Sign it out'], signedOutHere: ['这台已经退出了', 'You are signed out here'], iAm: ['我是{name}', 'Continue as {name}'], pasteLink: ['粘贴链接', 'Paste the link'], forMyself: ['这个链接是{name}给自己用的', '{name} made this link for their own use'],
   // the sheet that connects my agent
-  connectMine: ['接上我的 Agent', 'Connect my agent'], overThere: ['在 Claude 里点 Add，再点 Connect', 'In Claude tap Add, then Connect'], willSee: ['看得到：你交给它的，别人回它的', 'Sees: what you give it, what people answer it'], openThere: ['打开 {app}', 'Open {app}'],
+  connectMine: ['接上我的 Agent', 'Connect my agent'], overThere: ['在 Claude 里点 Add，再点 Connect', 'In Claude tap Add, then Connect'],
   // my page
   profilePhoto: ['头像', 'Profile photo'], calledName: ['名字', 'Name'], languageAndLook: ['语言和外观', 'Language and look'], dark: ['深色', 'Dark'], signInFile: ['登录文件', 'Sign-in file'], chooseFile: ['选择登录文件', 'Choose sign-in file'], signOut: ['退出登录', 'Sign out'], noWayBack: ['没有登录文件', 'Without your sign-in file'],
   // the list of my chats
