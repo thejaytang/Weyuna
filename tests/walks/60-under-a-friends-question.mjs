@@ -11,8 +11,8 @@ export default {
     const told = async (who) => (await who.inbox()).waiting.filter((e) => e.message && !e.message.fromOwner).map((e) => e.message.content.text), low = async () => { const box = await field.boundingBox(); return Math.round(box.y + box.height); };
     // It asks for its person, in the group Sora and me.
     const asks = async (who, chat, text) => {
-      const key = `${who.uid} ${chat}`; if (!goals[key]) { await friend(whose[who.uid]).ask('POST', `/api/conversations/${chat}/goals`, { text: zh ? '帮我问一下' : 'Ask them for me', agentUid: who.uid }); goals[key] = await who.goal(); }
-      asked[who.uid] = text; await who.asks(chat, goals[key], chat === 'stall' ? `@mia @sora ${text}` : text, chat === 'stall' ? { mentions: ['mia', 'sora'] } : {}); await me.sees(text); await page.waitForTimeout(300);
+      const key = `${who.uid} ${chat}`, first = !goals[key]; if (first) { await friend(whose[who.uid]).ask('POST', `/api/conversations/${chat}/goals`, { text: zh ? '帮我问一下' : 'Ask them for me', agentUid: who.uid }); goals[key] = await who.goal(); }
+      asked[who.uid] = text; await who.asks(chat, goals[key], chat === 'stall' ? `@mia @sora ${text}` : text, chat === 'stall' ? { mentions: ['mia', 'sora'] } : {}); await me.sees(text); await page.waitForTimeout(300); const under = await me.under(text); must(!first || !under, `Under its question stands "${under}"`); // whose it is and what it sees is behind its mark; a later question has the one before it there
     };
     const type = async (words) => { await page.keyboard.press('End'); await page.keyboard.type(words); await page.waitForTimeout(150); }, goIn = async () => { await (me.phone ? field.tap() : field.click()); await page.waitForTimeout(250); };
     const cross = async (who) => { await page.getByRole('button', { name: word('notToIt', of(who)), exact: true }).last()[me.phone ? 'tap' : 'click'](); await page.waitForTimeout(150); };
