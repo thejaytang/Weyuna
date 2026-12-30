@@ -28,6 +28,12 @@ test('each Chinese string is written once: a second one with the same key would 
   assert.equal(keys.length, Object.keys(zh).length);
 });
 
+test('the app explains nothing: it has no more whole sentences than were ruled to stay', () => {
+  // The owner, 30 December 2026. Those that stay stand behind a tap, at what cannot be taken back, or in words that I send. A new one needs a ruling; whoever takes one away lowers the number.
+  const whole = Object.values(zh).filter((v) => /[。！；]/.test(v) || v.match(/[\u4e00-\u9fff]/g)?.length > 16);
+  assert.ok(whole.length <= 62, `There are ${whole.length} now:\n${whole.join('\n')}`);
+});
+
 test("every t('...') in the client has a Chinese string", () => {
   const keys = client.flatMap((src) => [...src.matchAll(/\bt\(\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")/g)].map((m) => (m[1] ?? m[2]).replace(/\\(['"\\])/g, '$1')));
   assert.ok(keys.length > 300);
