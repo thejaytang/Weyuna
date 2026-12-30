@@ -3351,7 +3351,7 @@ function startOtherwise(title, { start }) {
 }
 
 // --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
-// (docs/CONNECT.md). The tap on a row is the yes. The shortest way comes first. `missed`: what
+// (docs/CONNECT.md). The tap on a row is the yes, so what it will see stands above them. The shortest way comes first. `missed`: what
 // the row says to someone who is back without it; `paste`: what they need to have copied over there. `home` opens it. `app` and `taps`:
 // what the demo's stand-in stands for. `kept`: the one switch over there worth knowing, as advice: only Anthropic's pages were read, the others in a search's words.
 const OVER_THERE = {
@@ -3412,7 +3412,7 @@ function connectSheet() {
   if (turned.includes(sheet.tapped)) sheet.tapped = null;
   for (const name of turned) if (now[name]) say(now[name]);
   openDialog(`<h2>${t('Connect my agent')}</h2>
-    ${opens ? '' : `<p class="dialog-subtitle">${t('None can be connected now')}</p>`}
+    <p class="dialog-subtitle">${t(opens ? 'Sees: what you give it, what people answer it' : 'None can be connected now')}</p>
     ${names.map((name) => {
       const { where, steps, missed = steps, home, paste } = OVER_THERE[name], a = isIn(name);
       const tapped = sheet.tapped === name, link = agents.find((v) => v.name === name)?.link;
