@@ -3262,18 +3262,24 @@ function myAgents(a) {
   const uid = escapeHtml(a.uid), name = agentLabel(a.uid), there = OVER_THERE[a.uid.split('/')[1]], said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
   const act = (action, label, look) => `<button class="${look}" type="button" data-agent-action="${action}" data-agent-uid="${uid}">${t(label)}</button>`;
   return `<div class="cells"><div class="cell">${icon('agent')}${cell(escapeHtml(name), escapeHtml(agentState(a)))}
-      ${reachable(a) ? act(ends(a), 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div>${toSay(a) ? `
+      ${reachable(a) ? act(ends(a), 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div>${a.connections.length && there ? `
+      <button class="cell" type="button" data-kept="${uid}">${cell(t("{app}'s privacy settings", { app: there.app }))}</button>` : ''}${toSay(a) ? `
       <a class="cell is-act" href="${lastHere(a.uid).home}" target="_blank" rel="noopener" data-send-here="${uid}">${t('Open {agent}', { agent: escapeHtml(name) })}</a></div>
     <p class="cells-note">${t(app.sent?.uid === a.uid ? '"Look in on Weyuna" is copied, just paste it' : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: escapeHtml(name) })}</p>` : '</div>'}
     <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', app.data.delegate === a.uid)}</div>
     <h2 class="list-section-label" id="may-share">${t('What it may say about me')}</h2>
     <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2" placeholder="${t('Such as: when I am free, but not why')}">${escapeHtml(a.mayShare)}</textarea></div>
-    ${a.connections.length && there ? `<p class="cells-note">${t(there.kept, { where: `<a href="https://claude.ai/settings/data-privacy-controls" target="_blank" rel="noopener">${t('in Claude under Settings > Privacy')}</a>` })}</p>` : ''}
     ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
       <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${escapeHtml(wordsOf(m))}</span>
         <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
       <button class="text-button" type="button" data-retract="${escapeHtml(m.id)}">${t('Take back')}</button></div>`).join('')}</div>` : ''}
     ${reachable(a) ? mine.length > 1 ? '' : connect('Connect another agent') : `<div class="cells">${act('revoke', 'Remove', 'cell is-act is-danger')}</div>`}`;
+}
+
+// What the company behind an agent keeps of what it sees, and where one stops it from training on that.
+function openKept(uid) {
+  const { app: name, kept } = OVER_THERE[uid.split('/')[1]];
+  openDialog(`<h2>${t("{app}'s privacy settings", { app: name })}</h2><p>${t(kept, { where: `<a href="https://claude.ai/settings/data-privacy-controls" target="_blank" rel="noopener">${t('in Claude under Settings > Privacy')}</a>` })}</p>`);
 }
 
 function whenAsked() {
@@ -5369,6 +5375,8 @@ function bindStaticEvents() {
       await refresh();
       showToast(file ? 'It is signed out. The sign-in file it had saved no longer works either: save a new one.' : 'It is signed out');
     });
+    const kept = event.target.closest('[data-kept]');
+    if (kept) return openKept(kept.dataset.kept);
     if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
     const copy = event.target.closest('[data-copy]');
     if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
