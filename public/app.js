@@ -3339,22 +3339,22 @@ function startOtherwise(title, { start }) {
 }
 
 // --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
-// (docs/CONNECT.md). The tap on a row is the yes. The shortest way comes first. `missed`: what
-// the row says to someone who is back without it; `paste`: what they need to have copied over there. `home` opens it. `app` and `taps`:
+// (docs/CONNECT.md). The tap on a name opens its steps, over which stands what it will see, and the button under them is the yes. The shortest
+// way comes first. `missed`: what the row says to someone who is back without it; `paste`: what they need to have copied over there. `home` opens it. `app` and `taps`:
 // what the demo's stand-in stands for. `kept`: the one switch over there worth knowing, as advice: only Anthropic's pages were read, the others in a search's words.
 const OVER_THERE = {
   duet: { where: 'Claude, on a paid plan', steps: 'In Claude tap Add, then Connect.',
     missed: 'Not connected yet', home: 'https://claude.ai/duet', app: 'Claude', taps: ['Add', 'Connect'],
     kept: 'What it sees stays in your Claude account. If it should not be used to train AI, look {where} and turn off “Help improve Claude”.' },
-  muse: { where: 'Meta, free', steps: 'Copied', home: 'https://muse.ai/', app: 'Muse', taps: ['Paste', 'Send', 'Connect'],
+  muse: { where: 'Meta, free', steps: 'Send Muse the sentence that is copied, then tap Connect on its card.', home: 'https://muse.ai/', app: 'Muse', taps: ['Paste', 'Send', 'Connect'],
     kept: 'What it sees stays in your Muse account. If it should not be used to train AI, look in Muse under Settings > Data controls and turn off “Help improve our AI models”.',
-    missed: 'Send Muse the sentence that is copied, then tap Connect on its card.',
     paste: 'Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): {address} Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.' },
   dots: { where: 'ChatGPT, on a paid plan', home: 'https://chatgpt.com/',
     app: 'ChatGPT', taps: ['+', 'Add custom MCP server', 'Name: Weyuna', 'Paste', 'OAuth', 'Accept the warning', 'Create'],
     kept: 'What it sees stays in your ChatGPT account. If it should not be used to train AI, look in ChatGPT under Settings > Data controls and turn off “Improve the model for everyone”.',
     steps: "On ChatGPT's Plugins page: tap +, choose Add custom MCP server, name it Weyuna, paste the address, sign in with OAuth, accept the warning, Create.", paste: '{address}' },
 };
+const SEES = 'Sees: what you give it, what people answer it';
 const isIn = (name) => ownedAgents().find((a) => a.uid === `${app.data.currentUserId}/${name}` && reachable(a));
 // In does not mean yet that it works: that is known once it has looked in here. Connecting Duet starts nothing, so it has to be told to,
 // over there, with this sentence. The other two were asked to come, or may be woken: they have a minute before it is offered for them too.
@@ -3402,7 +3402,7 @@ function connectSheet() {
   openDialog(`<h2>${t('Connect my agent')}</h2>
     ${opens ? '' : `<p class="dialog-subtitle">${t('None can be connected now')}</p>`}
     ${names.map((name) => {
-      const { where, steps, missed = steps, home, paste } = OVER_THERE[name], a = isIn(name);
+      const { where, steps, missed = steps, home, paste, app: there } = OVER_THERE[name], a = isIn(name);
       const tapped = sheet.tapped === name, link = agents.find((v) => v.name === name)?.link;
       const copy = (head, line, more = '') => `<span class="setting-copy"><strong>${head}</strong>${line && `<small>${line}</small>`}${more}</span>`;
       const leaves = (look, href, inner) => (standIn ? `<button class="${look}" type="button" data-way="${name}" data-way-action="leave">${inner}</button>`
@@ -3413,10 +3413,10 @@ function connectSheet() {
       const title = name[0].toUpperCase() + name.slice(1);
       if (!opens) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
       if (name === 'dots' && onPhone) return `<div class="setting-row">${copy(title, t('On a computer only'))}</div>`;
-      if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps), leaves('soft-button small', link, t(name === 'dots' ? 'Copy the address, open ChatGPT' : 'Open it again'))
-        + (paste ? `<small>${t('Give it to nobody else')}</small>` : ''))}</div>`;
-      // Nobody could guess the form in ChatGPT, so this one shows the steps before it leaves.
-      if (name === 'dots') return `<button class="setting-row" type="button" data-way="dots">${copy(title, t(where))}</button>`;
+      if (tapped) return `<div class="setting-row">${copy(title, standIn ? '' : t(SEES), `<small>${t(sheet.back ? missed : steps)}</small>`
+        + leaves('soft-button small', link, name === 'dots' ? t('Copy the address, open ChatGPT') : t(paste ? 'Copy a sentence, open {agent}' : 'Open {agent}', { agent: there })) + (paste ? `<small>${t('Give it to nobody else')}</small>` : ''))}</div>`;
+      // The demo goes to its stand-in at once, which says there what it will see; but for the form in ChatGPT, whose steps nobody could guess.
+      if (name === 'dots' || !standIn) return `<button class="setting-row" type="button" data-way="${name}">${copy(title, t(where))}</button>`;
       return leaves('setting-row', link, copy(title, t(where)));
     }).join('')}`, connectSheet);
   // It is in: the chat goes on (see where a dialog closes), or the page of my agents has it. What is still to be said to it stands there and on its card.
@@ -3442,7 +3442,7 @@ function openStandIn(name, done = 0) {
     await refresh();
     if (at === whereIAm()) connectSheet();
   });
-  openDialog(`<h2>${there} · ${t('Demo')}</h2>
+  openDialog(`<h2>${there} · ${t('Demo')}</h2><p class="dialog-subtitle">${t(SEES)}</p>
     <div class="stand-in">${taps.map((tap, i) => `<button class="primary-button" type="button" data-stand-in="${name}" data-done="${i + 1}" ${i === done ? '' : 'disabled'}>${i < done ? icon('check') : i + 1}<span>${t(tap)}</span></button>`).join('')}</div>
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Back')}</button></div>`);
   app.askedOn = connectSheet;
