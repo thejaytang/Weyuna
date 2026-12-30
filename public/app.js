@@ -3307,8 +3307,8 @@ async function openInvite(c = null, instead = false) {
   const title = t(c ? 'Bring your friends in' : 'Invite a friend to chat');
   if (r.start) return startOtherwise(title, 'Your friends cannot open it yet: only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r);
   const { hostname, protocol } = new URL(r.url), [plain, tailscale] = c
-    ? ['The group "{group}" is here: open this, type your name, and you are in:', 'The group "{group}" is here. Turn Tailscale on first, then open this and type your name:']
-    : ['Come and chat with me here: open this, type your name, and you are in:', 'Come and chat with me here. Turn Tailscale on first, then open this and type your name:'];
+    ? ['The group "{group}" is here:', 'The group "{group}" is here. Turn Tailscale on first, then open this:']
+    : ['Come and chat with me here:', 'Come and chat with me here. Turn Tailscale on first, then open this:'];
   const words = t(hostname.endsWith('.ts.net') ? tailscale : plain, { group: c?.title });
   openDialog(`<h2>${title}</h2>
     <div class="to-send" role="group" aria-label="${t('Message to send')}">${escapeHtml(words)}<span>${escapeHtml(r.url.replace(/^https?:\/\//, ''))}</span></div>
@@ -5527,15 +5527,13 @@ function fitKeyboard() {
   });
 }
 
-// Who of these has an AI assistant, and what such a one sees: said to whoever comes to their chat.
+// Who of these has an AI assistant, and what such a one sees: said behind a tick.
 const haveAgents = (names) => (names.length === 1 ? t('{name} has an AI assistant, which sees only the lines {name} gives it.', { name: names[0] })
   : t('{names} have AI assistants of their own, which see only the lines the {count} give them.', { names: t('{a} and {b}', { a: listNames(names.slice(0, -1)), b: names.at(-1) }), count: ['two', 'three', 'four', 'five', 'six'][names.length - 2] ?? names.length }));
-// What a link opens, before anyone says yes to it: whose chat it is, who asks, and once, whose agents read there
-// (docs/CARD_AND_CHAT.md, section 8). `h`: the heading it needs where it stands.
+// What a link opens, before anyone says yes to it: whose chat it is, and who asks. `h`: the heading it needs where it stands.
 function invitation({ by, chat }, h) {
-  const { readers = [] } = chat ?? {}, asks = escapeHtml(t(chat ? '{name} invited you to this group' : '{name} would like to chat with you', { name: by.name }));
-  return `<div class="invitation">${avatarMarkup(chat?.people > 1 ? chat : by)}<${h}>${chat ? `${escapeHtml(chat.title)}${countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
-    ${readers.length ? `<p>${wholeWords(haveAgents(readers))}</p>` : ''}</div>`;
+  const asks = escapeHtml(t(chat ? '{name} invited you to this group' : '{name} would like to chat with you', { name: by.name }));
+  return `<div class="invitation">${avatarMarkup(chat?.people > 1 ? chat : by)}<${h}>${chat ? `${escapeHtml(chat.title)}${countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}</div>`;
 }
 
 // Someone opened an invite link without being signed in: they join with a name, and a photo if they like, and this device keeps them
@@ -5544,14 +5542,13 @@ function invitation({ by, chat }, h) {
 async function showJoin(token, first) {
   if (first) speakAsBrowser();
   const info = first ?? await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
-  if (!info) return deadLink('Ask the friend who sent it for another.');
+  if (!info) return deadLink();
   elements.boot.innerHTML = `${notHere()}${first ? `<div class="invitation"><h1>${t('Nobody is here yet. You are the first')}</h1></div>` : invitation(info, 'h1')}
     <form class="join-form" id="join-form">
       <label class="form-field"><span>${t('Profile photo')}</span><input class="sr-only" type="file" accept="image/*"><span class="avatar" id="join-face">${icon('image')}</span></label>
       <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname" aria-describedby="login-error"></label>
       <p id="login-error" role="alert"></p>
-      <button class="primary-button" type="submit">${t(first ? 'Come in' : info.chat ? 'Join the group' : 'Start chatting')}</button></form>
-    <small>${t('No sign-up')}</small>`;
+      <button class="primary-button" type="submit">${t(first ? 'Come in' : info.chat ? 'Join the group' : 'Start chatting')}</button></form>`;
   focusAt(elements.boot.querySelector('h1')); // a screen reader begins there
   const form = element('join-form'), told = element('login-error');
   let photo = null;
@@ -5574,11 +5571,11 @@ async function showJoin(token, first) {
       // reload it left Weyuna instead of closing the chat. The language is put on from the start, as in a page just loaded.
       setLanguage('en');
       await begin(r.conversationId);
-      if (lost) showToast('Your photo did not arrive. Choose it once more under Me', 'error');
+      if (lost) showToast('Your photo did not arrive', 'error');
     } catch (error) {
       // A name that is taken is most likely their own, from another phone or computer: this one cannot know them.
       told.textContent = error.status !== 409 ? t(reasonOf(error, 'Could not join'))
-        : t('There is a {name} here already. If that is not you, choose another name, so that friends can tell you apart. If it is you, tap Me > Privacy and account > Use on another phone or computer where you were before, and open that link here.', { name });
+        : t('There is a {name} here already. If it is you, come in with a link from where you were before', { name });
       told.scrollIntoView({ block: 'nearest' }); // large text, or the keyboard over it
     }
   });
@@ -5594,10 +5591,10 @@ function speakAsBrowser() {
 }
 
 // Said before anybody comes in: a link sent in WeChat opens in WeChat.
-const notHere = () => (inWeChat(navigator.userAgent) ? `<p class="not-here">${t('Tap ··· at the top and open this in your browser. If you come in inside WeChat, your browser will not know you.')}</p>` : '');
+const notHere = () => (inWeChat(navigator.userAgent) ? `<p class="not-here">${t('Tap ··· at the top and open this in your browser')}</p>` : '');
 
-const deadLink = (next = 'Get another where you are in: Me > Privacy and account > Use on another phone or computer.') => {
-  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This link no longer works')}</h1><span>${t(next)}</span>`;
+const deadLink = () => {
+  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This link no longer works')}</h1>`;
 };
 
 // A link somebody made to come in on another phone or computer. Only a tap here signs in: a friend it was sent to by mistake reads

@@ -869,7 +869,6 @@ summary.face-row { cursor: pointer; }
 :is(.chat-header h1, .invitation h1, #dialog-title):focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
 .invitation > p { max-width: 340px; color: var(--text-soft); }
 .dialog-content > .invitation { padding-top: 28px; }
-.invitation > p + p { margin-top: 8px; font-size: var(--type-note); }
 .join-form { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 16px 12px; width: min(340px, 100%); margin-top: 16px; text-align: left; }
 .join-form .form-field { margin: 0; }
 .join-form .form-input { min-height: 48px; }
