@@ -17,8 +17,8 @@ export default {
       must(!await who.inView(zh ? /AI 助手|只看得到|看不到/ : /AI assistant|sees only|cannot see/i), 'The chat explains whose agent it is, or what it sees');
     };
     const yes = zh ? '三点可以 在你家吧' : 'Three is fine, at your place', key = zh ? '钥匙在门垫下面' : 'The key is under the mat', cake = zh ? '那天我烤个蛋糕' : 'I will bake a cake for it'; let goal;
-    await step('in a chat where dots has never been I tap its sign: the box is for it at once, nobody is asked, and under it stands that it sees nothing else of this chat', async () => {
-      await me.open('ava'); await me.sees(hers); await me.tap('agent'); await me.field(word('forAgent', { name: 'dots' })).waitFor({ state: 'visible', timeout: 1500 }); must(!await page.getByRole('button', { name: word('letRead'), exact: true }).isVisible(), 'I am asked whether dots may read this chat'); await me.sees(word('nothingElse'));
+    await step('in a chat where dots has never been I tap its sign: the box is for it at once, nobody is asked, her line comes along with two things ready-made, and no sentence says what it sees', async () => {
+      await me.open('ava'); await me.sees(hers); await me.tap('agent'); await me.field(word('forAgent', { name: 'dots' })).waitFor({ state: 'visible', timeout: 1500 }); must(!await page.getByRole('button', { name: word('letRead'), exact: true }).isVisible(), 'I am asked whether dots may read this chat'); const box = (await page.getByRole('group', { name: word('forAgent', { name: 'dots' }), exact: true }).innerText()).replace(/\s+/g, ' ').trim(), all = `@dots ${word('ava')}${zh ? '：' : ': '}${hers} ${word('helpReply')} ${word('whatMeans')}`; must(box === all, `At the box stands "${box}", and not "${all}"`);
     });
     await step('I tell it what I want: it has her line, which stood there, and my words, and nothing else that was said', async () => {
       await me.field(word('forAgent', { name: 'dots' })).fill(wish); await me.tap('goAsk', { name: word('ava') }); goal = await dots.goal(); await sees(hers, wish); await seesNone(...others);

@@ -7,7 +7,7 @@ export default {
     const dots = agent('mia/dots'), leo = friend('leo');
     for (const [chat, where] of [['leo', 'our chat of two'], ['stall', 'the group']]) {
       const answer = zh ? `桌布和零钱，${chat}` : `The cloth and change, ${chat}`, unasked = zh ? `车位的事你可能想看一眼，${chat}` : `You may want to look at the parking, ${chat}`, next = zh ? `那我九点到，${chat}` : `I am there at nine, ${chat}`;
-      await step(`${where}: it answers what I asked it alone`, async () => { await me.open(chat); await me.wake(zh ? '周六要带什么来着' : 'What was I to bring on Saturday?', chat === 'stall' ? 'start' : 'writeIt'); await dots.call('send_message', { chatId: chat, text: answer, replyToId: (await dots.goal()).id }); await me.sees(answer); });
+      await step(`${where}: it answers what I asked it alone`, async () => { await me.open(chat); await me.wake(zh ? '周六要带什么来着' : 'What was I to bring on Saturday?', chat === 'stall' ? 'askGroup' : 'writeIt'); await dots.call('send_message', { chatId: chat, text: answer, replyToId: (await dots.goal()).id }); await me.sees(answer); });
       await step(`${where}: it tells me something nobody asked for`, async () => { await dots.call('send_message', { chatId: chat, text: unasked, private: true }); await me.sees(unasked); });
       await step(`${where}: it asks me something, and the box turns to it by itself; given back it stays my friends' and its button says who gets the words; my answer reaches dots alone`, async () => {
         const asks = zh ? `周六还是周日，${chat}？` : `Saturday or Sunday, ${chat}?`, mine = zh ? `周日吧，${chat}` : `Sunday then, ${chat}`, box = me.page.locator('#message-input'), turned = () => me.page.locator('#goal-to').isVisible(), said = () => me.page.locator('#send-button').innerText();

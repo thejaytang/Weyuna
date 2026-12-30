@@ -12,7 +12,7 @@ export default {
     const gets = async (...words) => { for (const v of words) must(await comesAcross(v), `dots does not have "${v}", which I gave it`); }, getsNone = async (...words) => { for (const v of words) must(!await comesAcross(v), `dots comes across "${v}", which nobody gave it`); };
     // After a while away I stand at the first new line: down to the newest. And what I add as I let my agent start.
     const newest = async () => { const down = me.page.getByRole('button', { name: new RegExp(word('toLatest')) }); await me.page.waitForTimeout(400); if (await down.isVisible()) await down.click({ timeout: 1500 }).catch(() => {}); // it goes by itself once I am there
-      await me.page.waitForTimeout(400); }, starts = async (more) => { await me.field(word('forAgent', { name: 'dots' })).fill(more); await me.tap('start'); };
+      await me.page.waitForTimeout(400); }, starts = async (more) => { await me.field(word('forAgent', { name: 'dots' })).fill(more); await me.tap('askGroup'); };
     const asked = async (text) => { await me.say(text); await me.sees(text); return (await sora.messages('stall')).findLast((m) => m.text === text).id; }, chatter = async (n, what) => { for (let i = 0; i < n; i += 1) await [sora, ava][i % 2].say('stall', `${what} ${i + 1}`); await newest(); await me.sees(`${what} ${n}`); };
     const candles = zh ? '蜡烛 三十个' : 'Thirty candles', cloth = zh ? '桌布我带' : 'I bring the cloth', home = zh ? '刚下班' : 'Just got home', table = zh ? '桌子有 灯也拿上' : 'I have the table, and I bring the lamp', idle = zh ? '闲聊' : 'Chatter';
     await step('three friends write after my question: one answers, one replies to it, one only says hello; the talk goes on. I wake my agent: in the strip stands my question, and that six lines go along, three of each who said something', async () => {
@@ -32,7 +32,7 @@ export default {
       await sora.say('stall', sunday, { replyToId: null }); await leo.say('stall', later2, { replyToId: null }); await ava.say('stall', told, { replyToId: id }); await me.sees(told); await me.tap('agent'); await me.sees(word('youAsked', { text: day })); await me.sees(word('lineAfter'));
       await starts(zh ? '几点也问一下' : 'and at what time'); const goal = await dots.gets('my second question', (w) => w.message?.fromOwner && w.message.question === day); must((goal.answered ?? []).map((m) => m.content.text).join() === sunday, `With it came: ${(goal.answered ?? []).map((m) => m.content.text).join(' | ')}`); await gets(sunday); await getsNone(later2, zh ? '住院' : 'hospital');
     });
-    await step('Leo names a day after that: nobody there sees that my agent collects, so even a plain answer stays with me until I tap; and my card says of Ava that they have answered, and that this one is better coming from me', async () => {
+    await step('Leo names a day after that: nobody there sees that my agent collects, so even a plain answer stays with me until I tap; and my card says of Ava that they have answered, and that dots was not given this one', async () => {
       const both = zh ? '周六也行' : 'Saturday is fine too'; await leo.say('stall', both, { replyToId: null }); await me.sees(both); await getsNone(both); await me.sees(word('wroteUnseen', { name: word('leo'), text: both })); await me.tap('showIt'); await me.page.waitForTimeout(500); await gets(both); await getsNone(zh ? '我看看' : 'Let me check'); await me.sees(word('keptAnswer', { name: word('ava'), agent: 'dots' }));
     });
   },

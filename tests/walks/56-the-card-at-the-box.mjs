@@ -14,7 +14,7 @@ export default {
     });
     await step('I write about something else: the card goes from the box by itself, comes back once I have taken that out, and as I send it, it is a goal of its own; the card keeps every yes it has', async () => {
       const drinks = zh ? '问问大家谁带饮料' : 'Ask everybody who brings drinks', gone = async (want) => { for (const until = Date.now() + 4000; await beside().isVisible() === want; await me.page.waitForTimeout(100)) must(Date.now() < until, want ? 'The card stays at the box' : 'The card does not come back'); };
-      await box().fill(drinks); await gone(true); await box().fill(''); await gone(false); await box().fill(drinks); await gone(true); await me.tap('start'); const goal = await dots.goal(); must(!goal.refused, 'My agent has it as a change of the card');
+      await box().fill(drinks); await gone(true); await box().fill(''); await gone(false); await box().fill(drinks); await gone(true); await me.tap('askGroup'); const goal = await dots.goal(); must(!goal.refused, 'My agent has it as a change of the card');
       const [card] = (await leo.all()).conversations.find((c) => c.id === 'stall').outcomes; must(card.status === 'proposed' && ['leo', 'sora'].every((uid) => card.confirmedBy.includes(uid)), `The card is ${card.status}, with the yes of ${card.confirmedBy}`); await me.tap('agent');
     });
     await step('I write another day and why: the others see nothing of it, and still read that it waits for me', async () => { await box().fill(mine); await me.tap('tellIt'); sora = await also('sora'); await sora.open('stall'); await sora.sees(first); await sora.sees(zh ? '就等米粒点头' : 'waiting for Mia'); await sora.seesNot(zh ? '米粒想换个时间' : 'Mia asks for another time'); await sora.seesNot(mine); });

@@ -16,7 +16,7 @@ export default {
     // Where I talk: a page of my own each time. `wait` lets seconds pass there.
     const group = async () => {
       let who = me, wait = (s) => me.page.waitForTimeout(s * 1000), leave = async () => { must(await me.page.evaluate(async () => (await fetch('/api/demo/reset', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).ok), 'The demo does not go back to its beginning'); };
-      if (zh) { const v = await visitor({ time: thursday() }); who = v.mia; wait = v.quick; leave = v.leave; } else { await me.page.goto(server.base); await me.page.waitForTimeout(900); const go = me.page.getByRole('dialog').getByRole('button', { name: word('go') }).first(); if (await go.isVisible()) await go.click(); }
+      if (zh) { const v = await visitor({ time: thursday() }); who = v.mia; wait = v.quick; leave = v.leave; } else { await me.page.goto(server.base); await me.sees(word('stall')); }
       await who.open('stall');
       const { page } = who, yes = page.getByRole('button', { name: word('works'), exact: true }).filter({ visible: true }), lines = async () => (await page.getByRole('article').allInnerTexts()).map((v) => v.replace(/\s+/g, ' ').trim());
       const until = async (what, done, most = 20) => { for (let s = 0; s < most; s += 1) { if (await done()) return true; await wait(1); } throw new Error(what); };

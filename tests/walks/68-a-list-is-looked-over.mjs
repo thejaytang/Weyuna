@@ -3,7 +3,7 @@ import { must } from './walk.mjs';
 // Who brings what is no agreement. Whoever stands in the list in their own words is asked nothing; whoever stands there in other words reads whether that row is right, and says so with a tap or a word. Nobody
 // is said to have agreed to anything. Where a row is for all it is something to agree to, as before.
 export default {
-  n: 68, title: 'A list is looked over and not nodded at: only whoever stands there in words not their own is asked whether the row is right, and at the end all have replied; a row for all is agreed to as before', home: ['zh', 'phone'],
+  n: 68, title: 'A list is looked over and not nodded at: only whoever stands there in words not their own is asked whether the row is right, and at the end all have replied; a row for all is agreed to as before', home: ['zh', 'phone'], clock: 15,
   evening: (lang) => ({ typed: true, agents: { mia: ['dots'] }, said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60]] }),
   async run({ me, friend, agent, also, step, zh, word }) {
     const dots = agent('mia/dots'), friends = Object.fromEntries(['leo', 'sora', 'ava'].map((uid) => [uid, friend(uid)])), row = (uid, what) => (zh ? `${word(uid)}：${what}` : `${word(uid)}: ${what}`), nods = [word('works'), zh ? /点头/ : /say yes|said yes|waiting for you/, word('agreed')];
