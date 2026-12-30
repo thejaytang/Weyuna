@@ -19,7 +19,7 @@ choose('desktop', 'window', 'desktop-app');
 function fit() {
   stage.style.transform = 'translateX(-50%)';
   const { width, height } = stage.getBoundingClientRect();
-  const scale = Math.min(1, (innerWidth - 48) / width, (innerHeight - 86 - 44) / height);
+  const scale = Math.min(1, (innerWidth - 48) / width, (innerHeight - 86 - 24) / height);
   stage.style.transform = `translateX(-50%) scale(${scale})`;
 }
 addEventListener('resize', fit);

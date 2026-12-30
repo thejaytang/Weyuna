@@ -3591,22 +3591,11 @@ function bindApp() {
 }
 
 // Demo mode: what there is to try, and as whom. The scenes are written in PROJECT-SUPPORT/BOARD/SCENES.md, and src/demo.js plays them.
-// On a server of my own that was begun with the made-up friends, and nobody else there yet: they say once what they are.
-function tellMadeUp() {
-  const me = app.data.currentUserId, friends = app.data.users.filter((u) => u.id !== me);
-  if (!friends.length || !friends.every((u) => u.madeUp) || localStorage.getItem('weyuna.madeUpSeen')) return;
-  localStorage.setItem('weyuna.madeUpSeen', '1');
-  openDialog(`<h2>${t('These friends are made up')}</h2>
-    <p>${escapeHtml(t('{names} follow a script. They answer what you write and what your agent asks, and say so when something does not suit them. Once a day, at no fixed hour, one of them brings up something for all of you.', { names: listNames(friends.map((u) => u.name)) }))}</p>
-    <p>${escapeHtml(t('You are called {name} here. Your name and photo can be changed under Me.', { name: personName(me) }))}</p>
-    <div class="dialog-actions"><button class="primary-button" type="button" data-dialog-action="close">${t('Got it')}</button></div>`);
-}
-
 const DEMO_STEPS = [
-  { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Start. Wait a few seconds. If it suits you, tap {yes}.' },
+  { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Ask the group. Wait a few seconds. If it suits you, tap {yes}.' },
   { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'In {chat}, first send “Who brings what to the stall?”, then tap AI and the first of the two times. When its card asks whether dots may see an answer, tap the green word. Then the list comes, and you see it first.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: 'Open the chat with {ava}, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it.' },
-  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat}, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Start. Then only {mia} is missing: as {mia}, answer in {chat}, and {ava}\'s list is complete.' },
+  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat}, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Ask the group. Then only {mia} is missing: as {mia}, answer in {chat}, and {ava}\'s list is complete.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -5617,7 +5606,6 @@ function showComeIn(token, { name, here, last, ...face }) {
       await signInWith({ link: token }, atTheDoor());
       localStorage.removeItem('weyuna.once');
       if (here) forget();
-      localStorage.setItem('weyuna.madeUpSeen', '1'); // they know it from where they come from
       await go();
     } catch (error) {
       if (error.status === 404) return deadLink();
@@ -5733,7 +5721,7 @@ async function begin(opened) {
     elements.app.hidden = false;
     if (elements.messageInput.value) resizeComposer(); // a draft kept from before the reload, measured now that it is on screen
     requestAnimationFrame(() => scrollToLatest(true));
-    // Arriving for one chat (a join or a notification) opens it, on phones too, instead of the list or the demo guide.
+    // Arriving for one chat (a join or a notification) opens it, on phones too, instead of the list.
     if (opened && conversationById(opened)) selectConversation(opened);
     else backAtChat();
     followClock();
@@ -5742,15 +5730,13 @@ async function begin(opened) {
     if (ended === 'file') showToast('That file expired', 'error');
     if (own) taken(); // whoever is in here already needs no link
     if (invite) { taken(); acceptInvite(invite); }
-    // The guide is for the demo's own people; someone who joined by link sees just their chats.
+    // In the demo I am somebody else now, for a step of the guide or by the switch.
     else if (inDemo() && !opened) {
       const next = sessionStorage.getItem('weyuna.demoNext');
       sessionStorage.removeItem('weyuna.demoNext');
       if (DEMO_STEPS[next]?.as === app.data.currentUserId) runDemoStep(DEMO_STEPS[next]);
       else if (next !== null) selectConversation(app.activeConversationId);
-      else if (!localStorage.getItem('weyuna.demoGuideSeen')) openDemoGuide();
-      localStorage.setItem('weyuna.demoGuideSeen', '1');
-    } else tellMadeUp();
+    }
     // On a computer the field has no frame: the cursor in it says where to write.
     const from = document.activeElement, adrift = from === document.body || !shown(from); // a control of the door holds it until the next frame
     if (adrift && matchMedia('(pointer: fine)').matches && !phoneLayout() && !elements.dialog.open) elements.messageInput.focus({ preventScroll: true });
