@@ -1203,7 +1203,7 @@ function talkCard(n) {
   const come = !held && !invited && n.status === 'open' && !n.heldFor && n.turn && notCome(n.id, n.turn, [n.openedAt ?? n.at, was && movedAt(was), turns.at(-1)?.createdAt].filter(Boolean).sort().at(-1));
   // I named the time and it will be my yes (`settles`): one line says so, and nothing else stands between my words and who sees this.
   const sure = n.settles && t('{agent} is asking {names}', who), first = n.first === true; // else it is the agent that goes first
-  const state = held ? held.state : invited ? (at ? t('{agent} takes it up at {time}', { agent, time: formatTime(at) }) : first ? t('Waiting for your yes') : wants)
+  const state = held ? held.state : invited ? (at ? t("If you don't answer, {agent} takes it up at {time}", { agent, time: formatTime(at) }) : first ? t('Waiting for your yes') : wants)
     : out ? (out === me ? t('You stopped it') : t(isGone(out) ? '{name} left the group' : n.wantsOwner ? '{name} would rather hear it from you' : '{name} no longer needs this', { name: calledBy(out) }))
     : over ? (why ? t('No luck: {text}', { text: why }) : missing.length ? nobodyCame(n, missing) : t('No luck'))
     : !isLive(n) ? t('Agreed: {text}', { text: n.summary ?? '' }) // from before results had a card of their own
