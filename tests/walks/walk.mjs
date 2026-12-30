@@ -145,6 +145,8 @@ class Me {
   async home() { const back = this.page.getByRole('button', { name: new RegExp(`^${this.word('back')}`) }); if (this.phone && await back.isVisible()) { this.taps += 1; await back.tap(); } }
   async open(chat) { await this.home(); this.taps += 1; const row = this.page.getByRole('button', { name: new RegExp(`^${this.word(chat)}( |$)`) }).first(); await (this.phone ? row.tap() : row.click()); await this.sees(this.word(chat)); }
   // A tap on something that is no button: a card opens.
+  // What stands under somebody's words in the chat: the line they answer, or a sentence that should not be there.
+  async under(text) { const said = (await this.page.getByRole('article').filter({ hasText: text }).last().innerText()).trim(); return said.slice(said.lastIndexOf(text) + text.length).trim(); }
   // What the tick at a line of mine says, who has read it: the tick beside my own line, not beside a quote of it further down.
   async behind(text) {
     const line = this.page.getByText(text, { exact: true }).last(); await line.scrollIntoViewIfNeeded(); await sleep(300); const at = await line.boundingBox(), ticks = []; for (const one of await this.page.getByRole('button', { name: this.lang === 'zh' ? /看过/ : /has read it/ }).all()) { const box = await one.boundingBox(); if (box) ticks.push([Math.abs(box.y - at.y), one]); }
