@@ -3212,7 +3212,7 @@ function myAgents(a) {
     <p class="cells-note">${t('Copied')}</p>` : ''}` : '</div>'}
     <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', app.data.delegate === a.uid)}</div>
     <h2 class="list-section-label" id="may-share">${t('What it may say about me')}</h2>
-    <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2" placeholder="${t('Such as: when I am free, but not why')}">${escapeHtml(a.mayShare)}</textarea></div>
+    <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2">${escapeHtml(a.mayShare)}</textarea></div>
     ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
       <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${escapeHtml(wordsOf(m))}</span>
         <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
@@ -3228,9 +3228,8 @@ function openKept(uid) {
 
 function whenAsked() {
   const mine = ownedAgents().length, kept = app.data.agentBlocks;
-  return `${mine ? choices('agentTalks', 'When another agent comes to me', AGENT_TALKS.map(([v, label]) => [v, t(label), '', v === '10m' ? t('The first time with each friend waits for you') : '']), app.data.settings.agentTalks)
+  return `${mine ? choices('agentTalks', 'When another agent comes to me', AGENT_TALKS.map(([v, label]) => [v, t(label)]), app.data.settings.agentTalks)
       : `<div class="cells"><div class="cell">${cell(t('I answer'))}${icon('check')}</div></div>`}
-    <p class="cells-note">${t(mine ? 'Whichever it is, nothing counts until you say yes.' : 'With an agent of your own, it can take this up for you.')}</p>
     ${kept.length ? `<h2 class="list-section-label">${t('Whose agents may not come to me')}</h2><div class="cells">${kept.map(({ uid }) => `<div class="cell">${cell(escapeHtml(agentLabel(uid)))}
       <button class="text-button" type="button" data-unblock="${escapeHtml(uid)}" aria-label="${escapeHtml(`${t('Undo')} · ${agentLabel(uid)}`)}">${t('Undo')}</button></div>`).join('')}</div>` : ''}`;
 }
@@ -3251,8 +3250,8 @@ function myAccount() {
     <div class="cells"><button class="cell" type="button" data-other-device>${cell(t('Use on another phone or computer'))}</button>
       ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml(isToday(d.at) ? t('came in {ago}', { ago: agoText(d.at) }) : t(isToday(d.seen) ? 'there today' : 'last there {ago}', { ago: agoText(d.seen) })))}
         ${mayEnd(d) ? `<button class="text-button" type="button" data-end-device="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${t('Sign it out')} · ${nameOf(d)}`)}">${t('Sign it out')}</button>` : ''}</div>`).join('')}</div>
-    ${elders().length ? `<p class="cells-note">${t('Whoever came in by a link can sign others out and save a sign-in file after a day.')}</p>` : `<div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
-    <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>`}
+    <div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
+    <p class="cells-note">${t('When you save it again, the old one stops working')}</p>
     <div class="cells"><button class="cell is-act is-plain" type="button" data-dialog-action="logout">${t('Sign out')}</button></div>
     <p class="cells-note">${t('Chats are kept on the computer that runs Weyuna, without end-to-end encryption.')}</p>`;
 }
