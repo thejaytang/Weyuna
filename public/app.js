@@ -1,5 +1,5 @@
 import { calling, goes, once as remembered } from './answers.js';
-import { agoText, asksByName, asksOthers, asksSomething, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, headMarkup, inOneLine, isAnswer, justYes, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, headMarkup, inOneLine, isAnswer, justYes, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -885,7 +885,7 @@ function openReaders(id) {
   const m = messageById(id), { c, others, hidden, read } = readState(m), had = Object.entries(m.had ?? {}), row = (uid, name, note = '') => `${avatarMarkup(userById(uid))}<span><strong>${escapeHtml(name)}</strong>${note && `<small>${escapeHtml(note)}</small>`}</span>`;
   const how = (uid, by) => (ownerOf(uid) === app.data.currentUserId ? t('Given to it by you') : by === 'answer' ? t('Your answer to it') : t('Given to it by {name}', { name: calledBy(uid) }));
   const rest = c.memberIds.flatMap((uid) => app.data.agents.filter((a) => a.comes && a.ownerUid === uid && !keptAway(a.uid) && !had.some(([v]) => ownerOf(v) === uid)).map((a) => a.uid));
-  const unknown = app.data.settings.readReceipts === false ? t("You turned off read receipts, so you don't see other people's either")
+  const unknown = app.data.settings.readReceipts === false ? t('You turned off read receipts')
     : !read.length && hidden.length && t("You can't see whether {name} read it", { name: peopleIn(others) }); // not whose it is that hides it
   openDialog(`<h2>${t('Read by')}</h2>
     ${read.length || had.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}${had.map(([uid, by]) => `<button class="face-row" type="button" data-about-agents="${escapeHtml(uid)}">${row(uid, shortByline({ senderId: uid }), how(uid, by))}</button>`).join('')}</div>` : unknown ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
@@ -1834,7 +1834,7 @@ function renderMessages({ scroll = false } = {}) {
   const touched = elements.messageFlow.querySelector('.is-touched')?.id, decisions = decisionsShown();
   if (opened) elements.messageFlow.innerHTML = '';
   const alone = conversation.type === 'group' && conversation.memberIds.length < 2;
-  draw(elements.messageFlow, flowMarkup(conversation, all, from) + (alone ? `<div class="conversation-empty"><span>${t('Only you are here so far')}${nobodyYet(conversation, all) ? `<br>${t('What you write now, friends who come in will read.')}` : ''}</span><button class="primary-button" type="button" data-bring-friends>${t('Bring your friends in')}</button></div>` : ''));
+  draw(elements.messageFlow, flowMarkup(conversation, all, from) + (alone ? `<div class="conversation-empty"><span>${t('Only you are here so far')}</span><button class="primary-button" type="button" data-bring-friends>${t('Bring your friends in')}</button></div>` : ''));
   // What a tap or a jump put on a message stays, whoever writes meanwhile.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (touched) element(touched)?.classList.add('is-touched');
@@ -3919,7 +3919,7 @@ async function toggleReaction(messageId, emoji) {
 
 function askToDeleteMessage(messageId) {
   // Taking a request back ends the talk about it for everyone in it, so the question says so before it is answered.
-  ask(t('Take back this message?'), [t('Nobody will see it any more.'), liveTalkOn(messageById(messageId)) && t('Agents are talking about it. Deleting it stops their talk.')], t('Take back'), `data-delete-message="${escapeHtml(messageId)}"`);
+  ask(t('Take back this message?'), [liveTalkOn(messageById(messageId)) && t('Agents are talking about it. Deleting it stops their talk.')], t('Take back'), `data-delete-message="${escapeHtml(messageId)}"`);
 }
 
 async function deleteMessage(messageId) {
