@@ -915,8 +915,7 @@ function assistAgent() {
 }
 
 // Over plain http, as on a phone that opened the demo over Wi-Fi, no browser gives a microphone and there is nothing to allow.
-const micBlocked = (text = 'The microphone is blocked. Allow it in your browser, or type instead.') => (isSecureContext ? text
-  : 'The microphone needs a secure address: HTTPS, or localhost on this computer.');
+const micBlocked = (text = 'The microphone is blocked') => (isSecureContext ? text : 'The microphone cannot be used at this address');
 
 const personName = (uid) => userById(uid)?.name || uid;
 // What somebody is called, or the person of an agent: by the first name, or by the whole one where another in one of my chats with them has the same.
@@ -4414,7 +4413,7 @@ async function enterCall(call) {
   try {
     local = await navigator.mediaDevices.getUserMedia({ audio: true, video: call.type === 'video' });
   } catch {
-    showToast(micBlocked('The microphone or camera is blocked. Allow them in your browser, then call again.'), 'error');
+    showToast(micBlocked('The microphone or camera is blocked'), 'error');
     return false;
   } finally {
     app.enteringCall = false;
@@ -4643,7 +4642,7 @@ function syncCall() {
     leaveCallLocally();
     renderHeader();
     return call.joined.includes(app.data.currentUserId) ? showToast('You are in this call in another window')
-      : showToast('Your connection was lost, so you left the call. You can join it again.', 'error');
+      : showToast('Your connection was lost, so you left the call', 'error');
   }
   if (!call || !['ringing', 'active'].includes(call.status)) {
     leaveCallLocally();

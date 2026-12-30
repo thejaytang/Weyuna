@@ -799,7 +799,6 @@ summary.face-row { cursor: pointer; }
 .accept-call { background: #1f7a4d; }
 /* A microphone or camera that is switched off is struck through, so its state is not told by the button's shade alone. */
 :is(#toggle-microphone, #toggle-camera):not(.is-active)::after { position: absolute; top: 50%; left: 50%; width: 32px; height: 2px; content: ''; border-radius: 1px; background: currentColor; transform: translate(-50%, -50%) rotate(45deg); }
-.simulation-note { z-index: 3; max-width: 520px; margin: 16px 0 0; color: rgb(255 255 255 / 60%); font-size: var(--type-small); text-align: center; }
 .call-videos { position: absolute; z-index: 0; inset: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; padding: 72px 16px 148px; }
 .call-videos:empty, .call-videos audio { display: none; }
 .call-videos :is(video, .call-camera-off) { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-l); background: #0c0d10; }
@@ -1082,7 +1081,6 @@ summary.face-row { cursor: pointer; }
   .nav-rail { overflow-y: auto; scrollbar-width: none; } /* not the page: a clipped page loads photos only once they are in view */
   .call-avatar { --size: 72px; margin-bottom: 8px; }
   .call-controls { margin-top: 8px; }
-  .simulation-note { margin-top: 8px; }
 }
 @media (max-height: 300px) {
   .chat-pane:has(:is(.chat-search-bar, .message-scroller, .composer-wrap):focus-within) :is(.chat-notice, .chat-tab) { display: none; }
