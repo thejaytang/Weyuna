@@ -223,7 +223,7 @@ export const zh = {
   'Message to send': '要发出去的话', 'Send to friends': '发给朋友', 'New link': '换个新链接', 'The old link no longer works': '旧链接不能用了',
   Link: '链接', 'Copy link': '复制链接', 'Not now': '先不用',
   'Join the group': '加入群聊', 'Start chatting': '开始聊天', 'What do friends call you': '朋友怎么叫你', 'Nobody is here yet. You are the first': '这里还没有人，你是第一个',
-  'There is a {name} here already. If it is you, come in with a link from where you were before': '这里已经有个{name}了。是你，就用原来那台上的链接进来',
+  'There is a {name} here already. If it is you, tap “Use on another phone or computer” where you were before': '这里已经有个{name}了。是你，就在原来那台上点“在另一台手机或电脑上用”',
   'Your photo did not arrive': '头像没存上',
   'Connect your agent': '接入你的 Agent', 'Copied': '已复制', 'Fill in what is in brackets first': '先把括号里的填上', 'A message holds 4,000 characters. The rest was left out.': '一条消息最多 4,000 字，多出的部分没有放进来。',
   'In Claude tap Add, then Connect.': '在 Claude 里点 Add，再点 Connect。',

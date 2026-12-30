@@ -5561,7 +5561,7 @@ async function showJoin(token, first) {
     } catch (error) {
       // A name that is taken is most likely their own, from another phone or computer: this one cannot know them.
       told.textContent = error.status !== 409 ? t(reasonOf(error, 'Could not join'))
-        : t('There is a {name} here already. If it is you, come in with a link from where you were before', { name });
+        : t('There is a {name} here already. If it is you, tap “Use on another phone or computer” where you were before', { name });
       told.scrollIntoView({ block: 'nearest' }); // large text, or the keyboard over it
     }
   });
