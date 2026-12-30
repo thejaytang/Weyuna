@@ -49,7 +49,7 @@ export const WORDS = {
   // a group
   info: ['聊天信息', 'Chat info'], takeOutOne: ['移出群成员', 'Take somebody out'], takeOutNow: ['移出', 'Take out'], outOfIt: ['你不在“{group}”群里了', 'You are no longer in "{group}"'], linkEnded: ['这个链接过期了', 'This link has ended'], save: ['保存', 'Save'], tookOut: ['你把{name}移出了群聊', 'You took {name} out of the group'], renamedIt: ['{name}把群名改成了“{group}”', '{name} renamed the group "{group}"'], deadLink: ['这个链接不能用了', 'This link no longer works'],
   // me on two devices
-  otherDevice: ['在另一台手机或电脑上用', 'Use on another phone or computer'], copyLink: ['复制链接', 'Copy link'], signItOut: ['退出那台', 'Sign it out'], signedOutHere: ['这台已经退出了', 'You are signed out here'], iAm: ['我是{name}', 'Continue as {name}'], pasteLink: ['粘贴链接', 'Paste the link'], forMyself: ['这个链接是{name}给自己用的', '{name} made this link for their own use'],
+  otherDevice: ['在另一台手机或电脑上用', 'Use on another phone or computer'], copyLink: ['复制链接', 'Copy link'], signItOut: ['退出那台', 'Sign it out'], signedOutHere: ['这台已经退出了', 'You are signed out here'], iAm: ['我是{name}', 'Continue as {name}'], nameTaken: ['这里已经有个{name}了。是你，就在原来那台上点“{row}”', 'There is a {name} here already. If it is you, tap “{row}” where you were before'], pasteLink: ['粘贴链接', 'Paste the link'], forMyself: ['这个链接是{name}给自己用的', '{name} made this link for their own use'],
   // the sheet that connects my agent
   connectMine: ['接上我的 Agent', 'Connect my agent'], overThere: ['在 Claude 里点 Add，再点 Connect', 'In Claude tap Add, then Connect'],
   // my page
