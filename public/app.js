@@ -2325,7 +2325,7 @@ function syncSendSlot() {
   elements.messageForm.classList.toggle('is-named', named);
   elements.sendButton.hidden = !named && (!sends || two || Boolean(goal && !typed && !goal.leaving && (asks || !wordless(goal))));
   elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
-  elements.sendButton.textContent = named ? toWhom(c) : t(!goal ? 'Send' : boxCard() || messageById(goal.messageId)?.privateTo ? 'Tell it' : asksGroup(words) ? 'Ask the group' : 'Start');
+  elements.sendButton.textContent = named ? toWhom(c) : t(!goal ? 'Send' : boxCard() || messageById(goal.messageId)?.privateTo ? 'Tell it' : asksGroup(words) ? 'Ask everyone' : 'Start');
   element('plus-button').hidden = sends;
   const voice = element('send-recording'); // it says so for a voice note as well
   voice.textContent = named ? toWhom(c) : t('Send');
@@ -3595,7 +3595,7 @@ const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Start. Wait a few seconds. If it suits you, tap {yes}.' },
   { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'In {chat}, first send “Who brings what to the stall?”, then tap AI and the first of the two times. When its card asks whether dots may see an answer, tap the green word. Then the list comes, and you see it first.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: 'Open the chat with {ava}, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it.' },
-  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat}, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Ask the group. Then only {mia} is missing: as {mia}, answer in {chat}, and {ava}\'s list is complete.' },
+  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat}, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Ask everyone. Then only {mia} is missing: as {mia}, answer in {chat}, and {ava}\'s list is complete.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.

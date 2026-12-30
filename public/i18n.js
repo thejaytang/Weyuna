@@ -120,7 +120,7 @@ export const zh = {
   'Answer {agent}': '回答 {agent}', 'Your answer': '你的回答', 'What else should {agent} know?': '还有什么要告诉 {agent} 的？',
   'What should it do?': '想让它办什么？',
   'For {name}': '交给 {name}', 'Back to typing': '回到打字', 'Leave this message out': '不带这条消息', 'Leave this card out': '不带这张卡片',
-  'Ask the group': '在群里问',
+  'Ask everyone': '去问大家',
   'Connect my agent': '接上我的 Agent',
   '{name}: {text}': '{name}：{text}', 'Edit and send': '改改再发',
   'Say it in 500 characters': '请写在 500 字以内', 'Your agent cannot open files': '你的 Agent 打不开文件',
@@ -266,7 +266,7 @@ export const zh = {
   'A time for three': '三个人约时间', 'Open {chat}, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Start. Wait a few seconds. If it suits you, tap {yes}.': '打开“{chat}”，点输入框旁边的 AI，写上你哪天有空，比如“周三五点以后”，点“开始”。等几秒，合适就点“{yes}”。',
   'A friend asks you': '朋友来问你', 'Open the chat with {ava}, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it.': '打开{ava}的聊天，点 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。',
   'You ask everyone yourself': '你自己问大家', 'In {chat}, first send “Who brings what to the stall?”, then tap AI and the first of the two times. When its card asks whether dots may see an answer, tap the green word. Then the list comes, and you see it first.': '在“{chat}”里先发出去一句“出摊谁带什么？”，再点 AI，点第一个时间。它问“也给 dots 看吗？”，就点“给它看”。单子来了，先给你看。',
-  'An agent of your own': '接上自己的 Agent', '{ava} has none yet. As {ava}, open {chat}, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Ask the group. Then only {mia} is missing: as {mia}, answer in {chat}, and {ava}\'s list is complete.': '{ava}还没有。换成{ava}，打开“{chat}”，依次点 AI、Duet、Add、Connect，写一句“谁带什么”，点“在群里问”。只差{mia}：换回{mia}，在“{chat}”里答一句，{ava}那边就齐了。',
+  'An agent of your own': '接上自己的 Agent', '{ava} has none yet. As {ava}, open {chat}, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Ask everyone. Then only {mia} is missing: as {mia}, answer in {chat}, and {ava}\'s list is complete.': '{ava}还没有。换成{ava}，打开“{chat}”，依次点 AI、Duet、Add、Connect，写一句“谁带什么”，点“去问大家”。只差{mia}：换回{mia}，在“{chat}”里答一句，{ava}那边就齐了。',
   // The chat: its head, whose words they are, and what stands behind the three dots.
   'Chat info': '聊天信息', Mute: '消息免打扰', Pin: '置顶聊天', 'Hide this chat': '不显示该聊天', 'Leave group': '退出群聊', 'Leave this group?': '退出群聊？', 'You will no longer see its messages.': '退出后看不到这个群的消息。', Leave: '退出', 'Could not leave the group': '没退成',
   '{name} left the group': '{name} 退出了群聊', '{name} left the group. {owner} is the group owner now.': '{name} 退出了群聊，群主现在是 {owner}', '{name} left the group. You are the group owner now.': '{name} 退出了群聊，你现在是群主',
