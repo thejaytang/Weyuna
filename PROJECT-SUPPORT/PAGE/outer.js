@@ -103,8 +103,8 @@ function choose(id) {
   if (left === 'ava' && id !== 'ava' && waitsFor('ava')) document.querySelector('[data-choose=ava]').classList.add('has-news');
   devices.find((v) => v.id === id).frame?.contentWindow.focus(); // or the app does not know that somebody is looking at it, and reads nothing
 }
-// What this friend has been asked and has yet to answer: by somebody's agent, or on a card.
-const waitsFor = (uid) => store.state.conversations.some((c) => c.memberIds.includes(uid) && (asksMe(store.state, c, uid, store.chatPrefs(c, uid).passed).some((v) => !v.until) ||
+// What this friend has been asked and has yet to answer: by somebody's agent, or on a card. While the demo starts anew it has no state yet, and nothing waits.
+const waitsFor = (uid) => store.state?.conversations.some((c) => c.memberIds.includes(uid) && (asksMe(store.state, c, uid, store.chatPrefs(c, uid).passed).some((v) => !v.until) ||
   c.outcomes?.some((o) => o.status === 'proposed' && !o.heldFor && o.required.includes(uid) && !o.confirmedBy.includes(uid))));
 // A dot where something came for somebody who is not on screen. The computer is a phone's owner once more, and has nothing new of its own.
 function news(device) {
