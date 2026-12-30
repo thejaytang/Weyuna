@@ -154,7 +154,7 @@ test('platforms: iPadOS counts as iOS, shortcuts use the system modifier, and ev
   assert.deepEqual([shortcut('mac', 'K'), shortcut('ios', 'K'), shortcut('windows', 'K'), shortcut('other', 'K')], ['⌘ K', '⌘ K', 'Ctrl K', 'Ctrl K']);
   assert.match(installSteps('ios', 'chrome'), /Add to Home Screen/);
   assert.match(installSteps('mac', 'safari'), /Add to Dock/);
-  assert.match(installSteps('mac', 'firefox'), /cannot install/);
+  assert.equal(installSteps('mac', 'firefox'), null);
   assert.match(installSteps('windows', 'firefox'), /Add to taskbar/); // since Firefox 143, on Windows only
   assert.match(installSteps('android', 'firefox'), /Add to Home screen/);
   assert.deepEqual(['windows', 'mac', 'other'].map((p) => installSteps(p, 'chrome')), Array(3).fill('Open the browser menu, then Install Weyuna.'));

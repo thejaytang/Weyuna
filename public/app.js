@@ -3247,11 +3247,14 @@ function myNotices() {
   return `<div class="cells">${'Notification' in window ? toggle('data-notify', 'Notifications', notifying()) : ''}${toggle('data-setting="sound"', 'Sounds', app.data.settings.sound)}</div>`;
 }
 
+// Where the browser puts it there by itself the tap does it, else it shows where that is done. `null`: it cannot be done here, and there is no row.
+const installWay = () => (!isSecureContext ? null : app.installPrompt ? 'data-install' : installSteps(platform, browserOf(navigator.userAgent)) && 'data-install-how');
+const installWord = () => t(onPhone ? 'Put it on my phone' : 'Put it on my computer');
+
 function myLook() {
-  const way = app.installPrompt ? 'button type="button" data-install' : 'div';
   return `${choices('language', 'Language', [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']], language)}
     ${choices('theme', 'Look', ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), app.data.settings.theme)}
-    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t(onPhone ? 'Put it on my phone' : 'Put it on my computer'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
+    ${standalone() ? '' : installWay() ? `<div class="cells"><button class="cell" type="button" ${installWay()}>${cell(installWord())}</button></div>` : ''}`;
 }
 
 function myAccount() {
@@ -3492,12 +3495,6 @@ function openNotMe(uid) {
 }
 
 // --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
-function installNote() {
-  if (!isSecureContext) return 'Installing needs a secure address: HTTPS, or localhost on this computer.';
-  if (app.installPrompt) return 'Its own window and icon, with unread counts on the icon.';
-  return installSteps(platform, browserOf(navigator.userAgent));
-}
-
 async function install() {
   const prompt = app.installPrompt;
   if (!prompt) return;
@@ -5308,6 +5305,7 @@ function bindStaticEvents() {
     if (left) return void leaveGroup(left);
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
+    if (event.target.closest('[data-install-how]')) return void openDialog(`<h2>${installWord()}</h2><p>${escapeHtml(t(installSteps(platform, browserOf(navigator.userAgent))))}</p>`);
     if (event.target.closest('[data-other-device]')) return void openOtherDevice();
     const device = event.target.closest('[data-end-device]')?.dataset.endDevice;
     if (device) return void safely(async () => {
