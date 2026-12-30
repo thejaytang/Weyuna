@@ -7,7 +7,7 @@ export default {
     const wrong = [];
     for (const no of ['周三不行，周四晚上七点吧', '不行，我去不了', '周三我加班', '周三晚上得带娃，没人接手']) await step(`I type “${no}”`, async () => {
       const { mia, quick, soon, leave } = await visitor({ time: monday() }), { page } = mia, yes = page.getByRole('button', { name: word('works'), exact: true }).filter({ visible: true });
-      await mia.open('stall'); await mia.wake('周三五点以后'); await soon('No time comes for me', async () => await yes.count() > 0); await soon('The others do not say yes', async () => /都可以，就等你点头/.test(await mia.screen()));
+      await mia.open('stall'); await mia.wake('周三五点以后', 'start'); await soon('No time comes for me', async () => await yes.count() > 0); await soon('The others do not say yes', async () => /都可以，就等你点头/.test(await mia.screen()));
       await mia.say(no); await quick(14);
       const lines = (await page.getByRole('article').allInnerTexts()).map((v) => v.replace(/\s+/g, ' ').trim()), after = lines.slice(lines.findLastIndex((v) => v.includes(no)) + 1).filter((v) => !v.includes('AI ·')), cheer = after.find((v) => /^\S+ (好呀|好嘞|好哒|好的|行呀|可以|没问题|没意见|👌)/.test(v));
       if (cheer) wrong.push(`after “${no}” comes: ${cheer}`);
