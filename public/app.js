@@ -1276,7 +1276,7 @@ function notCome(id, uid, since) {
   if (ownerOf(uid) !== app.data.currentUserId) return { state: spoken };
   const { at, home } = lastHere(uid);
   if (at > since && Date.parse(at) > serverNow() - 120_000) return null;
-  return { state: app.sent?.uid === uid && !(at > app.sent.at) ? t('"Look in on Weyuna" is copied, just paste it') : spoken,
+  return { state: app.sent?.uid === uid && !(at > app.sent.at) ? t('Copied') : spoken,
     words: home && `<a href="${home}" target="_blank" rel="noopener" data-look-in="${escapeHtml(id)}">${escapeHtml(t('Open {agent}', { agent }))}</a>` };
 }
 // The link opens its app; what sends it here is copied in the same tap, and the card says so until it has been here.
@@ -3208,8 +3208,8 @@ function myAgents(a) {
   return `<div class="cells"><div class="cell">${icon('agent')}${cell(escapeHtml(name), escapeHtml(agentState(a)))}
       ${reachable(a) ? act(ends(a), 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div>${a.connections.length && there ? `
       <button class="cell" type="button" data-kept="${uid}">${cell(t("{app}'s privacy settings", { app: there.app }))}</button>` : ''}${toSay(a) ? `
-      <a class="cell is-act" href="${lastHere(a.uid).home}" target="_blank" rel="noopener" data-send-here="${uid}">${t('Open {agent}', { agent: escapeHtml(name) })}</a></div>
-    <p class="cells-note">${t(app.sent?.uid === a.uid ? '"Look in on Weyuna" is copied, just paste it' : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: escapeHtml(name) })}</p>` : '</div>'}
+      <a class="cell is-act" href="${lastHere(a.uid).home}" target="_blank" rel="noopener" data-send-here="${uid}">${t('Copy a sentence, open {agent}', { agent: escapeHtml(name) })}</a></div>${app.sent?.uid === a.uid ? `
+    <p class="cells-note">${t('Copied')}</p>` : ''}` : '</div>'}
     <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', app.data.delegate === a.uid)}</div>
     <h2 class="list-section-label" id="may-share">${t('What it may say about me')}</h2>
     <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2" placeholder="${t('Such as: when I am free, but not why')}">${escapeHtml(a.mayShare)}</textarea></div>
@@ -3328,21 +3328,21 @@ function startOtherwise(title, words, { start, tailnet }) {
 }
 
 // --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
-// (docs/CONNECT.md). The tap on a row is the yes, so what that means stands above them. The shortest way comes first. `missed`: what
+// (docs/CONNECT.md). The tap on a row is the yes. The shortest way comes first. `missed`: what
 // the row says to someone who is back without it; `paste`: what they need to have copied over there. `home` opens it. `app` and `taps`:
 // what the demo's stand-in stands for. `kept`: the one switch over there worth knowing, as advice: only Anthropic's pages were read, the others in a search's words.
 const OVER_THERE = {
-  duet: { where: 'in Claude, on a paid plan; two more taps over there', steps: 'In Claude tap Add, then Connect. This changes by itself once it is in.',
-    missed: 'Not connected yet. It takes the tap on Connect in Claude.', home: 'https://claude.ai/duet', app: 'Claude', taps: ['Add', 'Connect'],
+  duet: { where: 'Claude, on a paid plan', steps: 'In Claude tap Add, then Connect.',
+    missed: 'Not connected yet', home: 'https://claude.ai/duet', app: 'Claude', taps: ['Add', 'Connect'],
     kept: 'What it sees stays in your Claude account. If it should not be used to train AI, look {where} and turn off “Help improve Claude”.' },
-  muse: { where: 'by Meta, free; paste one sentence over there', steps: 'Copied, just paste it to {agent}', home: 'https://muse.ai/', app: 'Muse', taps: ['Paste', 'Send', 'Connect'],
+  muse: { where: 'Meta, free', steps: 'Copied', home: 'https://muse.ai/', app: 'Muse', taps: ['Paste', 'Send', 'Connect'],
     kept: 'What it sees stays in your Muse account. If it should not be used to train AI, look in Muse under Settings > Data controls and turn off “Help improve our AI models”.',
-    missed: 'Send Muse the sentence that is copied, then tap Connect on its card. This changes by itself once it is in.',
+    missed: 'Send Muse the sentence that is copied, then tap Connect on its card.',
     paste: 'Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): {address} Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.' },
-  dots: { where: 'in ChatGPT, on a paid plan; a small form over there, and a personal plan may let it read, but not write yet', home: 'https://chatgpt.com/',
+  dots: { where: 'ChatGPT, on a paid plan', home: 'https://chatgpt.com/',
     app: 'ChatGPT', taps: ['+', 'Add custom MCP server', 'Name: Weyuna', 'Paste', 'OAuth', 'Accept the warning', 'Create'],
     kept: 'What it sees stays in your ChatGPT account. If it should not be used to train AI, look in ChatGPT under Settings > Data controls and turn off “Improve the model for everyone”.',
-    steps: "On ChatGPT's Plugins page: tap +, choose Add custom MCP server, name it Weyuna, paste the address, sign in with OAuth, accept the warning, Create. This changes by itself once it is in.", paste: '{address}' },
+    steps: "On ChatGPT's Plugins page: tap +, choose Add custom MCP server, name it Weyuna, paste the address, sign in with OAuth, accept the warning, Create.", paste: '{address}' },
 };
 const isIn = (name) => ownedAgents().find((a) => a.uid === `${app.data.currentUserId}/${name}` && reachable(a));
 // In does not mean yet that it works: that is known once it has looked in here. Connecting Duet starts nothing, so it has to be told to,
@@ -3389,8 +3389,7 @@ function connectSheet() {
   if (turned.includes(sheet.tapped)) sheet.tapped = null;
   for (const name of turned) if (now[name]) say(now[name]);
   openDialog(`<h2>${t('Connect my agent')}</h2>
-    <p class="dialog-subtitle">${t(opens ? 'An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only what you give it and what people answer it. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. Your friends see that you have an AI assistant. The one you tap is the one you connect.'
-      : "This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later.")}</p>
+    ${opens ? '' : `<p class="dialog-subtitle">${t('None can be connected now')}</p>`}
     ${names.map((name) => {
       const { where, steps, missed = steps, home, paste } = OVER_THERE[name], a = isIn(name);
       const tapped = sheet.tapped === name, link = agents.find((v) => v.name === name)?.link;
@@ -3398,16 +3397,13 @@ function connectSheet() {
       const leaves = (look, href, inner) => (standIn ? `<button class="${look}" type="button" data-way="${name}" data-way-action="leave">${inner}</button>`
         : `<a class="${look}" href="${escapeHtml(href)}" target="_blank" rel="noopener" data-way="${name}" data-way-action="leave">${inner}</a>`);
       const left = a && toSay(a);
-      if (a) return `<div class="setting-row">${copy(now[name], left ? t(tapped ? 'Copied, just paste it to {agent}'
-        : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: name }) : '',
-        left ? leaves('soft-button small', home, t('Open {agent}', { agent: name })) : '')}
+      if (a) return `<div class="setting-row">${copy(now[name], left && tapped ? t('Copied') : '', left ? leaves('soft-button small', home, t('Copy a sentence, open {agent}', { agent: name })) : '')}
         <button class="text-button" type="button" data-agent-action="${ends(a)}" data-agent-uid="${escapeHtml(a.uid)}" ${ends(a) === 'revoke' ? '' : 'data-sure'}>${t('Disconnect')}</button></div>`;
       const title = name[0].toUpperCase() + name.slice(1);
       if (!opens) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
-      if (name === 'dots' && onPhone) return `<div class="setting-row">${copy(title, t('ChatGPT can only be connected on a computer. Open Weyuna there and tap Dots.'))}</div>`;
-      if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps, { agent: name }), leaves('soft-button small', link, t(name === 'dots' ? 'Copy the address, open ChatGPT' : 'Open it again'))
-        + (paste ? `<small>${t('Like a login code: it works once, and is for nobody else')}</small>` : '')
-        + (sheet.back && name !== 'muse' ? `<small>${t('Your plan or country does not allow it? Try another one; Muse is free.')}</small>` : ''))}</div>`;
+      if (name === 'dots' && onPhone) return `<div class="setting-row">${copy(title, t('On a computer only'))}</div>`;
+      if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps), leaves('soft-button small', link, t(name === 'dots' ? 'Copy the address, open ChatGPT' : 'Open it again'))
+        + (paste ? `<small>${t('Give it to nobody else')}</small>` : ''))}</div>`;
       // Nobody could guess the form in ChatGPT, so this one shows the steps before it leaves.
       if (name === 'dots') return `<button class="setting-row" type="button" data-way="dots">${copy(title, t(where))}</button>`;
       return leaves('setting-row', link, copy(title, t(where)));
@@ -3466,7 +3462,7 @@ function untold() {
 function showArrival() {
   const box = element('arrival'), one = atConnect() ? undefined : untold()[0], device = one?.device;
   const line = device ? t('You are in on {device} now too', { device: nameOf(device) })
-    : one && t('{agent} is connected and sees only what you give it', { agent: agentLabel(one.uid) });
+    : one && t('{agent} is connected', { agent: agentLabel(one.uid) });
   const uid = escapeHtml(one?.uid ?? ''), had = box.contains(document.activeElement);
   draw(box, one ? `<button type="button" id="arrival-line" data-told>${escapeHtml(line)}</button>${device ? mayEnd(device) ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>` : ''
     : `<button type="button" data-not-me="${uid}">${t('Not you?')}</button><button type="button" data-agent-action="disconnect" data-agent-uid="${uid}" data-sure>${t('Disconnect')}</button>`}` : '');
@@ -4120,7 +4116,7 @@ async function applyAgentAction(body) {
   const at = whereIAm();
   await api('/api/agents', { method: 'POST', body });
   await refresh();
-  if (body.action === 'disconnect' && !reachable(app.data.agents.find((a) => a.uid === body.uid))) showToast('Disconnected. It sees nothing now and cannot write. Your chats are all still here; connect it again whenever you like');
+  if (body.action === 'disconnect' && !reachable(app.data.agents.find((a) => a.uid === body.uid))) showToast('Disconnected');
   if (at === whereIAm() && !atConnect()) closeDialog(); // the sheet follows by itself
 }
 
@@ -5365,9 +5361,8 @@ function bindStaticEvents() {
     const control = event.target.closest('[data-agent-action]');
     if (control) {
       const { agentUid: uid, agentAction: action } = control.dataset;
-      const [head, what, yes] = reachable(app.data.agents.find((a) => a.uid === uid)) ? ['Disconnect {name}?', 'It can no longer see or write anything. What it wrote stays.', 'Disconnect']
-        : ['Remove {name}?', 'It leaves every chat. What it wrote stays.', 'Remove'];
-      if (!sure) return ask(escapeHtml(t(head, { name: agentLabel(uid) })), [t(what)], t(yes), `data-agent-action="${action}" data-agent-uid="${escapeHtml(uid)}"`);
+      const [head, yes] = reachable(app.data.agents.find((a) => a.uid === uid)) ? ['Disconnect {name}?', 'Disconnect'] : ['Remove {name}?', 'Remove'];
+      if (!sure) return ask(escapeHtml(t(head, { name: agentLabel(uid) })), [], t(yes), `data-agent-action="${action}" data-agent-uid="${escapeHtml(uid)}"`);
       return void safely(() => applyAgentAction({ uid, action }));
     }
     const close = event.target.closest('[data-dialog-action="close"]');
