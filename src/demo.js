@@ -196,8 +196,7 @@ const STALL = { asks: both('Ask Mia and Sora which day suits them for a practice
 const STICKERS = both('seeing the stickers', '看贴纸'), UNCLEAR = both('I did not get that.', '我没听懂。'), WHICH_OF_TWO = both('Saturday or Sunday?', '周六还是周日？'), TWO_DAYS = [both('Saturday', '周六'), both('Sunday', '周日')], MAY_I = [both("Don't say why, go on", '别说，接着约'), both('You may say it', '可以说')];
 const WHY_NOT = /为什么|为啥|怎么(不|没)|不(行|可以|方便)(吗|嘛|么)|\bwhy\b|\bno other day\b|\bnot (on )?\w+day\b.*\?/i, ILL = /医院|看病|手术|\b(hospital|doctor|surgery)\b/i;
 
-// What an agent tells its person alone about these messages, out of nothing else; to catch up, for as long as they are the last. Whence it knows the time in a draft:
-const TOLD_BEFORE = both('The times are what you told it before.', '时间是你刚才跟它说的。');
+// What an agent tells its person alone about these messages, out of nothing else; to catch up, for as long as they are the last.
 const TOLD = {
   catchup: {
     s8: both('Leo would like a practice run at his place before the stall, an hour is enough. He waits to hear which day suits you.', '阿乐想在出摊前先去他家试摆一次，一小时就够，在等你说哪天有空。'),
@@ -1393,7 +1392,7 @@ const WORDS = {
     because: (me, why, when) => `${me} says: “${why.trim()}.” Would ${when} work?`, onlyAsks: (me, day) => `Just asking about ${day}. For anything else, ask ${me}.`, mayI: (them, day, why, he) => (day ? `${them} asks why not ${day}. May I tell ${he ? 'him' : 'her'}?` : `${them} asks if another day works. May I tell ${he ? 'him' : 'her'} “${why}”?`),
     otherDay: 'no other day?', thenOn: (day, worried) => `${worried ? 'oh, everything ok? ' : 'ok, '}${day} then`,
     suits: (me, when) => `${me} is free ${when}.`, anyDay: (me) => `${me} is free on any day.`, free: (when) => `sure! I'm free ${when || '(which day?)'}`, freeUntil: (when, at) => `yes! free ${when.replace(/\b(after|from) /, 'at ')}, have to go at ${spoken(at, 1)}`,
-    toldUntil: (at, run) => `The time is what you told it before; at ${spoken(at, 1)} you ${run ? "are at Leo's" : 'have something on'}.`, freeThen: (when) => `sure! I'm free ${when}. ${HOUR_IN.test(when) ? 'does that work for you?' : 'what time suits you?'}`,
+    freeThen: (when) => `sure! I'm free ${when}. ${HOUR_IN.test(when) ? 'does that work for you?' : 'what time suits you?'}`,
     whichEvening: (week) => `which evening${week ? ` ${week}` : ''} would suit you for dinner?`, whenFree: 'when are you free?', ask: '?',
     comesBy: (day, at) => `${day[0].toUpperCase()}${day.slice(1)} at ${spoken(at, 1)}. I'll bring them over`, would: (when) => `would ${when} work`, later: (me, when) => `${me} would like it ${when}. Would that work?`,
     asksAll: (me, all, what) => `Asking for ${me}: ${all} ${what.join('? ')}?`, toThem: (words) => words.replace(/^(?!I\b)[A-Z](?=[a-z])/, (v) => v.toLowerCase()), brings: (day, when) => `what are you bringing${on(day)}${{ leave: ', and when do we leave', there: ', and when will you be there' }[when] ?? ''}`,
@@ -1420,7 +1419,7 @@ const WORDS = {
     because: (me, why, when) => `${me}${why.trim().replace(/^我|(?<=[一二三四五六日天午晚])我/, '').replaceAll('我', '她')}。${when}行吗？`, onlyAsks: (me, day) => `先只问${day}，别的得问${me}。`, mayI: (them, day, why, he) => (day ? `${them}问${day}为什么不行，能说吗？` : `${them}问别的天行不行。能告诉${he ? '他' : '她'}“${why}”吗？`),
     otherDay: '别的天不行吗', thenOn: (day, worried) => `${worried ? '没事吧？' : '行 '}那就${day}`,
     suits: (me, when) => `${me}${when}有空。`, anyDay: (me) => `${me}哪天都有空。`, free: (when) => `好呀 我${when || '（哪天？）'}有空`, freeUntil: (when, at) => `好呀 我${when.replace(/(以|之)?后$/, '')}有空 ${spoken(at, 0)}得走`,
-    toldUntil: (at, run) => `时间是你刚才跟它说的，${spoken(at, 0)}你${run ? '要去阿乐家' : '有约'}。`, freeThen: (when) => `可以呀 我${when}有空 ${HOUR_IN.test(when) ? '你行吗？' : '你几点方便？'}`,
+    freeThen: (when) => `可以呀 我${when}有空 ${HOUR_IN.test(when) ? '你行吗？' : '你几点方便？'}`,
     whichEvening: (week, what) => `${week ?? ''}哪天晚上有空？一起${what}`, whenFree: '你哪天有空？', ask: '？', comesBy: (day, at) => `${day}${spoken(at, 0)}吧 我带过去`, would: (when) => `${when}行吗`, later: (me, when) => `${me}想${when}，行吗？`,
     asksAll: (me, all, what) => `帮${me}问一下：${all} ${what.join('？')}？`, toThem: (words) => words.replace(/^(大家|你们|各位)都?/, ''), brings: (day, when) => `${day}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`,
     broughtBy: (day, when) => `${day || '谁'}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`, row: (name, words) => `${name}：${words}`, and: '、', unsaid: '还没说', also: '另外', thing: (words) => words.replace(/^那?我[也来再去能]*(可以)?[带拿出买借有]?/, '').replace(/我[来去]?[带拿][吧了]?[。！!]?$/, '') || words,
@@ -1478,7 +1477,7 @@ export function demoNote(s, c, goal) {
   if (theirs) return { text: theirs, draft: true, ...(m && { cites: [m.id] }) };
   if (helps) {
     const { when, until } = toldBefore(s, goal), V = voice(s, owner, when || goal.text), then = until && new Date(until.due), hour = until && `${then.getHours()}:${String(then.getMinutes()).padStart(2, '0')}`;
-    return { text: ahead(until ? V.freeUntil(when, hour) : V.free(when), s.friends?.offset), cites: [m.id], draft: true, ...(when && { knownFrom: until ? L.toldUntil(hour, until.sourceId === 's8') : L.say(TOLD_BEFORE) }) };
+    return { text: ahead(until ? V.freeUntil(when, hour) : V.free(when), s.friends?.offset), cites: [m.id], draft: true };
   }
   if (!m && (kind === 'catchup' ? since == null : !targetId && POINTS.test(goal.text))) return { text: L.cannotSee };
   if (kind === 'catchup') {

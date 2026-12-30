@@ -248,15 +248,15 @@ test('nobody but Mia reads more of what she writes to dots than a day and an hou
 });
 
 test('scene 2: dots thinks of a sentence for Mia alone, with when she is free as she has told it, she sends it as hers, and Ava comes by then', async () => {
-  for (const [chinese, told, ask, words, from, reply, other, otherReply] of [
-    [false, 'Wednesday after five', 'Help me reply', "sure! I'm free Wednesday after five", 'The times are what you told it before.', "Wednesday at five. I'll bring them over", 'come by whenever you like', 'sure!'],
-    [true, '周三五点以后', '帮我想想怎么回', '好呀 我周三五点以后有空', '时间是你刚才跟它说的。', '周三五点吧 我带过去', '你随时来', '行呀'],
+  for (const [chinese, told, ask, words, reply, other, otherReply] of [
+    [false, 'Wednesday after five', 'Help me reply', "sure! I'm free Wednesday after five", "Wednesday at five. I'll bring them over", 'come by whenever you like', 'sure!'],
+    [true, '周三五点以后', '帮我想想怎么回', '好呀 我周三五点以后有空', '周三五点吧 我带过去', '你随时来', '行呀'],
   ]) {
     const { store, as, chat, said, until, goal, answer, waiting } = await demo({ chinese }), before = said('chat-ava').length;
     await goal('chat-stall', 's8', told);
     await waiting('chat-stall');
     const draft = await answer(await goal('chat-ava', 'a5', ask, { alone: true }));
-    assert.deepEqual([draft.text, draft.draft, draft.knownFrom, draft.senderId, said('chat-ava').length], [words, true, from, 'mia/dots', before]);
+    assert.deepEqual([draft.text, draft.draft, draft.knownFrom, draft.senderId, said('chat-ava').length], [words, true, undefined, 'mia/dots', before]); // and nothing stands over it
     await as('mia', () => store.sendMessage('chat-ava', { text: draft.text }));
     await as('mia', () => store.deleteMessage(draft.id)); // it was in her box, and is hers now: nothing of it stays
     await until('Ava to answer', () => said('chat-ava').length === before + 2);
@@ -285,17 +285,17 @@ test('scene 2 the other way: dots asks Ava itself, with what Mia wrote or withou
 });
 
 test('told nothing of when Mia is free, or where something stands at that hour since, dots leaves a gap in the sentence for her; and it says when she has to go to what she has said yes to', async () => {
-  const GAP = '好呀 我（哪天？）有空', TOLD = '时间是你刚才跟它说的。', RUN = '时间是你刚才跟它说的，六点你要去阿乐家。', SIX = '六点得走';
-  for (const [told, yes, sentence, from, says] of [[null, false, GAP], ['周三五点以后', false, '好呀 我周三五点以后有空', TOLD, '周三五点吧 我带过去'], ['周三六点以后', false, GAP], ['周四晚上，来我家', false, GAP], ['周二要去医院别告诉她，周三五点以后可以', false, '好呀 我周三五点以后有空', TOLD],
+  const GAP = '好呀 我（哪天？）有空', SIX = '六点得走';
+  for (const [told, yes, sentence, says] of [[null, false, GAP], ['周三五点以后', false, '好呀 我周三五点以后有空', '周三五点吧 我带过去'], ['周三六点以后', false, GAP], ['周四晚上，来我家', false, GAP], ['周二要去医院别告诉她，周三五点以后可以', false, '好呀 我周三五点以后有空'],
     // The run is agreed for Wednesday at six. Of a day in which nothing is left before it she says nothing.
-    ['周三五点以后', true, `好呀 我周三五点有空 ${SIX}`, RUN, '周三五点吧 我带过去'], ['周三下午', true, `好呀 我周三下午有空 ${SIX}`, RUN, '周三三点吧 我带过去'], ['周三', true, `好呀 我周三有空 ${SIX}`, RUN, '周三五点吧 我带过去'], ['周三六点以后', true, GAP], ['周四晚上', true, GAP],
-    ['Wednesday after five', true, 'yes! free Wednesday at five, have to go at six', "The time is what you told it before; at six you are at Leo's.", "Wednesday at five. I'll bring them over"]]) {
+    ['周三五点以后', true, `好呀 我周三五点有空 ${SIX}`, '周三五点吧 我带过去'], ['周三下午', true, `好呀 我周三下午有空 ${SIX}`, '周三三点吧 我带过去'], ['周三', true, `好呀 我周三有空 ${SIX}`, '周三五点吧 我带过去'], ['周三六点以后', true, GAP], ['周四晚上', true, GAP],
+    ['Wednesday after five', true, 'yes! free Wednesday at five, have to go at six', "Wednesday at five. I'll bring them over"]]) {
     const chinese = !/[a-z]/.test(told ?? ''), { store, as, said, until, goal, answer, waiting } = await demo({ chinese });
     if (told) await goal('chat-stall', 's8', told);
     const run = told && await waiting('chat-stall');
     if (yes) await as('mia', () => store.respondOutcome('chat-stall', run.id, { action: 'confirm' }));
     const draft = await answer(await goal('chat-ava', 'a5', chinese ? '帮我想想怎么回' : 'Help me reply', { alone: true }));
-    assert.deepEqual([draft.text, draft.draft, draft.knownFrom], [sentence, true, from], told);
+    assert.deepEqual([draft.text, draft.draft, draft.knownFrom], [sentence, true, undefined], told);
     if (!says) continue;
     await as('mia', () => store.sendMessage('chat-ava', { text: draft.text }));
     assert.equal(await until('Ava to say when she comes', () => said('chat-ava').at(-1)[0] === 'ava' && said('chat-ava').at(-1)[1]), says, told);
