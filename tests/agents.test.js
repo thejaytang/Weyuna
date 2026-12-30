@@ -495,7 +495,7 @@ test('the notes of a scripted agent cite only shared messages that exist in the 
   // An owner reading in Chinese gets Chinese notes. It has no words of its own to translate with, and says so.
   store.preferences('mia').language = 'zh-CN';
   assert.match(demoNote(s, c, goal('跟上新消息', { since: 0 })).text, /发了 \d+ 条。/);
-  assert.match(demoNote(s, c, goal('翻译', { targetId: target.id })).text, /^演示里的 dots 照着稿子说话，只会翻演示里的句子/);
+  assert.match(demoNote(s, c, goal('翻译', { targetId: target.id })).text, /^这句我翻不了。$/);
 });
 
 test('a call leaves one line for everyone in the chat, with who was on it and for how long; a missed one counts as unread', async (t) => {
@@ -541,7 +541,7 @@ test('a question in the owner\'s own words is validated, owner-only, and reaches
   assert.ok(!(await (await ava('/bootstrap')).json()).messages.some((m) => m.assist));
 });
 
-test('a scripted agent says what is new and what is open, in the language of its owner\'s words; asked about what it was not given, that it cannot see it, and otherwise that it follows a script', () => {
+test('a scripted agent says what is new and what is open, in the language of its owner\'s words; asked about what it was not given, that it cannot see it, and otherwise that it cannot do this', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-trip');
   const shared = new Set(s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.deleted && !m.negotiationId).map((m) => m.id));
   s.given['mia/dots'] = Object.fromEntries([...shared].map((id) => [id, 'catchup']));
@@ -554,8 +554,8 @@ test('a scripted agent says what is new and what is open, in the language of its
   assert.match(zhMissed, /^Leo、Sora发了 4 条。\nLeo在等你回。\n还等点头：/);
   assert.match(open, /^Still waiting for a yes: Mia takes the 10:05/);
   assert.match(zhOpen, /^还等点头：/);
-  assert.match(other, /^dots follows a script in this demo/);
-  assert.match(zhOther, /^演示里的 dots 照着稿子说话/);
+  assert.equal(other, "I can't do this one.");
+  assert.equal(zhOther, '这件我办不了。');
 });
 
 test('asked what is open, a scripted agent lists what waits and what is agreed of the cards it has, not what is over, and cites the messages', () => {
