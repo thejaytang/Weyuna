@@ -9,7 +9,7 @@ This page settles arguments about the interface. If a change goes against it, ch
 1. **A chat is people talking.** What they wrote has the space. Nothing in the stream offers an agent; the box is the only way to one.
 2. **An agent has no face and no name of its own.** It stands under its person's face, and what it writes begins with **AI · muse** beside the name. That is never left out. In one line: *Leo's AI: …*
 3. **One matter is one card, in the chat it belongs to.** While my agent works only I see it, then everyone it concerns has the same one.
-4. **Words to tap stand only where the next step is mine**, two at most: the other way in ink on the left, the way on in green on the right. Else a grey line says how things stand.
+4. **Words to tap stand only where the next step is mine**, two at most: the other way in ink on the left, the way on in green on the right. Else a grey line says how things stand, never how the app works (the owner, 30 December).
 5. **Green is mine or can be tapped. Red calls me or says that something failed.** No other colour means anything, and none is ever the only sign.
 
 ## Who wrote it
@@ -53,12 +53,12 @@ Colours, sizes and corners are variables at the top of `public/styles.css`, for 
 | **Tab** at the right edge | leads to what is out of view and waits for me or is new. Takes no height |
 | **Strip** above the messages | only what has to be answered before one reads on: a call without me |
 | **Line in the middle** | what happened, once and for everybody: who came |
-| **Box** | one field; AI makes it a dashed one for a goal, in the same place, that begins with my agent's name as a friend's does, @dots. Under it one row says who sees it, and in a chat of two each of the two ways says what comes of it. The rest is behind +, on a computer open above the field |
+| **Box** | one field; AI makes it a dashed one for a goal, in the same place, that begins with my agent's name as a friend's does, @dots. In a chat of two it has two ways. The rest is behind +, on a computer open above the field |
 | **Menu** of a message | press and hold, or right-click; one ··· for the keyboard and for whoever does not know. It never covers its message |
 | **Sheet** | one task or one list: from the bottom edge on a phone, in the middle on a computer |
 | **Photo** | on the whole screen, on black, and all of it closes it |
 | **Voice message** | a bubble with its waves and seconds, as wide as it is long; a red dot until I have heard it. A tap plays it, another stops it |
-| **Question** (`ask()`) | only before what cannot be taken back; it says what is lost. Never the browser's own |
+| **Question** (`ask()`) | only before what cannot be taken back. Never the browser's own |
 | **Notice** (toast) | only what cannot be seen where it happened |
 
 On a computer: three columns, from 1181 px a fourth for what a chat is about. Messages end at 540 px. The box has its full height from the start, so nothing in it jumps.
