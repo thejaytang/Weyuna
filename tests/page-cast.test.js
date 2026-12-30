@@ -250,5 +250,5 @@ test('an agent that was removed and comes back as a stand-in has its script agai
   const answers = () => store.state.messages.filter((m) => m.replyToId === goal.id);
   for (let i = 0; i < 200 && !answers().length; i++) await new Promise((r) => setTimeout(r, 5));
   await new Promise((r) => setTimeout(r, 40));
-  assert.deepEqual([answers().length, /follows a script/.test(answers()[0].text), prompts.length], [1, true, 0]);
+  assert.deepEqual([answers().length, /^I can't do this one/.test(answers()[0].text), prompts.length], [1, true, 0]);
 });
