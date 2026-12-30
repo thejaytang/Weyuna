@@ -17,7 +17,7 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 | It is in | *The sheet closes by itself. From a chat the goal box opens at once, with what waited; from 我 the row 我的 Agent has it* | *The same* |
 | In, but it has not looked in since: on 我, on its page, and on the sheet opened again | duet 接上了，还差一句话 *grey* 打开 duet，粘贴，发出去。它马上就来，这句话也请它以后每小时自己来看。 [打开 duet] [断开] | duet is in, one sentence to go *grey* Open duet, paste, send. It comes at once, and the sentence asks it to look in every hour from then on. [Open duet] [Disconnect] |
 | The same where no sentence is left (Muse, Dots), for a minute | muse 接上了，等它来看一眼 [断开] | muse is in, it still has to look in once [Disconnect] |
-| It has looked in, or is a stand-in | duet 可以用了 [断开] | duet is ready [Disconnect] |
+| It has looked in. A stand-in: duet · 演示 / duet · Demo | duet 可以用了 [断开] | duet is ready [Disconnect] |
 | On its page, grey. For Dots: | 它看到的，会留在你的 ChatGPT 账户里。不想让这些被拿去训练 AI，就到 ChatGPT 的“设置 > 数据控制”里看看，关掉“为所有人改进模型”。 | What it sees stays in your ChatGPT account. If it should not be used to train AI, look in ChatGPT under Settings > Data controls and turn off “Improve the model for everyone”. |
 | It is in: one line wherever else I am | duet 接上了，只看得到你交给它的 *grey* 不是你接的？ [断开] | duet is connected and sees only what you give it *grey* Not you? [Disconnect] |
 | A tap on 不是你接的？ | 这是一个 AI 助手，用你这边给的地址接进来的。不是你接的，就是有人拿到了那个地址，或者用过你的手机、电脑。断开就行，那个地址已经作废了。 [断开] | This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works. [Disconnect] |
@@ -70,7 +70,7 @@ When it was last here stands beside its name in the goal box and on its page, 40
 
 ## 5. The demo and the owner's page, where nothing can be connected
 
-The same sheet and the same number of taps, with a plain stand-in in our own look under the name of the app it stands for; no sign, colour or page of the three. **Claude** [1 Add] [2 Connect] [返回] / [Back]. Then the sheet closes and the chat goes on. Its row and its page read as those of a connected one that has just looked in: duet 可以用了 / duet is ready, and Claude · 刚刚来看过 / Claude · looked in just now. No sentence says there that it is a stand-in: the owner's word of 30 December. Ava has none. In 周末滑雪 the field then holds a goal for her, 周末谁带什么、几点出发，帮我问齐: the friends answer, and she sees the list first. What was said there before duet came in it cannot know, so 跟上新消息 is not offered.
+The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **Claude · 演示** [1 Add] [2 Connect] [返回] / **Claude · Demo** [1 Add] [2 Connect] [Back]. Then the sheet closes and the chat goes on. The one word stands in its row too, duet · 演示, and on its page, where a connected one says when it last looked in: nobody shall take their own Claude for connected. No sentence explains it: the owner's word of 30 December. Ava has none. In 周末滑雪 the field then holds a goal for her, 周末谁带什么、几点出发，帮我问齐: the friends answer, and she sees the list first. What was said there before duet came in it cannot know, so 跟上新消息 is not offered.
 
 ## 6. What leaves the interface
 

@@ -3249,7 +3249,7 @@ function askHereNow() {
 
 // None of them sits here waiting, so none is ever "online": what counts is what acts as it, and when that last looked in.
 function agentState(a) {
-  if (a.demo) return `${OVER_THERE[a.uid.split('/')[1]].app} · ${t('looked in {ago}', { ago: t('just now') })}`; // it is always there, and reads like one that has just looked in
+  if (a.demo) return t('Demo'); // nobody's own assistant has come here, and this one word says so
   if (!reachable(a)) return t('Disconnected');
   const { at } = lastHere(a.uid);
   return [...a.connections.map((c) => c.name), toSay(a) ? t('one sentence to go') : at !== undefined && (at ? t('looked in {ago}', { ago: agoText(at) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
@@ -3432,7 +3432,7 @@ async function renewWays() {
 function connectSheet() {
   const sheet = app.connect, { agents, standIn } = sheet, opens = standIn || sheet.reachable, names = Object.keys(OVER_THERE);
   const stands = (a) => (toSay(a) ? '{agent} is in, one sentence to go' : notYetHere(a) ? '{agent} is in, it still has to look in once' : '{agent} is ready');
-  const now = Object.fromEntries(names.map((name) => [name, isIn(name) && t(stands(isIn(name)), { agent: name })]));
+  const now = Object.fromEntries(names.map((name) => [name, isIn(name) && (isIn(name).demo ? `${name} · ${t('Demo')}` : t(stands(isIn(name)), { agent: name }))]));
   const was = sheet.now ?? now, turned = names.filter((name) => now[name] !== was[name]);
   sheet.now = now;
   if (turned.length) { renewWays(); askHereNow(); } // what came in has used its address up; the page behind says when one was last here
@@ -3485,7 +3485,7 @@ function openStandIn(name, done = 0) {
     await refresh();
     if (at === whereIAm()) connectSheet();
   });
-  openDialog(`<h2>${there}</h2>
+  openDialog(`<h2>${there} · ${t('Demo')}</h2>
     <div class="stand-in">${taps.map((tap, i) => `<button class="primary-button" type="button" data-stand-in="${name}" data-done="${i + 1}" ${i === done ? '' : 'disabled'}>${i < done ? icon('check') : i + 1}<span>${t(tap)}</span></button>`).join('')}</div>
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Back')}</button></div>`);
   app.askedOn = connectSheet;
