@@ -185,11 +185,11 @@ Four need the owner: the first now, the second soon, the third after the half ho
 
 **Decided on 24 to 30 December 2026,** in the owner's words:
 
-- 这种话都不要了 (30 December): the app explains nothing on its surface. Names, marks, words to tap and how things stand remain; the rest is behind a tap.
+- 这种话都不要了 (30 December): the app explains nothing on its surface, since round 518 on every screen. Names, marks, words to tap and how things stand remain; the rest is behind a tap.
 - 卡片改成 A: [the card](./CARD_AND_CHAT.md#3-the-card) says one sentence with the names, without a hairline or a bar. Thirty of thirty readers knew who had said yes. Worded as a friend asks it is out: five of ten saw 审批进度 in it.
 - 只看交给它的 (25 December, 17:20 UTC): [an agent sees](./CARD_AND_CHAT.md#4-what-an-agent-reads) what its person hands it and what it is answered, nothing else of a chat, and no other line reaches its maker. Where it read everything, twenty of twenty readers in 小雅's place (language models) kept private things out from then on. *The price,* as the owner was told: what was said that morning it does not know, and now and then it asks again. Nor does it learn that somebody changed their mind in the chat without answering it.
 - 只给明显的回答 (26 December, kept on the 30th): by itself only [what is plainly an answer](./CARD_AND_CHAT.md#4-what-an-agent-reads) reaches a friend's agent, for a line about a bakery had gone too. *The price:* six answers in ten wait for a tap.
-- 输入框也改: [the box for the agent](./CARD_AND_CHAT.md#2-the-message-box) has no heading; @dots stands in the field, a grey row says who sees it and whom it asks, and 写好给我看 and 去问小雅 say what each does. Ten of ten language models knew that the first puts a sentence into their own box, with the box before none; it tasted of work to 7 of 20, that one to 15.
+- 输入框也改: [the box for the agent](./CARD_AND_CHAT.md#2-the-message-box) has no heading; @dots stands in the field, and in a chat of two 写好给我看 and 去问小雅 under it. With a few words under each, ten of ten language models knew that the first puts a sentence into their own box, before that none; those words went with the small print. The box tasted of work to 7 of 20, the one before to 15.
 
 **Decided on 23 December 2026:**
 
