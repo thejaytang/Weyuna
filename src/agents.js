@@ -330,26 +330,30 @@ const alone = (s, c, names) => names.filter((name) => !sharedIn(s, c).has(name.t
 export const calledIn = (s, c, uid) => { const name = actor(s, uid).displayName; return alone(s, c, [firstName(name)])[0] ?? name; };
 // What a list may call each of them; the second is what the chat does.
 export const namesIn = (s, c) => Object.fromEntries(c.memberIds.map((uid) => [uid, [actor(s, uid).displayName, calledIn(s, c, uid), firstName(actor(s, uid).displayName), uid]]));
-// Whether this message is given to a list: a reply to the question it is about, or to what its agent asked for it. It is their row whatever it says, a put-off or a question back
-// too: nobody judges it, it stands under their name. Only a laugh or a face alone is none, and what was said at another card.
+// Plainly an answer, by the judge; and as a reply to who brings what also a thing alone, 蜡烛.
+const plainlyTo = (question, text) => goes(question, text) || (asksFor(question) === 'things' && isThing(text) && mayAnswer(question, text, true) === true);
+// 小雅：蜡烛, as people write into a list.
+const unlabelled = (s, m) => { const [, label, rest] = /^([^:：\n]{1,40})[:：]([^]+)$/.exec(m.text) ?? []; return label && namesIn(s, s.conversations.find((c) => c.id === m.conversationId))[m.senderId]?.some((name) => name.toLowerCase() === label.trim().toLowerCase()) ? rest.trim() : m.text; };
+// Whether this message is given to a list: a reply to what its agent asked for it, whatever it says, for that the agent has anyway; and one to the question of a person that is plainly an answer, or that adds to the row they have.
+// Any other is offered to its writer (offeredLine). A laugh or a face alone is none, nor is what was said at another card.
 export function answersList(s, o, m) {
   const to = s.messages.find((v) => v.id === m.replyToId && !v.deleted), goal = s.messages.find((v) => v.assist?.outcomeId === o.id)?.id;
-  return !m.linked && !m.declines && /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) && Boolean(to) && (to.id === o.sourceId || (to.senderId === o.proposedBy && (to.replyToId === o.sourceId || (goal && to.goalId === goal))));
+  return !m.linked && !m.declines && /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) && Boolean(to) && ((to.id === o.sourceId && (to.senderId.includes('/') || o.lines?.[m.senderId]?.length || plainlyTo(to.text, unlabelled(s, m)))) || (to.senderId === o.proposedBy && (to.replyToId === o.sourceId || (goal && to.goalId === goal))));
 }
 // Whether it has their line for that list. What they wrote without replying does only where it can be meant for nothing else: an answer that puts nothing off (isLine), and is not
-// said to somebody else here than whoever asks.
-export function lineIn(s, o, m, question) {
-  if (answersList(s, o, m)) return true;
+// said to somebody else here than whoever asks. `put`: a reply to the question that stands in their row, or that they put there: the row goes with it, however they reword it.
+export function lineIn(s, o, m, question, put) {
+  if (put || answersList(s, o, m)) return true;
   const asks = [o.proposedBy, s.messages.find((v) => v.id === o.sourceId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid)), text = m.text.trimStart().toLowerCase();
   const others = Object.entries(namesIn(s, s.conversations.find((v) => v.id === m.conversationId))).filter(([uid]) => !asks.includes(uid)).flatMap(([, names]) => names);
   return text !== '' && isAnswer(m, question) && isLine(m.text, question) && !others.some((name) => text.startsWith(`@${name.toLowerCase()}`));
 }
 
 // What somebody whose row is still open has typed here since the question of that list and that sounds like their line, the last of it: a day where it asks for one, else what says that they bring something, or
-// a thing or two that stand right under the card. Nobody knows whether it was meant for the list: it is offered to them alone, and goes in with their tap.
+// a thing or two that stand right under the card; or what they replied to the question that is not plainly an answer. Nobody knows whether it was meant for the list: it is offered to them alone, and goes in with their tap.
 export function offeredLine(s, c, o, uid) {
   const q = o.unsaid?.includes(uid) && s.messages.find((m) => m.id === o.sourceId), said = saidIn(c), under = q && s.messages.find((m) => said(m) && m.seq > o.seq);
-  return (q && s.messages.findLast((m) => m.senderId === uid && said(m) && m.seq > q.seq && !m.forwardedFrom && m.text.length <= 120 && (!m.replyToId || m.linked) && (asksWhen(q.text) ? answersUnder(q.text, m.text) : brings(m.text) || (m === under && isThing(m.text))) && lineIn(s, o, m, q.text))) || null;
+  return (q && s.messages.findLast((m) => m.senderId === uid && said(m) && m.seq > q.seq && !m.forwardedFrom && m.text.length <= 120 && (m.replyToId && !m.linked ? m.replyToId === q.id && mayAnswer(q.text, m.text, true) !== false : asksWhen(q.text) ? answersUnder(q.text, m.text) : brings(m.text) || (m === under && isThing(m.text))) && lineIn(s, o, m, q.text))) || null;
 }
 
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.

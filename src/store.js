@@ -1836,7 +1836,7 @@ export class Store {
   // are their yes to it. With none of them left they have said nothing. Whether there are any.
   // Not where the list asks them for a yes besides (asksToNod): somebody put a second thing down for them, or that everybody pays. That waits for their tap.
   takeLines(c, o, uid, more = []) {
-    const s = this.state, lines = [...(o.lines?.[uid] ?? []).map((id) => s.messages.find((m) => m.id === id)), ...more].filter((m) => m && !m.deleted && lineIn(s, o, m, s.messages.find((v) => v.id === o.sourceId)?.text ?? '')), last = lines.at(-1);
+    const s = this.state, lines = [...(o.lines?.[uid] ?? []).map((id) => s.messages.find((m) => m.id === id)), ...more].filter((m) => m && !m.deleted && lineIn(s, o, m, s.messages.find((v) => v.id === o.sourceId)?.text ?? '', m.replyToId === o.sourceId)), last = lines.at(-1);
     const rest = (uids = []) => uids.filter((v) => v !== uid);
     Object.assign(o, { text: withLine(o.text, namesIn(s, c), uid, last && this.lineOf(lines)), unsaid: last ? rest(o.unsaid) : [...rest(o.unsaid), uid], lines: { ...o.lines, [uid]: lines.map((m) => m.id) } });
     if (!last) return false;
