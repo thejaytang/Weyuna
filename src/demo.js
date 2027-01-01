@@ -1213,7 +1213,7 @@ function putsToThem(s, c, { text, privateTo }) {
 function tellsThem(s, c, { text, privateTo }) {
   const who = `(?:${calledHere(s, c)}|${ALL_OF_THEM})`, { zh, en } = text.trim().match(new RegExp(`^(?:请|麻烦你?)?(?:帮我|帮忙|替我)?去?(?:[跟和对给]\\s*${who}(?:说|讲|发|回)|(?:告诉|通知|提醒|转告)\\s*${who})(?:一[声下])?[，,：:\\s]*(?<zh>.+)$|^(?:please )?(?:tell|text|remind|let) ${who} (?:know )?(?:that )?(?<en>.+)$`, 'isu'))?.groups ?? {};
   const told = (zh ?? en ?? '').trim().replace(/[\s，,。.!！?？；;]+$/, '');
-  return told && !/[，,。.；;！!？?\n]|因为|由于|\b(?:because|since|but|and i)\b/i.test(told) && ![confides, (v) => OF_THEM.test(v), (v) => KEEP_BACK.test(v)].some((is) => is(text)) ? theirWords(s, text, zh?.replace(/^我(?!们)/, '') ?? en, en ? null : privateTo, true) : null;
+  return told && apiece(told).length === 1 && !/[，,。.；;！!？?\n]|因为|由于|\b(?:because|'?cause|'?cos|since|but|so|and i)\b/i.test(told) && ![confides, (v) => OF_THEM.test(v), (v) => KEEP_BACK.test(v)].some((is) => is(text)) ? theirWords(s, text, zh?.replace(/^我(?!们)/, '') ?? en, en ? null : privateTo, true, undefined, '', true) : null;
 }
 // "if anyone has a table" asks: does anyone have a table.
 function turnRound(they, verb, more) {
@@ -1223,12 +1223,16 @@ function turnRound(they, verb, more) {
 }
 // How they are, what they have and what ails them is for their agent alone, whoever it was written for.
 const OF_THEM = /医院|看病|手术|体检|检查|生病|病了|感冒|发烧|怀孕|例假|手头|缺钱|没钱|借钱|欠|工资|辞职|被裁|分手|离婚|抑郁|焦虑|心情|不?开心|难过|难受|压力|吵架|生气|烦|\b(?:hospital|doctor|dentist|surgery|sick|ill|pregnant|broke|short of|debt|owe|salary|fired|quit|divorce\w*|break.?up|depress\w*|therap\w*|upset|angry)\b/i;
+// Where one thing ends and the next begins, as people type it: also with a space, a dash, a bracket or a face where a comma belongs, 周六来不来 我面试没过. No space in English is one.
+const apiece = (text) => text.split(/(?<=[，。；;！!？?～~…\n])|(?<=[,.] )|(?=[（(])|\s*[—–]+\s*|\s+-+\s+|(?<!\w)\s+(?=\p{sc=Han})|[:：]\s*(?=我)|(?<=[\p{Extended_Pictographic}\ufe0f\p{Emoji_Modifier}])\s*(?=\p{L})|(?=因为|由于|毕竟|不然|否则|\b(?:because|'?cause|'?cos|since|as|but|and|so) (?:i|i'm|my|we)\b)/iu).map((v) => v.trim()).filter(Boolean);
+// And where nothing stands between: of themselves only what the question needs, 陪我, 我家, 我能不能, "what I should bring", and never 我面试没过她来不来.
+const OF_ME = /(?<![陪帮送接教给跟和与同来去到等找叫约借还问]|告诉|通知)我(?![们家这那能可该]|要不要|几点|什么|怎么|用不用|需不需要)|(?<!\b(?:what|when|where|how|why|which|who|if|whether|can|could|should|shall|may|do|did|am|will|would|time) )\b(?:i|i'm|i've|i'd|i'll)\b|\bmy (?!(?:place|house|home|flat|birthday|party)\b)/i;
 // Of what stands behind 问问小雅 only what asks goes out, and what it needs for that: a time, or what it is about, before it. A reason, and whatever tells of its owner, stays with them (`lost`): 我手头紧, "because I have to see a doctor".
-function theirWords(s, text, typed, uid, fits, turned, names = '') {
-  const all = (turned ?? typed ?? '').split(/(?<=[，。；;！!？?\n])|(?<=[,.] )|(?=因为|由于|毕竟|不然|否则|\b(?:because|since|as|but|and) (?:i|i'm|my|we)\b)/i).map((v) => v.trim()).filter(Boolean), ask = (v) => Boolean(turned) || asks(v.replace(/[，,。.；;]$/, '')) || /^(?:if|whether|who|what|when|where|how|why|which|can|could|do|does|is|are|will|would|should)\b/i.test(v);
-  const mine = (v) => /我|\b(?:i|i'm|i've|my|me|we|our)\b/i.test(v), last = all.length === 1 || all.every((v) => !ask(v)) ? 0 : all.findLastIndex(ask), said = all.filter((v, i) => i <= last && (i === last || ask(v) || !mine(v)) && !(i > 0 && turned && !ask(v)) && !KEEP_BACK.test(v));
+function theirWords(s, text, typed, uid, fits, turned, names = '', told = false) {
+  const all = apiece(turned ?? typed ?? ''), ask = (v, i) => (turned && !i) || asks(v.replace(/[，,。.；;]$/, '')) || /^(?:if|whether|who|what|when|where|how|why|which|can|could|do|does|is|are|will|would|should)\b/i.test(v);
+  const mine = (v) => /我|\b(?:i|i'm|i've|my|me|we|our)\b/i.test(v), last = all.length === 1 || !all.some(ask) ? 0 : all.findLastIndex(ask), said = all.filter((v, i) => i <= last && (i === last || ask(v, i) || !mine(v)) && !(i > 0 && turned && !ask(v, i)) && !KEEP_BACK.test(v));
   const words = said.join('').replace(/[\s，,。.!！?？；;]+$/, '');
-  return !fits || words.length < 2 || words.length > 120 || FROM_ME.test(text) || confides(words) || OF_THEM.test(words) ? null : { words: uid ? byName(words, first(s, uid)) : words, to: `${text.slice(0, text.indexOf(typed))}${names}`, lost: all.some((v) => !said.includes(v) && !KEEP_BACK.test(v)) };
+  return !fits || words.length < 2 || words.length > 120 || FROM_ME.test(text) || confides(words) || OF_THEM.test(words) || (!told && OF_ME.test(words)) ? null : { words: uid ? byName(words, first(s, uid)) : words, to: `${text.slice(0, text.indexOf(typed))}${names}`, lost: all.some((v) => !said.includes(v) && !KEEP_BACK.test(v)) };
 }
 // What an agent's question offers, a time and what it is for, also where it went out in its owner's own words: 周六能不能八点半来搬箱子 is 周六早上八点半搬箱子.
 function offerOf(s, c, m) {

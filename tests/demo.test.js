@@ -1749,11 +1749,14 @@ test('an ask of her own goes its own way, also while somebody else\'s message ca
   assert.deepEqual([says.text, chat('chat-ava').outcomes.map((o) => o.text)], ['三点准时到', [was]]);
 });
 test('of what she gives dots to ask or to say only that goes out: no reason, nothing of herself, and dots names what it kept back', async () => {
-  const PRIVATE = /手头|医院|花钱|惊喜|感冒|病|不开心|short of money|doctor|broke|overslept|AA|split/;
+  const PRIVATE = /手头|医院|花钱|惊喜|感冒|病|不开心|short of money|doctor|broke|overslept|AA|split|面试|failed/;
   for (const [text, out, alone, id = 'chat-ava'] of [
     ['跟她说改天吧，我最近手头紧', null, '这件我办不了。'], ['Tell her another time, I am short of money', null, "I can't do this one."], ['问大家能不能 AA，我手头紧别说是我', null, '这件我办不了。', 'chat-stall'], ['Ask whether we can split the bill, I am short of money, do not say it is me', null, "I can't do this one.", 'chat-stall'],
     ['跟小雅说我最近手头紧', null, '这件我办不了。'], ['告诉小雅我病了', null, '这件我办不了。'], ["tell her I'll be late because I overslept", null, "I can't do this one."], ['约小雅周日下午陪我去医院', null, '这件我办不了。'],
     ['问问小雅周六来不来，我有点感冒别告诉她', `${ASKS}周六来不来？`], ['问问小雅周六来不来，我最近不想花钱', `${ASKS}周六来不来？`, true], ['问问大家周五几点去，我给娜娜准备了惊喜', `${ASKS}周五几点去？${EVERYBODY.trim()}`, true, 'chat-stall'], ['问问小雅能不能改周四因为我周三要去医院', `${ASKS}周四，行吗？`, true],
+    // Also where no comma stands between, or nothing at all.
+    ...[' ', '～', '——', '（', '😭'].map((between) => [`问问小雅周六来不来${between}我面试没过`, `${ASKS}周六来不来${/[～😭]/u.test(between) ? between : ''}？`, true]), ['问问小雅我面试没过她周六来不来', null, '这件我办不了。'], ['跟小雅说我晚点到 面试没过', null, '这件我办不了。'],
+    ['ask Ava if she can come on Sunday - I failed my exam', 'Asking for Mia: can you come on Sunday?', true], ['ask whether Ava can come on Sunday, I failed my exam', 'Asking for Mia: can you come on Sunday?', true], ['ask Ava if she can come on Sunday I failed my exam', null, "I can't do this one."], ["tell Ava I'll be late - I failed my exam", null, "I can't do this one."],
     ['ask if she can come earlier because I have to see a doctor', 'Asking for Mia: can you come earlier?', true], ['ask Ava if she is free on Sunday and I am broke so keep it cheap', 'Asking for Mia: are you free on Sunday?', true], ['约小雅周日聊聊我最近不开心的事', `${ASKS}周日，行吗？`, true],
   ]) {
     const { store, s, as, until } = await demo({ chinese: /\p{sc=Han}/u.test(text) }), at = s.messages.length, dots = (is) => s.messages.slice(at).filter((m) => m.senderId === 'mia/dots' && Boolean(m.privateTo) === is).map((m) => m.text); store.connections.set('mia', 1);
