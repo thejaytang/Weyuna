@@ -10,7 +10,7 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 
 | | 中文 | English |
 |---|---|---|
-| Before the tap | **接上我的 Agent** *and three rows* | **Connect my agent** *and three rows* |
+| Before the tap | **接上我的 Agent** 看得到：你交给它的，别人回它的 *and three rows* | **Connect my agent** Sees: what you give it, what people answer it *and three rows* |
 | The rows, the shortest way first | **Duet** Claude，付费套餐 **Muse** Meta，免费 **Dots** ChatGPT，付费套餐 | **Duet** Claude, on a paid plan **Muse** Meta, free **Dots** ChatGPT, on a paid plan |
 | After it, for Duet | 在 Claude 里点 Add，再点 Connect。[再打开一次] | In Claude tap Add, then Connect. [Open it again] |
 | After it, where something was copied (Muse; Dots, beside its button) | 别发给别人 | Give it to nobody else |
