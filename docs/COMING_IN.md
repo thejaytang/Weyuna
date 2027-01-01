@@ -46,4 +46,4 @@ Every sentence for whoever is not in yet, in both languages. What the one sees w
 - **Who keeps it away** does so in every chat, and nobody else reads of it. Whoever had said 不要 to an agent, or ended it, before 25 December keeps it away from then on.
 - **Gone with the decision:** the question whether dots may read and the wait for Ava's yes; the grey lines when an agent came or went; the sign beside a chat's name, the sheet 这里的 Agent and 不让它看了. **On 30 December:** the small grey line under its first message.
 - **The door says nothing of agents,** for a link goes around further than the group. At the end of 看过 stands who else there has one, used there or not, or it would tell of the use; a tap says what it sees: 米粒有自己的 AI 助手 › / Mia has an AI assistant ›.
-- **With a real one** its company stands behind the mark, because the lines go there and stay there: dots 是米粒的 Agent，ChatGPT 里的一个 AI 助手。 / dots is Mia's agent, an AI assistant in ChatGPT.
+- **With a real one** its company stands behind the mark, because the lines go there and stay there: dots 是米粒的 Agent，ChatGPT 里的一个 AI 助手。 / dots is Mia's agent, an AI assistant in ChatGPT. *(to be added)*

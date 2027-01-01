@@ -137,6 +137,9 @@ test('behind the tick: my own agent, one that I answered, one that wrote about m
   await manageAgent(store, 'mia', { action: 'create', name: 'spare' }, { token: false });
   const agents = async () => Object.fromEntries((await json(ava('/bootstrap'))).agents.map((a) => [a.uid, a.comes ?? false]));
   assert.deepEqual(await agents(), { 'mia/dots': true, 'mia/duvet': true, 'leo/muse': true, 'ava/pip': false });
+  // Once they share no chat any more an old line of its keeps its name, and nothing tells her whether Mia still has one connected.
+  for (const v of store.state.conversations) if (v.memberIds.includes('ava')) v.memberIds = v.memberIds.filter((uid) => uid !== 'mia');
+  assert.deepEqual(await agents(), { 'mia/dots': false, 'leo/muse': true, 'ava/pip': false });
 });
 
 test('a question of my own is news for my agent at once where everybody had answered before I handed it over, and else once the last of them has', async (t) => {
