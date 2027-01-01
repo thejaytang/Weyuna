@@ -132,6 +132,9 @@ async function start() {
   for (const device of devices) hangUp(Object.assign(device, { streams: device.streams ?? new Map() }));
   store = new Store({ typedYes: true }); // as `npm run demo` has it
   store.shown = (uid) => devices.some((v) => v.as === uid && v.frame?.getClientRects().length); // one phone or both, by the width
+  // Whoever's phone is out of sight is away, as in life, though it stays connected: a line that asks them goes to their agent then as well, and that answers first. Side by side both are there.
+  const connected = store.isOnline.bind(store);
+  store.isOnline = (uid) => connected(uid) && (store.shown(uid) || !devices.some((v) => v.as === uid));
   // Whose phone is in the viewer's hands: the one that is seen, or of the two the one they touched last. What stands on it in that person's name they write themselves.
   store.used = (uid) => { const seen = devices.filter((v) => v.frame?.getClientRects().length); return seen.some((v) => v.as === uid && (seen.length < 2 || v.frame === document.activeElement)); };
   // What they have had before them there is theirs to answer, also once they have put that phone down: no stand-in writes to it or taps anything on it. The app says so each time a chat is read.
