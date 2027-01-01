@@ -353,10 +353,10 @@ export function lineIn(s, o, m, question) {
 export const staysIn = (s, o, m, question) => answersList(s, o, m) || plainlyTo(s, question, m);
 
 // What somebody whose row is still open has typed here since the question of that list and that sounds like their line, the last of it: a day where it asks for one, else what says that they bring something, or
-// a thing or two that stand right under the card; or what they replied to the question that is not plainly an answer. Nobody knows whether it was meant for the list: it is offered to them alone, and goes in with their tap.
+// a thing or two that stand right under the card; or what they replied to the question that is not plainly an answer (one that is went in as it was sent: what stood in the row and no longer does they took out themselves). Nobody knows whether it was meant for the list: it is offered to them alone, and goes in with their tap.
 export function offeredLine(s, c, o, uid) {
   const q = o.unsaid?.includes(uid) && s.messages.find((m) => m.id === o.sourceId), said = saidIn(c), under = q && s.messages.find((m) => said(m) && m.seq > o.seq);
-  return (q && s.messages.findLast((m) => m.senderId === uid && said(m) && m.seq > q.seq && !m.forwardedFrom && m.text.length <= 120 && (m.replyToId && !m.linked ? m.replyToId === q.id && mayAnswer(q.text, m.text, true) !== false : asksWhen(q.text) ? answersUnder(q.text, m.text) : brings(m.text) || (m === under && isThing(m.text))) && lineIn(s, o, m, q.text))) || null;
+  return (q && s.messages.findLast((m) => m.senderId === uid && said(m) && m.seq > q.seq && !m.forwardedFrom && m.text.length <= 120 && (m.replyToId && !m.linked ? m.replyToId === q.id && (m.editedAt || !answersList(s, o, m)) && mayAnswer(q.text, m.text, true) !== false : asksWhen(q.text) ? answersUnder(q.text, m.text) : brings(m.text) || (m === under && isThing(m.text))) && lineIn(s, o, m, q.text))) || null;
 }
 
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.

@@ -618,6 +618,10 @@ test('somebody puts another line in the place of theirs, or takes it back: the r
   await f.line('and scissors');
   assert.deepEqual(f.stands(), done('stickers and tape and scissors'));
   for (const wrong of [{ line: 'nothing' }, { replyToId: f.table.id }]) await assert.rejects(instead('glue', wrong), { status: 409 });
+  // Both taken back, the line that she had put another in the place of is not offered to her again.
+  const was = await missing(), [glue] = [await was.line('glue'), await was.line('tape', { replyToId: was.ask.id, line: was.o.id })];
+  await was.as('ava', () => was.store.deleteMessage(was.s.messages.at(-1).id));
+  assert.deepEqual([was.stands(), glue.deleted, was.as('ava', () => was.store.snapshot('ava')).conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === was.o.id).offer], [open, undefined, undefined]);
   await assert.rejects(instead('😂'), { status: 409 });
   for (const m of f.s.messages.filter((v) => v.senderId === 'ava' && v.replyToId === f.ask.id && !v.deleted)) await f.as('ava', () => f.store.deleteMessage(m.id));
   assert.deepEqual([f.stands(), f.may('ava')], [open, ['say']]);
