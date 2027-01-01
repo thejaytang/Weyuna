@@ -194,7 +194,7 @@ test('the tools stand still, and whoever changes one does it on purpose', async 
   assert.deepEqual(chinese.map(({ description, inputSchema }) => [description, inputSchema]), tools.map(({ description, inputSchema }) => [description, inputSchema]));
   const hash = (all) => createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16);
   await store.requestUser.run('mia', () => store.updateSettings({ language: 'en' }));
-  assert.equal(hash(tools), 'fd8ad0c5979a1038');
+  assert.equal(hash(tools), '23e6585ccd4c6d77');
   // Where a list in everyone's own words counts, propose_outcome has one field more, and says so where the list is described.
   store.saidYes = true;
   const said = await list();

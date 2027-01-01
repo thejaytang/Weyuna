@@ -417,7 +417,7 @@ function guideFor(s, a, waiting) {
 }
 
 // What a result may be. In everyone's own words only where that counts (`said`).
-const RESULT = (how) => `What they are to say yes to, in a sentence. A list (who brings or does what): first line what it is about, then a line for each, also for whoever has said nothing, "Ava: not said yet". ${how}`;
+const RESULT = (how) => `What they are to say yes to, in a sentence. A list (who brings or does what): first line what it is about, then a line for each, your owner too, also for whoever has said nothing, "Ava: not said yet". ${how}`;
 
 // title, zh: what a client shows its person where it asks whether the tool may run, in English or Chinese.
 const TOOLS = [

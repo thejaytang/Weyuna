@@ -983,7 +983,7 @@ function outcomeState(o, most) {
     return t(many ? '{names} said yes, waiting for {others}' : '{name} said yes, waiting for {others}', { name: names, names, others }); // so also for whoever is not asked
   }
   if (o.status === 'declined') return goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : leftAlone(o) ? t('Not taking part: {names}', { names: peopleIn(o.without) }) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
-  if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
+  if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), ...(isTime(o) ? ['You called it off', '{name} called it off'] : ['You took it back', '{name} took it back']));
   if (o.status === 'expired') return t('That day has passed, and it was not settled');
   // The others did not wait for me: that is no no of mine.
   if (o.notAwaited?.includes(me)) return t('They went ahead');
@@ -1076,8 +1076,9 @@ async function askAlone(uid, { c, goal }) {
 // words give. The card says the day alone where its title has the weekday and the hour of my clock, and nothing where it has the date too.
 // In the sheet of a card: the date also where the card says Tomorrow, and nothing that its title has already.
 const dueInFull = (due, alone) => formatFullDate(due, alone && onMyClock(due) ? { hour: undefined, minute: undefined } : { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
+// Tomorrow says its date as well: one reads past 明天 and comes on the Saturday after.
 function formatDue(due, alone) {
-  const days = daysTo(due), day = days !== undefined && t(days ? 'Tomorrow' : 'Today');
+  const days = daysTo(due), day = days === 0 ? t('Today') : days && `${t('Tomorrow')}${language === 'zh-CN' ? '' : ','} ${new Date(due).toLocaleDateString(language, { month: 'long', day: 'numeric' })}`;
   return day ? [day, !alone && formatTime(due)].filter(Boolean).join(' ') : formatFullDate(due, alone ? { hour: undefined, minute: undefined } : { weekday: 'short' });
 }
 function whenOf(o, inWords = formatDue) {
@@ -1229,7 +1230,7 @@ const canAsk = (uid) => ownedAgents().some((a) => a.uid === uid && reachable(a))
 function goalCard(m) {
   if (!m) return null;
   const { agentUid, targetId, with: person, asked, ended, negotiationId } = m.assist, c = conversationById(m.conversationId), agent = agentLabel(agentUid), mine = ownedAgents().find((a) => a.uid === agentUid);
-  if (!mine || negotiationId || (ended && ended !== 'expired') || (!asked && indexed().answered.has(m.id))) return null;
+  if (!mine || negotiationId || (ended && ended !== 'expired') || (!(asked && missingFor(c, m.assist).length) && indexed().answered.has(m.id))) return null; // what it told me alone stands in its place, once nobody is missing
   // Asked again, it has one card: the new one.
   if (ended && conversationMessages(c.id).some((v) => v.assist && !v.deleted && v.createdAt > m.createdAt && v.assist.targetId === targetId && v.text === m.text)) return null;
   const since = conversationMessages(c.id).filter((v) => v.createdAt > m.createdAt && !v.privateTo && !v.negotiationId && !v.deleted), question = person && since.findLast((v) => v.senderId === agentUid);
@@ -1312,8 +1313,9 @@ function matterOf(id) {
 const chatOf = (o) => outcomeById(o.id)[0];
 // Out of something agreed alone, where others go on with it; whoever asked who brings what takes the list back. What ends it for everybody says so, where that is more than the two of us.
 const leavesAlone = (o) => o.status === 'agreed' && o.required.length > 2 && o.may.includes('leave') && (isTime(o) || ownerOf(o.proposedBy) !== app.data.currentUserId);
-const leaveWord = (o) => (isTime(o) ? "I can't make it" : 'Leave me out this time'), toAll = (o) => isTime(o) && o.required.length > 2, offWord = (o) => (toAll(o) ? 'Call it off for everyone' : 'Call it off');
-const callsOff = (o) => `<button class="cell is-act is-danger" type="button" data-call-off="${escapeHtml(o.id)}">${t(offWord(o))}</button>`;
+const leaveWord = (o) => (isTime(o) ? "I can't make it" : 'Leave me out this time'), toAll = (o) => isTime(o) && o.required.length > 2, offWord = (o) => (!isTime(o) ? 'Take it back' : toAll(o) ? 'Call it off for everyone' : 'Call it off');
+// What one calls off is a time, and 不约了 under a list sounds as if Saturday were off: that is taken back, by whoever put it up.
+const callsOff = (o) => (isTime(o) || ownerOf(o.proposedBy) === app.data.currentUserId) && `<button class="cell is-act is-danger" type="button" data-call-off="${escapeHtml(o.id)}">${t(offWord(o))}</button>`;
 const outcomeById = (id) => { const c = app.data.conversations.find((v) => v.outcomes.some((o) => o.id === id)); return [c, c?.outcomes.find((o) => o.id === id)]; };
 
 // The rest of a card: what I told my agent, what the agents said, and what I can still do about it.
@@ -2200,8 +2202,11 @@ const changeCard = async (c, id, agentUid, text) => Boolean(await safely(async (
   return true;
 }, 'Could not ask your agent'));
 
-// Whether there is something new here that this agent of mine can tell me: exactly the messages that are counted go to it.
-const catchesUp = (c, uid) => Boolean(uid) && app.catchup?.conversationId === c?.id;
+// Whether there is something new here that this agent of mine can tell me: exactly the messages that are counted go to it. Not once I have written there since, or tapped an answer: what I have answered is not new.
+function catchesUp(c, uid) {
+  const me = app.data.currentUserId, { conversationId, upTo, at } = app.catchup ?? {};
+  return Boolean(uid && c) && conversationId === c.id && !saidIn(c).some((m) => m.seq > upTo && m.senderId === me) && !c.outcomes.some((o) => o.confirmedAt?.[me] > at || (o.declinedBy === me && o.endedAt > at));
+}
 async function catchUp(agentUid = assistAgent()) {
   const c = activeConversation(), behind = app.catchup?.conversationId === c.id;
   const given = await giveGoal(c, { agentUid, text: t('Catch me up'), alone: true, ...(behind && { since: app.catchup.since, upTo: app.catchup.upTo }) });
@@ -2501,7 +2506,7 @@ function followClock() {
 function noticeNew(conversation) {
   const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0, all = conversationMessages(conversation.id).filter((m) => !m.negotiationId);
   const fresh = conversation.unread > 0 ? all.filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.call && !m.system && ownerOf(m.senderId) !== me) : [];
-  app.catchup = fresh.length ? { conversationId: conversation.id, since, upTo: fresh.at(-1).seq, count: fresh.length } : null;
+  app.catchup = fresh.length ? { conversationId: conversation.id, since, upTo: fresh.at(-1).seq, count: fresh.length, at: new Date(serverNow()).toISOString() } : null;
   app.newFrom = fresh[0] === all[0] ? null : fresh[0]?.id;
   app.newShown = false;
   conversation.unread = 0;
@@ -5328,7 +5333,7 @@ function bindStaticEvents() {
     const { callOff, leaveCard } = event.target.closest('[data-call-off], [data-leave-card]')?.dataset ?? {}, [, o] = outcomeById(callOff ?? leaveCard);
     if (o) {
       const others = o.required.filter((uid) => uid !== app.data.currentUserId);
-      return ask(t(callOff ? (toAll(o) ? 'Call it off for everyone?' : 'Call it off?') : isTime(o) ? "You can't make it?" : 'Leave you out this time?'), [escapeHtml(t(others.length > 1 ? '{names} will see it' : '{name} will see it', { name: peopleIn(others), names: peopleIn(others) }))],
+      return ask(t(callOff ? (!isTime(o) ? 'Take it back?' : toAll(o) ? 'Call it off for everyone?' : 'Call it off?') : isTime(o) ? "You can't make it?" : 'Leave you out this time?'), [escapeHtml(t(others.length > 1 ? '{names} will see it' : '{name} will see it', { name: peopleIn(others), names: peopleIn(others) }))],
         t(callOff ? offWord(o) : leaveWord(o)), `data-outcome-action="${callOff ? 'cancel' : 'leave'}" data-outcome-id="${escapeHtml(o.id)}"`, 'Keep it');
     }
     const out = event.target.closest('[data-take-out]')?.dataset.takeOut;
