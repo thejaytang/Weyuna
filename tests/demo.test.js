@@ -1726,6 +1726,9 @@ test("Noah's plan for the cake waits for Ava, and nobody says yes in her place; 
   await as('ava', () => store.respondOutcome('chat-birthday', 'o-cake', { action: 'confirm' }));
   await until('what Noah says', () => s.messages.some((m) => m.conversationId === 'chat-birthday' && m.senderId === 'noah' && m.text === '好 店门口见'));
 });
+test('of a long line the script looks for a time in as much as a goal may have: 4000 letters of 下午 stopped the server for a second', () => {
+  assert.deepEqual([490, 500].map((n) => whenTold(`${'哈'.repeat(n)}周六`).when), ['周六', '']);
+});
 const momentIn_ = (at) => `${new Date(at).getHours()}:${String(new Date(at).getMinutes()).padStart(2, '0')}`;
 test('an ask of her own goes its own way, also while somebody else\'s message came along with it', async () => {
   const given = async (id, messageId, text) => {

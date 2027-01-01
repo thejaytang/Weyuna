@@ -933,7 +933,7 @@ const PAST = /\b(was|were|had|did|went|came|called|texted|slept|woke)\b/i; // wh
 const TODAY = new RegExp(`^(?:今[天晚](?:${HALF})?|(?:today|tonight)(?: ${HALF_EN})?)$`, 'i');
 const aNotA = (text) => text.replaceAll('’', "'").replace(/([行好能成要去来])不\1|可不可以|方不方便|不(行|可以|方便)(?=[吗嘛么])/g, '行'); // whether it will do
 export function whenTold(said) {
-  const text = inWeekdays(said);
+  const text = inWeekdays(said.slice(0, 500)); // as long as a goal may be: every time it names is held against the rest of its clause, which grows with the square
   if (ELSE.test(text.replace(/谁(一起|想|要|能|可以|有空)*[来去]?\P{L}*$|\bwho('s| is) (in|coming|up for)\b/iu, ''))) return { when: '', no: [] }; // "周日跑步 谁来" is an invitation
   const found = [];
   for (const part of aNotA(text).split(PARTS).flatMap((v) => v.split(PIECES))) {
