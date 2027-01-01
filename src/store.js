@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { connectionsOf } from './mcp.js';
+import { appOf, connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
@@ -519,7 +519,7 @@ export class Store {
       host: uid === s.currentUserId ? null : s.users.find((u) => u.id === s.currentUserId)?.name,
       // `met`: this person has given that agent of theirs something to do before, also where it ended in a sentence of their own and is gone from their messages. `handed`: and that was more than a question of their own.
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({ ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid) && { met: true }), ...(a.ownerUid === uid && s.messages.some((m) => m.assist?.agentUid === a.uid && !m.assist.lines) && { handed: true }),
-        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, ...(a.ownerUid !== uid && !a.revoked && this.comes(a) && { comes: true }), ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
+        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, ...(a.ownerUid !== uid && !a.revoked && this.comes(a) && { comes: true, app: appOf(s, a.uid) }), ...((a.ownerUid === uid || near.has(a.uid)) && { online: this.isOnline(a.uid) }),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),

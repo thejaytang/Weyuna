@@ -176,11 +176,11 @@ function withCode(store, r, granted) {
 
 // --- One tap ---
 // Three agents come in without the question: their person's tap in Weyuna was the yes. Each has the hosts its sign-in returns to,
-// over https and compared whole, and the page that opens it. Duet's also fills in the name and the address.
+// over https and compared whole, the name their person knows that app by, and the page that opens it. Duet's also fills in the name and the address.
 const THREE = {
-  dots: { hosts: ['chatgpt.com'], opens: () => 'https://chatgpt.com/plugins' },
-  duet: { hosts: ['claude.ai', 'claude.com'], opens: (address) => `https://claude.ai/customize/connectors?${new URLSearchParams({ modal: 'add-custom-connector', connectorName: 'Weyuna', connectorUrl: address })}` },
-  muse: { hosts: ['agent.meta.ai', 'muse.ai'], opens: () => 'https://muse.ai/' },
+  dots: { hosts: ['chatgpt.com'], app: 'ChatGPT', opens: () => 'https://chatgpt.com/plugins' },
+  duet: { hosts: ['claude.ai', 'claude.com'], app: 'Claude', opens: (address) => `https://claude.ai/customize/connectors?${new URLSearchParams({ modal: 'add-custom-connector', connectorName: 'Weyuna', connectorUrl: address })}` },
+  muse: { hosts: ['agent.meta.ai', 'muse.ai'], app: 'Meta AI', opens: () => 'https://muse.ai/' },
 };
 const WAY_TTL = 15 * 60_000, WAYS_EACH = 60; // twenty times the three
 const LATE = 'This way in has expired. Go back to Weyuna and tap again.', LATE_FOR = 'This way in has expired. Go back to Weyuna and tap {agent} again.';
@@ -341,6 +341,9 @@ export const connectionsOf = (s, uid, a = s.agents.find((v) => v.uid === uid)) =
   const host = t.host ?? (hosts.size === 1 ? [...hosts][0] : null);
   return [t.clientId, { clientId: t.clientId, since: t.grantedAt, looked: !notSeen(t, a), name: client?.client_name ?? 'Removed client', ...(host ? goesTo(host) : {}) }];
 })).values()];
+
+// In which app an agent lives, for whoever reads what it writes: by where its access went, never by what the app calls itself. Undefined where that is none of the three, or more than one.
+export const appOf = (s, uid) => { const apps = new Set(connectionsOf(s, uid).map(({ host }) => Object.values(THREE).find((v) => v.hosts.includes(host))?.app)); return apps.size === 1 ? [...apps][0] : undefined; };
 
 // One line the first time a connection reaches /mcp, and one more for each different way it is first refused over how it
 // speaks the protocol. Nothing a person or an agent wrote is in it and no token; what the app says of itself is quoted and
