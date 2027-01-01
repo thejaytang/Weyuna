@@ -1013,6 +1013,19 @@ test('what Ava answers belongs to the goal for which dots asked her, also when M
   assert.deepEqual(log.mock.calls.map(({ arguments: v }) => v), []);
 });
 
+test('what a friend asks Mia back while she is away goes to dots, where the strip would have stood over it, and dots answers first; what asks nothing stays between the two, and so does all of it with the switch off', async () => {
+  for (const [chinese, mine, back, first, plain] of [[true, '周日一起打球吗', '行 几点', '米粒现在不在，看到了会回。', '晚安'], [false, 'hot pot on Sunday evening?', 'sure, what time', 'Mia is not here right now, and will answer later.', 'good night']]) {
+    const { store, s, as, said, until } = await demo({ chinese }), line = (id) => s.messages.findLast((m) => m.conversationId === 'chat-leo' && m.senderId === id);
+    const writes = async (text, answers = 1) => { const n = said('chat-leo').length; await as('mia', () => store.sendMessage('chat-leo', { text })); await until(`an answer to ${text}`, () => said('chat-leo').length > n + answers); await wait(40); return said('chat-leo').slice(n + 1); };
+    assert.deepEqual([await writes(mine, 2), line('leo').also, s.given['mia/dots'][line('leo').id]], [[['leo', back], ['mia/dots', first]], 'mia', 'away']);
+    assert.ok(!('also' in store.snapshot('mia').messages.find((m) => m.id === line('leo').id))); // that it stood there is told to nobody
+    const [[uid, night], ...more] = await writes(plain);
+    assert.deepEqual([uid, more, line('leo').also, line('leo').text], ['leo', [], undefined, night]);
+    await as('mia', () => manageAgent(store, 'mia', { action: 'undelegate', uid: 'mia/dots' }));
+    assert.deepEqual([(await writes(mine)).length, line('leo').also], [1, undefined]);
+  }
+});
+
 test('a friend answers the line Mia writes, whatever stands above it: only a yes gets a yes, and a question of hers is no answer to that of Leo\'s agent', async () => {
   const leo = new Date().getDay() === 2 ? '周二我不行 周三晚上呢' : '行 几点'; // who has something else on Tuesday
   for (const [id, uid, lines] of [['chat-ava', 'ava', [['你在哪', '在家画画'], ['晚安', '晚安'], ['谢谢你', '客气啥'], ['在吗', '在的'], ['晚上吃什么', '想吃面'], ['好呀', '行呀'], ['都行', '行呀'], ['周四一起吃饭吗', '那天不行 周五上午十点可以吗']]],
