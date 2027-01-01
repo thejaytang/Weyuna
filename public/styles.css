@@ -452,7 +452,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .voice-attachment audio::-webkit-media-controls-enclosure { border-radius: 0; background: none; }
 .voice-attachment audio::-webkit-media-controls-panel { padding: 0; background: none; }
 
-.door-says { display: block; width: 100%; margin: 14px 0 4px; padding: 0; color: var(--text-soft); font-size: var(--type-note); line-height: 1.5; text-align: start; text-wrap: pretty; word-break: keep-all; overflow-wrap: anywhere; border: 0; background: none; }
+.door-says { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; margin: 6px 0 0; padding: 8px 2px 8px 0; color: var(--text-soft); font-size: var(--type-note); line-height: 1.5; text-align: start; text-wrap: pretty; word-break: keep-all; overflow-wrap: anywhere; border: 0; border-top: .5px solid var(--line); background: none; }
+.door-says::after { flex: none; width: 7px; height: 7px; margin-right: 3px; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .message-reactions { display: flex; flex-wrap: wrap; gap: 4px; }
 .reaction-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 34px; min-height: 26px; padding: 0 8px; font-size: calc(14 * var(--px)); border: 0; border-radius: var(--radius-s); background: var(--surface-raised); }
 .reaction-chip.is-mine { color: var(--accent-strong); background: var(--accent-soft); }

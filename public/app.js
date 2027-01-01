@@ -2081,6 +2081,12 @@ function readyGoals() {
   return boxCard() || (along().away && activeConversation().type === 'direct') ? [] : !about ? (catchesUp(activeConversation(), app.goal.agentUid) ? ['Catch me up'] : []) : about.privateTo || isMine(about) ? [] : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
 }
 
+// What I may ask for where nothing comes along: the beginning of a line of mine. The button comes with what I write behind it.
+function begins() {
+  const c = activeConversation(), two = c.type === 'direct', who = two ? calledBy(otherOf(c)) : '大家';
+  return brought() || boxCard() || boxAsks() || c.memberIds.length < 2 || (two && along().away) ? [] : language === 'zh-CN' ? [`约${who}`, `问问${who}`] : ['Find a time', 'Ask if'];
+}
+
 // One of my agents is wanted: something has to be connected as it, then the box is its.
 // What I typed goes along as a copy; where I call it by name it is said to it alone. `about` is what stands between the two of us, a
 // question of its or a goal it has. `asked`: what I asked it by name in a line that stays in the chat's box until it has it.
@@ -2342,7 +2348,7 @@ function toWhom(c) {
 function syncSendSlot() {
   syncDraft(); // every change to the box passes here
   const { goal } = app, words = (goal?.leaving ? goal.text : elements.messageInput.value).trim(); // on its way all stands as I sent it
-  const typed = Boolean(words), sends = Boolean(goal || app.editingMessageId || typed || app.attachment), asks = goal && boxAsks(), two = twoWays();
+  const typed = Boolean(words) && !(goal && begins().includes(words)), sends = Boolean(goal || app.editingMessageId || typed || app.attachment), asks = goal && boxAsks(), two = twoWays();
   // To my agent nothing can go before it has my words or a message to answer: until then no grey button takes room from the field.
   // While my agent waits for an answer it says that this goes to my friends, and keeps its room beside the field before I write: the sign of my agent moves for no letter.
   const c = activeConversation(), named = !goal && !app.editingMessageId && Boolean(c && (heldLast(c) || questionFor(c, true)));
@@ -2362,7 +2368,7 @@ function syncSendSlot() {
   row.classList.toggle('is-two', two && typed);
   draw(row, (!goal ? [] : two && typed ? [choice('data-goes="me"', t('Write it for me')), ...(along().away ? [] : [choice('data-goes="ask"', t('Ask {person}', { person: calledBy(otherOf(activeConversation())) }))])]
     : asks ? [`<p>${t('When do you want the answers?')}</p>`, ...readyEnds().map((iso) => choice(`data-until="${iso}"`, capital(formatSoon(iso).replace(/^at /, ''))))]
-    : readyGoals().map((key) => choice(`data-ready="${key}"`, t(key)))).join(''));
+    : [...readyGoals().map((key) => choice(`data-ready="${key}"`, t(key))), ...begins().map((words) => choice(`data-begin="${escapeHtml(words)}"`, words === 'Ask if' ? 'Ask if…' : words))]).join(''));
   const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
   // How it stands, and nothing of what will be: when my agent was last here, and whether it reminds whoever has not answered.
   const at = goal && gone(goal.agentUid) && lastHere(goal.agentUid).at, late = at && serverNow() - Date.parse(at) >= 10 * 60_000; // that it was here just now helps nobody
@@ -4095,7 +4101,8 @@ function openMark(id) {
     ${who.delegated && !stands ? `<p class="dialog-subtitle">${t('It no longer answers while you are away.')}</p>` : ''}
     ${!o ? `<button class="cell is-act" type="button" data-take-back="${escapeHtml(id)}">${t('Take back')}</button>`
       : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t(offWord(o))}</button>` : ''}
-    ${stands ? `<button class="cell is-act" type="button" data-stand-down="${escapeHtml(uid)}">${t('Do not answer for me again')}</button>` : ''}`, () => openMark(id));
+    ${stands ? `<button class="cell is-act" type="button" data-stand-down="${escapeHtml(uid)}">${t('Do not answer for me again')}</button>` : ''}
+    <a class="cell is-act" href="#me/agents/${encodeURIComponent(uid)}">${t('My agents')}</a>`, () => openMark(id));
   const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : o?.confirmedBy.includes(ownerOf(uid)) ? 'It wrote this, and {name} has said yes to it since.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
   openDialog(title + aboutAgent(uid, t(seen, { name: calledBy(uid) })), () => openMark(id));
 }
@@ -5037,7 +5044,12 @@ function bindStaticEvents() {
     syncSendSlot();
   });
   element('goal-ready').addEventListener('click', (event) => {
-    const { ready, until, goes } = event.target.closest('[data-ready], [data-until], [data-goes]')?.dataset ?? {};
+    const { ready, until, goes, begin } = event.target.closest('[data-ready], [data-until], [data-goes], [data-begin]')?.dataset ?? {};
+    if (begin) {
+      elements.messageInput.value = language === 'zh-CN' ? begin : `${begin} `;
+      elements.messageInput.dispatchEvent(new Event('input', { bubbles: true }));
+      return elements.messageInput.focus();
+    }
     if (!ready && !until && !goes) return;
     focusAt(elements.composer); // the button goes with the goal: what one types on is for nobody, as after Enter (restoreBox)
     void startGoal(ready, until, goes === 'ask');
@@ -5384,7 +5396,7 @@ function bindStaticEvents() {
     const control = event.target.closest('[data-agent-action]');
     if (control) {
       const { agentUid: uid, agentAction: action } = control.dataset;
-      const [head, yes] = reachable(app.data.agents.find((a) => a.uid === uid)) ? ['Disconnect {name}?', 'Disconnect'] : ['Remove {name}?', 'Remove'];
+      const [head, yes] = reachable(app.data.agents.find((a) => a.uid === uid)) ? ['Disconnect {name}?', 'Disconnect, keep what it wrote'] : ['Remove {name}?', 'Remove, keep what it wrote'];
       if (!sure) return ask(escapeHtml(t(head, { name: agentLabel(uid) })), [], t(yes), `data-agent-action="${action}" data-agent-uid="${escapeHtml(uid)}"`);
       return void safely(() => applyAgentAction({ uid, action }));
     }
@@ -5546,8 +5558,8 @@ function fitKeyboard() {
 }
 
 // Who of these has an AI assistant, and what such a one sees: said behind a tick.
-const haveAgents = (names) => (names.length === 1 ? t('{name} has an AI assistant, which sees only the lines {name} gives it.', { name: names[0] })
-  : t('{names} have AI assistants of their own, which see only the lines the {count} give them.', { names: t('{a} and {b}', { a: listNames(names.slice(0, -1)), b: names.at(-1) }), count: ['two', 'three', 'four', 'five', 'six'][names.length - 2] ?? names.length }));
+const haveAgents = (names) => (names.length === 1 ? t('{name} has an AI assistant', { name: names[0] })
+  : t('{names} have AI assistants', { names: t('{a} and {b}', { a: listNames(names.slice(0, -1)), b: names.at(-1) }) }));
 // What a link opens, before anyone says yes to it: whose chat it is, and who asks. `h`: the heading it needs where it stands.
 function invitation({ by, chat }, h) {
   const asks = escapeHtml(t(chat ? '{name} invited you to this group' : '{name} would like to chat with you', { name: by.name }));
