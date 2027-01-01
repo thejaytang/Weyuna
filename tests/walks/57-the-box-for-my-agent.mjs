@@ -11,6 +11,7 @@ export default {
     const idea = zh ? '周四晚上来我家打包不？' : 'Packing at my place on Thursday?', asks = zh ? '帮米粒问一下：你那儿还有多的灯串吗？' : 'Asking for Mia: do you have a string of lights to spare?', toSora = zh ? '帮米粒问一下 苏苏你几点到？' : 'Asking for Mia: Sora, when do you come?';
     const quote = (uid, text) => `${word(uid)}${zh ? '：' : ': '}${text}`, two = (name) => [word('writeIt'), word('goAsk', { name: word(name) })], ready = [word('helpReply'), word('whatMeans')];
     // Every word that stands at the box, in its order, with the grey ones of its field while that is empty. What holds two names together on one line is no word.
+    const mayAskFor = (uid) => (uid ? [word('findTimeWith', { name: word(uid) }), word('askThemIf', { name: word(uid) })] : [word('findTime'), word('askIf')]); // what one may ask, while nothing stands there and nothing comes along
     const stands = async (grey, ...lines) => { const all = ['@dots', ...lines].join(' '); for (const until = Date.now() + 3000; ;) { const now = (await box.innerText()).replace(/\s+/g, ' ').replace(/\u2060/g, '').trim(), hint = await toMe.inputValue() ? null : await toMe.getAttribute('placeholder'); if (now === all && hint === (grey && word(grey))) return; must(Date.now() < until, `At the box stands "${now}" with "${hint}" in the field, and not "${all}" with "${grey && word(grey)}"`); await page.waitForTimeout(100); } };
     const nobodyHas = async (...words) => { for (const f of others) for (const v of words) must(!await f.comesAcross(new RegExp(v.replace(/[?？]/g, '.'))), `${f.uid} came across "${v}", which I wrote for my agent`); };
     const brings = zh ? '周六谁带什么？' : 'Who brings what on Saturday?', my = zh ? `你：${brings}` : `You: ${brings}`, times = [word('remindThem'), word('whenTell'), word('tonight'), word('noon')], reminds = page.getByRole('switch', { name: word('remindThem'), exact: true });
@@ -19,7 +20,7 @@ export default {
       await toMe.fill(more); await stands(null, word('askGroup'), my, ...times); await toMe.fill(''); await stands('anythingElse', my, ...times); await me.tap('typing');
     });
     await step('for the first time in a chat of two: @dots stands in the field where my words begin, and nothing else around it', async () => {
-      await me.open('leo'); await me.tap('agent'); await stands('whatToDo');
+      await me.open('leo'); await me.tap('agent'); await stands('whatToDo', ...mayAskFor('leo'));
       const at = await page.getByText('@dots', { exact: true }).last().boundingBox(), field = await toMe.boundingBox(), begins = await toMe.evaluate((e) => { const s = getComputedStyle(e); return e.getBoundingClientRect().x + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft) + parseFloat(s.textIndent); });
       must(at.x >= field.x && at.y >= field.y && at.y + at.height <= field.y + field.height, '@dots does not stand in the field'); must(begins >= at.x + at.width && begins < at.x + at.width + 20, `My words begin ${Math.round(begins - at.x - at.width)} px behind @dots`);
     });
@@ -40,11 +41,11 @@ export default {
     });
     await step('in the group: Leo asks me by name, so my agent answers, and the button is Start; without that line it says that the group is asked, and there is no button before there is something to send', async () => {
       const cloth = zh ? '米粒 桌布你带吗？' : 'Mia, do you bring the tablecloth?'; await me.open('stall'); await others[0].say('stall', cloth, { mentions: ['mia'] }); await me.sees(cloth);
-      await me.tap('agent'); await stands('howReply', word('start'), quote('leo', cloth), ...ready); await toMe.fill(free); await stands(null, word('start'), quote('leo', cloth)); await toMe.fill(''); await me.tap('leaveOut'); await stands('whatToDo');
+      await me.tap('agent'); await stands('howReply', word('start'), quote('leo', cloth), ...ready); await toMe.fill(free); await stands(null, word('start'), quote('leo', cloth)); await toMe.fill(''); await me.tap('leaveOut'); await stands('whatToDo', ...mayAskFor());
       await toMe.fill(when); await stands(null, word('askGroup')); await me.tap('askGroup');
     });
     await step('and the group is asked: dots writes there, Sora and whoever is not meant read it, and of my words for dots nothing', async () => { const wish = await dots.goal(); must(wish.content.text === when, `dots got "${wish.content.text}"`); await dots.asks('stall', wish, toSora); await me.sees(toSora); for (const f of others) must((await f.messages('stall')).some((m) => m.text === toSora && m.senderId === 'mia/dots'), `${f.uid} does not read it`); await nobodyHas(when, more); });
-    await step('that dots was here just now it did not say; once that is twelve minutes ago, it does', async () => { await later(12); await me.open('sora'); await me.tap('agent'); await stands('whatToDo', word('lookedIn', { count: '12' })); await me.tap('typing'); });
+    await step('that dots was here just now it did not say; once that is twelve minutes ago, it does', async () => { await later(12); await me.open('sora'); await me.tap('agent'); await stands('whatToDo', word('lookedIn', { count: '12' }), ...mayAskFor('sora')); await me.tap('typing'); });
     await step('I ask once more, with the switch off: my card names no reminder, at its hour nobody is reminded, and at ten I hear that nobody has answered', async () => {
       const again = zh ? '周日谁开车？' : 'Who drives on Sunday?'; await me.open('stall'); await me.say(again); await me.tap('agent'); await me.look(); await reminds.click(); me.taps += 1; must(!await reminds.isChecked(), 'The switch does not go off'); await me.tap('tonight'); await me.sees(again); await me.seesNot(word('remindsCard'));
       const nobodyIsReminded = async () => must(!(await others[1].messages('stall')).some((m) => m.senderId === 'mia/dots' && m.text.includes(again)), 'Somebody was reminded, though I had switched that off'); await later(5 * 60); await dots.inbox(); await page.waitForTimeout(500); await nobodyIsReminded(); await later(2 * 60 + 5); await me.sees(word('nobodyYet')); await nobodyIsReminded();

@@ -149,7 +149,7 @@ class Me {
   async under(text) { const said = (await this.page.getByRole('article').filter({ hasText: text }).last().innerText()).trim(); return said.slice(said.lastIndexOf(text) + text.length).trim(); }
   // What the tick at a line of mine says, who has read it: the tick beside my own line, not beside a quote of it further down.
   async behind(text) {
-    const line = this.page.getByRole('article').getByText(text, { exact: true }).last(); await line.scrollIntoViewIfNeeded(); await sleep(300); const at = await line.boundingBox(), ticks = []; for (const one of await this.page.getByRole('button', { name: this.lang === 'zh' ? /看过|发出去了/ : /read it|^Read by|^Sent$/ }).all()) { const box = await one.boundingBox(); if (box) ticks.push([Math.abs(box.y - at.y), one]); }
+    const line = this.page.getByRole('article').getByText(text, { exact: true }).last(); await line.scrollIntoViewIfNeeded(); await sleep(300); const at = await line.boundingBox(), ticks = []; for (const one of await this.page.getByRole('button', { name: this.lang === 'zh' ? /看过|发出去了/ : /read it|^Read by|^Sent( · AI)?$/ }).all()) { const box = await one.boundingBox(); if (box) ticks.push([Math.abs(box.y - at.y), one]); }
     const [far, tick] = ticks.sort((a, b) => a[0] - b[0])[0] ?? []; if (!(far < 60)) throw new Error(`No tick stands at "${text}"`); this.taps += 1; await tick.click(); await sleep(500); const said = (await this.page.getByRole('dialog').last().innerText()).replace(/\s+/g, ' '); await this.tap('close'); await sleep(300); return said;
   }
   async press(text) { await this.sees(text); await this.look(); this.taps += 1; const it = await this.inView(text); await (this.phone ? it.tap() : it.click()); }
