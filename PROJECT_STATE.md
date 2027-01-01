@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-30, round 518. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2027-01-01, round 519. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## In five lines
 
@@ -41,7 +41,7 @@ All of it from language models that played people. Real friends may differ.
 
 Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODUCT_PLAN.md#8-open-decisions):
 
-1. **An agent reads only what it is given** (decided by the owner on 25 December: 只看交给它的; built in round 510). Nobody is asked before a friend's agent comes (4ffbcf5, built as product recommends); the small line under its first message that said what it sees went on 30 December with the owner's rule against explaining text, and is read behind the agent's mark. The read tick names an agent only where the people there can know it (5bda4c9, built as product recommends; it can be turned back by itself). Decided on 26 December and built in round 516: while an agent's question stands under a friend's field, only what is plainly an answer goes to the agent by itself, and the asker's card offers the rest (只给明显的回答). Fewer than half of the real answers go by themselves; the owner was shown the count and keeps it (30 December). **No explaining text** (the owner on 30 December): round 517 took it from the places they named, round 518 from every other screen. Still theirs to say: whether the sheet 接上我的 Agent gets one line back (看得到：你交给它的，别人回它的; ready as a commit of its own), and whether the wide demo page loses its line and its four steps. Still the owner's to say: whether everybody in a group sees a card that only some are asked about; whether one tap may hand a group's day to the agent (product's rule 1.7, not built). The rule is in the plan, section 8, and in docs/CARD_AND_CHAT.md.
+1. **An agent reads only what it is given** (decided by the owner on 25 December: 只看交给它的; built in round 510). Nobody is asked before a friend's agent comes (4ffbcf5, built as product recommends); the small line under its first message that said what it sees went on 30 December with the owner's rule against explaining text, and is read behind the agent's mark. The read tick names an agent only where the people there can know it (5bda4c9, built as product recommends; it can be turned back by itself). Decided on 26 December and built in round 516: while an agent's question stands under a friend's field, only what is plainly an answer goes to the agent by itself, and the asker's card offers the rest (只给明显的回答). Fewer than half of the real answers go by themselves; the owner was shown the count and keeps it (30 December). **No explaining text** (the owner on 30 December): round 517 took it from the places they named, round 518 from every other screen, and round 519 put the strip 也发给{name}的 AI × in the place of the last explaining row on a friend's side. Still theirs to say: whether the sheet 接上我的 Agent gets one line back (看得到：你交给它的，别人回它的; ready as a commit of its own), and whether the wide demo page loses its line and its four steps. Still the owner's to say: whether everybody in a group sees a card that only some are asked about; whether one tap may hand a group's day to the agent (product's rule 1.7, not built). The rule is in the plan, section 8, and in docs/CARD_AND_CHAT.md.
 2. **Which plan is their Claude on, and where is it paid?** It decides whether Duet or Muse is made ready first.
 3. **May the server wake a closed phone?** Until then nobody hears anything while Weyuna is closed.
 4. **Is a sentence my agent wrote and I sent myself marked as AI?** As built: no.
@@ -57,7 +57,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 771 of 771 on round 518, and 68 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Sixty-eight for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
+`npm test`: 776 of 776 on round 519, and 68 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Sixty-nine for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
 
 ## 7. Next step
 
