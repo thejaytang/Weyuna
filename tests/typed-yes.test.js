@@ -29,6 +29,14 @@ test('a card says what the question said: the same hour of the day, the same mat
   }
 });
 
+test('that two meet is no more than the question said, where it is asked for an hour alone; what they do there, whose home it is and another day are', () => {
+  const due = new Date(2026, 11, 27, 15).toISOString(), same = (question, card) => sameTime(question, card, { names, asked: '2026-12-23T10:00:00.000Z', due, matter: '' });
+  for (const [question, yes, no] of [['帮米粒问一下：周日下午三点，行吗？', ['周日 15:00 碰个面', '周日下午三点见一面', '周日 15:00 聚一下', '周日下午三点一起聚聚', '15:00 碰头'], ['周日 15:00 吃火锅', '周日 15:00 去你家碰个面', '周日 16:00 碰个面', '周六 15:00 碰个面', '26号 15:00 碰个面']],
+    ['Asking for Mia: Sunday at 3 pm, does that suit you?', ['Meet up on Sunday at 3 pm', 'Get together, Sunday 3 pm', 'Catch up at 3 pm'], ['Hot pot on Sunday at 3 pm', 'Meet at your place on Sunday at 3 pm', 'Meet up on Saturday at 3 pm']]]) {
+    assert.deepEqual([yes.filter((card) => !same(question, card)), no.filter((card) => same(question, card))], [[], []], question);
+  }
+});
+
 test('whoever has a sign or a picture in their name sends what they type under a card, and their yes counts', async () => {
   for (const name of ['Anne-Marie', "Mia O'Brien", '米粒🐱', '米粒·北京', 'Mia (work) [1+1]/2']) for (const [text, said, want] of [['Friday at the stall', 'where was it again?', 'proposed'], [`Dinner at ${name}'s place`, 'sure', 'proposed'], ['Friday at the stall', 'sure', 'agreed']]) {
     const store = new Store({ demoReplies: false, typedYes: true }), as = (uid, f) => store.requestUser.run(uid, f), c = store.state.conversations.find((v) => v.id === 'chat-mia');

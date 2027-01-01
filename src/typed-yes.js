@@ -74,15 +74,15 @@ export function oneOffer(question, { names, asked, zone } = {}) {
   if (times.length !== 1 || new Set(days.map((d) => d.far + d.day)).size > 1 || (q.match(/[?？]/g) ?? []).length > 1 || VAGUE.test(q) || PRIVATE.test(q) || AGAINST.test(q.replace(WHETHER, '')) || (/[?？吗么呢]|吧\s*$/.test(q) && !INVITES.test(q.replace(WHETHER, '$1').trim()))) return null;
   return offer;
 }
-// And what it is for: half the words on the card at least were said in the question or before it (`matter`), and no other number.
-const SMALL = /一起|当面|见面|[的了在去来见]|\b(?:the|an?|at|on|in|to|of|for|with|and|we|us|our)\b/gi;
+// And what it is for: half the words on the card at least were said in the question or before it (`matter`), and no other number. That they meet (碰个面) says no more than the question did.
+const SMALL = /一起|当面|[见碰](?:个|一)?面|碰(?:个|一)?头|聚(?:一)?[聚下]?|[的了在去来见]|\b(?:the|an?|at|on|in|to|of|for|with|and|we|us|our|meet(?:ing)?(?: up)?|get(?:ting)? together|catch(?:ing)? up)\b/gi;
 const wordsOf = (text) => text.replace(SMALL, ' ').normalize('NFKC').toLowerCase().match(/\p{sc=Han}+|(?:(?!\p{sc=Han})[\p{L}\p{N}])+/gu)?.flatMap((w) => (/\p{sc=Han}{2}/u.test(w) ? [...w].slice(1).map((_, i) => w.slice(i, i + 2)) : w.slice(0, 5))) ?? []; // two letters of Chinese, or a word's beginning
 const samePlan = (question, card, matter) => { const known = new Set(wordsOf(`${question}\n${matter}`)), rest = wordsOf(card.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ')), others = rest.filter((w) => !known.has(w));
   return others.length * 2 <= rest.length && !others.some((w) => /\d/.test(w)); };
 export function sameTime(question, card, { names, asked, zone, due, matter } = {}) {
   const offer = oneOffer(question, { names, asked, zone }), c = plain(card, names), times = [...c.matchAll(TIME)], on = due && clock(due, zone); if (!offer || PRIVATE.test(c) || times.length > 1 || (matter != null && !samePlan(question, c, matter))) return false;
-  const from = on && clock(asked, zone), day = [...c.matchAll(DAY)].map((m) => dayOf(m, asked, zone).day), at = times.length ? minutes(times[0]) : on ? on.at : null;
-  return at === offer.at && !(times.length && apart(halfOf(times[0]), offer.half)) && (!on || (on.at === at && !apart(on.half, offer.half))) && (on ? (offer.days.length ? offer.days.every((d) => isThat(d, on, from)) : on.days === from.days) : day.every((d) => !offer.days.length || offer.days.some((o) => o.day === d)));
+  const from = on && clock(asked, zone), said = [...c.matchAll(DAY)].map((m) => dayOf(m, asked, zone)), at = times.length ? minutes(times[0]) : on ? on.at : null;
+  return at === offer.at && !(times.length && apart(halfOf(times[0]), offer.half)) && (!on || (on.at === at && !apart(on.half, offer.half))) && (on ? said.every((d) => d.ahead != null || d.day === (/^d/.test(d.day) ? `d${on.date}` : on.day)) && (offer.days.length ? offer.days.every((d) => isThat(d, on, from)) : on.days === from.days) : said.every((d) => !offer.days.length || offer.days.some((o) => o.day === d.day))); // 周六 on a card for Sunday is neither
 }
 
 // What an answer may be made of. No place in it takes just any word: 给你 takes 看 and not 回复, 带 what one brings and not 孩子看病, thanks for
