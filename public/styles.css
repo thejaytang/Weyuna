@@ -591,6 +591,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .reply-banner .icon-button::after { position: absolute; inset: -7px -5px; content: ''; }
 .reply-banner svg { width: 14px; height: 14px; }
 .reply-banner.is-kept { visibility: hidden; }
+.reply-banner.is-kept small::before { content: '\200b'; } /* as high as the line that comes into it */
 .reply-banner:has(.strip-tail:not([hidden])) small { flex: 0 1 auto; }
 .strip-tail { flex: none; min-height: 30px; margin: 0 auto 0 8px; padding: 0; color: inherit; font: inherit; opacity: .85; border: 0; background: none; }
 /* It only says who would rather hear it from me. */
