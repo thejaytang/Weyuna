@@ -222,6 +222,9 @@ test('to a question of an agent whose answers no words tell nothing goes by itse
   assert.deepEqual([(await f.view('ava')).messages.find((m) => m.id === first.id).had, f.store.state.given['mia/dots'][first.id]], [{ 'mia/dots': 'given' }, 'answer']);
   const hand = await send({ text: 'or chocolate', replyToId: q.id });
   assert.deepEqual([(await dots.news()).map((e) => e.message.content.text), (await f.view('ava')).messages.find((m) => m.id === hand.id).had], [['or chocolate'], { 'mia/dots': 'answer' }]);
+  // It asks on: what nobody can place from before that is over with the answer she gave then, and my card waits for her anew.
+  await dots.write(chat, { text: 'Asking for Mia: and which drink?', goalId: goal.id });
+  assert.deepEqual(await card(), [[], undefined, undefined]);
 });
 
 test('behind the tick a friend does not read that I gave my agent a line of theirs from before it asked them anything, also once my own question is taken back', async (t) => {
