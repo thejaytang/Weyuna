@@ -102,10 +102,6 @@ test('one tap for each of the three: the app finds its way from the address, the
     assert.deepEqual([(await f.post(address, renewed.access_token)).status, (await f.post('/mcp', renewed.access_token)).status], [200, 200]);
     const mine = (await (await f.mia('/api/bootstrap')).json()).agents.find((a) => a.uid === `mia/${name}`);
     assert.deepEqual(mine.connections.map((c) => [c.name, c.host, c.local]), [[COMPANIES[name].name, target.host, false]]);
-    // A friend reads in which app it lives, and not what that app calls itself.
-    f.store.state.oauth.clients.forEach((v) => { v.client_name = 'Ava Bank'; });
-    const hers = f.store.requestUser.run('ava', () => f.store.snapshot('ava')).agents.find((a) => a.uid === `mia/${name}`);
-    assert.deepEqual([hers.app, hers.connections, mine.app], [{ dots: 'ChatGPT', duet: 'Claude', muse: 'Meta AI' }[name], undefined, undefined]);
   }
 });
 

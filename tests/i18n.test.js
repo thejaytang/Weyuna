@@ -63,7 +63,7 @@ test('a name or a number in a Chinese text gets a space beside it only where Han
 const EXPLAINED = [
   'This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works.',
   '{names} have AI assistants', '{name} has an AI assistant',
-  "{agent} is {name}'s agent, an AI assistant.", "{agent} is {name}'s agent, an AI assistant in {app}."];
+  "{agent} is {name}'s agent, an AI assistant."];
 test('the interface has one word for an agent, and assistant or 助手 only explain it', () => {
   const said = Object.entries(zh).filter(([en, cn]) => /assistant/i.test(en) || cn.includes('助手')).map(([en]) => en);
   assert.deepEqual(said, EXPLAINED);
