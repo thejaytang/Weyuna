@@ -632,7 +632,7 @@ export function simulate(store) {
     const text = puts ? L.puts(me, one ? toYou(puts.words) : puts.words, names) : brings ? L.whoBrings(me, occasion(goal.text, L), hourAsked(goal.text), names)
       : when && !findsTime(goal.text) && !A_WEEKEND.test(dayWord(when)) ? `${L.passOn(me, `${when}${it ? L.toDo(what) : ''}`)}${names && ` ${names}`}`
       : it?.evening ? L.evening(me, one, toThem, stretch, what) : one ? `${L.when(me, one, stretch, what)}${toThem}` : L.whenAll(me, names, stretch, what, them.length < others.length);
-    const left = !brings && !puts && leftOf(s, c, goal.text, it); // on its own, before what everybody reads
+    const left = puts ? puts.lost && goal.text : !brings && leftOf(s, c, goal.text, it); // on its own, before what everybody reads
     if (left) await agentSend(store, a, c, { private: true, text: L.leftOut(clip(left)), clientMessageId: `demo:${goal.id}:script` });
     later(6 + 3 * them.length, () => collect(c, goal, true)); // whoever answers or not
     return agentSend(store, a, c, { text, mentions: them, goalId: goal.id, clientMessageId: `demo:${goal.id}` });
@@ -1175,7 +1175,7 @@ function ownWords(s, c, { text, privateTo }, also) {
   const bare = (v) => { let rest = v.replace(MOMENT, ' ').replace(STRETCH, ' ').trim(); for (let was; was !== rest;) { was = rest; rest = rest.replace(front, '').replace(end, '').trim(); } return rest; };
   const at = said.findIndex((v) => v.match(MOMENT) || STRETCH.test(v)), own = bare(said[Math.max(at, 0)] ?? '').replace(/\s{2,}/g, ' ') || (said.length === 2 && /^\s*(?:我们|咱们?|大家)?(?:一起|一块儿?|去|来|想|to\b|for\b|let)/i.test(said[1 - Math.max(at, 0)]) ? bare(said[1 - Math.max(at, 0)]) : '');
   const fits = zh ? /^[\p{L}\p{N} ]{2,16}$/u.test(own) && !/^[不没别的是有]|吗|[了过]$/.test(own) : /^[\p{L}\p{N}' -]{3,40}$/u.test(own) && own.split(' ').length < 8 && !/^(?:is|was|were|do|did|has|had|i'm|my|you)\b/i.test(own);
-  return !fits || (doing(own) && doing(own).what !== also) || [KEEP_BACK, PAST, OVER, /时间|有空|^(?:碰|见)(?:个|一)?(?:面|头|下|碰|见)?$|天气|生日|[累困病疼饿]|\b(?:weather|birthday|tired|sick|ill)\b/i, /什么|谁|哪|怎么|多少|几[点号]|提醒/, NO_MATTER].some((words) => words.test(own)) || /^(?:when|what|who|where|how|why|which|whether|if|that|do|instead|come)\b/i.test(own) || asksSomething(own.replace(/几[张个下次本件条页]$/, '')) || confides(text) ? null : { what: byName(own, first(s, privateTo)), words: new RegExp(`先?(?:过?来)?(?:帮我|帮忙)?\\s*(?:help (?:me|us)(?: to)? )?${literal(own)}`, 'i'), evening: false, hour: '15:00' };
+  return !fits || (doing(own) && doing(own).what !== also) || [KEEP_BACK, PAST, OVER, /时间|有空|^(?:碰|见)(?:个|一)?(?:面|头|下|碰|见)?$|天气|生日|[累困病疼饿]|\b(?:weather|birthday|tired|sick|ill)\b/i, /什么|谁|哪|怎么|多少|几[点号]|提醒/, NO_MATTER].some((words) => words.test(own)) || /^(?:when|what|who|where|how|why|which|whether|if|that|do|instead|come)\b/i.test(own) || asksSomething(own.replace(/几[张个下次本件条页]$/, '')) || confides(text) || OF_THEM.test(own) || (/我/.test(own) && !/(?:陪|帮|送|接|教|给|跟|和|来|去|到)我|我(?:家|这|那)/.test(own)) ? null : { what: byName(own, first(s, privateTo)), words: new RegExp(`先?(?:过?来)?(?:帮我|帮忙)?\\s*(?:help (?:me|us)(?: to)? )?${literal(own)}`, 'i'), evening: false, hour: '15:00' };
 }
 const aboutWhat = (s, c, goal) => {
   const it = doing(goal.text), when = clauses(goal.text).find((v) => v.match(MOMENT) || STRETCH.test(v)) ?? '', own = (!it || (it.what === STICKERS && !/看|\bsee/i.test(goal.text)) || (isZh(goal.text) && more(when, it, new RegExp(calledHere(s, c), 'gi')))) && ownWords(s, c, goal, it?.what);
@@ -1212,7 +1212,8 @@ function putsToThem(s, c, { text, privateTo }) {
 // The same for what they want said: 跟小雅说我晚点到.
 function tellsThem(s, c, { text, privateTo }) {
   const who = `(?:${calledHere(s, c)}|${ALL_OF_THEM})`, { zh, en } = text.trim().match(new RegExp(`^(?:请|麻烦你?)?(?:帮我|帮忙|替我)?去?(?:[跟和对给]\\s*${who}(?:说|讲|发|回)|(?:告诉|通知|提醒|转告)\\s*${who})(?:一[声下])?[，,：:\\s]*(?<zh>.+)$|^(?:please )?(?:tell|text|remind|let) ${who} (?:know )?(?:that )?(?<en>.+)$`, 'isu'))?.groups ?? {};
-  return (zh || en) && !confides(text) ? theirWords(s, text, zh?.replace(/^我(?!们)/, '') ?? en, en ? null : privateTo, true) : null;
+  const told = (zh ?? en ?? '').trim().replace(/[\s，,。.!！?？；;]+$/, '');
+  return told && !/[，,。.；;！!？?\n]|因为|由于|\b(?:because|since|but|and i)\b/i.test(told) && ![confides, (v) => OF_THEM.test(v), (v) => KEEP_BACK.test(v)].some((is) => is(text)) ? theirWords(s, text, zh?.replace(/^我(?!们)/, '') ?? en, en ? null : privateTo, true) : null;
 }
 // "if anyone has a table" asks: does anyone have a table.
 function turnRound(they, verb, more) {
@@ -1220,12 +1221,14 @@ function turnRound(they, verb, more) {
   if (/^(?:can|could|will|would|is|are|was|were|should|may|might)$/i.test(verb) || (/^(?:has|have)$/i.test(verb) && new RegExp(`^${HAS_DONE}`, 'i').test(more))) return `${all ? verb : { is: 'are', was: 'were', has: 'have' }[verb] ?? verb} ${you}${more}`;
   return `${all ? 'does' : 'do'} ${you} ${{ has: 'have', does: 'do', goes: 'go' }[verb] ?? (one ? verb.replace(/(?<=[^s])s$/, '') : verb)}${more}`;
 }
+// How they are, what they have and what ails them is for their agent alone, whoever it was written for.
+const OF_THEM = /医院|看病|手术|体检|检查|生病|病了|感冒|发烧|怀孕|例假|手头|缺钱|没钱|借钱|欠|工资|辞职|被裁|分手|离婚|抑郁|焦虑|心情|不?开心|难过|难受|压力|吵架|生气|烦|\b(?:hospital|doctor|dentist|surgery|sick|ill|pregnant|broke|short of|debt|owe|salary|fired|quit|divorce\w*|break.?up|depress\w*|therap\w*|upset|angry)\b/i;
+// Of what stands behind 问问小雅 only what asks goes out, and what it needs for that: a time, or what it is about, before it. A reason, and whatever tells of its owner, stays with them (`lost`): 我手头紧, "because I have to see a doctor".
 function theirWords(s, text, typed, uid, fits, turned, names = '') {
-  const all = (turned ?? typed ?? '').split(/(?<=[，。；;！!？?\n])|(?<=[,.] )/).map((v) => v.trim()).filter(Boolean), last = all.findLastIndex((v) => KEEP_BACK.test(v));
-  // "我手头紧，别告诉她": what is to be kept back may stand before the word for it.
-  const said = all.filter((v, i) => i > last || (i < last && !(i === last - 1 && i && !KEEP_BACK.test(v) && all[last].replace(KEEP_BACK, '').length < 5))).filter((v, i, rest) => !confides(v) || (asks(v) || rest.length === 1)), asked = said.findLastIndex((v) => asks(v.replace(/[，,。.；;]$/, ''))), end = (list) => list.join('').replace(/[\s，,。.!！?？；;]+$/, '');
-  const words = asked < 0 || asked === said.length - 1 ? end(said) : `${end(said.slice(0, asked + 1))}${isZh(text) ? '？' : '? '}${end(said.slice(asked + 1))}`; // 几点去？我给她准备了礼物
-  return !fits || words.length < 2 || words.length > 120 || FROM_ME.test(text) ? null : { words: uid ? byName(words, first(s, uid)) : words, to: `${text.slice(0, text.indexOf(typed))}${names}` };
+  const all = (turned ?? typed ?? '').split(/(?<=[，。；;！!？?\n])|(?<=[,.] )|(?=因为|由于|毕竟|不然|否则|\b(?:because|since|as|but|and) (?:i|i'm|my|we)\b)/i).map((v) => v.trim()).filter(Boolean), ask = (v) => Boolean(turned) || asks(v.replace(/[，,。.；;]$/, '')) || /^(?:if|whether|who|what|when|where|how|why|which|can|could|do|does|is|are|will|would|should)\b/i.test(v);
+  const mine = (v) => /我|\b(?:i|i'm|i've|my|me|we|our)\b/i.test(v), last = all.length === 1 || all.every((v) => !ask(v)) ? 0 : all.findLastIndex(ask), said = all.filter((v, i) => i <= last && (i === last || ask(v) || !mine(v)) && !(i > 0 && turned && !ask(v)) && !KEEP_BACK.test(v));
+  const words = said.join('').replace(/[\s，,。.!！?？；;]+$/, '');
+  return !fits || words.length < 2 || words.length > 120 || FROM_ME.test(text) || confides(words) || OF_THEM.test(words) ? null : { words: uid ? byName(words, first(s, uid)) : words, to: `${text.slice(0, text.indexOf(typed))}${names}`, lost: all.some((v) => !said.includes(v) && !KEEP_BACK.test(v)) };
 }
 // What an agent's question offers, a time and what it is for, also where it went out in its owner's own words: 周六能不能八点半来搬箱子 is 周六早上八点半搬箱子.
 function offerOf(s, c, m) {
