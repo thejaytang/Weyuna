@@ -957,6 +957,8 @@ const missingFrom = (o, most) => peopleIn(leftOf(o), { pair: true, most });
 // Whoever was in it and has left the group since.
 const goneFrom = (o) => (o.without ?? []).filter((uid) => !chatOf(o).memberIds.includes(uid));
 const leftIt = (uids) => t('No longer in the group: {names}', { names: peopleIn(uids) });
+// Nobody was left but whoever put it up, for the last one cannot come: that is no wish for another time.
+const leftAlone = (o) => o.status === 'declined' && Boolean(o.without?.includes(o.declinedBy));
 // `most`: how many of those it waits for stand by name before there is a number. The card has room for six, and there one looks whom to nudge;
 // a line of the chat list or a notification has not. Who has said yes is never more than three.
 function outcomeState(o, most) {
@@ -980,7 +982,7 @@ function outcomeState(o, most) {
     if (one && leftOf(o)[0] === me) return t(yes.length > 3 && chatOf(o).memberIds.every((uid) => o.required.includes(uid)) ? 'Everyone but you said yes' : many ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
     return t(many ? '{names} said yes, waiting for {others}' : '{name} said yes, waiting for {others}', { name: names, names, others }); // so also for whoever is not asked
   }
-  if (o.status === 'declined') return goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
+  if (o.status === 'declined') return goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : leftAlone(o) ? t('Not taking part: {names}', { names: peopleIn(o.without) }) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
   if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
   if (o.status === 'expired') return t('That day has passed, and it was not settled');
   // The others did not wait for me: that is no no of mine.
@@ -1136,7 +1138,7 @@ function resultCard(c, o) {
   // Its sheet says so (`seen`), and the card itself does not: that kept people from asking the others.
   const parties = c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf) ?? [], seers = c.memberIds.filter((uid) => parties.includes(uid));
   // Another card goes for this one once I send it, or was given up for it and nobody asks me again: I read which.
-  const lines = [whenOf(o), ...(o.instead ?? []).map((text) => t('Replaces: {text}', { text })), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
+  const lines = [whenOf(o), ...(o.instead ?? []).map((text) => t('Replaces: {text}', { text })), without.length && !leftAlone(o) && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
   // Whoever typed their yes taps nothing more: I read what they typed before my own, and later in the sheet. My own words that counted stay on
   // the card. A list has them in my row.
   const counted = o.typed?.[me] && !rows.length && t('You said: {text}', { text: o.typed[me] });
@@ -1157,9 +1159,9 @@ function resultCard(c, o) {
   const notThen = (asks.asked ?? []).filter((uid) => !(asks.answeredAt?.[uid] <= o.at)), late = notThen.length ? notThen : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], silent = late.length > 3 ? late.filter((uid) => uid === me) : late;
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, seen, state, asks: unseen, gives, closed, inside: o.status === 'agreed' && outcomeState(o),
-    words: o.may.includes('keep') ? keepWord(o) : offer ? `<button type="button" data-outcome-action="say" data-outcome-id="${escapeHtml(o.id)}" data-line="${escapeHtml(offer.id)}">${t('Add it')}</button>` : o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : unseen ? showWord(goal.id, asks) + sendWord(o) : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
+    words: o.status === 'declined' && o.proposedBy === me && source && !source.deleted ? `<button type="button" data-plan-again="${escapeHtml(o.id)}">${t(wishFor(o).word)}</button>` : o.may.includes('keep') ? keepWord(o) : offer ? `<button type="button" data-outcome-action="say" data-outcome-id="${escapeHtml(o.id)}" data-line="${escapeHtml(offer.id)}">${t('Add it')}</button>` : o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : unseen ? showWord(goal.id, asks) + sendWord(o) : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), offer && !source?.deleted && cellTo('data-say', o.id, t('Add yours')), o.may.includes('line') && !source?.deleted && cellTo('data-my-row', o.id, t('Change my line')), o.may.includes('without') && goAhead(o),
-      o.may.includes('decline') && (!o.may.includes('confirm') || unseen || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
+      o.may.includes('decline') && (!o.may.includes('confirm') || unseen || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(o.status === 'agreed' && isTime(o) ? "I'd like another time" : wishFor(o).word)), leavesAlone(o) && cellTo('data-leave-card', o.id, t(leaveWord(o))), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && callsOff(o)] };
 }
 // Wanted otherwise, it goes on in the card of my own agent, which says so: the talk it came of, or what I told my agent then. A list for
 // which I had it ask once more waits behind that card, until all have answered or my time has come. If nothing comes of it, the card is back as it was.
@@ -1306,6 +1308,10 @@ function matterOf(id) {
 }
 
 const chatOf = (o) => outcomeById(o.id)[0];
+// Out of something agreed alone, where others go on with it; whoever asked who brings what takes the list back. What ends it for everybody says so, where that is more than the two of us.
+const leavesAlone = (o) => o.status === 'agreed' && o.required.length > 2 && o.may.includes('leave') && (isTime(o) || ownerOf(o.proposedBy) !== app.data.currentUserId);
+const leaveWord = (o) => (isTime(o) ? "I can't make it" : 'Leave me out this time'), toAll = (o) => isTime(o) && o.required.length > 2, offWord = (o) => (toAll(o) ? 'Call it off for everyone' : 'Call it off');
+const callsOff = (o) => `<button class="cell is-act is-danger" type="button" data-call-off="${escapeHtml(o.id)}">${t(offWord(o))}</button>`;
 const outcomeById = (id) => { const c = app.data.conversations.find((v) => v.outcomes.some((o) => o.id === id)); return [c, c?.outcomes.find((o) => o.id === id)]; };
 
 // The rest of a card: what I told my agent, what the agents said, and what I can still do about it.
@@ -1351,8 +1357,9 @@ function askStill(id) {
 
 // A tap on what a card offers, in the chat or in its sheet, which then closes: the card says the rest. False where it was on none of it.
 function tapCard({ target }) {
-  const on = (name) => target.closest(`[data-${name}]`)?.dataset, open = on('open-card'), change = on('change'), result = on('outcome-action'), talk = on('negotiation-action'), again = on('again'), stop = on('stop'), look = on('look-in'), alone = on('ask-alone'), line = on('say'), row = on('my-row');
+  const on = (name) => target.closest(`[data-${name}]`)?.dataset, open = on('open-card'), change = on('change'), result = on('outcome-action'), talk = on('negotiation-action'), again = on('again'), stop = on('stop'), look = on('look-in'), alone = on('ask-alone'), line = on('say'), row = on('my-row'), plan = on('plan-again');
   if (open) openCard(open.openCard);
+  if (plan) { const [, o] = outcomeById(plan.planAgain); openProposeOutcome(messageById(o.sourceId), o); }
   if (look) sendHere(matterOf(look.lookIn).by);
   if (change) openChange(change.change);
   if (line) {
@@ -1382,7 +1389,7 @@ function tapCard({ target }) {
     if (elements.dialog.open) closeDialog();
     await refresh();
   }, 'That did not work');
-  return Boolean(open || look || change || alone || line || row || note || act);
+  return Boolean(open || plan || look || change || alone || line || row || note || act);
 }
 
 // Whoever wants it otherwise says how; until it is sent nobody sees a thing. Whoever has an agent writes to that one alone (`goesTo`), whoever has none into the chat, and the sheet shows which with the signs of the box: dashed and with its
@@ -1396,7 +1403,7 @@ function openChange(id) {
     <form id="change-form" data-outcome="${escapeHtml(id)}" data-goes-to="${escapeHtml(o.goesTo ?? '')}" data-says="${escapeHtml(friend ? calledBy(friend) : '')}">
       ${agent ? `<div class="to-agent"><span>@${escapeHtml(agent)}</span>${field}</div>` : field}
       ${theirs ? `<p class="dialog-subtitle" id="change-note">${escapeHtml(t("Also to {name}'s AI.", { name: calledBy(theirs) }))}</p>` : ''}
-      <div class="change-end">${o.heldFor ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button>`}<button class="primary-button" type="submit">${agent ? t('Tell it') : toWhom(c)}</button></div>
+      <div class="change-end">${o.heldFor || leavesAlone(o) ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t(leaveWord(o))}</button>`}<button class="primary-button" type="submit">${agent ? t('Tell it') : toWhom(c)}</button></div>
     </form>`);
   const box = elements.dialogContent.querySelector('textarea'), name = agent && box.previousElementSibling;
   if (name) name.parentElement.style.setProperty('--named', `${name.offsetWidth}px`);
@@ -1441,11 +1448,12 @@ function renderCall(m, first) {
   return messageRow(m, `<button class="message-bubble is-call" data-call-again="${m.call.type}" aria-label="${escapeHtml(`${label} · ${t('Call again')}`)}">${icon(m.call.type === 'video' ? 'video' : 'phone')}${escapeHtml(label)}</button>`, first);
 }
 
-function openProposeOutcome(message) {
-  const c = conversationById(message.conversationId), me = app.data.currentUserId, people = [message.senderId, ...(message.mentions || [])].map(ownerOf);
+// `o`: one of mine that came to nothing. Its words stay, its time does not, and what I send takes its place.
+function openProposeOutcome(message, o) {
+  const c = conversationById(message.conversationId), me = app.data.currentUserId, people = o ? [...o.required, ...(o.without ?? [])] : [message.senderId, ...(message.mentions || [])].map(ownerOf);
   openDialog(`<h2>${t('Make a plan')}</h2>
     <form id="outcome-form" class="outcome-form" data-message-id="${escapeHtml(message.id)}">
-      <textarea name="text" maxlength="500" rows="2" dir="auto" required aria-label="${t('Make a plan')}" placeholder="${t('What?')}">${escapeHtml(wordsOf(message))}</textarea>
+      <textarea name="text" maxlength="500" rows="2" dir="auto" required aria-label="${t('Make a plan')}" placeholder="${t('What?')}">${escapeHtml(o?.text ?? wordsOf(message))}</textarea>
       <label>${t('When?')}<input type="datetime-local" name="due" min="${escapeHtml(localInput(Date.now()))}"></label>
       ${c.type === 'group' ? `<fieldset><legend>${t('Who?')}</legend>${c.memberIds.filter((uid) => uid !== me).map((uid) => `<label class="agent-choice"><input type="checkbox" name="people" value="${escapeHtml(uid)}" ${people.includes(uid) ? 'checked' : ''}> ${escapeHtml(personName(uid))}</label>`).join('')}</fieldset>` : ''}
       <div class="dialog-actions"><button class="primary-button" type="submit">${t('Send')}</button></div>
@@ -4081,7 +4089,7 @@ function openMark(id) {
   if (who.mine) return openDialog(`${title}<p>${escapeHtml(who.delegated ? t('You switched on “May answer while I am away”, so it answered first. The others see the AI mark too.') : t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
     ${who.delegated && !stands ? `<p class="dialog-subtitle">${t('It no longer answers while you are away.')}</p>` : ''}
     ${!o ? `<button class="cell is-act" type="button" data-take-back="${escapeHtml(id)}">${t('Take back')}</button>`
-      : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}
+      : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t(offWord(o))}</button>` : ''}
     ${stands ? `<button class="cell is-act" type="button" data-stand-down="${escapeHtml(uid)}">${t('Do not answer for me again')}</button>` : ''}`, () => openMark(id));
   const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : o?.confirmedBy.includes(ownerOf(uid)) ? 'It wrote this, and {name} has said yes to it since.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
   openDialog(title + aboutAgent(uid, t(seen, { name: calledBy(uid) })), () => openMark(id));
@@ -5297,10 +5305,12 @@ function bindStaticEvents() {
       say(keptOut(uid));
     });
     if (tapCard(event)) return;
-    const off = event.target.closest('[data-call-off]')?.dataset.callOff;
-    const others = off && outcomeById(off)[1].required.filter((uid) => uid !== app.data.currentUserId);
-    if (off) return ask(t('Call it off?'), [escapeHtml(t(others.length > 1 ? '{names} will see it' : '{name} will see it', { name: peopleIn(others), names: peopleIn(others) }))],
-      t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
+    const { callOff, leaveCard } = event.target.closest('[data-call-off], [data-leave-card]')?.dataset ?? {}, [, o] = outcomeById(callOff ?? leaveCard);
+    if (o) {
+      const others = o.required.filter((uid) => uid !== app.data.currentUserId);
+      return ask(t(callOff ? (toAll(o) ? 'Call it off for everyone?' : 'Call it off?') : isTime(o) ? "You can't make it?" : 'Leave you out this time?'), [escapeHtml(t(others.length > 1 ? '{names} will see it' : '{name} will see it', { name: peopleIn(others), names: peopleIn(others) }))],
+        t(callOff ? offWord(o) : leaveWord(o)), `data-outcome-action="${callOff ? 'cancel' : 'leave'}" data-outcome-id="${escapeHtml(o.id)}"`, 'Keep it');
+    }
     const out = event.target.closest('[data-take-out]')?.dataset.takeOut;
     if (out && !sure) return ask(escapeHtml(t('Take {name} out of the group?', { name: personName(out) })), [], t('Take out'), `data-take-out="${escapeHtml(out)}"`);
     if (out) return void safely(() => api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}/members/${encodeURIComponent(out)}`, { method: 'DELETE' }), 'Could not take them out of the group').then((done) => done && closeDialog());
@@ -5423,7 +5433,7 @@ function bindStaticEvents() {
     if (event.target.id === 'outcome-form') {
       const form = new FormData(event.target), c = activeConversation();
       const body = { text: form.get('text'), sourceId: event.target.dataset.messageId, ...(form.get('due') ? { due: onClock(Date.parse(form.get('due'))) } : {}),
-        ...(c.type === 'group' ? { people: form.getAll('people') } : {}) };
+        people: c.type === 'group' ? form.getAll('people') : c.memberIds };
       const at = whereIAm();
       return void safely(async () => {
         const { outcome } = await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes`, { method: 'POST', body });

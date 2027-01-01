@@ -593,7 +593,12 @@ test('outcomes are agreed only when every required person confirms, and there ar
   const plan = (await (await propose(ava, { text: 'Review on Friday', due: new Date(Date.now() + 864e5).toISOString() })).json()).outcome;
   assert.deepEqual(plan.required, ['ava', 'noah']);
   assert.equal((await respond(noah, plan.id, 'decline')).status, 200);
-  assert.equal((await respond(ava, plan.id, 'cancel')).status, 409);
+  // Refused, it is over for everybody but whoever put it up: they ask the same people for another time, or call it off.
+  assert.deepEqual([(await respond(noah, plan.id, 'cancel')).status, (await respond(ava, plan.id, 'confirm')).status], [409, 409]);
+  const again = (await (await propose(ava, { text: 'Review on Monday', due: new Date(Date.now() + 3 * 864e5).toISOString() })).json()).outcome;
+  assert.deepEqual([again.replaces, again.required, (await respond(noah, again.id, 'decline')).status], [plan.id, ['ava', 'noah'], 200]);
+  const { outcome: off } = await (await respond(ava, again.id, 'cancel')).json();
+  assert.deepEqual([off.status, off.cancelledBy, (await respond(ava, again.id, 'cancel')).status], ['cancelled', 'ava', 409]);
 
   // Of what people put up among themselves an agent hears nothing; its own still needs its owner's confirmation.
   const dots = agent(await credential('mia/dots'));

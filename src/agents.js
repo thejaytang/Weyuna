@@ -198,6 +198,8 @@ export function mayDo(s, c, o, uid) {
     if (live && accessible(c, s.agents.find((v) => v.uid === o.proposedBy)) && !wantsOwner(s, c, o)) return ['confirm', 'decline', 'cancel'];
     return ['proposed', 'expired'].includes(o.status) ? ['cancel'] : [];
   }
+  // One that I put up by hand and that came to nothing: another time takes its place, or it is off.
+  if (o.status === 'declined' && o.proposedBy === uid) return ['cancel'];
   // Whoever wants it otherwise waits for the new one, and may keep this after all. So do the others where they know of it.
   const wish = wishOn(s, c, o, uid);
   if (wish) return !live ? [] : (uid === wish.uid ? ['keep', mine && 'cancel'] : ['leave', (yes || mine) && 'cancel']).filter(Boolean);
