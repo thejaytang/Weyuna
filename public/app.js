@@ -5317,6 +5317,12 @@ function bindStaticEvents() {
     if (unblock) return void letReachMe(unblock);
     const back = event.target.closest('[data-take-back]');
     if (back) return askToDeleteMessage(back.dataset.takeBack);
+    const page = event.target.closest('a[href^="#me/"]');
+    if (page && !event.ctrlKey && !event.metaKey && !event.shiftKey) { // over the chat I am in, which Back opens again
+      event.preventDefault();
+      closeDialog();
+      return void settled().then(() => { navigateWorkspace(page.hash); focusAt(element('me-title')); });
+    }
     const standIn = event.target.closest('[data-stand-down]')?.dataset.standDown;
     if (standIn) return void safely(async () => {
       await api('/api/agents', { method: 'POST', body: { uid: standIn, action: 'undelegate' } });
