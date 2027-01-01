@@ -2223,7 +2223,7 @@ async function catchUp(agentUid = assistAgent()) {
 async function startGoal(ready, until = elements.messageInput.value.trim() && (!app.goal.messageId || boxAsks()) && readyEnds()[0], goes = false) {
   const c = activeConversation(), { goal } = app, { agentUid, messageId } = goal, two = twoWays(), mine = two && !goes;
   const text = ready ? t(ready) : elements.messageInput.value.trim(), asks = boxAsks(), { away } = along();
-  if (goal.leaving || (!text && !until && (two || asks || !wordless(goal)))) return; // with an empty field there and at my own question the ready choices say what there is
+  if (goal.leaving || (!ready && begins().includes(text)) || (!text && !until && (two || asks || !wordless(goal)))) return; // with an empty field there and at my own question the ready choices say what there is
   if (text.length > 500) return showToast('Say it in 500 characters');
   if (!ownedAgents().some((a) => a.uid === agentUid)) { // I removed it elsewhere
     closeGoal();
