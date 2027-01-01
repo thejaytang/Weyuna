@@ -20,5 +20,9 @@ export default {
     });
     await step('a tap leads to the first of them, which had scrolled away', async () => { must(!await me.inView(secret), 'It is in view already'); const read = page.getByRole('button', { name: new RegExp(word('readMyself')) }).last(); await me.look(); await (me.phone ? read.tap() : read.click()); await me.sees(secret); must(!await me.inView(late), 'It leads to the last of them, or to both'); });
     await step('the next time it is given all there is, and nothing of that kind stands under its note', async () => { const before = await leftOut().count(); await out(); for (let i = 30; i < 46; i += 1) await all[i % 2].say('stall', idle(i)); await page.waitForTimeout(500); await catches(16, nothing); await page.waitForTimeout(400); must(await leftOut().count() <= before, 'It says that something was left out, and nothing was'); });
+    await step('sixteen more, and I answer them myself: nothing is left to catch up on, not in the chat and not at the box for my agent', async () => {
+      await out(); for (let i = 50; i < 66; i += 1) await all[i % 2].say('stall', idle(i)); await page.waitForTimeout(500); await me.open('stall'); const offer = page.getByRole('button', { name: zh ? /^跟上/ : /^Catch up/ }).filter({ visible: true }); await offer.first().waitFor({ timeout: 4000 }); await me.say(zh ? '我都看了 没问题' : 'Read it all, fine with me'); await page.waitForTimeout(400); must(!await offer.count(), 'I have answered, and it is still offered');
+      await me.tap('agent'); await page.waitForTimeout(400); must(!await offer.count(), 'At the box for my agent it is still offered'); await me.tap('typing');
+    });
   },
 };

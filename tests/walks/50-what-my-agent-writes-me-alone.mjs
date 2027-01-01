@@ -30,5 +30,9 @@ export default {
       });
       await step(`${where}: what Leo writes next is there, and Leo came across neither`, async () => { await leo.say(chat, next); await me.sees(next); for (const text of [answer, unasked]) must(!await leo.comesAcross(new RegExp(text)), `Leo came across what my agent wrote me alone: ${text}`); await me.home(); });
     }
+    await step('one errand has one box: once Leo has answered, what my agent tells me alone about it stands in the place of its card', async () => {
+      const wish = zh ? '问问阿乐周四几点方便' : 'Ask Leo what time on Thursday', asks = zh ? '帮米粒问一下：周四几点方便？' : 'Asking for Mia: what time on Thursday?', tells = zh ? '阿乐周四三点行，你来定吧' : 'Leo can do three on Thursday. The rest is for you', card = me.page.getByRole('article').filter({ hasText: wish });
+      await me.open('leo'); await me.wake(wish, 'leo'); const goal = await dots.goal(); await dots.asks('leo', goal, asks); await me.sees(asks); await me.sees(wish); await leo.say('leo', zh ? '三点可以' : 'Three is fine'); await dots.hears('leo'); await dots.call('send_message', { chatId: 'leo', text: tells, replyToId: goal.id, private: true }); await me.sees(tells); await me.page.waitForTimeout(400); const boxes = (await card.allInnerTexts()).map((v) => v.replace(/\s+/g, ' ').trim()); must(boxes.length === 1 && boxes[0].includes(tells), `There stand: ${boxes.join(' | ')}`); /* the one that tells me, with my own words under it */
+    });
   },
 };

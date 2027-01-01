@@ -64,6 +64,8 @@ export const WORDS = {
   file: ['文件', 'File'], tooBig: ['请选择小于 10 MB 的文件', 'Choose a file smaller than 10 MB'],
   // a plan that I put up by hand, and what I can say to one: another time, that I cannot come, that it is off
   you: ['你', 'you'], plan: ['约一下', 'Make a plan'], planWhen: ['什么时候？', 'When?'], waitsFor: ['等{name}点头', 'Waiting for {name}'], youSaid: ['你说可以了', 'You said yes'], wantOther: ['想换个时间', "I'd like another time"], cannotGo: ['我去不了了', "I can't make it"], cannotGoAsk: ['去不了了？', "Can't make it?"], thinkAgain: ['再想想', 'Keep it'], offForAll: ['都不约了', 'Call it off for everyone'], notThere: ['这次不参加：{names}', 'Not taking part: {names}'],
+  // a list is taken back, for it is no time that one calls off
+  takeListBack: ['收回', 'Take it back'], takeListBackAsks: ['收回？', 'Take it back?'], iTookListBack: ['你收回了', 'You took it back'], tookListBack: ['{name}收回了', '{name} took it back'],
   // what one may ask, under the empty box for my agent
   findTime: ['约大家', 'Find a time'], askIf: ['问问大家', 'Ask if…'], findTimeWith: ['约{name}', 'Find a time'], askThemIf: ['问问{name}', 'Ask if…'],
   // the page about my agent
