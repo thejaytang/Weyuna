@@ -1729,6 +1729,22 @@ test("Noah's plan for the cake waits for Ava, and nobody says yes in her place; 
 test('of a long line the script looks for a time in as much as a goal may have: 4000 letters of 下午 stopped the server for a second', () => {
   assert.deepEqual([490, 500].map((n) => whenTold(`${'哈'.repeat(n)}周六`).when), ['周六', '']);
 });
+test('what she says to dots beside the order stays with it, in whatever words, before or behind, with any sign or joining word between: no list of what is private could know 前男友', async () => {
+  const given = async (text, id = 'chat-ava', alone = false) => {
+    const { store, s, as, until } = await demo({ chinese: true }), at = s.messages.length, dots = (is) => s.messages.slice(at).find((m) => m.senderId === 'mia/dots' && Boolean(m.privateTo) === is)?.text; store.connections.set('mia', 1);
+    await as('mia', () => store.giveGoal(id, { agentUid: 'mia/dots', text }));
+    await until(`what dots does with ${text}`, () => dots(false) || (alone && dots(true)));
+    assert.doesNotMatch(JSON.stringify(store.snapshot('ava').messages.filter((m) => m.senderId === 'mia/dots')), /前男友|面试|房租|法院|结婚|住院/, text);
+    return dots(false);
+  };
+  const halves = ['前男友也去', '我面试没过', '房租还没交'], first = ['明天法院开庭', '周五前男友结婚', '我妈住院了'];
+  for (const [i, sign] of ['，', ',', ' ', '。', '！', '…', '...', '——', '-', '（', '；', '\n', '/', '|', '😂', '哈哈', '因为', '，其实', '反正', '而且', '不过', '免得'].entries()) for (const before of [false, true]) {
+    const [ask, asks] = [['问问小雅周六来不来', '周六来不来？'], ['问问小雅几点到', '几点到？'], ['约小雅周日下午三点写价目牌']][(i + before) % 3], text = before ? `${first[i % 3]}${sign === '（' ? '，' : sign}${ask}` : `${ask}${sign}${halves[i % 3]}`;
+    const went = await given(text, 'chat-ava', !asks); if (asks) assert.equal(went.replace(/😂|哈哈/g, ''), ASKS + asks, text);
+  }
+  // What is wanted may stand first, and who is asked behind it. And a sign inside a question ends nothing.
+  for (const [text, asks, id] of [['周四晚上吃火锅，约一下大家', `周四晚上一起吃火锅，行吗？${EVERYBODY}`, 'chat-stall'], ['想周四晚上吃火锅，问问大家行不行', `周四晚上一起吃火锅，行吗？${EVERYBODY}`, 'chat-stall'], ['问问小雅（周六）能不能早点来', '（周六）能不能早点来？'], ['问问小雅喜欢红的还是蓝的', '喜欢红的还是蓝的？'], ['问小雅有没有1,000张贴纸', '有没有1,000张贴纸？'], ['问问小雅 T-shirt 带不带', 'T-shirt 带不带？']]) assert.equal(await given(text, id), ASKS + asks, text);
+});
 const momentIn_ = (at) => `${new Date(at).getHours()}:${String(new Date(at).getMinutes()).padStart(2, '0')}`;
 test('an ask of her own goes its own way, also while somebody else\'s message came along with it', async () => {
   const given = async (id, messageId, text) => {
