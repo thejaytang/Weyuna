@@ -75,7 +75,7 @@ export default {
     await step('I call off a plan of mine with two taps where some phones count each as the first: I am asked, and nobody reads anything yet', async () => {
       await page.evaluate(() => { const { get } = Object.getOwnPropertyDescriptor(UIEvent.prototype, 'detail'); Object.defineProperty(UIEvent.prototype, 'detail', { get() { return Math.min(get.call(this), 1); } }); });
       const text = zh ? '周日上午收拾帐篷' : 'Packing the tent on Sunday morning', status = async () => (await friend('ava').results('ava')).findLast((o) => o.text === text)?.status;
-      await page.evaluate(async (body) => { await fetch('/api/conversations/ava/outcomes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }, { sourceId: (await friend('ava').say('ava', zh ? '帐篷怎么办？' : 'What about the tent?')).id, text });
+      await page.evaluate(async (body) => { await fetch('/api/conversations/ava/outcomes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }, { sourceId: (await friend('ava').say('ava', zh ? '帐篷怎么办？' : 'What about the tent?')).id, text, due: new Date(Date.now() + 3 * 864e5).toISOString() });
       await me.open('ava'); await me.press(text); await wait(450); const r = await button('callOff').boundingBox(); for (const ms of [60, 700]) { await page.touchscreen.tap(r.x + r.width * 0.75, r.y + r.height / 2); await wait(ms); } must(await status() === 'proposed', `The second tap answers the question: ${await status()}`);
     });
   },

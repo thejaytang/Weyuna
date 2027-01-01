@@ -2,7 +2,7 @@ import { must } from './walk.mjs';
 
 // On the page with the phones the friends are played, Ava too, but not while I have Ava's phone in my hand. What I have looked at on it is mine to answer, also once I have put it down: nobody
 // writes or taps in their name. What I have not looked at they answer by themselves, or whoever never takes that phone would wait for ever.
-const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(15, 20, 0, 0); return d; }, ASKS = '帮米粒问一下：周四下午三点', PLAN = '周六下午去看贴纸', HERS = '贴纸画好了！';
+const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(15, 20, 0, 0); return d; }, ASKS = '帮米粒问一下：周四下午三点', PLAN = '周六下午去看贴纸', HERS = '贴纸画好了！', at = ((d) => { d.setDate(d.getDate() + 2); d.setHours(14, 0, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); })(tomorrow());
 
 export default {
   n: 70, title: "What I have looked at on Ava's phone waits for me there, a question as well as a plan, and nobody answers in Ava's name; what I have not looked at Ava answers without me", home: ['zh', 'phone'], speaks: 'zh',
@@ -16,7 +16,7 @@ export default {
       // A plan that I put up by hand, from the menu of something Ava has said.
       const plan = async () => {
         const about = mia.page.getByRole('article').filter({ hasText: HERS }).last(); await about.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await about.getByText(HERS).tap(); await quick(0.5); await about.getByRole('button', { name: word('more') }).tap(); await quick(0.5); await mia.page.getByRole('menuitem', { name: '约一下' }).tap(); await quick(0.5);
-        const sheet = mia.page.getByRole('dialog'); await sheet.getByRole('textbox', { name: '约一下' }).fill(PLAN); await sheet.getByRole('button', { name: word('send'), exact: true }).tap(); await stands(mia, PLAN);
+        const sheet = mia.page.getByRole('dialog'); await sheet.getByRole('textbox', { name: '约一下' }).fill(PLAN); await sheet.getByLabel('什么时候？').fill(at); await sheet.getByRole('button', { name: word('send'), exact: true }).tap(); await stands(mia, PLAN);
       };
       const state = async () => (await lines(mia)).findLast((t) => t.includes(PLAN)) ?? 'no plan', agreed = (most) => until('It is not agreed', mia, async () => (await lines(mia)).at(-1).includes(word('agreed')), most);
       return { ...v, until, stands, take, sayYes, ask, answers, plan, state, agreed };

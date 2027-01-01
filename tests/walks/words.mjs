@@ -16,10 +16,10 @@ export const WORDS = {
   yourAnswer: ['你的回答', 'Your answer'], toGroup: ['发到群里', 'To group'], toFriend: ['发给{name}', 'To {name}'], toChat: ['发到聊天', 'To chat'], alsoToAI: ['也发给{name}的 AI', "Also to {name}'s AI"], notToIt: ['不发给{name}的 AI', "Not to {name}'s AI"],
   // An agent sees only what it is given: where that stands.
   whoseAgent: ['{agent} 是{name}的 Agent，一个 AI 助手。', "{agent} is {name}'s agent, an AI assistant."], seesGiven: ['它看不到你们的聊天，只看得到交给它的。', 'It cannot see your chat, only what it is given.'],
-  gaveIt: ['{name}交给它的', 'Given to it by {name}'], answeredIt: ['你回它的', 'Your answer to it'], sentToIt: ['你发给它的', 'Sent to it by you'], hasOne: ['{name}有自己的 AI 助手，只看得到{name}交给它的那几句。', '{name} has an AI assistant, which sees only the lines {name} gives it.'],
-  keptFrom: ['{name}的 {agent} 不会再找你，也看不到你写的。', "{name}'s {agent} will not contact you again, and does not get what you write."], fromYou: ['{name}想听你自己说', '{name} would rather hear it from you'], toYourAI: ['回你的 AI：{text}', 'To your AI: {text}'], tellThem: ['想跟{name}说什么？', 'What do you want to tell {name}?'],
+  gaveIt: ['{name}交给它的', 'Given to it by {name}'], answeredIt: ['你回它的', 'Your answer to it'], sentToIt: ['你发给它的', 'Sent to it by you'], hasOne: ['{name}有自己的 AI 助手', '{name} has an AI assistant'],
+  keptFrom: ['{name}的 {agent} 不会再找你，也看不到你写的。', "{name}'s {agent} will not contact you again, and does not get what you write."], cannotReach: ['{agent} 找不了{name}', "{agent} can't reach {name}"], replyTo: ['回{name}', 'Reply to {name}'], toYourAI: ['回你的 AI：{text}', 'To your AI: {text}'], tellThem: ['想跟{name}说什么？', 'What do you want to tell {name}?'],
   youAsked: ['你：{text}', 'You: {text}'], linesAfter: ['和后面 {count} 句', 'and the {count} lines after it'], lineAfter: ['和后面 1 句', 'and the line after it'], notSeen: ['{name}写的，{agent} 没看到', '{agent} has not seen what {name} wrote'], wroteUnseen: ['{name}写了“{text}', '{name} wrote “{text}'], showIt: ['给它看', 'Show it'], showThem: ['给它看', 'Show them'], keptAnswer: ['{name}回了，这句没给 {agent}', '{name} has answered. {agent} was not given this one'],
-  leftOut: ['有 {count} 条没给它看', '{count} of them were not given to it'], readMyself: ['自己读一下', 'Read them yourself'], bothHave: ['{names}有自己的 AI 助手，只看得到他们交给它的那几句。', '{names} have AI assistants of their own, which see only the lines the two give them.'], twoOf: ['{one}和{two}', '{one} and {two}'], mayAnswer: ['我不在时，可以替我回', 'May answer while I am away'], wroteLately: ['它最近替我写的', 'What it wrote for me lately'], theirAI: ['{name}的 AI', "{name}'s AI"], myAI: ['你的 AI', 'Your AI'], iGaveIt: ['你交给它的', 'Given to it by you'],
+  leftOut: ['有 {count} 条没给它看', '{count} of them were not given to it'], readMyself: ['自己读一下', 'Read them yourself'], bothHave: ['{names}有自己的 AI 助手', '{names} have AI assistants'], twoOf: ['{one}和{two}', '{one} and {two}'], mayAnswer: ['我不在时，可以替我回', 'May answer while I am away'], wroteLately: ['它最近替我写的', 'What it wrote for me lately'], theirAI: ['{name}的 AI', "{name}'s AI"], myAI: ['你的 AI', 'Your AI'], iGaveIt: ['你交给它的', 'Given to it by you'],
   isIn: ['{agent} 接上了', '{agent} is connected'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], keepIt: ['别说，接着约', "Don't say why, go on"], tellIt: ['告诉它', 'Tell it'],
   tonight: ['今晚 10 点', '10 tonight'], noon: ['明天中午', 'Tomorrow at noon'], noonToday: ['今天中午', 'Noon'], tomorrowNight: ['明晚 10 点', '10 tomorrow night'],
@@ -62,8 +62,12 @@ export const WORDS = {
   record: ['录制语音消息', 'Record voice message'], sendVoice: ['发送语音', 'Send voice note'], cancel: ['取消', 'Cancel'],
   // photos and files
   file: ['文件', 'File'], tooBig: ['请选择小于 10 MB 的文件', 'Choose a file smaller than 10 MB'],
+  // a plan that I put up by hand, and what I can say to one: another time, that I cannot come, that it is off
+  you: ['你', 'you'], plan: ['约一下', 'Make a plan'], planWhen: ['什么时候？', 'When?'], waitsFor: ['等{name}点头', 'Waiting for {name}'], youSaid: ['你说可以了', 'You said yes'], wantOther: ['想换个时间', "I'd like another time"], cannotGo: ['我去不了了', "I can't make it"], cannotGoAsk: ['去不了了？', "Can't make it?"], thinkAgain: ['再想想', 'Keep it'], offForAll: ['都不约了', 'Call it off for everyone'], notThere: ['这次不参加：{names}', 'Not taking part: {names}'],
+  // what one may ask, under the empty box for my agent
+  findTime: ['约大家', 'Find a time'], askIf: ['问问大家', 'Ask if…'], findTimeWith: ['约{name}', 'Find a time'], askThemIf: ['问问{name}', 'Ask if…'],
   // the page about my agent
-  myAgents: ['我的 Agent', 'My agents'], maySay: ['关于我，它可以说什么', 'What it may say about me'], disconnect: ['断开', 'Disconnect'], tookBackMine: ['你撤回了一条消息', 'You took back a message'],
+  myAgents: ['我的 Agent', 'My agents'], maySay: ['关于我，它可以说什么', 'What it may say about me'], disconnect: ['断开', 'Disconnect'], andKeep: ['断开，写过的留着', 'Disconnect, keep what it wrote'], tookBackMine: ['你撤回了一条消息', 'You took back a message'],
   // the demo
   guide: ['演示指南', 'Demo guide'], contacts: ['通讯录', 'Contacts'], demo: ['演示', 'Demo'], switch: ['切换', 'Switch'], go: ['前往', 'Go'], ownWords: ['都回了', 'Everyone has replied'], changeLine: ['改我那句', 'Change my line'], offered: ['“{text}”，写进去吗？', '“{text}”: add it?'], addIt: ['写进去', 'Add it'], addYours: ['补一句', 'Add yours'], yourLine: ['等你说一句', 'Add yours'], onlyMissing: ['就差{name}还没说', 'Still missing: {name}'], notAsked: ['这句没问：', 'This was not asked:'],
   // who may read here

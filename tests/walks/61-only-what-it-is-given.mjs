@@ -37,8 +37,8 @@ export default {
     await step('behind the mark she keeps it away: it has nothing of hers any more, by no way, and what she writes from now on does not reach it', async () => {
       await ava.press(mark); await ava.tap('keepAway'); await ava.sees(full('keptFrom')); seen = ''; const late = zh ? '阿乐那天也来' : 'Leo comes as well'; await friend('ava').say('ava', late, { replyToId: null }); await me.sees(late); await seesNone(hers, yes, late, ...others);
     });
-    await step('on my phone its box for her says that she would rather hear it from me, and asks what I want to tell her', async () => {
-      await me.tap('agent'); await me.sees(word('fromYou', { name: word('ava') })); const box = me.field(word('forAgent', { name: 'dots' })); must((await box.getAttribute('placeholder')).includes(word('tellThem', { name: word('ava') })), `The box says "${await box.getAttribute('placeholder')}"`); await me.tap('typing');
+    await step('on my phone its box for her says that it cannot reach her, and nothing that she has not said, and asks what I want to tell her', async () => {
+      await me.tap('agent'); await me.sees(word('cannotReach', { agent: 'dots', name: word('ava') })); const box = me.field(word('forAgent', { name: 'dots' })); must((await box.getAttribute('placeholder')).includes(word('tellThem', { name: word('ava') })), `The box says "${await box.getAttribute('placeholder')}"`); await me.tap('typing');
     });
     await step('under its name among my agents stand the switch, what it may say and what it wrote, with no sentence between them or anywhere on the page, and no list of chats', async () => {
       await me.home(); await me.tab('aboutMe'); await me.press(word('myAgents')); await me.sees(word('wroteLately')); const all = await me.screen(), row = ['mayAnswer', 'maySay', 'wroteLately'].map((key) => word(key)).join(' '); must(all.includes(row), `The page has more than "${row}": ${all}`);
