@@ -753,8 +753,8 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .demo-step .setting-copy strong { font-weight: 500; }
 .demo-step button { grid-column: 2; justify-self: start; }
 
-.outcome-form { display: grid; gap: 16px; margin-top: 16px; }
-.outcome-form label { display: grid; gap: 6px; }
+.outcome-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.outcome-form label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .outcome-form fieldset { margin: 0; padding: 0; border: 0; }
 .outcome-form .agent-choice { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: var(--type-body); }
 
