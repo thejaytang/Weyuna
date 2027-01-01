@@ -25,6 +25,14 @@ test('which questions of an agent ask for a day or an hour, for who brings what,
   for (const [question, yes, no] of [['帮米粒问一下：谁有折叠桌？', ['我有', '我家有', '有一个', '我有折叠桌'], ['我有肝炎', '没有吧']], ['Asking for Mia: does anyone have a tent?', ['I do', "I've got one"], ['I have a date']]]) assert.deepEqual([yes.filter((v) => !goes(question, v)), no.filter((v) => goes(question, v))], [[], []], question);
 });
 
+test('a number by itself is an hour where the question asks for nothing but the hour, and it is as bare as a yes', () => {
+  const hour = ['帮米粒问一下：周六几点集合？', 'Asking for Mia: what time on Friday?'], day = ['帮米粒问一下：哪天几点？', '帮米粒问一下：周几方便？', 'Asking for Mia: which day suits you?', 'Asking for Mia: when shall we meet?', '帮米粒问一下：几个人来？'], says = ['7', '7吧', '大概7', '19', 'Seven', 'seven maybe', '7ish', 'half seven'];
+  for (const question of hour) assert.deepEqual([says.filter((v) => !goes(question, v)), ['1', '30', '7个', '7 people', 'seven?', '7 or 8', 'seven dwarfs'].filter((v) => goes(question, v))], [[], []], question);
+  for (const question of day) assert.deepEqual(says.filter((v) => goes(question, v)), [], question);
+  const after = (line, text) => goes(hour[0], line, { since: [{ text }] });
+  assert.deepEqual([after('7', '几个人来？'), after('7', '哈哈'), after('七点', '几个人来？')], [false, true, true]);
+});
+
 test('what others have written since decides too: a bare yes may be for any of it, a day only for a question that it would answer as well; and what is said to somebody else goes to no agent', () => {
   const after = (line, ...since) => goes(SUNDAY, line, { since: since.map((text) => (text === '[photo]' ? { text: '', attachments: [{}] } : { text })) });
   for (const since of [[], ['哈哈哈'], ['周四可以'], ['可以呀', '😂']]) assert.deepEqual([after('好', ...since), after('周六可以', ...since)], [true, true], since.join());

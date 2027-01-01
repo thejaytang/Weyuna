@@ -89,8 +89,13 @@ const PROPOSES = any('[吧呢?？]|那就|要不|不如|还是|最好|[改换]|�
 const SIGH = /^(?:都|才|又|终于)|(?<!(?:^就|那就|[改换定约挪]).{0,4})[了啦咯喽]$|^(?:it'?s|is it) (?:only )?[\ue000\ue001]$/iu, CALENDAR = /^(?:今|明|后|大后)天[就又都是]*(?:周|星期|礼拜)[一二三四五六日天末]/u;
 const GREETS = /^[\ue000\ue001]好[呀啊]?$|^(?:(?:see|talk|speak|catch|tell).*)?later$|^早(?:一?点|些)(?:休息|睡)|你.{0,3}没事|不一定|不确定|看情况/iu, NO_YES = /^[我都也那真]*(?:不?(?:[行好成中妥]|可以)|[来去])[了啦]|^(?:那?就[好行]|我去|it works)$/iu;
 const bareOf = (v) => v.replace(/[!！。.~～\s]+$/u, ''), empty = (v, ...lists) => !SAID.test(without(without(v, TAGS, ...lists), PAD, SHORT, BITS));
+// A number by itself is an hour where nothing but the hour is asked (几点？, What time on Friday?): under a question for the day 7 may be the 7th. It counts as a bare yes does, for 几个人？ of somebody
+// else since is answered by it too; and 1 alone is a yes among friends in China.
+const HOUR = /几点|\b(?:what|which) (?:time|hour)\b/i, NO_HOUR = /哪一?[天几日]|[周期拜]几|几号|哪个?(?:日子|周末|晚上|下午)|\bwhen\b|\b(?:what|which) (?:day|date|evening|night|weekend)\b/i;
+const BARE_HOUR = new RegExp(`^(?:(?:maybe|perhaps|around|about|at|say|like|make it|大概|差不多|就|那就|要不)\\s*)?(?:(?:half )?(?:${EN_HOUR})|1[0-9]|2[0-3]|[2-9])(?:ish)?\\s*(?:maybe|then|please|for me|左右|吧|呀|啊|呗|咯|哈)?[\\s!！。.~～]*$`, 'i');
 // A piece under a question for a time: it `says` one, or is one `alone`; a bare `yes` or no; or nothing that is plain.
-function timely(v, soon) {
+function timely(v, soon, hour) {
+  if (hour && BARE_HOUR.test(v)) return 'yes';
   const w = bareOf(timed(v, soon)), how = (...lists) => has(without(w, TAGS), ...lists) || has(without(w, TAGS, PAD), SHORT);
   if (GREETS.test(bareOf(v)) || GREETS.test(w) || !empty(w, FREE, HOW, BESIDE)) return null;
   if (w.includes(M)) return /到(?!时)|arrive|there\b/iu.test(v) ? null : 'says'; // 不过我可能晚半小时到
@@ -155,9 +160,10 @@ const words = once();
 const read = (asks, whole, soon = false) => words(`${asks.slice(0, LONG)}\0${whole.slice(0, LONG)}\0${soon}`, () => {
   const question = asks.slice(0, LONG), line = whole.slice(0, LONG);
   const kind = asksFor(question), [, asker] = /帮\s*(\S{1,12}?)\s*问一下|asking for ([^:：]{1,24})/iu.exec(question)?.filter((v, i) => !i || v) ?? [], said = spoken((asker ? line.replaceAll(asker, /\p{sc=Han}/u.test(line) ? '你' : 'you') : line).replace(OPENS, '').replaceAll('’', "'")).replace(/@\S+/g, ' ').replace(LAUGH, ' ').replace(PICTURE, ' ').replace(/\bgood (?:night|morning|evening|afternoon)\b/gi, ' ').replace(/(?<![ap]\.?m)\.(?=\s|$)/gi, '。');
+  const hour = HOUR.test(question) && !NO_HOUR.test(question);
   let after = soon; // Thursday works, say seven
   const of = (v) => {
-    const by = kind === 'when' ? timely(v, after) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && WHO_HAS.test(question) && I_HAVE.test(bareOf(v)) ? 'yes' : kind === 'things' && !aboutIt(v) && (bringsIt(v) || (after && /\b(?:too|as well)\b/i.test(v) && isObject(tidy(v)))) && 'says'; // I'll bring stickers, chalkboard too
+    const by = kind === 'when' ? timely(v, after, hour) : kind === 'yes' ? agreed(v) && 'yes' : kind === 'things' && WHO_HAS.test(question) && I_HAVE.test(bareOf(v)) ? 'yes' : kind === 'things' && !aboutIt(v) && (bringsIt(v) || (after && /\b(?:too|as well)\b/i.test(v) && isObject(tidy(v)))) && 'says'; // I'll bring stickers, chalkboard too
     after ||= Boolean(by);
     return by || (NEW_TOPIC.test(v) && !v.replace(NEW_TOPIC, '') ? 'topic' : aboutIt(v) ? 'about' : NOT_KNOWN.test(v) || STILL_THINKS.test(v) ? 'off' : asksSomething(v) ? 'asks' : besideIt(v, kind === 'things') ? 'beside' : 'other');
   };
