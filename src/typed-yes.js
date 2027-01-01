@@ -82,7 +82,7 @@ const samePlan = (question, card, matter) => { const known = new Set(wordsOf(`${
 export function sameTime(question, card, { names, asked, zone, due, matter } = {}) {
   const offer = oneOffer(question, { names, asked, zone }), c = plain(card, names), times = [...c.matchAll(TIME)], on = due && clock(due, zone); if (!offer || PRIVATE.test(c) || times.length > 1 || (matter != null && !samePlan(question, c, matter))) return false;
   const from = on && clock(asked, zone), said = [...c.matchAll(DAY)].map((m) => dayOf(m, asked, zone)), at = times.length ? minutes(times[0]) : on ? on.at : null;
-  return at === offer.at && !(times.length && apart(halfOf(times[0]), offer.half)) && (!on || (on.at === at && !apart(on.half, offer.half))) && (on ? said.every((d) => d.ahead != null || d.day === (/^d/.test(d.day) ? `d${on.date}` : on.day)) && (offer.days.length ? offer.days.every((d) => isThat(d, on, from)) : on.days === from.days) : said.every((d) => !offer.days.length || offer.days.some((o) => o.day === d.day))); // 周六 on a card for Sunday is neither
+  return at === offer.at && !(times.length && apart(halfOf(times[0]), offer.half)) && (!on || (on.at === at && !apart(on.half, offer.half))) && (on ? said.every((d) => isThat(d, on, from)) && (offer.days.length ? offer.days.every((d) => isThat(d, on, from)) : on.days === from.days) : said.every((d) => !offer.days.length || offer.days.some((o) => o.day === d.day))); // 周六 on a card for Sunday is neither
 }
 
 // What an answer may be made of. No place in it takes just any word: 给你 takes 看 and not 回复, 带 what one brings and not 孩子看病, thanks for
