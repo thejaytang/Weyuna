@@ -227,6 +227,15 @@ test('to a question of an agent whose answers no words tell nothing goes by itse
   assert.deepEqual(await card(), [[], undefined, undefined]);
 });
 
+test('what answers my question after my agent has asked on about something else is not lost: my card offers it', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-studio', mine = await f.say('mia', chat, { text: 'What time do we meet on Saturday?' });
+  const { message: goal } = await f.goal({ messageId: mine.id, text: 'Find out' }, chat), unseen = async () => (await f.view('mia')).messages.find((m) => m.id === goal.id).assist.unseen;
+  await dots.write(chat, { text: 'Asking for Mia: @ava who brings the lamps?', goalId: goal.id, replyToId: mine.id, mentions: ['ava'] });
+  const say = async (text) => (await f.ava(`/conversations/${chat}/messages`, 'POST', { text })).message; // typed in the chat, under nothing
+  const nine = await say('Saturday at nine works, did you see the match'), lamps = [await say('the train was late again'), await say('I can bring two lamps I think')][1];
+  assert.deepEqual((await unseen())?.toSorted(), [nine.id, lamps.id].toSorted());
+});
+
 test('behind the tick a friend does not read that I gave my agent a line of theirs from before it asked them anything, also once my own question is taken back', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-studio', had = async (m) => [f.store.state.given['mia/dots'][m.id], (await f.view('ava')).messages.find((v) => v.id === m.id).had];
   const mine = await f.say('mia', chat, { text: 'Which cake do you all like?' }), { message: goal } = await f.goal({ messageId: mine.id, text: 'Find out which cake' }, chat), hers = await f.say('ava', chat, { text: 'The one with lemon' });
