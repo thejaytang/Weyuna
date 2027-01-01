@@ -436,7 +436,7 @@ export function simulate(store) {
       const line = (typeof text === 'function' ? text() : text) ?? saysBack(m, turns++), said = voice(s, uid, m.text).say(line);
       const under = s.messages.findLast((v) => v.conversationId === c.id && v.seq > m.seq && v.senderId.includes('/') && ownerOf(s, v.senderId) === m.senderId && v.mentions?.includes(uid))?.id ?? to;
       const says = AHEAD.has(line) ? inStretch(said, m.text, s.friends?.offset) ?? ahead(said, s.friends?.offset) : said;
-      if (free()) await as(uid, () => store.sendMessage(c.id, { text: says, clientMessageId: `demo:${m.id}`, ...(under && toAgent(c, uid, under, says)) }));
+      if (free()) await as(uid, () => store.sendMessage(c.id, { text: says, clientMessageId: `demo:${m.id}`, ...(under ? toAgent(c, uid, under, says) : alsoTo(store, c, uid, says)) }));
     };
     const mine = typed, key = `${uid} ${c.id}`;
     mine.add(key);
@@ -803,6 +803,9 @@ export function simulate(store) {
   const apart = (topic, words) => (!store.demoReplies || off(store.viewer) || (whenTold(words).when && !tooLate(store.state, topic?.id, whenTold(words).when)) || anyDay(words) || (!words && !forTime(topic.text)) ? null : BRINGS.test(words) ? { targetId: undefined } : {});
   return { daily, mark, apart };
 }
+
+// A stand-in has no strip over their field: what they write goes along to the agent of somebody who is away (`also`) where it would have stood there, and nowhere else.
+export const alsoTo = (store, c, uid, text) => { const also = c.memberIds.find((who) => who !== uid && store.asksAway(c, who, uid, { text })); return also && { also }; };
 
 // In a demo the clock is quick: what an agent does at an hour comes now. A grey line before it tells its owner alone which hour that is; a
 // millisecond before, for of the same moment the app draws a card first.
