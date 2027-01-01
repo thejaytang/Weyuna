@@ -224,6 +224,16 @@ test('to a question of an agent whose answers no words tell nothing goes by itse
   assert.deepEqual([(await dots.news()).map((e) => e.message.content.text), (await f.view('ava')).messages.find((m) => m.id === hand.id).had], [['or chocolate'], { 'mia/dots': 'answer' }]);
 });
 
+test('behind the tick a friend does not read that I gave my agent a line of theirs from before it asked them anything, also once my own question is taken back', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-studio', had = async (m) => [f.store.state.given['mia/dots'][m.id], (await f.view('ava')).messages.find((v) => v.id === m.id).had];
+  const mine = await f.say('mia', chat, { text: 'Which cake do you all like?' }), { message: goal } = await f.goal({ messageId: mine.id, text: 'Find out which cake' }, chat), hers = await f.say('ava', chat, { text: 'The one with lemon' });
+  await dots.write(chat, { text: 'Asking for Mia: @ava and which colour?', goalId: goal.id, mentions: ['ava'] });
+  await f.give(goal);
+  assert.deepEqual(await had(hers), ['answer', undefined]);
+  await f.mia(`/messages/${mine.id}`, 'DELETE');
+  assert.deepEqual(await had(hers), ['answer', undefined]);
+});
+
 test('of what she writes to my agent\'s question in a chat of two my card asks me about what may be an answer, says so of what only I got, and never that she is silent', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-mia', { message: goal } = await f.goal({ text: 'Find a day for the stickers' }), { message: q } = await dots.write(chat, { text: 'Asking for Mia: Sunday, does that work?', goalId: goal.id });
   const send = async (text, body) => (await f.ava(`/conversations/${chat}/messages`, 'POST', { text, ...body })).message, card = async () => { const { answeredAt, unseen, confided, wrote } = (await f.view('mia')).messages.find((m) => m.id === goal.id).assist; return [Object.keys(answeredAt), unseen, confided, wrote]; };

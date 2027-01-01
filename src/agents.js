@@ -956,10 +956,10 @@ export function gave(store, a) {
   if (first) store.commit('agent.looked', () => ({ uid: a.uid })).catch((error) => console.error('Could not save that an agent looked in:', error));
 }
 // Which agents have this line of a person's, for the sheet behind its tick, and no more than those there can know anyway: their own; one of a friend's that they answered with it, at its card too (`answer`), or sent it to (`sent`); and one that wrote about it in the chat, or
-// brought a list that everybody has with it in a row (`shown`); and one whose own question it answers, and that has it from its owner. What else a friend showed their agent for themselves nobody is told.
+// brought a list that everybody has with it in a row (`shown`); and one whose own question, asked before it, it answers, and that has it from its owner. What else a friend showed their agent for themselves nobody is told.
 export const whoHas = (s, c, m, uid, shown = []) => Object.fromEntries(s.agents.filter((a) => a.uid !== m.senderId && has(s, a.uid, m.id) && mayRead(s, c, m, a.uid)).flatMap((a) => {
   const by = s.given[a.uid][m.id], answer = a.ownerUid !== uid && (['reply', 'box', 'card'].includes(by) ? 'answer' : by === 'away' && m.also === a.ownerUid && 'sent');
-  const tapped = !answer && s.messages.some((g) => g.assist?.shown?.[m.id] && g.assist.agentUid === a.uid && !g.deleted && behind(s, g)?.lines[0].senderId === a.uid);
+  const tapped = !answer && s.messages.some((g) => g.assist?.shown?.[m.id] && g.assist.agentUid === a.uid && !g.deleted && [behind(s, g)?.lines[0]].some((q) => q?.senderId === a.uid && q.seq < m.seq));
   return answer || tapped || a.ownerUid === uid || shown.includes(a.uid) ? [[a.uid, answer || 'given']] : [];
 }));
 
