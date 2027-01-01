@@ -70,7 +70,6 @@ const said = {
       part(text) {
         tell(device, { type: 'part', n, text });
         tick();
-        if (text.startsWith('event: state\ndata: {"type":"message.created"')) news(device);
       },
       end: () => tell(device, { type: 'ended', n }),
     }));
@@ -96,19 +95,19 @@ function choose(id) {
   for (const button of document.querySelectorAll('[data-choose]')) {
     const on = button.dataset.choose === id;
     button.setAttribute('aria-pressed', on);
-    if (on) button.classList.remove('has-news');
   }
   if (id === 'desk') fit();
   if (left !== id) tell(devices.find((v) => v.id === left), { type: 'left' }); // its keyboard goes, and does not come again by itself
-  if (left === 'ava' && id !== 'ava' && waitsFor('ava')) document.querySelector('[data-choose=ava]').classList.add('has-news');
+  waiting();
   devices.find((v) => v.id === id).frame?.contentWindow.focus(); // or the app does not know that somebody is looking at it, and reads nothing
 }
 // What this friend has been asked and has yet to answer: by somebody's agent, or on a card. While the demo starts anew it has no state yet, and nothing waits.
 const waitsFor = (uid) => store.state?.conversations.some((c) => c.memberIds.includes(uid) && (asksMe(store.state, c, uid, store.chatPrefs(c, uid).passed).some((v) => !v.until) ||
   c.outcomes?.some((o) => o.status === 'proposed' && !o.heldFor && o.required.includes(uid) && !o.confirmedBy.includes(uid))));
-// A dot where something came for somebody who is not on screen. The computer is a phone's owner once more, and has nothing new of its own.
-function news(device) {
-  if (device.id !== 'desk' && device.as !== devices.find((v) => v.id === root.dataset.show).as) document.querySelector(`[data-choose="${device.id}"]`).classList.add('has-news');
+// A dot where something waits for somebody who is not on screen, and nowhere else: not for a line that is only new. The computer is a phone's owner once more.
+function waiting() {
+  const on = devices.find((v) => v.id === root.dataset.show)?.as;
+  for (const v of devices) if (v.id !== 'desk') document.querySelector(`[data-choose="${v.id}"]`).classList.toggle('has-news', v.as !== on && waitsFor(v.as));
 }
 
 // The steps of the guide that are done already say so. After what is happening now, and once for all of it.
@@ -116,6 +115,7 @@ let ticking;
 function tick() {
   ticking ??= setTimeout(() => {
     ticking = undefined;
+    waiting();
     const done = stepsDone(store.state);
     for (const list of document.querySelectorAll('ol')) [...list.children].forEach((step, i) => step.classList.toggle('is-done', done[i]));
   });

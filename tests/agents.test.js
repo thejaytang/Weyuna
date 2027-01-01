@@ -550,8 +550,8 @@ test('a scripted agent says what is new and what is open, in the language of its
   for (const [text, says] of [['What did I miss?', /^I cannot see what you write to each other/], ['我错过了什么', /^你们聊的我看不到/]]) assert.match(answer(text).text, says); // the tap gives it the lines, and words do not
   for (const note of notes.slice(0, 4)) assert.ok(note.cites.length > 0 && note.cites.every((id) => shared.has(id)), note.text);
   const [missed, zhMissed, open, zhOpen, other, zhOther] = notes.map((n) => n.text);
-  assert.match(missed, /^4 new from Leo and Sora\.\nWaiting for your answer: Leo\.\nStill waiting for a yes: Mia takes the 10:05/);
-  assert.match(zhMissed, /^Leo、Sora发了 4 条。\nLeo在等你回。\n还等点头：/);
+  assert.match(missed, /^4 new from Leo, Sora and Leo's AI\.\nWaiting for your answer: Leo\.\nStill waiting for a yes: Mia takes the 10:05/);
+  assert.match(zhMissed, /^Leo、Sora、Leo的 AI 发了 4 条。\nLeo在等你回。\n还等点头：/);
   assert.match(open, /^Still waiting for a yes: Mia takes the 10:05/);
   assert.match(zhOpen, /^还等点头：/);
   assert.equal(other, "I can't do this one.");

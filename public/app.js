@@ -3380,9 +3380,9 @@ function startOtherwise(title, { start }) {
 // what the demo's stand-in stands for. `kept`: the one switch over there worth knowing, as advice: only Anthropic's pages were read, the others in a search's words.
 const OVER_THERE = {
   duet: { where: 'Claude, on a paid plan', steps: 'In Claude tap Add, then Connect.',
-    missed: 'Not connected yet', home: 'https://claude.ai/duet', app: 'Claude', taps: ['Add', 'Connect'],
+    missed: 'Not connected yet', home: 'https://claude.ai/duet', app: 'Claude', taps: ['Add to Claude', 'Connect Weyuna'],
     kept: 'What it sees stays in your Claude account. If it should not be used to train AI, look {where} and turn off “Help improve Claude”.' },
-  muse: { where: 'Meta, free', steps: 'Copied', home: 'https://muse.ai/', app: 'Muse', taps: ['Paste', 'Send', 'Connect'],
+  muse: { where: 'Meta, free', steps: 'Copied', home: 'https://muse.ai/', app: 'Muse', taps: ['Paste into Muse', 'Send', 'Connect Weyuna'],
     kept: 'What it sees stays in your Muse account. If it should not be used to train AI, look in Muse under Settings > Data controls and turn off “Help improve our AI models”.',
     missed: 'Send Muse the sentence that is copied, then tap Connect on its card.',
     paste: 'Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): {address} Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.' },
@@ -3631,7 +3631,7 @@ const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Start. Wait a few seconds. If it suits you, tap {yes}.' },
   { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'In {chat}, first send “Who brings what to the stall?”, then tap AI and the first of the two times. When its card asks whether dots may see an answer, tap the green word. Then the list comes, and you see it first.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: 'Open the chat with {ava}, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it.' },
-  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat}, tap AI, Duet, Add and Connect, write “Who brings what?” and tap Ask everyone. Then only {mia} is missing: as {mia}, answer in {chat}, and {ava}\'s list is complete.' },
+  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat}, tap AI, Duet, Add to Claude and Connect Weyuna, write “Who brings what?” and tap Ask everyone. Then only {mia} is missing: as {mia}, answer in {chat}, and {ava}\'s list is complete.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.

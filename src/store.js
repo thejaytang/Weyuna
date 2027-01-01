@@ -1516,6 +1516,8 @@ export class Store {
     const kept = !until && last && !last.assist.ended ? last.assist : {};
     if ((!topic || own) && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
     let made;
+    // The demo's script knows an ask of its own, also where somebody else's message came along.
+    if (a.demo && topic && !alone && this.script?.itsOwn(topic, text)) return this.commit('message.created', () => ask({ ...goal, targetId: undefined }));
     if (nobody) {
       // What I want to say myself my agent does not take up by my setting either, once ten minutes are over; where I named no message it can be any.
       const waiting = ownerSends ? (c.negotiations ?? []).filter((n) => n.bySetting && (!topic || n.topicId === topic.id) && LIVE.includes(n.status) && takesPart(s, n, me) && !n.approvedBy.includes(me)) : [];
