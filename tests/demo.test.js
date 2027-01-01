@@ -1737,6 +1737,9 @@ test('an ask of her own goes its own way, also while somebody else\'s message ca
     ['chat-ava', 'a5', '问问小雅周六能不能八点半先来帮我搬箱子', `${ASKS}周六能不能八点半先来帮米粒搬箱子？`], ['chat-ava', 'a5', '问问小雅几点到', `${ASKS}几点到？`]]) {
     const { asks: m, chat } = await given(id, messageId, text); assert.deepEqual([m.text, m.negotiationId, m.privateTo, chat(id).negotiations], [asks, undefined, undefined, undefined], text);
   }
+  // Sent once more, as its answer got lost on a bad line, it is the one goal.
+  const twice = await demo({ chinese: true }), same = () => twice.as('mia', () => twice.store.giveGoal('chat-stall', { agentUid: 'mia/dots', text: '问问大家谁有折叠桌', messageId: 's8' }));
+  assert.equal((await same()).id, (await same()).id);
   // What is about that message stays so.
   for (const text of ['周四晚上可以', '问问阿乐周四晚上行不行', '约大家周四晚上试摆']) assert.ok((await given('chat-stall', 's8', text)).asks.negotiationId, text);
   // What she answers to one question does not move the card of another.
