@@ -962,7 +962,7 @@ const leftAlone = (o) => o.status === 'declined' && Boolean(o.without?.includes(
 // `most`: how many of those it waits for stand by name before there is a number. The card has room for six, and there one looks whom to nudge;
 // a line of the chat list or a notification has not. Who has said yes is never more than three.
 function outcomeState(o, most) {
-  const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me), mine = yes.length < o.confirmedBy.length;
+  const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me), mine = yes.length < o.confirmedBy.length && o.proposedBy !== me; // what I put up by hand I have asked, and said no yes to
   const names = capital(peopleIn(mine ? [me, ...yes] : yes, { pair: mine })), others = missingFrom(o, most), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: calledBy(uid) }));
   if (o.heldFor) {
     if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(o.wantsOwner)].filter(Boolean).join(' · ');
@@ -975,8 +975,8 @@ function outcomeState(o, most) {
     if (o.look && leftOf(o).includes(me)) return t('Is the line about you right?');
     if (o.look) return long ? t('Nothing from {names}', { names: others }) : t(leftOf(o).length > 1 ? (unsaid.length ? '{others} have yet to look. Still missing: {names}' : '{others} have yet to look') : unsaid.length ? '{others} has yet to look. Still missing: {names}' : '{others} has yet to look', { others: capital(others), names: late });
     if (unsaid.length && !long && !leftOf(o).includes(me)) return t('Waiting for {others}. Still missing: {names}', { others, names: late });
-    if (long) return t(!o.confirmedBy.length ? 'No luck' : !yes.length ? 'You said yes' : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
-    if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
+    if (long) return t(!yes.length ? (mine ? 'You said yes' : 'No luck') : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
+    if (!mine && !yes.length) return t('Waiting for {names}', { names: others });
     if (mine) return t(yes.length ? '{names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
     const one = leftOf(o).length === 1 && !unsaid.length, many = one && yes.length > 1; // with a line missing it waits for more than that one yes
     if (one && leftOf(o)[0] === me) return t(yes.length > 3 && chatOf(o).memberIds.every((uid) => o.required.includes(uid)) ? 'Everyone but you said yes' : many ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
@@ -1453,11 +1453,14 @@ function openProposeOutcome(message, o) {
   const c = conversationById(message.conversationId), me = app.data.currentUserId, people = o ? [...o.required, ...(o.without ?? [])] : [message.senderId, ...(message.mentions || [])].map(ownerOf);
   openDialog(`<h2>${t('Make a plan')}</h2>
     <form id="outcome-form" class="outcome-form" data-message-id="${escapeHtml(message.id)}">
-      <textarea name="text" maxlength="500" rows="2" dir="auto" required aria-label="${t('Make a plan')}" placeholder="${t('What?')}">${escapeHtml(o?.text ?? wordsOf(message))}</textarea>
-      <label>${t('When?')}<input type="datetime-local" name="due" min="${escapeHtml(localInput(Date.now()))}"></label>
+      <textarea name="text" maxlength="500" rows="2" dir="auto" required aria-label="${t('Make a plan')}" placeholder="${t('What?')}">${escapeHtml(o?.text ?? '')}</textarea>
+      <label>${t('When?')}<input type="datetime-local" name="due" required min="${escapeHtml(localInput(Date.now()))}"></label>
       ${c.type === 'group' ? `<fieldset><legend>${t('Who?')}</legend>${c.memberIds.filter((uid) => uid !== me).map((uid) => `<label class="agent-choice"><input type="checkbox" name="people" value="${escapeHtml(uid)}" ${people.includes(uid) ? 'checked' : ''}> ${escapeHtml(personName(uid))}</label>`).join('')}</fieldset>` : ''}
-      <div class="dialog-actions"><button class="primary-button" type="submit">${t('Send')}</button></div>
+      <div class="dialog-actions"><button class="primary-button" type="submit" disabled>${t('Send')}</button></div>
     </form>`);
+  const form = element('outcome-form'), { text, due } = form.elements;
+  form.addEventListener('input', () => { form.querySelector('[type="submit"]').disabled = !text.value.trim() || !due.value; });
+  (o ? due : text).focus();
 }
 
 // A moment as a date field writes it: local, to the minute.
@@ -5432,7 +5435,7 @@ function bindStaticEvents() {
     event.preventDefault();
     if (event.target.id === 'outcome-form') {
       const form = new FormData(event.target), c = activeConversation();
-      const body = { text: form.get('text'), sourceId: event.target.dataset.messageId, ...(form.get('due') ? { due: onClock(Date.parse(form.get('due'))) } : {}),
+      const body = { text: form.get('text'), sourceId: event.target.dataset.messageId, due: onClock(Date.parse(form.get('due'))),
         people: c.type === 'group' ? form.getAll('people') : c.memberIds };
       const at = whereIAm();
       return void safely(async () => {
