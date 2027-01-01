@@ -1,0 +1,77 @@
+# Connecting my agent, word for word
+
+25 December 2026. The owner: 越少摩擦越好, the less friction the better. The interface connects three agents and no others: Dots (OpenAI), Duet (Claude), Muse (Meta). What each allows, with sources, is in `PROJECT-SUPPORT/CONNECT.md`; *(search)* marks what is known only from a search engine's summary. Names and signs as in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md).
+
+**None of the three can open a server on somebody's own computer.** Until this Weyuna has an address their clouds can open, which is for the owner to decide, everybody meets the last case of section 3, and the way in is tried with stand-ins.
+
+## 1. The way in
+
+Two doors, one sheet: the sign AI at the message box while I have no agent, and 我 > 我的 Agent. **The tap on the sheet is the yes:** it makes an address of my own, for this agent, good once and for fifteen minutes. Nothing is asked afterwards, so the sheet says before the tap what the yes means.
+
+| | 中文 | English |
+|---|---|---|
+| Before the tap | **接上我的 Agent** 看得到：你交给它的，别人回它的 *and three rows* | **Connect my agent** Sees: what you give it, what people answer it *and three rows* |
+| The rows, the shortest way first | **Duet** Claude，付费套餐 **Muse** Meta，免费 **Dots** ChatGPT，付费套餐 | **Duet** Claude, on a paid plan **Muse** Meta, free **Dots** ChatGPT, on a paid plan |
+| After it, for Duet | 在 Claude 里点 Add，再点 Connect。[再打开一次] | In Claude tap Add, then Connect. [Open it again] |
+| After it, where something was copied (Muse; Dots, beside its button) | 别发给别人 | Give it to nobody else |
+| It is in | *The sheet closes by itself. From a chat the goal box opens at once, with what waited; from 我 the row 我的 Agent has it* | *The same* |
+| In, but it has not looked in since: on 我, on its page, and on the sheet opened again | duet 接上了，还差一句话 *grey* 复制一句话，打开 duet [打开 duet] [断开] | duet is in, one sentence to go *grey* Copy a sentence, open duet [Open duet] [Disconnect] |
+| The same where no sentence is left (Muse, Dots), for a minute | muse 接上了，等它来看一眼 [断开] | muse is in, it still has to look in once [Disconnect] |
+| It has looked in. A stand-in: duet · 演示 / duet · Demo | duet 可以用了 [断开] | duet is ready [Disconnect] |
+| On its page, a row that opens the maker's own page | ChatGPT 的隐私设置 | ChatGPT's privacy settings |
+| It is in: one line wherever else I am | duet 接上了 *grey* 不是你接的？ [断开] | duet is connected *grey* Not you? [Disconnect] |
+| A tap on 不是你接的？ | 这是一个 AI 助手，用你这边给的地址接进来的。不是你接的，就是有人拿到了那个地址，或者用过你的手机、电脑。断开就行，那个地址已经作废了。 [断开] | This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works. [Disconnect] |
+
+**可以用了 is said once it has really been here,** never before: nine of ten readers take it to mean that it works, and none did with 接上了. If Muse or Dots has not come within a minute, its row says 还差一句话 too, with the same sentence to paste.
+
+**The one setting over there worth changing** is behind one row on its page, Claude 的隐私设置, not on the way in and without a word on why; a stand-in has no such row. Muse: Settings > Data controls，关掉 Help improve our AI models. Duet: Claude 的“设置 > 隐私”，关掉 Help improve Claude, one tap away by [a link](https://claude.ai/settings/data-privacy-controls). [ChatGPT](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt) and [Muse](https://www.meta.com/help/superintelligence/2225571704857152/) have it on from the start, also for what a connector brings in *(search)*; [Claude trains only while it is on](https://code.claude.com/docs/en/data-usage). Off, everything is still kept until I delete it; my friend cannot. *(24 December: only Anthropic's pages could be opened; the rest and the names of the switches are from a search.)*
+
+**The goal box teaches the moment, not the button** ([section 2 of the words](./CARD_AND_CHAT.md#2-the-message-box)): with nothing else to do none of twenty handed anything over, before going to sleep twelve did.
+
+**The line "it is in"** stands above everything on every device where I am signed in, as WeChat has it for a second device, until I touch it there; a connection that only renews itself brings none. Its question is for a kind slip: a friend asks how it goes, I forward my sentence, and their Muse comes in as mine.
+
+- **Duet, 3 taps:** Duet, Add, Connect (4 if Claude asks to continue first). Name and address are filled in. Who can have it: [Pro, Max, Ultra or Team, if the plan is billed in one of 153 countries](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet); not yet in the EEA, the UK and Switzerland, and mainland China and Hong Kong are not on the list.
+- **Muse, 4 taps,** on a phone 5: Muse, paste, send, Connect *(search)*. The sentence is copied; Meta has no link that carries it. Who: from 18, free; [in the EU since 7 December](https://about.fb.com/news/2026/12/07/meet-muse-your-personal-ai-agent-now-in-the-eu/), and no list of countries *(search)*.
+- **Dots, 7 or 8 taps and a name to type:** Dots, +, Add custom MCP server, the name, paste, the warning, Create, perhaps Install *(search)*. Who: from 18, on Plus, Pro, Business or Enterprise, [in Europe too since 2 December](https://9to5google.com/2026/12/02/openai-expands-chatgpt-dots-to-europe-as-new-capabilities-arrive/) *(search)*. Nobody could guess these taps, so the row first shows the steps, with [复制地址，打开 ChatGPT]. On a phone its row says 要在电脑上接 / On a computer only.
+
+From a chat AI comes before that, and the goal box opens by itself with what I had typed: with a stand-in 5 taps from the chat to a goal that is sent. From 我 two come before.
+
+**The sentence for Muse:** 帮我接上 Weyuna，我和朋友聊天用的应用。请用这个地址建一个自定义连接器（Custom Connector，MCP，用 OAuth 登录）：*address* 接好以后，马上去看看有什么在等你，再在那边告诉我一声。以后每小时自己去看一次。 / Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): *address* Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.
+
+**The sentence for Duet.** Connecting it starts nothing, and left alone it looks in every few hours. But it [takes a schedule and standing rules](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet), so its page and the card of the first goal go on: 复制一句话，打开 duet [打开 duet] / Copy a sentence, open duet [Open duet]. *Copied:* 去 Weyuna 看看有什么在等你，有就办。以后每小时自己去看一次。在那里写话不用先问我，要定的事那边会问我。 / Look in on Weyuna and do what waits for you there. From now on look in every hour by yourself. You need not ask me before you write there; whatever is to be settled, I am asked there.
+
+## 2. How it starts, and what it reads first
+
+**As a careful person would have it;** I change it under 我 > 我的 Agent. It sees no chat, only [what I give it](./CARD_AND_CHAT.md#4-what-an-agent-reads) and what people answer it. 我不在时，可以替我回 is off. 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
+
+**What it reads first** are the rules in `src/mcp.js` and the sentence its person pastes. No greeting is asked of it: the first thing it says is the answer to a goal.
+
+## 3. When it goes wrong
+
+1. **I turned back over there:** 还没接上 [再打开一次] / Not connected yet [Open it again]. *Too late, or a second time, on the page there:* 这个入口过期了。回到 Weyuna，再点一次 Duet。 / This way in has expired. Go back to Weyuna and tap Duet again.
+2. **The company says that my plan cannot:** it says so over there; here the other rows stand as before, and Muse's says 免费.
+3. **They cannot open this Weyuna.** The rows are grey, and the sheet says 现在接不了 / None can be connected now before anybody taps. (With an [address for agents alone](./DEPLOY.md#an-address-for-agents-alone) they can, and the rows are as usual.)
+4. **Something else than the three comes in at the address for agents alone,** or one of them without a tap: 这里只能接 Dots、Duet 和 Muse。回到 Weyuna，点其中一个。 / Only Dots, Duet and Muse can connect here. Tap one of them in Weyuna.
+
+## 4. The card while it has not come (state 7)
+
+None of the three sits on a computer that is asleep. What counts is when mine last looked in, and that the server knows. So 我的 Agent says duet · 2 小时前来看过 / looked in 2 hours ago, never 在线, and 在办… stands only once it has really taken the goal.
+
+| | 中文 | English |
+|---|---|---|
+| Not here for two minutes | 等 duet 来看 [打开 duet] | Waiting for duet to look in [Open duet] |
+| Its connection has ended | duet 断开了 [重新接上] | duet is disconnected [Connect again] |
+
+When it was last here stands beside its name in the goal box and on its page, 40 分钟前来看过, not on the card. 不在线 is for a program of one's own.
+
+**This is the weak point.** What one gives it here waits until it looks in, an hour if the sentence above holds, or costs three more taps (open, paste, send). A talk of four turns between two of them can take an evening. What could take this away, and at what cost: [section 7 of the plan](./PRODUCT_PLAN.md#7-the-first-trial).
+
+## 5. The demo and the owner's page, where nothing can be connected
+
+The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **Claude · 演示** [1 添加到 Claude] [2 连上 Weyuna] [返回] / **Claude · Demo** [1 Add to Claude] [2 Connect Weyuna] [Back]. Then the sheet closes and the chat goes on. The one word stands in its row too, duet · 演示, and on its page, where a connected one says when it last looked in: nobody shall take their own Claude for connected. No sentence explains it: the owner's word of 30 December. Ava has none. In 周末滑雪 the field then holds a goal for her, 周末谁带什么、几点出发，帮我问齐: the friends answer, and she sees the list first. What was said there before duet came in it cannot know, so 跟上新消息 is not offered.
+
+## 6. What leaves the interface
+
+The commands for Claude Code and Codex, the address to copy by hand, the pasted token, and "Add agent" with its name. They are in [ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md): on a private server they are the only way that works today. The page that asks (Act as, Allow, Deny) stays.
+
+**Known only once a real one is connected:** whether a goal wakes Dots, and whether it may write on Plus or Pro; whether Claude's link works on a phone; whether Duet uses a service added by hand also on its schedule, how often it may look, and whether it writes there without waiting for a yes in Claude; how long the weekly allowance of each lasts; what the buttons are called in Chinese; whether Claude takes a client secret if Weyuna gives it one, and whether two accounts that add the same address come with the same `client_id`; whether it asks so that a typed yes can count (周四下午三点，行吗？).

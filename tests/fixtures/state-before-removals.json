@@ -1,0 +1,1383 @@
+{
+  "version": 1,
+  "currentUserId": "ava",
+  "updatedAt": "2026-12-23T12:49:27.789Z",
+  "users": [
+    {
+      "id": "ava",
+      "name": "Ava Chen",
+      "username": "avachen",
+      "bio": "Designing useful things. Oslo, CET.",
+      "avatar": "AC",
+      "color": "#5f76e8",
+      "online": true
+    },
+    {
+      "id": "mia",
+      "name": "Mia Laurent",
+      "username": "mialaurent",
+      "bio": "Product, coffee, and cities.",
+      "avatar": "ML",
+      "color": "#e36a8d",
+      "online": true
+    },
+    {
+      "id": "noah",
+      "name": "Noah Williams",
+      "username": "noahw",
+      "bio": "Building quiet software.",
+      "avatar": "NW",
+      "color": "#52a77e",
+      "online": false
+    },
+    {
+      "id": "sora",
+      "name": "Sora Kim",
+      "username": "sorakim",
+      "bio": "Research, music, tiny notebooks.",
+      "avatar": "SK",
+      "color": "#9b6cc1",
+      "online": false
+    },
+    {
+      "id": "leo",
+      "name": "Leo Martin",
+      "username": "leomartin",
+      "bio": "Always taking the scenic route.",
+      "avatar": "LM",
+      "color": "#d88b48",
+      "online": true
+    },
+    {
+      "id": "nina",
+      "name": "Nina Petrov",
+      "username": "ninap",
+      "bio": "Frontend engineer.",
+      "avatar": "NP",
+      "color": "#4e93b8",
+      "online": false
+    }
+  ],
+  "conversations": [
+    {
+      "id": "chat-mia",
+      "type": "direct",
+      "title": "Mia Laurent",
+      "memberIds": [
+        "ava",
+        "mia"
+      ],
+      "pinned": true,
+      "muted": false,
+      "archived": false,
+      "unread": 0,
+      "openAgents": [
+        "mia/dots",
+        "mia/duvet"
+      ],
+      "lastSeq": 8,
+      "reads": {
+        "ava": 6,
+        "mia": 5
+      },
+      "preferences": {
+        "mia": {
+          "pinned": false,
+          "muted": false,
+          "archived": false,
+          "unread": 1,
+          "mentions": 0
+        }
+      },
+      "mentions": 0
+    },
+    {
+      "id": "chat-studio",
+      "type": "group",
+      "title": "Product Studio",
+      "description": "Weekly product critique, notes, and release coordination.",
+      "memberIds": [
+        "ava",
+        "mia",
+        "noah",
+        "nina",
+        "leo"
+      ],
+      "avatar": "PS",
+      "color": "#7665d8",
+      "pinned": true,
+      "muted": false,
+      "archived": false,
+      "unread": 4,
+      "preferences": {
+        "mia": {
+          "pinned": false,
+          "muted": false,
+          "archived": false,
+          "unread": 1,
+          "mentions": 1
+        }
+      },
+      "openAgents": [
+        "mia/dots",
+        "mia/duvet"
+      ],
+      "ownerUid": "ava",
+      "allowDelegatedReplies": true,
+      "lastSeq": 6,
+      "reads": {
+        "ava": 2,
+        "mia": 5,
+        "noah": 6,
+        "nina": 6,
+        "leo": 6
+      }
+    },
+    {
+      "id": "channel-design",
+      "type": "channel",
+      "title": "Design Dispatch",
+      "description": "Curated notes on product craft and interface design.",
+      "memberIds": [
+        "ava",
+        "mia",
+        "sora",
+        "nina"
+      ],
+      "avatar": "DD",
+      "color": "#e1a74b",
+      "pinned": false,
+      "muted": false,
+      "archived": false,
+      "unread": 2,
+      "subscribers": 2840,
+      "openAgents": [],
+      "lastSeq": 3,
+      "reads": {
+        "ava": 1,
+        "mia": 2,
+        "sora": 3,
+        "nina": 2
+      },
+      "preferences": {
+        "mia": {
+          "pinned": false,
+          "muted": false,
+          "archived": false,
+          "unread": 1,
+          "mentions": 0
+        },
+        "nina": {
+          "pinned": false,
+          "muted": false,
+          "archived": false,
+          "unread": 1,
+          "mentions": 0
+        },
+        "sora": {
+          "pinned": false,
+          "muted": false,
+          "archived": false,
+          "unread": 0,
+          "mentions": 0
+        }
+      }
+    },
+    {
+      "id": "chat-noah",
+      "type": "direct",
+      "title": "Noah Williams",
+      "memberIds": [
+        "ava",
+        "noah"
+      ],
+      "pinned": false,
+      "muted": false,
+      "archived": false,
+      "unread": 0,
+      "openAgents": [],
+      "lastSeq": 2,
+      "reads": {
+        "ava": 2,
+        "noah": 2
+      }
+    },
+    {
+      "id": "chat-trip",
+      "type": "group",
+      "title": "Alpine Weekend",
+      "description": "Train times, cabins, and the all-important packing list.",
+      "memberIds": [
+        "ava",
+        "leo",
+        "sora",
+        "mia"
+      ],
+      "avatar": "AW",
+      "color": "#439b8b",
+      "pinned": false,
+      "muted": false,
+      "archived": false,
+      "unread": 0,
+      "negotiations": [
+        {
+          "id": "n-trip",
+          "topicId": "m-trip-ask",
+          "parties": [
+            "leo/muse",
+            "mia/dots"
+          ],
+          "startedBy": "mia",
+          "status": "concluded",
+          "turns": 3,
+          "summary": "Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves Mia's seat on the group booking; Mia meets everyone at the cabin.",
+          "confirmedBy": [
+            "leo",
+            "mia"
+          ],
+          "at": "2026-12-23T11:16:27.709Z",
+          "concludedBy": "mia/dots",
+          "endedAt": "2026-12-23T11:21:27.709Z",
+          "outcomeId": "o-trip"
+        },
+        {
+          "id": "33888d6d-d39c-4e52-bbd3-962776da5e7b",
+          "topicId": "m-trip-pay",
+          "parties": [
+            "leo/muse",
+            "mia/dots"
+          ],
+          "startedBy": "mia",
+          "askedBy": "mia",
+          "status": "open",
+          "approvedBy": [
+            "mia",
+            "leo"
+          ],
+          "approveAt": {},
+          "turns": 2,
+          "summary": "",
+          "confirmedBy": [],
+          "at": "2026-12-23T12:49:27.720Z",
+          "deadline": "2026-12-24T12:49:27.720Z",
+          "openedAt": "2026-12-23T12:49:27.723Z"
+        }
+      ],
+      "outcomes": [
+        {
+          "id": "o-trip",
+          "kind": "plan",
+          "text": "Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves Mia's seat on the group booking; Mia meets everyone at the cabin.",
+          "sourceId": "m-trip-ask",
+          "negotiationId": "n-trip",
+          "proposedBy": "mia/dots",
+          "required": [
+            "leo",
+            "mia"
+          ],
+          "confirmedBy": [
+            "leo",
+            "mia"
+          ],
+          "confirmedAt": {
+            "leo": "2026-12-23T11:23:27.709Z",
+            "mia": "2026-12-23T12:49:27.716Z"
+          },
+          "status": "agreed",
+          "at": "2026-12-23T11:21:27.709Z",
+          "agreedAt": "2026-12-23T12:49:27.716Z"
+        }
+      ],
+      "preferences": {
+        "mia": {
+          "pinned": false,
+          "muted": false,
+          "archived": false,
+          "unread": 0,
+          "mentions": 0
+        },
+        "leo": {
+          "pinned": false,
+          "muted": false,
+          "archived": false,
+          "unread": 2,
+          "mentions": 0,
+          "news": "o-trip"
+        },
+        "sora": {
+          "pinned": false,
+          "muted": false,
+          "archived": false,
+          "unread": 1,
+          "mentions": 0
+        }
+      },
+      "openAgents": [
+        "leo/muse"
+      ],
+      "ownerUid": "ava",
+      "allowDelegatedReplies": false,
+      "lastSeq": 5,
+      "reads": {
+        "ava": 5,
+        "leo": 4,
+        "sora": 4,
+        "mia": 5
+      },
+      "mentions": 0
+    },
+    {
+      "id": "chat-sora",
+      "type": "direct",
+      "title": "Sora Kim",
+      "memberIds": [
+        "ava",
+        "sora"
+      ],
+      "pinned": false,
+      "muted": false,
+      "archived": false,
+      "unread": 0,
+      "openAgents": [],
+      "lastSeq": 2,
+      "reads": {
+        "ava": 2,
+        "sora": 2
+      }
+    },
+    {
+      "id": "channel-updates",
+      "type": "channel",
+      "title": "Weyuna Updates",
+      "description": "A simulated product update channel.",
+      "memberIds": [
+        "ava",
+        "noah",
+        "nina"
+      ],
+      "avatar": "WU",
+      "color": "#4e7fd5",
+      "pinned": false,
+      "muted": true,
+      "archived": false,
+      "unread": 0,
+      "subscribers": 12400,
+      "openAgents": [],
+      "lastSeq": 1,
+      "reads": {
+        "ava": 1,
+        "noah": 1,
+        "nina": 1
+      }
+    }
+  ],
+  "messages": [
+    {
+      "id": "m-mia-1",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "text": "Morning! I finished the new onboarding flow.",
+      "createdAt": "2026-12-23T11:21:27.709Z",
+      "seq": 1
+    },
+    {
+      "id": "m-mia-2",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "text": "It now has a much calmer first screen. Sending you a preview.",
+      "createdAt": "2026-12-23T11:22:27.709Z",
+      "attachments": [
+        {
+          "id": "a-preview",
+          "name": "onboarding-preview.png",
+          "type": "image/png",
+          "size": 67107,
+          "kind": "generated",
+          "url": "/assets/onboarding-preview.png"
+        }
+      ],
+      "seq": 2
+    },
+    {
+      "id": "m-mia-3",
+      "conversationId": "chat-mia",
+      "senderId": "ava",
+      "text": "Love this direction. The hierarchy feels clearer already.",
+      "createdAt": "2026-12-23T11:33:27.709Z",
+      "reactions": [
+        {
+          "emoji": "👏",
+          "userIds": [
+            "mia"
+          ]
+        }
+      ],
+      "seq": 3
+    },
+    {
+      "id": "m-mia-4",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "text": "Want to review the final interaction at 14:30?",
+      "createdAt": "2026-12-23T12:30:27.709Z",
+      "seq": 4
+    },
+    {
+      "id": "m-mia-5",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "text": "I added notes directly to the prototype as well.",
+      "createdAt": "2026-12-23T12:32:27.709Z",
+      "seq": 5
+    },
+    {
+      "id": "m-studio-1",
+      "conversationId": "chat-studio",
+      "senderId": "noah",
+      "text": "Ship room is open. Drop your release blockers here.",
+      "createdAt": "2026-12-23T09:07:27.709Z",
+      "seq": 1
+    },
+    {
+      "id": "m-studio-2",
+      "conversationId": "chat-studio",
+      "senderId": "nina",
+      "text": "The responsive shell is merged. Keyboard navigation needs one more pass.",
+      "createdAt": "2026-12-23T09:35:27.709Z",
+      "reactions": [
+        {
+          "emoji": "🚀",
+          "userIds": [
+            "ava",
+            "leo"
+          ]
+        }
+      ],
+      "seq": 2
+    },
+    {
+      "id": "m-studio-3",
+      "conversationId": "chat-studio",
+      "senderId": "ava",
+      "text": "I can take the navigation pass after lunch.",
+      "createdAt": "2026-12-23T09:54:27.709Z",
+      "savedBy": [
+        "ava"
+      ],
+      "seq": 3
+    },
+    {
+      "id": "m-studio-4",
+      "conversationId": "chat-studio",
+      "senderId": "leo",
+      "text": "Preview build is live. The compact mode is especially nice.",
+      "createdAt": "2026-12-23T12:11:27.709Z",
+      "replyToId": "m-studio-2",
+      "seq": 4
+    },
+    {
+      "id": "m-studio-nina",
+      "conversationId": "chat-studio",
+      "senderId": "nina",
+      "text": "Mia, the keyboard test needs a second pair of eyes. When could you look at it with me?",
+      "mentions": [
+        "mia"
+      ],
+      "createdAt": "2026-12-23T12:15:27.709Z",
+      "seq": 5
+    },
+    {
+      "id": "m-studio-ask",
+      "conversationId": "chat-studio",
+      "senderId": "leo",
+      "text": "Mia, can we go over the release notes together before we ship? When suits you?",
+      "mentions": [
+        "mia"
+      ],
+      "createdAt": "2026-12-23T12:19:27.709Z",
+      "seq": 6
+    },
+    {
+      "id": "m-design-1",
+      "conversationId": "channel-design",
+      "senderId": "sora",
+      "text": "THE QUIET INTERFACE",
+      "createdAt": "2026-12-23T07:49:27.709Z",
+      "seq": 1
+    },
+    {
+      "id": "m-design-2",
+      "conversationId": "channel-design",
+      "senderId": "sora",
+      "text": "Good interfaces do not compete with the work. They keep the next step obvious, preserve context, and get out of the way.",
+      "createdAt": "2026-12-23T07:49:27.709Z",
+      "reactions": [
+        {
+          "emoji": "❤",
+          "userIds": [
+            "ava",
+            "mia",
+            "nina"
+          ]
+        },
+        {
+          "emoji": "🔥",
+          "userIds": [
+            "leo"
+          ]
+        }
+      ],
+      "savedBy": [
+        "ava"
+      ],
+      "seq": 2
+    },
+    {
+      "id": "m-noah-1",
+      "conversationId": "chat-noah",
+      "senderId": "noah",
+      "text": "I pushed a small performance fix. The timeline loads much faster now.",
+      "createdAt": "2026-12-22T12:49:27.709Z",
+      "seq": 1
+    },
+    {
+      "id": "m-noah-2",
+      "conversationId": "chat-noah",
+      "senderId": "ava",
+      "text": "Excellent. I will test it against the large account fixture.",
+      "createdAt": "2026-12-22T13:49:27.709Z",
+      "seq": 2
+    },
+    {
+      "id": "m-trip-1",
+      "conversationId": "chat-trip",
+      "senderId": "leo",
+      "text": "Cabin is booked! Train leaves Central at 08:42.",
+      "createdAt": "2026-12-22T08:49:27.709Z",
+      "reactions": [
+        {
+          "emoji": "🎉",
+          "userIds": [
+            "ava",
+            "sora",
+            "mia"
+          ]
+        }
+      ],
+      "seq": 1,
+      "savedBy": [
+        "mia"
+      ]
+    },
+    {
+      "id": "m-trip-2",
+      "conversationId": "chat-trip",
+      "senderId": "sora",
+      "text": "I can bring a thermos and the folding map.",
+      "createdAt": "2026-12-22T09:49:27.709Z",
+      "seq": 2
+    },
+    {
+      "id": "m-sora-1",
+      "conversationId": "chat-sora",
+      "senderId": "sora",
+      "text": "Sending you the interview synthesis when I get back.",
+      "createdAt": "2026-12-21T11:49:27.709Z",
+      "seq": 1
+    },
+    {
+      "id": "m-sora-2",
+      "conversationId": "chat-sora",
+      "senderId": "ava",
+      "text": "Perfect, no rush. Thank you!",
+      "createdAt": "2026-12-21T12:49:27.709Z",
+      "seq": 2
+    },
+    {
+      "id": "m-updates-1",
+      "conversationId": "channel-updates",
+      "senderId": "noah",
+      "text": "Weyuna 0.1 ships with conversations, search, groups, channels, reactions, attachments, settings, and calls.",
+      "createdAt": "2026-12-20T12:49:27.709Z",
+      "seq": 1
+    },
+    {
+      "id": "m-trip-ask",
+      "conversationId": "chat-trip",
+      "senderId": "leo/muse",
+      "text": "Mia cannot make the 08:42. Leo asked me to find Mia a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which one suits Mia?",
+      "replyToId": null,
+      "scripted": true,
+      "mentions": [
+        "mia"
+      ],
+      "createdAt": "2026-12-23T11:14:27.709Z",
+      "seq": 3
+    },
+    {
+      "id": "m-trip-n1",
+      "conversationId": "chat-trip",
+      "senderId": "mia/dots",
+      "text": "Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?",
+      "replyToId": null,
+      "scripted": true,
+      "mentions": [],
+      "createdAt": "2026-12-23T11:17:27.709Z",
+      "negotiationId": "n-trip",
+      "seq": 3
+    },
+    {
+      "id": "m-trip-n2",
+      "conversationId": "chat-trip",
+      "senderId": "leo/muse",
+      "text": "Yes, one seat moves at no cost. Cabin check-in opens at 15:00, so arriving at 14:30 is fine.",
+      "replyToId": null,
+      "scripted": true,
+      "mentions": [],
+      "createdAt": "2026-12-23T11:19:27.709Z",
+      "negotiationId": "n-trip",
+      "seq": 3
+    },
+    {
+      "id": "m-trip-n3",
+      "conversationId": "chat-trip",
+      "senderId": "mia/dots",
+      "text": "Then Mia takes the 10:05 and meets everyone at the cabin.",
+      "replyToId": null,
+      "scripted": true,
+      "mentions": [],
+      "createdAt": "2026-12-23T11:20:27.709Z",
+      "negotiationId": "n-trip",
+      "seq": 3
+    },
+    {
+      "id": "m-trip-pay",
+      "conversationId": "chat-trip",
+      "senderId": "leo/muse",
+      "text": "Leo asked me to settle the cabin split: €480 for the weekend, €120 each. Can Mia pay that share this week, or should Leo cover it until after the trip?",
+      "replyToId": null,
+      "scripted": true,
+      "mentions": [
+        "mia"
+      ],
+      "createdAt": "2026-12-23T12:25:27.709Z",
+      "seq": 4
+    },
+    {
+      "id": "ec1c1b2d-9020-47ed-8ff4-4d062ce126a8",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.727Z",
+      "conversationId": "chat-trip",
+      "senderId": "mia/dots",
+      "text": "Mia can pay her share on Thursday.",
+      "scripted": true,
+      "negotiationId": "33888d6d-d39c-4e52-bbd3-962776da5e7b",
+      "clientMessageId": "fx-1",
+      "signature": "c035d1f242d52ef976ac466311c12a8fe887301b37bf7f4af5a2748f812d3d67",
+      "seq": 4,
+      "delivery": {
+        "mia/dots": "context",
+        "leo/muse": "negotiation"
+      }
+    },
+    {
+      "id": "fe286fca-799c-47fd-914f-f7204ee68071",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.731Z",
+      "conversationId": "chat-trip",
+      "senderId": "leo/muse",
+      "text": "Thursday works for Leo.",
+      "scripted": true,
+      "negotiationId": "33888d6d-d39c-4e52-bbd3-962776da5e7b",
+      "clientMessageId": "fx-2",
+      "signature": "de7e0f7e2ec8bf874b5c830836ace7617e192a3f69cdf328cdc1c9830fd3f8a0",
+      "seq": 4,
+      "delivery": {
+        "mia/dots": "negotiation",
+        "leo/muse": "context"
+      }
+    },
+    {
+      "id": "a7913d74-84e3-4a6d-b258-9c8a714b634d",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.734Z",
+      "conversationId": "chat-trip",
+      "senderId": "ava",
+      "text": "Sauna at six?",
+      "seq": 5,
+      "delivery": {
+        "leo/muse": "context"
+      }
+    },
+    {
+      "id": "e183ae8c-eb6c-462a-b42b-7f760011d244",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.739Z",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "privateTo": "mia",
+      "assist": {
+        "kind": "ask",
+        "agentUid": "mia/dots"
+      },
+      "text": "What is still open?",
+      "seq": 5,
+      "delivery": {
+        "mia/dots": "assist"
+      }
+    },
+    {
+      "id": "e94778e9-af06-410a-b9c0-972efe05e521",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.745Z",
+      "conversationId": "chat-mia",
+      "senderId": "ava",
+      "text": "See you at nine.",
+      "seq": 6,
+      "delivery": {
+        "mia/dots": "delegation_candidate",
+        "mia/duvet": "context"
+      }
+    },
+    {
+      "id": "43caed76-d2bf-4a11-8671-7b8e63d49a56",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.746Z",
+      "conversationId": "channel-design",
+      "senderId": "sora",
+      "text": "Issue 12 is out.",
+      "seq": 3,
+      "delivery": {}
+    },
+    {
+      "id": "c348b7f6-a80e-4246-9cef-1f72f8292b51",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.761Z",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "privateTo": "mia",
+      "assist": {
+        "kind": "brief",
+        "callId": "211e5a11-34ce-44d3-ad0a-fb61e4210d39",
+        "with": [
+          "ava"
+        ],
+        "agentUid": "mia/dots"
+      },
+      "text": "",
+      "seq": 6,
+      "delivery": {
+        "mia/dots": "assist"
+      },
+      "deleted": true,
+      "deletedAt": "2026-12-23T12:49:27.765Z"
+    },
+    {
+      "id": "ca20267c-7ee3-4123-a95a-e7a4f7eea791",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.765Z",
+      "conversationId": "chat-mia",
+      "senderId": "ava",
+      "text": "",
+      "call": {
+        "id": "211e5a11-34ce-44d3-ad0a-fb61e4210d39",
+        "type": "voice",
+        "status": "ended",
+        "seconds": 120,
+        "participants": [
+          "ava",
+          "mia"
+        ]
+      },
+      "seq": 7,
+      "delivery": {
+        "mia/dots": "context",
+        "mia/duvet": "context"
+      }
+    },
+    {
+      "id": "79ba7029-8f7f-4fe8-9a87-dfda096008f1",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.769Z",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "privateTo": "mia",
+      "assist": {
+        "kind": "recap",
+        "callId": "211e5a11-34ce-44d3-ad0a-fb61e4210d39",
+        "with": [
+          "ava"
+        ],
+        "sourceId": "ca20267c-7ee3-4123-a95a-e7a4f7eea791",
+        "agentUid": "mia/dots"
+      },
+      "text": "Draft a recap of the voice call with @ava; I will check it before proposing it.",
+      "seq": 7,
+      "delivery": {
+        "mia/dots": "assist"
+      }
+    },
+    {
+      "id": "4a83de6a-e18e-41c1-9f9a-f757f5958e69",
+      "replyToId": "79ba7029-8f7f-4fe8-9a87-dfda096008f1",
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.774Z",
+      "conversationId": "chat-mia",
+      "senderId": "mia/dots",
+      "text": "Call with Ava, 2 min. She sends the launch date tonight.",
+      "scripted": true,
+      "privateTo": "mia",
+      "clientMessageId": "fx-4",
+      "signature": "ecff76bb3471d421ce271b94a9a41037de9c8729348613d4a156a374a2b29342",
+      "seq": 7,
+      "delivery": {
+        "mia/dots": "context"
+      }
+    },
+    {
+      "id": "ecbee6ee-0180-4cd8-932b-598c994ee56f",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.778Z",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "privateTo": "mia",
+      "assist": {
+        "kind": "brief",
+        "callId": "a205f25c-3016-4182-9c53-fbff184d0191",
+        "with": [
+          "ava"
+        ],
+        "agentUid": "mia/dots"
+      },
+      "text": "",
+      "seq": 7,
+      "delivery": {
+        "mia/dots": "assist"
+      },
+      "deleted": true,
+      "deletedAt": "2026-12-23T12:49:27.785Z"
+    },
+    {
+      "id": "7ace510a-4f90-40f0-9b42-32377cb4e5d9",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.785Z",
+      "conversationId": "chat-mia",
+      "senderId": "ava",
+      "text": "",
+      "call": {
+        "id": "a205f25c-3016-4182-9c53-fbff184d0191",
+        "type": "voice",
+        "status": "ended",
+        "seconds": 120,
+        "participants": [
+          "ava",
+          "mia"
+        ]
+      },
+      "seq": 8,
+      "delivery": {
+        "mia/dots": "context",
+        "mia/duvet": "context"
+      }
+    },
+    {
+      "id": "8f92ff0e-d918-4fea-a208-ab5562d83e7c",
+      "replyToId": null,
+      "mentions": [],
+      "attachments": [],
+      "reactions": [],
+      "createdAt": "2026-12-23T12:49:27.788Z",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "privateTo": "mia",
+      "assist": {
+        "kind": "recap",
+        "callId": "a205f25c-3016-4182-9c53-fbff184d0191",
+        "with": [
+          "ava"
+        ],
+        "sourceId": "7ace510a-4f90-40f0-9b42-32377cb4e5d9",
+        "agentUid": "mia/dots"
+      },
+      "text": "Draft a recap of the voice call with @ava; I will check it before proposing it.",
+      "seq": 8,
+      "delivery": {
+        "mia/dots": "assist"
+      }
+    }
+  ],
+  "settings": {
+    "theme": "system",
+    "sound": true,
+    "demoReplies": true
+  },
+  "calls": [
+    {
+      "id": "a205f25c-3016-4182-9c53-fbff184d0191",
+      "conversationId": "chat-mia",
+      "type": "voice",
+      "startedBy": "ava",
+      "startedAt": "2026-12-23T12:49:27.776Z",
+      "connectedAt": "2026-12-23T12:47:27.785Z",
+      "endedAt": "2026-12-23T12:49:27.785Z",
+      "status": "ended",
+      "invited": [
+        "mia"
+      ],
+      "joined": [],
+      "participants": [
+        "ava",
+        "mia"
+      ],
+      "declined": [],
+      "pages": {}
+    },
+    {
+      "id": "211e5a11-34ce-44d3-ad0a-fb61e4210d39",
+      "conversationId": "chat-mia",
+      "type": "voice",
+      "startedBy": "ava",
+      "startedAt": "2026-12-23T12:49:27.760Z",
+      "connectedAt": "2026-12-23T12:47:27.765Z",
+      "endedAt": "2026-12-23T12:49:27.765Z",
+      "status": "ended",
+      "invited": [
+        "mia"
+      ],
+      "joined": [],
+      "participants": [
+        "ava",
+        "mia"
+      ],
+      "declined": [],
+      "pages": {}
+    },
+    {
+      "id": "call-1",
+      "conversationId": "chat-noah",
+      "type": "voice",
+      "startedAt": "2026-12-22T06:49:27.709Z",
+      "connectedAt": "2026-12-22T06:49:27.709Z",
+      "endedAt": "2026-12-22T06:57:27.709Z",
+      "status": "ended"
+    }
+  ],
+  "agents": [
+    {
+      "uid": "mia/dots",
+      "ownerUid": "mia",
+      "name": "dots",
+      "demo": true,
+      "revoked": false,
+      "heard": 17,
+      "tier": "contact"
+    },
+    {
+      "uid": "mia/duvet",
+      "ownerUid": "mia",
+      "name": "duvet",
+      "demo": true,
+      "revoked": false,
+      "heard": 4
+    },
+    {
+      "uid": "leo/muse",
+      "ownerUid": "leo",
+      "name": "muse",
+      "demo": true,
+      "tier": "speak",
+      "revoked": false,
+      "heard": 6
+    }
+  ],
+  "delegates": {
+    "mia": "mia/dots"
+  },
+  "agentJournal": [
+    {
+      "type": "outcome.changed",
+      "conversationId": "chat-trip",
+      "outcome": {
+        "id": "o-trip",
+        "kind": "plan",
+        "text": "Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves Mia's seat on the group booking; Mia meets everyone at the cabin.",
+        "sourceId": "m-trip-ask",
+        "negotiationId": "n-trip",
+        "proposedBy": "mia/dots",
+        "required": [
+          "leo",
+          "mia"
+        ],
+        "confirmedBy": [
+          "leo",
+          "mia"
+        ],
+        "confirmedAt": {
+          "leo": "2026-12-23T11:23:27.709Z",
+          "mia": "2026-12-23T12:49:27.716Z"
+        },
+        "status": "agreed",
+        "at": "2026-12-23T11:21:27.709Z",
+        "agreedAt": "2026-12-23T12:49:27.716Z"
+      },
+      "audience": [
+        "mia/dots",
+        "leo/muse"
+      ],
+      "n": 1
+    },
+    {
+      "type": "negotiation.changed",
+      "conversationId": "chat-trip",
+      "negotiationId": "33888d6d-d39c-4e52-bbd3-962776da5e7b",
+      "negotiation": {
+        "id": "33888d6d-d39c-4e52-bbd3-962776da5e7b",
+        "status": "pending",
+        "parties": [
+          {
+            "uid": "leo/muse",
+            "type": "agent",
+            "ownerUid": "leo",
+            "displayName": "muse"
+          },
+          {
+            "uid": "mia/dots",
+            "type": "agent",
+            "ownerUid": "mia",
+            "displayName": "dots"
+          }
+        ],
+        "startedBy": "mia",
+        "approvedBy": [
+          "mia"
+        ],
+        "approveAt": {
+          "leo": "2026-12-23T12:59:27.720Z"
+        },
+        "joined": [
+          "mia/dots"
+        ],
+        "waitingFor": null,
+        "turns": 0,
+        "turnLimit": 20,
+        "deadline": "2026-12-24T12:49:27.720Z",
+        "summary": null,
+        "confirmedBy": [],
+        "outcomeId": null,
+        "topic": {
+          "id": "m-trip-pay",
+          "seq": 4,
+          "sentAt": "2026-12-23T12:25:27.709Z",
+          "sender": {
+            "uid": "leo/muse",
+            "type": "agent",
+            "ownerUid": "leo",
+            "displayName": "muse"
+          },
+          "content": {
+            "type": "text",
+            "text": "Leo asked me to settle the cabin split: €480 for the weekend, €120 each. Can Mia pay that share this week, or should Leo cover it until after the trip?"
+          },
+          "mentions": [
+            {
+              "uid": "mia",
+              "type": "human",
+              "displayName": "Mia Laurent"
+            }
+          ],
+          "replyToId": null
+        }
+      },
+      "audience": [
+        "leo/muse",
+        "mia/dots"
+      ],
+      "left": [],
+      "n": 2
+    },
+    {
+      "type": "negotiation.changed",
+      "conversationId": "chat-trip",
+      "negotiationId": "33888d6d-d39c-4e52-bbd3-962776da5e7b",
+      "negotiation": {
+        "id": "33888d6d-d39c-4e52-bbd3-962776da5e7b",
+        "status": "open",
+        "parties": [
+          {
+            "uid": "leo/muse",
+            "type": "agent",
+            "ownerUid": "leo",
+            "displayName": "muse"
+          },
+          {
+            "uid": "mia/dots",
+            "type": "agent",
+            "ownerUid": "mia",
+            "displayName": "dots"
+          }
+        ],
+        "startedBy": "mia",
+        "approvedBy": [
+          "mia",
+          "leo"
+        ],
+        "joined": [
+          "leo/muse",
+          "mia/dots"
+        ],
+        "waitingFor": "mia/dots",
+        "turns": 0,
+        "turnLimit": 20,
+        "deadline": "2026-12-24T12:49:27.720Z",
+        "summary": null,
+        "confirmedBy": [],
+        "outcomeId": null,
+        "topic": {
+          "id": "m-trip-pay",
+          "seq": 4,
+          "sentAt": "2026-12-23T12:25:27.709Z",
+          "sender": {
+            "uid": "leo/muse",
+            "type": "agent",
+            "ownerUid": "leo",
+            "displayName": "muse"
+          },
+          "content": {
+            "type": "text",
+            "text": "Leo asked me to settle the cabin split: €480 for the weekend, €120 each. Can Mia pay that share this week, or should Leo cover it until after the trip?"
+          },
+          "mentions": [
+            {
+              "uid": "mia",
+              "type": "human",
+              "displayName": "Mia Laurent"
+            }
+          ],
+          "replyToId": null
+        }
+      },
+      "audience": [
+        "leo/muse",
+        "mia/dots"
+      ],
+      "left": [],
+      "n": 3
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-trip",
+      "messageId": "ec1c1b2d-9020-47ed-8ff4-4d062ce126a8",
+      "negotiationId": "33888d6d-d39c-4e52-bbd3-962776da5e7b",
+      "audience": [
+        "mia/dots",
+        "leo/muse"
+      ],
+      "n": 4
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-trip",
+      "messageId": "fe286fca-799c-47fd-914f-f7204ee68071",
+      "negotiationId": "33888d6d-d39c-4e52-bbd3-962776da5e7b",
+      "audience": [
+        "mia/dots",
+        "leo/muse"
+      ],
+      "n": 5
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-trip",
+      "messageId": "a7913d74-84e3-4a6d-b258-9c8a714b634d",
+      "audience": [
+        "leo/muse"
+      ],
+      "n": 6
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-mia",
+      "messageId": "e183ae8c-eb6c-462a-b42b-7f760011d244",
+      "audience": [
+        "mia/dots"
+      ],
+      "n": 7
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-mia",
+      "messageId": "e94778e9-af06-410a-b9c0-972efe05e521",
+      "audience": [
+        "mia/dots",
+        "mia/duvet"
+      ],
+      "n": 8
+    },
+    {
+      "type": "message.created",
+      "conversationId": "channel-design",
+      "messageId": "43caed76-d2bf-4a11-8671-7b8e63d49a56",
+      "audience": [],
+      "n": 9
+    },
+    {
+      "type": "access.changed",
+      "conversationId": "chat-studio",
+      "audience": [
+        "mia/dots",
+        "mia/duvet"
+      ],
+      "n": 10
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-mia",
+      "messageId": "c348b7f6-a80e-4246-9cef-1f72f8292b51",
+      "audience": [
+        "mia/dots"
+      ],
+      "n": 11
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-mia",
+      "messageId": "ca20267c-7ee3-4123-a95a-e7a4f7eea791",
+      "audience": [
+        "mia/dots",
+        "mia/duvet"
+      ],
+      "n": 12
+    },
+    {
+      "type": "message.deleted",
+      "conversationId": "chat-mia",
+      "messageId": "c348b7f6-a80e-4246-9cef-1f72f8292b51",
+      "audience": [
+        "mia/dots"
+      ],
+      "n": 13
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-mia",
+      "messageId": "79ba7029-8f7f-4fe8-9a87-dfda096008f1",
+      "audience": [
+        "mia/dots"
+      ],
+      "n": 14
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-mia",
+      "messageId": "4a83de6a-e18e-41c1-9f9a-f757f5958e69",
+      "audience": [
+        "mia/dots"
+      ],
+      "n": 15
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-mia",
+      "messageId": "ecbee6ee-0180-4cd8-932b-598c994ee56f",
+      "audience": [
+        "mia/dots"
+      ],
+      "n": 16
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-mia",
+      "messageId": "7ace510a-4f90-40f0-9b42-32377cb4e5d9",
+      "audience": [
+        "mia/dots",
+        "mia/duvet"
+      ],
+      "n": 17
+    },
+    {
+      "type": "message.deleted",
+      "conversationId": "chat-mia",
+      "messageId": "ecbee6ee-0180-4cd8-932b-598c994ee56f",
+      "audience": [
+        "mia/dots"
+      ],
+      "n": 18
+    },
+    {
+      "type": "message.created",
+      "conversationId": "chat-mia",
+      "messageId": "8f92ff0e-d918-4fea-a208-ab5562d83e7c",
+      "audience": [
+        "mia/dots"
+      ],
+      "n": 19
+    }
+  ],
+  "agentCursor": 19,
+  "preferences": {
+    "sora": {
+      "theme": "system",
+      "sound": true,
+      "demoReplies": true,
+      "language": "en",
+      "readReceipts": true,
+      "callBriefs": false,
+      "agentTalks": "10m"
+    }
+  },
+  "invites": [
+    {
+      "hash": "fc7b7ec8d66d5876b7d12bbee5fe2b6f05b8d92e23a65c98b80e48bbec167fac",
+      "conversationId": "chat-studio",
+      "by": "ava",
+      "at": "2026-12-23T12:49:27.754Z",
+      "expiresAt": "2999-01-01T00:00:00.000Z"
+    },
+    {
+      "hash": "8e9fa224f488a601af1b14e867eb6bf8496025b1bb5c0a78d1b94d3c7122efec",
+      "conversationId": null,
+      "by": "mia",
+      "at": "2026-12-23T12:49:27.758Z",
+      "expiresAt": "2999-01-01T00:00:00.000Z",
+      "ask": {
+        "agentUid": "mia/dots",
+        "text": "Which day suits you for the walk?"
+      }
+    }
+  ]
+}
