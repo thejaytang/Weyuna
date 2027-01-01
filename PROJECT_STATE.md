@@ -1,12 +1,12 @@
 # Project State
 
-Updated 2027-01-01, round 520. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2027-01-01, round 521. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## In five lines
 
 1. **Where it is:** it works, and no real person has used it yet. The owner tries it first, alone; on their word the first friend is asked.
 2. **What can be tried today:** the private demo page on a phone: the switch 米粒 / 小雅 over the app, and nothing that explains it (the four steps of its guide stand only beside the phones on a computer's width). The friends in it are stand-ins; since round 517 only the word 演示 under my agent says so.
-3. **Waiting for the owner's word:** which plan their Claude is on, and where it is paid. Also: whether everybody in a group sees a card that only some are asked about, and whether one tap may hand a group's whole day to the assistant (not built). Decided on 26 December and built in round 516: under an assistant's question, only what is plainly an answer goes to it by itself (只给明显的回答). Its price, counted on lines that language models wrote: fewer than half of the real answers go by themselves (73 of 175), the rest wait for one tap on the asker's card. The owner chose it on a lower estimate, was shown the count, and keeps it (30 December). Decided on 25 December and built in round 510: an AI assistant reads only what it is given (只看交给它的). Decided on 30 December: nothing on a surface explains how the product works (这种话都不要了); the places the owner named were done in round 517, every other screen in round 518 (62 whole sentences are left of 164, and a test keeps them from becoming more). With it went the small line that told a friend what an assistant sees: nobody is asked, and it is read behind the assistant's mark. The read tick names an assistant only where people know it anyway (built as recommended; it can be turned back by itself).
+3. **Waiting for the owner's word:** which plan their Claude is on, and where it is paid. Also: whether everybody in a group sees a card that only some are asked about, and whether one tap may hand a group's whole day to the assistant (not built); whether friends may read which company's AI somebody uses (built, and held back on a branch). Decided on 26 December and built in round 516: under an assistant's question, only what is plainly an answer goes to it by itself (只给明显的回答). Its price, counted on lines that language models wrote: fewer than half of the real answers go by themselves (73 of 175), the rest wait for one tap on the asker's card. The owner chose it on a lower estimate, was shown the count, and keeps it (30 December). Decided on 25 December and built in round 510: an AI assistant reads only what it is given (只看交给它的). Decided on 30 December: nothing on a surface explains how the product works (这种话都不要了); the places the owner named were done in round 517, every other screen in round 518 (62 whole sentences are left of 164, and a test keeps them from becoming more). With it went the small line that told a friend what an assistant sees: nobody is asked, and it is read behind the assistant's mark. The read tick names an assistant only where people know it anyway (built as recommended; it can be turned back by itself).
 4. **Not known yet:** no real phone, no real friend, no real Claude or ChatGPT has been tried. Everyone who tried it so far was a language model in a person's place.
 5. **Next:** the owner's half hour, a week with their own assistant, an evening with the first friend, then the friends they make projects with.
 
@@ -35,6 +35,7 @@ To see it: the owner's private page (made-up friends, opens on a phone), `npm ru
 All of it from language models that played people. Real friends may differ.
 
 - Readers who had never seen the group chat put it at 6.3 on a scale from 0 "WeChat" to 10 "Feishu" in the morning of 23 December, the owner's picture at 3.5.
+- A newcomer who had read nothing walked the pages on 1 January, after every explaining sentence had gone: it knew at once whose assistant had written a line and when something was agreed, did not find out what an assistant can read, and ended a plan for everybody when it only wanted to drop out. Round 521 answers what it found with buttons, marks and states, not with sentences.
 - Friends who have an agent do not think of it by themselves, and reminders at the message box moved nothing. They hand something over when they have to go, or have asked twice in vain. So the app teaches that moment in two places and otherwise only brings along the question I asked myself: in four slow days people used that sixteen times, against seven without it. Whether real friends do the same is what the first circle has to show.
 
 ## 4. What stands in the way
@@ -57,7 +58,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 776 of 776 on round 520, and 68 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Sixty-nine for the present app stand in `tests/walks` (`npm run walks`) and run before every update, seven of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
+`npm test`: 789 of 789 on round 521, and 68 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Seventy-three for the present app stand in `tests/walks` (`npm run walks`) and run before every update, seven of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
 
 ## 7. Next step
 
