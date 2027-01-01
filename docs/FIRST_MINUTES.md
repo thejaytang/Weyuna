@@ -27,7 +27,7 @@ A server for friends holds nobody made up. This is what the one who comes first 
 
 ## 2. When does each meet AI?
 
-- **Everybody** at the door, if one has written there already. In the chat its first message has the mark AI · duet and nothing under it; a tap on the mark says whose it is and what it sees ([the words](./COMING_IN.md#3-an-agent)).
+- **Everybody** in the chat, never at the door. Its first message there has the mark AI · duet and nothing under it; a tap on the mark says whose it is and what it sees ([the words](./COMING_IN.md#3-an-agent)).
 - **A friend without one** needs no more: whoever is asked types an answer, and behind AI · duet stands whose it is. The sign at the message box is there for all; tapped, it shows the three that can be connected, and the cross leads back.
 - **A friend with one** taps the sign when they like, or when 小周 says so in the first hour. Nobody is asked whether it may come.
 - **The app never brings it up:** no hint, no card, no dot.
