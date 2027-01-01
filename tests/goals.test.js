@@ -198,7 +198,7 @@ test('the question of a friend\'s agent stands under my field, told to me alone:
   // One that stands in for its owner asks as long as that one has not written here.
   await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/dots' });
   f.store.connections.delete('mia');
-  const hers = await send('ava', { text: '@mia when do you land?', mentions: ['mia'] }), back = (await dots.write(chat, { text: 'Mia is away. Is it urgent?', replyToId: hers.id })).message;
+  const hers = await send('ava', { text: '@mia when do you land?', mentions: ['mia'], also: 'mia' }), back = (await dots.write(chat, { text: 'Mia is away. Is it urgent?', replyToId: hers.id })).message;
   assert.deepEqual([await asks('ava'), await asks('leo')], [[{ id: back.id }], []]);
   f.store.connections.set('mia', 1);
   await send('mia', { text: 'At five' });
@@ -306,11 +306,40 @@ test('while the question of an agent waits for somebody nothing they write goes 
   await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/dots' });
   await dots.write(chat, { text: 'Asking for Mia: Sunday, does that work?', goalId: goal.id });
   f.store.connections.delete('mia');
-  const page = async () => (await f.view('ava')).conversations.find((c) => c.id === chat), bakery = (await f.ava(`/conversations/${chat}/messages`, 'POST', { text: 'Is that bakery open on weekends?' })).message;
+  const page = async () => (await f.view('ava')).conversations.find((c) => c.id === chat), bakery = (await f.ava(`/conversations/${chat}/messages`, 'POST', { text: 'Is that bakery open on weekends?', also: 'mia' })).message;
   assert.deepEqual([(await page()).asksMe.length, f.store.state.given['mia/dots'][bakery.id]], [1, undefined]);
   await f.mia(`/messages/${goal.id}`, 'DELETE');
-  const again = (await f.ava(`/conversations/${chat}/messages`, 'POST', { text: 'Is that bakery open on weekends?' })).message;
+  const again = (await f.ava(`/conversations/${chat}/messages`, 'POST', { text: 'Is that bakery open on weekends?', also: 'mia' })).message;
   assert.deepEqual([(await page()).asksMe, (await page()).awayFirst, f.store.state.given['mia/dots'][again.id]], [undefined, ['mia'], 'away']);
+});
+
+test('a line goes to the agent of somebody who is away only where its writer read that it does (`also`), and only if it asks them; that it was sent so nobody is told, nor that they are away', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), given = f.store.state.given['mia/dots'] ??= {}, here = (is) => (is ? f.store.connections.set('mia', 1) : f.store.connections.delete('mia'));
+  const send = async (who, chat, body) => (await f[who](`/conversations/${chat}/messages`, 'POST', body)).message, went = async (who, chat, body) => given[(await send(who, chat, body)).id];
+  await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/dots' });
+  const stands = async () => (await f.view('ava')).conversations.find((c) => c.id === 'chat-mia').awayFirst;
+  here(true);
+  // Whoever writes to her reads the same, whether she is there or not; while she is, nothing goes.
+  assert.deepEqual([await stands(), await went('ava', 'chat-mia', { text: 'Are you coming on Sunday?', also: 'mia' })], [['mia'], undefined]);
+  here(false);
+  assert.deepEqual(await stands(), ['mia']);
+  const line = { text: 'Are you coming on Sunday?' }, named = { text: '@mia are you coming?', mentions: ['mia'] };
+  assert.deepEqual([await went('ava', 'chat-mia', line), await went('leo', 'chat-studio', named)], [undefined, undefined], 'sent without it, by whatever way');
+  const sent = await send('ava', 'chat-mia', { ...line, also: 'mia' }), quoted = (await f.say('mia', 'chat-mia', { text: 'Back in a minute' })).id;
+  here(false);
+  assert.deepEqual([given[sent.id], await went('leo', 'chat-studio', { ...named, also: 'mia' })], ['away', 'away']);
+  const file = [{ name: 'a.txt', url: 'data:text/plain;base64,aGk=' }];
+  for (const [who, chat, body] of [['ava', 'chat-mia', { text: 'I am home' }], ['ava', 'chat-mia', { text: 'Do you know I am ill? Please keep it to yourself' }], ['ava', 'chat-mia', { ...line, replyToId: quoted }], ['ava', 'chat-mia', { ...line, attachments: file }],
+    ['leo', 'chat-studio', { text: 'Are you coming?' }], ['leo', 'chat-studio', { text: '@mia happy birthday', mentions: ['mia'] }], ['leo', 'chat-studio', { ...named, also: 'ava' }], ['leo', 'chat-studio', { ...named, also: ['mia'] }]]) {
+    assert.equal(await went(who, chat, { also: 'mia', ...body }), undefined, JSON.stringify(body));
+  }
+  // Behind the tick she reads that it went, and nobody reads anything else of it.
+  assert.deepEqual((await f.view('ava')).messages.find((m) => m.id === sent.id).had, { 'mia/dots': 'sent' });
+  for (const who of ['ava', 'mia', 'leo']) assert.ok(!JSON.stringify(await f.view(who)).includes('"also"'), who);
+  assert.ok(!JSON.stringify(await dots('/sync?cursor=0')).includes('"also"'));
+  await f.mia('/agents', 'POST', { action: 'undelegate', uid: 'mia/dots' });
+  here(false);
+  assert.deepEqual([await stands(), await went('ava', 'chat-mia', { ...line, also: 'mia' })], [undefined, undefined]);
 });
 
 test('what I tell my agent at its card reaches it, and with no other question of mine, also once I have taken back the question the card is about', async (t) => {
@@ -544,7 +573,7 @@ test('how to go about what it may write to others comes with it, in the server\'
   }
   // While she is away it answers others without a goal: then it is how to word it, once.
   f.store.connections.delete('mia');
-  await f.say('ava', 'chat-mia', { text: 'when are you free?' });
+  await f.say('ava', 'chat-mia', { text: 'when are you free?', also: 'mia' });
   assert.match(await guide(), /^When you ask people in a chat, write one short message[^]+Make up nothing about your owner/);
   assert.equal(await guide(), undefined);
 });
@@ -1421,7 +1450,7 @@ test('an agent\'s message is its owner\'s word to talk only on their goal or una
   assert.deepEqual(await starts(await muse.write('chat-studio', { text: 'Leo is free at five.', replyToId: toIt.id })), ['pending', 'mia']);
   await f.leo('/agents', 'POST', { action: 'delegate', uid: 'leo/muse' });
   f.store.connections.delete('leo');
-  const toLeo = await f.say('mia', 'chat-studio', { text: 'Leo, are you coming?', mentions: ['leo'] });
+  const toLeo = await f.say('mia', 'chat-studio', { text: 'Leo, are you coming?', mentions: ['leo'], also: 'leo' });
   assert.equal(f.live(toLeo.id).delivery['leo/muse'], 'delegation_candidate');
   assert.deepEqual(await starts(await muse.write('chat-studio', { text: 'Leo reads this later.', replyToId: toLeo.id })), ['pending', 'mia']);
   f.store.connections.set('leo', 1);
@@ -1604,7 +1633,7 @@ test('what I want to say myself none of my agents says: not another one she answ
   f.store.connections.set('mia', 0);
   assert.equal(await write({ replyToId: hers.id }), 403);
   // What she writes after it is open to them, and my goal for this one is its owner's word.
-  assert.equal(await write({ replyToId: (await f.say('ava', 'chat-mia', { text: 'Hello?' })).id }), 201);
+  assert.equal(await write({ replyToId: (await f.say('ava', 'chat-mia', { text: 'Hello?', also: 'mia' })).id }), 201);
   await f.goal({ text: 'Tell her Thursday', messageId: hers.id, agentUid: 'mia/duvet' });
   assert.equal(await write({ replyToId: hers.id }), 201);
 });

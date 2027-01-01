@@ -126,7 +126,7 @@ test('an away agent answers what asks its owner: a question in a direct chat, a 
   const { mia, ava, agent, credential } = await fixture(t);
   const dots = agent(await credential('mia/dots'));
   const dm = '/conversations/chat-mia/messages', group = '/conversations/chat-studio/messages';
-  const send = async (path, mentions = [], more) => (await (await ava(path, 'POST', { text: 'What time?', mentions, ...more })).json()).message;
+  const send = async (path, mentions = [], more) => (await (await ava(path, 'POST', { text: 'What time?', mentions, also: 'mia', ...more })).json()).message;
   const reply = (path, m) => dots(path, 'POST', { replyToId: m.id, clientMessageId: m.id, text: 'Can help' });
   assert.equal((await reply(dm, await send(dm, [], { text: 'I am home' }))).status, 404);
   const helped = await reply(dm, await send(dm)), { message: mine } = await helped.json();
@@ -136,7 +136,7 @@ test('an away agent answers what asks its owner: a question in a direct chat, a 
   assert.equal((await reply(group, await send(group, ['mia']))).status, 201);
   assert.equal((await reply(group, await send(group, ['mia/dots']))).status, 403);
   // Mentioning the absent owner reaches the person later and makes their delegate eligible now.
-  const asked = await ava(dm, 'POST', { text: '@mia when?', mentions: ['mia'] });
+  const asked = await ava(dm, 'POST', { text: '@mia when?', mentions: ['mia'], also: 'mia' });
   assert.equal(asked.status, 201);
   assert.equal((await reply(dm, (await asked.json()).message)).status, 201);
   assert.equal((await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-mia').mentions, 1);
@@ -167,10 +167,10 @@ test('a line that is edited is taken from the agent it was given to by itself, w
   const { ava, agent, credential } = await fixture(t);
   const dots = agent(await credential('mia/dots'));
   const path = '/conversations/chat-mia/messages';
-  const question = await (await ava(path, 'POST', { text: 'Do you have a moment?' })).json();
+  const question = await (await ava(path, 'POST', { text: 'Do you have a moment?', also: 'mia' })).json();
   await ava(`/messages/${question.message.id}`, 'PATCH', { text: 'Never mind', mentions: [] });
   assert.equal((await dots(path, 'POST', { text: 'Late answer', clientMessageId: 'late', replyToId: question.message.id })).status, 404);
-  const q2 = await (await ava(path, 'POST', { text: 'Ready?' })).json();
+  const q2 = await (await ava(path, 'POST', { text: 'Ready?', also: 'mia' })).json();
   const implicit = await (await dots(path, 'POST', { text: 'Ready', clientMessageId: 'latest' })).json();
   assert.equal(implicit.message.replyToId, q2.message.id);
   await ava('/logout', 'POST');

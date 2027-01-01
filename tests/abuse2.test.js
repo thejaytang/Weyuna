@@ -150,7 +150,7 @@ test('nobody else learns that someone keeps an agent away, not by what the serve
   assert.deepEqual(alike(hers), alike(his), 'nor by what the request that sends it is answered');
   await f.undo('ava', 'mia/dots');
   // An answer given for an absent owner still says so to whoever reads it.
-  const question = await f.say('ava', 'chat-mia', 'Are you in on Friday?');
+  const question = await f.say('ava', 'chat-mia', 'Are you in on Friday?', { also: 'mia' });
   const reply = (await f.post(dots, 'chat-mia', { text: 'She is.', replyToId: question.id })).body.message;
   const seen = (await f.view('ava')).messages;
   assert.deepEqual([seen.find((m) => m.id === reply.id).text, seen.find((m) => m.id === question.id).delivery], ['She is.', { 'mia/dots': 'delegation_candidate' }]);

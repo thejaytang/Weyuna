@@ -223,7 +223,7 @@ test('what went back as its writer kept the agent away stays closed to it by eve
   const away = (is) => f.store.connections.set('mia', is ? 0 : 1);
   // Mia is away when Ava asks, so dots, her delegate, may answer this message while she is.
   away(true);
-  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia'], 'chat-mia', { also: 'mia' });
   assert.equal(f.live(ask.id).delivery['mia/dots'], 'delegation_candidate');
   away(false);
   await f.give('mia', ask.id);

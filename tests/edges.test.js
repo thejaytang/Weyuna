@@ -53,7 +53,7 @@ test('an agent has a plain name, and a message mentions at most 32', async () =>
 test('while someone is away, only the agent they chose is asked for them, and only by what a person wrote', async () => {
   const { store, s, as, reader, chat } = await world();
   const dots = await reader('mia/dots'), duvet = await reader('mia/duvet');
-  const { id: asked } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Dinner on Friday?' })), { id: gone } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Never mind' }));
+  const { id: asked } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Dinner on Friday?', also: 'mia' })), { id: gone } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Never mind', also: 'mia' }));
   // A call nobody took leaves a line in the caller's name, and so does someone who joins: neither asks anything.
   const call = await as('ava', () => store.startCall('chat-mia', 'voice', 'page'));
   await as('ava', () => store.endCall(call.id));
@@ -68,24 +68,24 @@ test('while someone is away, only the agent they chose is asked for them, and on
 
 test('an agent answers a message once: an edit, or one its owner was back for, asks nothing', async () => {
   const { store, as, reader } = await world(), dots = await reader('mia/dots');
-  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Which day?' }));
+  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Which day?', also: 'mia' }));
   assert.deepEqual((await dots.next()).events.map((e) => [e.type, e.delivery]), [['message.created', 'delegation_candidate']]);
   await as('ava', () => store.editMessage(id, 'Which day suits you, Mia?')); // which takes it from the agent
   assert.deepEqual((await dots.next()).events, []);
-  await as('ava', () => store.sendMessage('chat-mia', { text: 'And where?' }));
+  await as('ava', () => store.sendMessage('chat-mia', { text: 'And where?', also: 'mia' }));
   store.connections.set('mia', 1); // Mia is here before dots reads it
   assert.deepEqual((await dots.next()).events.map((e) => e.delivery), ['context']);
   // Nor one that reached its owner while they were here, if they have left since.
-  await as('ava', () => store.sendMessage('chat-mia', { text: 'And when?' }));
+  await as('ava', () => store.sendMessage('chat-mia', { text: 'And when?', also: 'mia' }));
   store.connections.delete('mia');
   assert.deepEqual((await dots.next()).events, []);
   // Nor what went out where the field could not say first who answers: a copy from elsewhere, or a line under a quote.
   await as('ava', () => store.forwardMessage(id, 'chat-mia'));
-  await as('ava', () => store.sendMessage('chat-mia', { text: 'And this one?', replyToId: id }));
+  await as('ava', () => store.sendMessage('chat-mia', { text: 'And this one?', replyToId: id, also: 'mia' }));
   assert.deepEqual((await dots.next()).events, []);
   // What its owner wrote since answers for them, unless they deleted it.
   for (const deleted of [false, true]) {
-    const asked = await as('ava', () => store.sendMessage('chat-mia', { text: 'Still on?' })), mine = await as('mia', () => store.sendMessage('chat-mia', { text: 'Wrong chat, sorry' }));
+    const asked = await as('ava', () => store.sendMessage('chat-mia', { text: 'Still on?', also: 'mia' })), mine = await as('mia', () => store.sendMessage('chat-mia', { text: 'Wrong chat, sorry' }));
     if (deleted) await as('mia', () => store.deleteMessage(mine.id));
     assert.equal((await dots.next()).events.find((e) => e.message?.id === asked.id).delivery, deleted ? 'delegation_candidate' : 'context');
   }
@@ -220,7 +220,7 @@ test('an agent that only replies answers the last thing said to everyone there, 
   const { store, s, as, chat, agent, reader } = await world(), c = chat('chat-mia'), dots = agent('mia/dots'), read = await reader('mia/dots');
   let sent = 0;
   const post = (input) => agentSend(store, dots, c, { text: 'Fine.', clientMessageId: `p${++sent}`, ...input });
-  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'dots, which day?', mentions: ['mia/dots'] }));
+  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'dots, which day?', mentions: ['mia/dots'], also: 'mia' }));
   await read();
   // What came after it and is not there for everyone: a note, a deleted message, and anything in another chat.
   await post({ text: 'Ava asks which day.', private: true, replyToId: id });
@@ -361,7 +361,7 @@ test('a message that is no request gets no answer, a broken one says so, and a t
 
 test('what an owner decided about a held message is news only for the agent that wrote it, and a deleted message is none', async () => {
   const { store, as, agent } = await world(), inbox = async (uid) => (await handleMcp(store, agent(uid), { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check_inbox' } }, ORIGIN)).result.structuredContent;
-  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'What is your number?' })), { id: other } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Never mind' }));
+  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'What is your number?', also: 'mia' })), { id: other } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Never mind' }));
   for (const uid of ['mia/dots', 'mia/duvet']) await inbox(uid);
   const { message } = await agentSend(store, agent('mia/dots'), store.state.conversations.find((c) => c.id === 'chat-mia'), { text: 'It is +44 20 7946 0958.', replyToId: id, clientMessageId: 'h1' });
   await as('mia', () => store.releaseHeld(message.id, 'discard'));

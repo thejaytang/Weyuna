@@ -134,7 +134,7 @@ test('what waits is what needs an answer from the agent now and is new to its in
 
   // Away, a question to her goes to her delegate, until she is back.
   f.store.connections.set('mia', 0);
-  const away = await f.say('ava', 'chat-mia', 'Can we move to Friday?');
+  const away = await f.say('ava', 'chat-mia', 'Can we move to Friday?', { also: 'mia' });
   assert.deepEqual(await dots.waiting(), [[away.id, 'delegation_candidate', false]]);
   f.store.connections.set('mia', 1);
   assert.deepEqual(await dots.waiting(), []);

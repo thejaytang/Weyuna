@@ -442,7 +442,7 @@ test('scripted replies, talks and confirmations reach the same people as real on
   await step('a made-up person replies', () => as('ava', () => store.sendMessage('chat-noah', { text: 'Lunch?' })), { exactly: ['ava', 'noah'], settle: () => last().senderId === 'noah' });
   const here = store.connections.get('mia');
   store.connections.set('mia', 0);
-  await step('a scripted agent answers for its absent owner', () => as('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?' })),
+  await step('a scripted agent answers for its absent owner', () => as('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?', also: 'mia' })),
     { exactly: ['ava', 'mia'], settle: () => last().senderId === 'mia/dots' });
   store.connections.set('mia', here);
   await step('a scripted agent answers its owner', () => as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', text: 'Catch me up', alone: true })),

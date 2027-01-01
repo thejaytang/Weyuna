@@ -116,7 +116,7 @@ test('an agent whose inbox could not be saved gets the same news again, not a ga
   const { human, tool } = await serve(t, store);
   const mia = await human('mia'), ava = await human('ava');
   const { token } = await (await mia('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
-  await ava('/conversations/chat-mia/messages', 'POST', { text: 'Dots, when is Mia free?', mentions: ['mia/dots'] });
+  await ava('/conversations/chat-mia/messages', 'POST', { text: 'Dots, when is Mia free?', mentions: ['mia/dots'], also: 'mia' });
   t.mock.method(console, 'error', () => {});
 
   await disk.fail();

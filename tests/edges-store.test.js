@@ -127,7 +127,7 @@ test('the script answers for made-up people and absent owners, once, and only wh
   const store = new Store({ demoReplies: true, replyDelay: 3 });
   await store.init();
   const s = store.state, chat = (id) => s.conversations.find((c) => c.id === id), as = (uid, f) => store.requestUser.run(uid, f), wait = () => new Promise((r) => setTimeout(r, 60));
-  const send = async (chatId, text, mentions = [], uid = 'mia') => { const from = s.messages.length; await as(uid, () => store.sendMessage(chatId, { text, mentions })); await wait(); return s.messages.slice(from + 1).map((m) => m.senderId); };
+  const send = async (chatId, text, mentions = [], uid = 'mia') => { const from = s.messages.length; await as(uid, () => store.sendMessage(chatId, { text, mentions, also: 'mia' })); await wait(); return s.messages.slice(from + 1).map((m) => m.senderId); };
   // An agent answers nobody but whoever gave it work: a mention starts none, whoever's it is.
   assert.deepEqual(await send('chat-mia', 'Thanks', ['mia/dots']), []);
   assert.deepEqual(await send('chat-mia', 'Thanks', ['mia/dots'], 'ava'), []);

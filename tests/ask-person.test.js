@@ -313,11 +313,11 @@ test('an agent kept away does not answer for its absent owner either, and a scri
   // Mia is away and dots answers for her: a question from Ava in their direct chat is its to answer.
   const told = async (cursor, m) => (await (await dots(`/sync?cursor=${cursor}`)).json()).events.find((e) => e.message?.id === m.id)?.delivery;
   const cursor = (await (await dots('/sync')).json()).nextCursor;
-  const first = await f.say('ava', 'chat-mia', 'Are we still on for 14:30?');
+  const first = await f.say('ava', 'chat-mia', 'Are we still on for 14:30?', { also: 'mia' });
   assert.equal(await told(cursor, first), 'delegation_candidate');
   assert.equal((await post(dots, 'chat-mia', { text: 'Mia is away; she said yes this morning.', replyToId: first.id })).status, 201);
   await keep(f, 'ava', 'mia/dots');
-  const second = await f.say('ava', 'chat-mia', 'And where?');
+  const second = await f.say('ava', 'chat-mia', 'And where?', { also: 'mia' });
   // Nor does the earlier question reach it any more.
   assert.deepEqual([await told(cursor, second), await told(cursor, first)], [undefined, undefined]);
   assert.match(await text(await post(dots, 'chat-mia', { text: 'In the studio.', replyToId: second.id }), 403), WANTS_OWNER);
@@ -326,7 +326,7 @@ test('an agent kept away does not answer for its absent owner either, and a scri
   // The demo's scripted agent: it answers for its absent owner until it is kept away, and not after.
   const store = new Store({ demoReplies: true, replyDelay: 5 });
   const said = () => store.state.messages.filter((m) => m.senderId === 'mia/dots' && m.conversationId === 'chat-mia' && !m.privateTo).length;
-  const question = () => store.requestUser.run('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?' }));
+  const question = () => store.requestUser.run('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?', also: 'mia' }));
   const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
   await question(); await settle();
   assert.equal(said(), 1);

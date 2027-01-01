@@ -124,7 +124,7 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   assert.match(now, /^\w{3}, \d\d \w{3} \d{4} .* GMT$/); // the weekday and the year, from which an agent works out "Friday"
 
   // Ava asks while Mia is away; the inbox shows it once; the agent replies and cannot speak unprompted.
-  const asked = (await (await ava('/api/conversations/chat-mia/messages', 'POST', { text: 'When is the review?' })).json()).message;
+  const asked = (await (await ava('/api/conversations/chat-mia/messages', 'POST', { text: 'When is the review?', also: 'mia' })).json()).message;
   const inbox = (await call(token, 'check_inbox')).structuredContent;
   assert.deepEqual(inbox.waiting.map((e) => [e.delivery, e.message.id]), [['delegation_candidate', asked.id]]);
   assert.equal((await call(token, 'check_inbox')).structuredContent.waiting.length, 0);

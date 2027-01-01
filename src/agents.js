@@ -122,7 +122,7 @@ function handOver(s, c, m, type, away) {
     if (type === 'message.updated') afterEdit(s, c, m, a);
     else if (!m.deleted) {
       saidTo(s, c, m, a);
-      if (asksOwner(s, c, m, a) && away(a) && !asksMe(s, c, m.senderId, c.preferences?.[m.senderId]?.passed).length) give(s, a.uid, m, 'away');
+      if (m.also === a.ownerUid && away(a)) give(s, a.uid, m, 'away');
     }
   }
   passOn(s, c);
@@ -148,9 +148,11 @@ function afterEdit(s, c, m, a) {
 function shownAnew(s, m, a) {
   for (const g of s.messages) if (g.assist?.shown?.[m.id] && g.assist.agentUid === a.uid && !goes(behind(s, g)?.lines.map((v) => v.text).join('\n') ?? '', m.text)) delete g.assist.shown[m.id];
 }
-// What a person asks this agent's owner: in a group with their name, in a chat of two with what asks something. Under the field it said before they sent it who answers first (`awayFirst`); where a quote or a
-// picture stood there, or for what was forwarded, it did not, nor while the question of an agent waited for them there: then an empty place says that the line goes to nobody's.
-const asksOwner = (s, c, m, a) => m.senderId !== a.ownerUid && !m.senderId.includes('/') && !m.replyToId && !m.attachments?.length && !m.forwardedFrom && (c.type === 'direct' ? asksSomething(m.text) : Boolean(m.mentions?.includes(a.ownerUid)));
+// What a person asks somebody themselves: in a group with their name. Not under a quote, with a file or in what was forwarded.
+const asksOwner = (c, m, who) => asksSomething(m.text) && !m.replyToId && !m.attachments?.length && !m.forwardedFrom && (c.type === 'direct' || Boolean(m.mentions?.includes(who)));
+// Whether "Also to {who}'s AI" stands over this line of `uid` (`awayFirst`; the page asks the same, asksAway in public/app.js). It does also while `who` is there, or anybody could read off the field whether they are; the line goes only
+// while they are not. Never while the question of an agent waits for its writer there: then an empty place says that the line goes to nobody's.
+export const standsAlso = (s, c, who, uid, m) => asksOwner(c, m, who) && !confides(m.text) && !asksMe(s, c, uid, c.preferences?.[uid]?.passed).length;
 // Who wants a card otherwise while an agent is still to bring another for it: { uid, agent, goal?, own?, told? }. Until that one comes the card stays as it is, and is asked about as before: nobody but that
 // person (`uid`, whoever looks) knows of it, for their words may have been about something else. All of them do (`told`, by `wish` on the card) where they had relied on that person's yes, where a talk is open
 // again for it, or where the words were a message in the chat; then they are asked nothing meanwhile. Null once nothing is coming any more, for the goal is over, or the talk.
@@ -953,12 +955,12 @@ export function gave(store, a) {
   a.lookedAt = new Date().toISOString();
   if (first) store.commit('agent.looked', () => ({ uid: a.uid })).catch((error) => console.error('Could not save that an agent looked in:', error));
 }
-// Which agents have this line of a person's, for the sheet behind its tick, and no more than those there can know anyway: their own; one of a friend's that they answered with it, at its card too (`answer`); and one that wrote about it in the chat, or
+// Which agents have this line of a person's, for the sheet behind its tick, and no more than those there can know anyway: their own; one of a friend's that they answered with it, at its card too (`answer`), or sent it to (`sent`); and one that wrote about it in the chat, or
 // brought a list that everybody has with it in a row (`shown`); and one whose own question it answers, and that has it from its owner. What else a friend showed their agent for themselves nobody is told.
 export const whoHas = (s, c, m, uid, shown = []) => Object.fromEntries(s.agents.filter((a) => a.uid !== m.senderId && has(s, a.uid, m.id) && mayRead(s, c, m, a.uid)).flatMap((a) => {
-  const answer = a.ownerUid !== uid && ['reply', 'box', 'card'].includes(s.given[a.uid][m.id]);
+  const by = s.given[a.uid][m.id], answer = a.ownerUid !== uid && (['reply', 'box', 'card'].includes(by) ? 'answer' : by === 'away' && m.also === a.ownerUid && 'sent');
   const tapped = !answer && s.messages.some((g) => g.assist?.shown?.[m.id] && g.assist.agentUid === a.uid && !g.deleted && behind(s, g)?.lines[0].senderId === a.uid);
-  return answer || tapped || a.ownerUid === uid || shown.includes(a.uid) ? [[a.uid, answer ? 'answer' : 'given']] : [];
+  return answer || tapped || a.ownerUid === uid || shown.includes(a.uid) ? [[a.uid, answer || 'given']] : [];
 }));
 
 export function summary(state, c, a) {

@@ -44,7 +44,7 @@ test('check_inbox saves the state only when it returned events; after a restart 
   const persist = store.persist.bind(store);
   store.persist = () => { writes++; return persist(); };
 
-  await ava('/conversations/chat-mia/messages', 'POST', { text: 'When are you free?' });
+  await ava('/conversations/chat-mia/messages', 'POST', { text: 'When are you free?', also: 'mia' });
   writes = 0;
   assert.equal((await inbox(token)).waiting.length, 1);
   assert.equal(writes, 1); // where it has got to
