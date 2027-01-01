@@ -886,9 +886,9 @@ function fileChip(attributes, symbol, name, line) {
 
 // A small tick beside what is mine: one, it has arrived; two, everyone has read it. A tap says who.
 function readTicks(message) {
-  const { c, others, read, all } = readState(message);
+  const { c, others, read, all } = readState(message), given = Object.values(message.had ?? {}).some((by) => by !== 'given'); // a friend's agent has it from me
   const label = !read.length ? t('Sent') : c.type === 'direct' ? t('{name} has read it', { name: calledBy(read[0]) }) : all ? t('Everyone has read it') : t('Read by {count}', { count: read.length });
-  return others.length ? `<button class="ticks" type="button" data-message-action="readers" data-message-id="${escapeHtml(message.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(label)}">${icon(all ? 'check-double' : 'check')}</button>` : '';
+  return others.length ? `<button class="ticks" type="button" data-message-action="readers" data-message-id="${escapeHtml(message.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(label + (given ? ' · AI' : ''))}">${given ? icon('agent') : ''}${icon(all ? 'check-double' : 'check')}</button>` : '';
 }
 
 // Who has read it: people first, never who has not. Then the agents that those here know to have it: mine, one that I answered, one that wrote about it. For whoever else here has one a grey sentence says what such a one sees.
@@ -1102,10 +1102,12 @@ function announceCard(id, state, fresh = state) {
 // `own`: mine alone, which its dashed edge says, and words for whoever hears it; a result I have first says so itself. `body` is what my agent asks me, or would send, about it. A result can be a list, a
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `face`: the rows that stand on it, without those whose person the sentence names as missing.
 // It opens only where its sheet says or offers more than it does itself.
-const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, asks, gives = [], ready = '', words = '', own = false, told, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+// Settled is said in ink, and by whom in grey.
+const settledMarkup = (state) => { const at = state.search(/[：:]|$/); return `${icon('check')}<span><b>${escapeHtml(state.slice(0, at))}</b>${wholeWords(state.slice(at))}</span>`; };
+const slipMarkup = ({ id, title, rows: all = [], face: rows = all, lines, body, state, asks, gives = [], ready = '', words = '', own = false, told, result, settled, over = '' }, more) => `<div class="slip${own ? ' is-own' : ''}${over}" data-card="${escapeHtml(id)}">
     <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : told ? ' is-told' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${wholeWords(line)}</small>`).join('')}
-      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}${asks ? `${gives.length > 1 ? (gives.length > 4 ? [...gives.slice(0, 3), t('and {count} more', { count: gives.length - 3 })] : gives).map((row) => `<span class="slip-row is-one" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}<span class="slip-state">${wholeWords(asks)}</span>` : ''}</${more ? 'button' : 'div'}>
+      <span class="slip-state${settled ? ' is-settled' : ''}">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${settled ? settledMarkup(state) : wholeWords(state)}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}${asks ? `${gives.length > 1 ? (gives.length > 4 ? [...gives.slice(0, 3), t('and {count} more', { count: gives.length - 3 })] : gives).map((row) => `<span class="slip-row is-one" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}<span class="slip-state">${wholeWords(asks)}</span>` : ''}</${more ? 'button' : 'div'}>
     ${answersTo(body || title, ready, words)}</div>`;
 // What I can answer there: a group with its matter for a name, since the Tab key alone comes to the words and to nothing before them.
 const answersTo = (matter, ready, words) => (ready || words) && `<div role="group" aria-label="${escapeHtml(matter)}">${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
@@ -1158,7 +1160,7 @@ function resultCard(c, o) {
   // Whose row says nothing yet is left out on the face of a list that I have first: the line under it says who is missing, and what I have shown since comes with the next one.
   const notThen = (asks.asked ?? []).filter((uid) => !(asks.answeredAt?.[uid] <= o.at)), late = notThen.length ? notThen : leftOf(o).includes(me) || o.heldFor ? [] : o.unsaid ?? [], silent = late.length > 3 ? late.filter((uid) => uid === me) : late;
   const face = rows.filter((row) => !silent.some((uid) => saysNothing(row, [personName(uid), calledBy(uid)])));
-  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, seen, state, asks: unseen, gives, closed, inside: o.status === 'agreed' && outcomeState(o),
+  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, face, lines, typed, seen, state, asks: unseen, gives, closed, inside: o.status === 'agreed' && outcomeState(o), settled: o.status === 'agreed', over: o.status === 'cancelled' ? ' is-over is-off' : o.status === 'expired' || waitedLong(o, serverNow()) ? ' is-over' : '',
     words: o.status === 'declined' && o.proposedBy === me && source && !source.deleted ? `<button type="button" data-plan-again="${escapeHtml(o.id)}">${t(wishFor(o).word)}</button>` : o.may.includes('keep') ? keepWord(o) : offer ? `<button type="button" data-outcome-action="say" data-outcome-id="${escapeHtml(o.id)}" data-line="${escapeHtml(offer.id)}">${t('Add it')}</button>` : o.may.includes('say') ? `<button type="button" data-say="${escapeHtml(o.id)}">${t('Add yours')}</button>` : unseen ? showWord(goal.id, asks) + sendWord(o) : missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: whenOf(o, dueInFull), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), offer && !source?.deleted && cellTo('data-say', o.id, t('Add yours')), o.may.includes('line') && !source?.deleted && cellTo('data-my-row', o.id, t('Change my line')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || unseen || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(o.status === 'agreed' && isTime(o) ? "I'd like another time" : wishFor(o).word)), leavesAlone(o) && cellTo('data-leave-card', o.id, t(leaveWord(o))), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && callsOff(o)] };
@@ -3244,7 +3246,7 @@ function myAgents(a) {
     <p class="cells-note">${t('Copied')}</p>` : ''}` : '</div>'}
     <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', app.data.delegate === a.uid)}</div>
     <h2 class="list-section-label" id="may-share">${t('What it may say about me')}</h2>
-    <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2">${escapeHtml(a.mayShare)}</textarea></div>
+    <div class="cells writes"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2" placeholder=" ">${escapeHtml(a.mayShare)}</textarea>${icon('compose')}</div>
     ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
       <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${escapeHtml(wordsOf(m))}</span>
         <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
@@ -5118,6 +5120,8 @@ function bindStaticEvents() {
     if (bubble) {
       const open = bubble.classList.contains('is-touched') || !event.target.closest('.message-body'); // beside it is no tap on it
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
+      // What an agent wrote opens what its mark opens: not with a tap that only closes the keyboard or lets a marked text go, nor on a name; and a note of mine is answered with it.
+      if (byTouch && !wasTyping && event.target.closest('.message-bubble') && !event.target.closest('.mention') && getSelection().isCollapsed && !bubble.querySelector('[data-message-action="tell"]') && messageById(bubble.dataset.messageId)?.senderId.includes('/')) return openMark(bubble.dataset.messageId);
       if (!open && byTouch) bubble.classList.add('is-touched');
     }
     const again = event.target.closest('[data-call-again]');
@@ -5154,8 +5158,9 @@ function bindStaticEvents() {
     if (action === 'more') openMessageMenu(actionButton);
   });
   // Held for a moment, or with the right button, a message opens its menu. Words one has marked, a link and a player keep the browser's.
+  let wasTyping = false; // as the finger came down
   let held = false; // the finger that opened it is down, or was just now: what lifting it presses is no tap, also where the menu came under it
-  document.addEventListener('pointerdown', () => { held = app.byKeys = false; }, true);
+  document.addEventListener('pointerdown', () => { held = app.byKeys = false; wasTyping = document.activeElement === elements.messageInput; }, true);
   document.addEventListener('keydown', ({ key }) => { app.byKeys ||= key === 'Tab'; }, true);
   const pressed = ({ target }) => !target.closest('button:not([data-photo], [data-voice]), .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
   const moreOf = (bubble) => bubble.closest('.message-row').querySelector('.message-more');
