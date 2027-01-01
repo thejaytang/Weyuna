@@ -342,8 +342,8 @@ export const connectionsOf = (s, uid, a = s.agents.find((v) => v.uid === uid)) =
   return [t.clientId, { clientId: t.clientId, since: t.grantedAt, looked: !notSeen(t, a), name: client?.client_name ?? 'Removed client', ...(host ? goesTo(host) : {}) }];
 })).values()];
 
-// In which app an agent lives, for whoever reads what it writes: by where its access went, never by what the app calls itself. Undefined where that is none of the three, or more than one.
-export const appOf = (s, uid) => { const apps = new Set(connectionsOf(s, uid).map(({ host }) => Object.values(THREE).find((v) => v.hosts.includes(host))?.app)); return apps.size === 1 ? [...apps][0] : undefined; };
+// In which app an agent lives, for whoever reads what it writes: by where its access went, never by what the app calls itself. Undefined where that is none of the three, or more than one. A stand-in has the name of what it stands for.
+export const appOf = (s, a) => { const apps = a.demo ? [THREE[a.name]?.app] : [...new Set(connectionsOf(s, a.uid, a).map(({ host }) => Object.values(THREE).find((v) => v.hosts.includes(host))?.app))]; return apps.length === 1 ? apps[0] : undefined; };
 
 // One line the first time a connection reaches /mcp, and one more for each different way it is first refused over how it
 // speaks the protocol. Nothing a person or an agent wrote is in it and no token; what the app says of itself is quoted and
