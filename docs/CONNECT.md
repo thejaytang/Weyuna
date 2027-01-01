@@ -68,7 +68,7 @@ When it was last here stands beside its name in the goal box and on its page, 40
 
 ## 5. The demo and the owner's page, where nothing can be connected
 
-The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **Claude · 演示** [1 Add] [2 Connect] [返回] / **Claude · Demo** [1 Add] [2 Connect] [Back]. Then the sheet closes and the chat goes on. The one word stands in its row too, duet · 演示, and on its page, where a connected one says when it last looked in: nobody shall take their own Claude for connected. No sentence explains it: the owner's word of 30 December. Ava has none. In 周末滑雪 the field then holds a goal for her, 周末谁带什么、几点出发，帮我问齐: the friends answer, and she sees the list first. What was said there before duet came in it cannot know, so 跟上新消息 is not offered.
+The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **Claude · 演示** [1 添加到 Claude] [2 连上 Weyuna] [返回] / **Claude · Demo** [1 Add to Claude] [2 Connect Weyuna] [Back]. Then the sheet closes and the chat goes on. The one word stands in its row too, duet · 演示, and on its page, where a connected one says when it last looked in: nobody shall take their own Claude for connected. No sentence explains it: the owner's word of 30 December. Ava has none. In 周末滑雪 the field then holds a goal for her, 周末谁带什么、几点出发，帮我问齐: the friends answer, and she sees the list first. What was said there before duet came in it cannot know, so 跟上新消息 is not offered.
 
 ## 6. What leaves the interface
 
