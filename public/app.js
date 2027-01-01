@@ -4939,7 +4939,7 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('scroll', ({ target: { scrollTop: up } }) => { named.style.translate = `0 ${-up}px`; named.style.clipPath = up ? `inset(${Math.max(0, up - 7)}px 0 0)` : ''; });
   elements.messageInput.addEventListener('input', resizeComposer);
   let wide = innerWidth; // the phone is turned: the same words need more rows, or fewer. A keyboard changes the height alone.
-  addEventListener('resize', () => { if (wide !== innerWidth) { wide = innerWidth; resizeComposer(); } });
+  addEventListener('resize', () => { if (app.data && wide !== innerWidth) { wide = innerWidth; resizeComposer(); } }); // turned while it loads, the first drawing measures
   elements.messageInput.addEventListener('input', checkCard);
   elements.messageInput.addEventListener('input', () => {
     const typed = Boolean(elements.messageInput.value.trim());
