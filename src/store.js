@@ -2034,14 +2034,13 @@ export class Store {
     return c ?? this.state.conversations.find((x) => x.type === 'direct' && uid !== v.by && x.memberIds.length === 2 && x.memberIds.includes(uid) && x.memberIds.includes(v.by));
   }
 
-  // What the door shows to whoever holds the link: faces and a few names, never a username or an ID. `readers`: the people whose
-  // agents read along. shortcut: all of them by name; give a number once a group is larger than a circle of friends.
+  // What the door shows to whoever holds the link: faces and a few names, never a username or an ID, nor who there has an agent: a link goes around further than the group.
   inviteInfo(token, uid) {
     const { v, c } = this.invite(token), chat = this.inviteChat(v, c, uid), user = (id) => this.state.users.find((u) => u.id === id);
     if (chat?.memberIds.includes(uid)) return { conversationId: chat.id };
     const face = ({ avatar, color, picture, photo }) => ({ avatar, color, picture: photo ? `/api/invites/${token}/photo/${photo}` : picture });
     return { by: { name: user(v.by).name, ...face(user(v.by)) }, chat: c ? { title: c.title, avatar: c.avatar, color: c.color, people: c.memberIds.length,
-      faces: c.memberIds.slice(0, 9).map((id) => face(user(id))), readers: ownersOf(this.state, [...new Set(this.state.messages.filter(saidIn(c)).map((m) => m.senderId))].filter((v) => this.state.agents.some((a) => a.uid === v && accessible(c, a)))).map((id) => user(id).name) } : null };
+      faces: c.memberIds.slice(0, 9).map((id) => face(user(id))) } : null };
   }
 
   // The photos on the door: of those in the chat behind the link, or of whoever sent it, for as long as it opens.

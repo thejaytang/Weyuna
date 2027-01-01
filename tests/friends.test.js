@@ -72,7 +72,7 @@ test('begun with --friends a server has them after every start, in the language 
   // Whoever opens a link and is not signed in reads at the door who is made up; so does everybody from then on.
   const { token } = await api('/invites', { conversationId: 'chat-stall' }), door = async (link) => (await fetch(`${at}/api/invites/${link}`)).json();
   assert.deepEqual([(await door('no-such-link')).error, server.store.state.friends.marked], ['This link no longer works', undefined]);
-  assert.deepEqual((await door(token)).chat.readers, ['阿乐（编的）']); // whose agent has written there
+  assert.equal((await door(token)).chat.people, 4);
   assert.deepEqual((await api('/bootstrap')).users.map((u) => u.name), ['米粒', '阿乐（编的）', '苏苏（编的）', '小雅（编的）', '娜娜（编的）', '方舟（编的）']);
   await new Promise((done) => server.close(done));
 
@@ -211,7 +211,6 @@ test('from when somebody real is at the door, the made-up friends carry it in th
     const { store, s, as } = await friends(language), names = () => s.users.map((u) => u.name);
     const link = await as('mia', () => store.createInvite('chat-stall'));
     assert.ok(names().every((v) => !v.includes('（') && !v.includes('(')));
-    assert.deepEqual(store.inviteInfo(link.token).chat.readers, [leo]);
     const { uid } = await store.acceptInvite(link.token, null, leo);
     assert.deepEqual([s.users.find((u) => u.id === 'leo').name, s.users.find((u) => u.id === uid).name, s.users.find((u) => u.id === 'mia').name], [him, leo, language === 'en' ? 'Mia' : '米粒']);
     assert.equal(names().filter((v) => /编的|made/.test(v)).length, 5);
