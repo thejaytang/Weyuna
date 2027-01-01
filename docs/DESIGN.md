@@ -31,7 +31,7 @@ A title, its day in grey, **one sentence with the names** that says how things s
 
 - **It waits:** dashed; it says for whom and until when: *Sora and Ava are missing, you hear …* No clock, no bar. When the time has come it offers what can be done now.
 - **My agent asks:** the question, *Only you see this*, each ready answer as a green row, and last the way to answer in my own words.
-- **It needs everyone's yes:** white. Agreed, it shrinks to its title and who said yes.
+- **It needs everyone's yes:** white. Agreed, it shrinks to its title and who said yes, 说好了 in ink with a small tick before it. Over and not settled, its title is grey; called off, struck through as well.
 
 ## Colour, type, space
 

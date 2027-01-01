@@ -179,7 +179,7 @@ Four need the owner: the first now, the second soon, the third after the half ho
 **Built as recommended, and the owner may turn either back.** Both came with 只看交给它的 and were put to the owner four times on 25 December, without an answer; each is a commit of its own.
 
 - **A friend is not asked** before somebody's agent writes to them. Whose it is and what it sees stood in small print under its first message until 30 December, and stands behind its mark now, with the word that keeps it away. *The price:* with that line 11 of 12 readers in 小雅's place knew that it does not see their earlier talk, without it none (language models). *Turned back:* the first time it would write to her, 小雅 is asked, and the goal waits for her tap.
-- **The tick names an agent only where people can know it anyway;** otherwise 看过 ends with one general sentence. It narrows the owner's word of 23 December, who and which agents. *Turned back:* every line that was given names it, so 小雅 reads there that 米粒 showed it 你还喜欢我吗？, and the box has to warn 米粒.
+- **The tick names an agent only where people can know it anyway;** otherwise 看过 ends with who has one. It narrows the owner's word of 23 December, who and which agents. *Turned back:* every line that was given names it, so 小雅 reads there that 米粒 showed it 你还喜欢我吗？, and the box has to warn 米粒.
 
 **Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; 不行 on the card in place of 换个时间; whether 周五晚上吧, typed under a card, may change it for everybody.
 

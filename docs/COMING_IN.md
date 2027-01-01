@@ -8,7 +8,6 @@ Every sentence for whoever is not in yet, in both languages. What the one sees w
 |---|---|---|
 | **The door** | *the group's picture, made of its members' faces* 摆摊小分队（4） · 米粒邀请你加入群聊 · *my photo beside the field* 朋友怎么叫你 · [加入群聊] | … · Mia invited you to this group · … What do friends call you · [Join] |
 | *a link to one person* | *their photograph* 米粒想和你聊天 … [开始聊天] | … Mia would like to chat with you … [Start chatting] |
-| *agents have written there* | 米粒、阿乐和苏苏有自己的 AI 助手，只看得到他们交给它的那几句。 | Mia, Leo and Sora have AI assistants of their own, which see only the lines the three give them. |
 | *the name is taken, under its field* | 这里已经有个小林了。是你，就在原来那台上点“在另一台手机或电脑上用” | There is a 小林 here already. If it is you, tap “Use on another phone or computer” where you were before |
 | *inside WeChat* | 点右上角 ···，选用浏览器打开。| Tap ··· at the top and open this in your browser. |
 | **A dead link** | 这个链接不能用了 | This link no longer works |
@@ -40,11 +39,11 @@ Every sentence for whoever is not in yet, in both languages. What the one sees w
 | **A tap on its mark,** AI · dots | dots 是米粒的 Agent，一个 AI 助手。它看不到你们的聊天，只看得到交给它的。 [别让它找我] *then* 米粒的 dots 不会再找你，也看不到你写的。[恢复] | dots is Mia's agent, an AI assistant. It cannot see your chat, only what it is given. [Keep it away from me] *then* Mia's dots will not contact you again, and does not get what you write. [Undo] |
 | **Behind the tick of a line** ([where it stands](./CARD_AND_CHAT.md#6-who-has-read-it)), beside the agent | 米粒交给它的 *or* 你回它的 *for a question of mine* 你发给它的 *for my own agent* 你交给它的 | Given to it by Mia *or* Your answer to it *for a question of mine* Sent to it by you *for my own agent* Given to it by you |
 | **Under the field,** only while the line would go to it: of whoever it asks; and of whoever asks me something, where it may answer when I am away, whether I am or not | 也发给米粒的 AI × *read aloud as* 不发给它 | Also to Mia's AI × *read aloud as* Not to it |
-| … in place of a line of somebody who keeps it away | 小雅想听你自己说 *field, in a chat of two* 想跟小雅说什么？ | Ava would rather hear it from you *field* What do you want to tell Ava? |
+| … in place of a line of somebody who keeps it away | dots 找不了小雅 *field, in a chat of two* 想跟小雅说什么？ | dots can't reach Ava *field* What do you want to tell Ava? |
 | **Something was held back;** why is not said | *on my card* 小雅回了，这句没给 dots *under what is new* 有 2 条没给它看。 [自己读一下] | *on my card* Ava has answered. dots was not given this one *under what is new* 2 of them were not given to it. [Read them yourself] |
 | **It lacks something,** to me alone | 你们早上聊的我看不到。是哪个周六？ | I can't see what you talked about this morning. Which Saturday? |
 
 - **Who keeps it away** does so in every chat, and nobody else reads of it. Whoever had said 不要 to an agent, or ended it, before 25 December keeps it away from then on.
 - **Gone with the decision:** the question whether dots may read and the wait for Ava's yes; the grey lines when an agent came or went; the sign beside a chat's name, the sheet 这里的 Agent and 不让它看了. **On 30 December:** the small grey line under its first message.
-- **The door says nothing of agents,** for a link goes around further than the group. In grey at the end of 看过 it stands for everybody else there who has one, used there or not, or it would tell of the use. *One alone:* 米粒有自己的 AI 助手，只看得到米粒交给它的那几句。 / Mia has an AI assistant, which sees only the lines Mia gives it.
-- **With a real one** its company stands behind the mark, because the lines go there and stay there: dots 是米粒的 Agent，ChatGPT 里的一个 AI 助手。 / dots is Mia's agent, an AI assistant in ChatGPT. *(to be added)*
+- **The door says nothing of agents,** for a link goes around further than the group. At the end of 看过 stands who else there has one, used there or not, or it would tell of the use; a tap says what it sees: 米粒有自己的 AI 助手 › / Mia has an AI assistant ›.
+- **With a real one** its company stands behind the mark, because the lines go there and stay there: dots 是米粒的 Agent，ChatGPT 里的一个 AI 助手。 / dots is Mia's agent, an AI assistant in ChatGPT.
