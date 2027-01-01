@@ -27,7 +27,7 @@ Under it [别让它找我] / [Keep it away from me], then 阿乐的 muse 不会�
 | The thing itself, in sentences, sheets and settings | **Agent:** 阿乐的 Agent, 我的 Agent |
 | Mine, once I know it | **its name:** dots |
 | Where somebody meets one for the first time | **AI 助手,** once |
-| Its company | where I connect it, and behind its mark: ChatGPT 里的 |
+| Its company | where I connect it *(behind its mark: not decided)* |
 
 **How an agent talks to others:** 阿乐周三六点可以, never 我 / I, not for its person and not for itself. It never says yes for its person, and it does not thank, apologise, congratulate or react. Where it touches somebody's home, money or time it says how it knows: 阿乐说来家里也行, or 还没问过阿乐. **It names a day as friends do:** 周五 is the next one, 下周五 from Friday to Sunday next week's; in English *next Friday* only on a Friday, else *Friday*.
 
