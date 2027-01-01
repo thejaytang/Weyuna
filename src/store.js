@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, confides, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, inOwnWords, isHome, joined, joinsFor, lineFor, lineIn, linesFor, isPlain, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, standsAlso, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes, openGoals, isLook } from './agents.js';
+import { DAY, accessible, actor, answersList, askedGroup, askedOf, asksMe, awaited, besides, calledIn, digest, secret, concludeNegotiation, sensitive, dueOf, give, goalNamed, has, hearing, hears, heir, hidesRow, inOwnWords, isHome, joined, joinsFor, lineFor, linesFor, isPlain, linksTo, mayDo, mayRead, namesIn, negotiationOf, newTo, noOneBack, noTasks, offWhatISaid, offeredLine, onMatter, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, reminderOf, goalOn, saidIn, sayNothingYet, sentBack, settingOf, standsAlso, staysIn, takesOn, takesPart, tellsCard, wishOn, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, lostTo, refuseLost, turnedAway, waitsUnbegun, wantsOwner, willSettle, asksToNod, whoHas, goesWith, unseenBy, heardFrom, ownTimes, openGoals, isLook } from './agents.js';
 import { concerns, isZone, unsaidIn, withLine, movesIt, onceMore, speaksOf } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -324,13 +324,13 @@ export class Store {
   // What each agent made of a message (`delivery`) is not for the chat: "context" on one that mentions an agent would tell
   // everyone that its sender keeps that agent away. Only an answer they can read says that it was given for an absent owner.
   // The name its sender gave it is theirs: so their app knows that what it waits to send has arrived. That they took an agent's question away for it (`passed`), or that it was for somebody's agent as well (`also`), nobody is told: the card of whoever sent the agent says that it got nothing.
-  humanMessage({ signature, clientMessageId, delivery, goalId, passed: _passed, also, ...m }, uid = this.viewer, answeredBy = [], shown) {
+  humanMessage({ signature, clientMessageId, delivery, goalId, passed: _passed, also, ...m }, uid = this.viewer, answeredBy = [], shown, rows) {
     const away = answeredBy.filter((a) => delivery?.[a] === 'delegation_candidate');
     const wants = m.held && !m.negotiationId && !m.deleted && wantsOwner(this.state, this.state.conversations.find((c) => c.id === m.conversationId), m);
     const goal = m.assist && askedOf(m.assist) && hears(this.state, m); // as long as an answer to it still counts, my page says who has given one
     // `had`: which agents have this line of mine. A friend's goes by their choice about read receipts, and by mine.
-    const mine = ownerOf(this.state, m.senderId) === uid && !m.privateTo && !m.negotiationId && !m.system && !m.deleted && this.state.agents.some((a) => has(this.state, a.uid, m.id));
-    const had = Object.entries(mine ? whoHas(this.state, this.state.conversations.find((v) => v.id === m.conversationId), { ...m, also }, uid, shown) : {}).filter(([a]) => ownerOf(this.state, a) === uid || (this.sharesReads(ownerOf(this.state, a)) && this.sharesReads(uid)));
+    const mine = ownerOf(this.state, m.senderId) === uid && !m.privateTo && !m.negotiationId && !m.system && !m.deleted && (rows?.length || this.state.agents.some((a) => has(this.state, a.uid, m.id)));
+    const had = Object.entries(mine ? whoHas(this.state, this.state.conversations.find((v) => v.id === m.conversationId), { ...m, also }, uid, shown, rows) : {}).filter(([a]) => ownerOf(this.state, a) === uid || (this.sharesReads(ownerOf(this.state, a)) && this.sharesReads(uid)));
     return { ...m, ...(had.length && { had: Object.fromEntries(had) }), ...(goal && { assist: { ...m.assist, ...heardFrom(this.state, m) } }), ...(wants && { wantsOwner: wants }), ...(goalId && ownerOf(this.state, m.senderId) === uid && { goalId }), ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }),
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
   }
@@ -496,9 +496,12 @@ export class Store {
     const answers = new Map();
     for (const m of messages) if (m.replyToId && m.senderId.includes('/')) answers.set(m.replyToId, [...(answers.get(m.replyToId) ?? []), m.senderId]);
     // Which agents everybody there knows to have a line: they wrote about it in the chat, or it stands in a row of a list of theirs.
-    const shown = new Map(), show = (id, agent) => shown.set(id, [...(shown.get(id) ?? []), agent]);
+    const shown = new Map(), rows = new Map(), show = (id, agent, at = shown) => at.set(id, [...(at.get(id) ?? []), agent]);
     for (const m of messages) if (m.replyToId && m.senderId.includes('/') && !m.privateTo && !m.negotiationId && !m.deleted) show(m.replyToId, m.senderId);
-    for (const c of conversations) for (const o of outcomesFor(s, c, uid)) if (!o.heldFor && o.proposedBy.includes('/')) for (const id of [o.lines, o.typed].flatMap((v) => Object.values(v ?? {}).flat())) show(id, o.proposedBy);
+    for (const c of conversations) for (const o of outcomesFor(s, c, uid)) if (!o.heldFor && o.proposedBy.includes('/')) {
+      for (const id of [o.lines, o.typed].flatMap((v) => Object.values(v ?? {}).flat())) show(id, o.proposedBy);
+      if (o.lines?.[uid] && mayRead(s, c, o, o.proposedBy) && !hidesRow(s, o, o.proposedBy, uid)) for (const id of o.lines[uid]) show(id, o.proposedBy, rows);
+    }
     // Agents I may meet: senders I can read, the parties of talks I take part in, whoever put up a result I am sent, and any that is connected for somebody in one of my chats: people see of each other that they have one.
     // The agents I keep away are mine alone to see; I hold a row for each, so I can always undo that.
     const kept = keptBy(s, uid);
@@ -525,7 +528,7 @@ export class Store {
       delegate: s.delegates[uid] || null,
       devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at, link, file }) => ({ id, name, at, seen, ...(link && { link }), ...(file && { file }) })),
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
-      messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id), shown.get(m.id))),
+      messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id), shown.get(m.id), rows.get(m.id))),
       calls: s.calls.filter((v) => chats.has(v.conversationId) && (!v.endedAt || [v.invited, v.participants].some((uids) => uids?.includes(uid)))), settings: this.preferences(uid) };
   }
 
@@ -941,7 +944,7 @@ export class Store {
       if (isAnswer(message, this.state.messages.find((m) => m.id === n.topicId)?.text)) this.leaveTalk(change, c, n, me, 'decline');
     }
     // What a list still wants to know of me: with this answer to its question my row is there, and with another it has that too.
-    for (const o of (c.outcomes ?? []).filter((v) => !v.heldFor && (v.id === line || (v.status === 'proposed' ? v.unsaid?.includes(me) || v.lines?.[me] : v.status === 'agreed' && v.lines?.[me])) && answersList(this.state, v, message))) change('outcome.changed', () => {
+    for (const o of (c.outcomes ?? []).filter((v) => !v.heldFor && (v.id === line || ((v.status === 'proposed' ? v.unsaid?.includes(me) || v.lines?.[me] : v.status === 'agreed' && v.lines?.[me]) && answersList(this.state, v, message))))) change('outcome.changed', () => {
       if (o.id === line) o.lines = { ...o.lines, [me]: [] };
       this.takeLines(c, o, me, [message]);
       if (o.status === 'proposed') this.confirm(c, o, [], message.createdAt, [me]);
@@ -1836,7 +1839,8 @@ export class Store {
   // are their yes to it. With none of them left they have said nothing. Whether there are any.
   // Not where the list asks them for a yes besides (asksToNod): somebody put a second thing down for them, or that everybody pays. That waits for their tap.
   takeLines(c, o, uid, more = []) {
-    const s = this.state, lines = [...(o.lines?.[uid] ?? []).map((id) => s.messages.find((m) => m.id === id)), ...more].filter((m) => m && !m.deleted && lineIn(s, o, m, s.messages.find((v) => v.id === o.sourceId)?.text ?? '', m.replyToId === o.sourceId)), last = lines.at(-1);
+    const s = this.state, question = s.messages.find((m) => m.id === o.sourceId)?.text ?? '', since = [o.at, o.confirmedAt?.[uid] ?? ''].sort().at(-1); // reworded since, a line is judged anew
+    const lines = [...(o.lines?.[uid] ?? []).map((id) => s.messages.find((m) => m.id === id)), ...more].filter((m) => m && !m.deleted && (more.includes(m) || !(m.editedAt >= since) || staysIn(s, o, m, question))), last = lines.at(-1);
     const rest = (uids = []) => uids.filter((v) => v !== uid);
     Object.assign(o, { text: withLine(o.text, namesIn(s, c), uid, last && this.lineOf(lines)), unsaid: last ? rest(o.unsaid) : [...rest(o.unsaid), uid], lines: { ...o.lines, [uid]: lines.map((m) => m.id) } });
     if (!last) return false;

@@ -455,15 +455,15 @@ test('who has said nothing for a list is asked for their line and for no yes; wh
   assert.deepEqual([f.stands(), f.card('leo').typed, chat('leo').news], [done('stickers and tape'), { leo: 'the table', ava: 'stickers\nand tape' }, f.o.id]);
   // Her row goes with her message: changed as she changes it, and gone when she takes it back. Then it waits for her line again.
   const mine = f.s.messages.at(-1).id;
-  await f.as('ava', () => f.store.editMessage(mine, 'stickers alone'));
-  assert.deepEqual(f.stands(), done('stickers alone'));
+  await f.as('ava', () => f.store.editMessage(mine, '30 stickers'));
+  assert.deepEqual(f.stands(), done('30 stickers'));
   await f.as('ava', () => f.store.deleteMessage(mine));
   assert.deepEqual([f.stands(), f.may('ava'), f.card('leo').typed], [open, ['say'], { leo: 'the table' }]);
   await f.line('Ava: tape');
   assert.deepEqual(f.stands(), done('tape'));
   // What she adds to it goes in as well, and out again.
-  await f.line('and scissors, the glue I have to look for');
-  assert.deepEqual(f.stands(), done('tape and scissors, the glue I have to look for'));
+  await f.line('and scissors');
+  assert.deepEqual(f.stands(), done('tape and scissors'));
   await f.as('ava', () => f.store.deleteMessage(f.s.messages.at(-1).id));
   assert.deepEqual(f.stands(), done('tape'));
   // A reply to what dots asked for her is an answer to it as well.
@@ -483,8 +483,23 @@ test('a reply that is plainly an answer is the row, and nobody nods to it; so is
     await f.as('ava', () => f.store.respondOutcome('chat-trip', f.o.id, { action: 'say', messageId: mine }));
     assert.deepEqual(f.stands(), done(text));
     await f.line('and tape');
-    assert.deepEqual(f.stands(), done(`${text} and tape`), 'what they have put there stays, and a reply adds to it');
+    assert.deepEqual(f.stands(), done(`${text} and tape`), 'what they have put there stays, and a plain reply adds to it');
   }
+  // What is no plain answer is not for the agent that reads the list, also where its writer has a row: a later reply adds nothing, and reworded so a line leaves the row, also one that she put there. The new words are offered to her.
+  for (const [first, tapped] of [['the lamps'], ['my brother is coming along', true]]) {
+    const f = await missing(), { id } = await f.line(first);
+    if (tapped) await f.as('ava', () => f.store.respondOutcome('chat-trip', f.o.id, { action: 'say', messageId: id }));
+    await f.line('I had a row with my boss last night');
+    assert.deepEqual([f.stands(), offer(f)], [done(first), undefined], first);
+    await f.as('ava', () => f.store.deleteMessage(f.s.messages.at(-1).id));
+    await f.as('ava', () => f.store.editMessage(id, `${first}, and I had a row with my boss last night`));
+    assert.deepEqual([f.stands()[3], offer(f)], [open[3], id], first);
+  }
+  // To who brings what one thing alone is an answer where the judge knows it.
+  for (const text of ['flu', 'a summons', '感冒', '大姨妈', '感冒 蜡烛']) { const f = await missing(); await f.line(text); assert.deepEqual(f.stands(), open, text); }
+  // The agent reads her row on its card: the tick of her line says so, to her alone.
+  const told = await missing(), lamps = await told.line('the lamps'), had = (uid) => told.as(uid, () => told.store.snapshot(uid)).messages.find((m) => m.id === lamps.id).had;
+  assert.deepEqual([had('ava'), had('leo')], [{ 'mia/dots': 'given' }, undefined]);
   // Without a reply it has to be plain that she means the list.
   const f = await missing({ before: (v) => v.say('ava', 'let me check') });
   assert.deepEqual(f.may('ava'), ['say']);
@@ -535,9 +550,8 @@ test('a row for all asks everybody, whether it has a colon or not, and one for o
 test('what somebody writes into their own row asks nobody else, whatever it says of them, of everybody or of money: it stands under their name, and nothing is settled by it', async () => {
   const f = await missing();
   await f.line('stickers');
-  const mine = f.s.messages.at(-1).id;
   for (const text of ['stickers and 30 candles', 'stickers, and Leo gets the ice', 'stickers, everybody else cooks', 'stickers, you owe me 20 euros', '我带折叠桌，家里那张还结实']) {
-    await f.as('ava', () => f.store.editMessage(mine, text));
+    await f.line(text, { replyToId: f.ask.id, line: f.o.id });
     assert.deepEqual(f.stands(), ['agreed', ['ava', 'leo', 'mia'], [], ['Leo: the table', `Ava: ${text}`]], text);
   }
 });
@@ -562,7 +576,7 @@ test('whoever looked over a row in the words of an agent is asked again once som
   await f.yes('leo', f.o);
   await f.line('stickers');
   assert.deepEqual(said(), ['agreed', ['ava', 'leo', 'mia']]);
-  const mine = f.s.messages.at(-1).id, edit = (text) => f.as('ava', () => f.store.editMessage(mine, text));
+  const change = (v, text) => v.line(text, { replyToId: v.ask.id, line: v.o.id }), edit = (text) => change(f, text);
   await edit('stickers, and Leo pays the van');
   assert.deepEqual([said(), f.may('leo').includes('confirm')], [['proposed', ['ava', 'mia']], true]);
   await f.yes('leo', f.o);
@@ -570,10 +584,10 @@ test('whoever looked over a row in the words of an agent is asked again once som
   const all = await missing({ list: (Q) => `${Q}\nLeo: the table\nAva: not said yet\nAlso: we meet at seven` });
   await all.yes('leo', all.o); await all.line('stickers'); await all.yes('ava', all.o);
   assert.equal(all.o.status, 'agreed');
-  for (const text of ['stickers, everybody else cooks', 'stickers, 20 euros each']) { await all.as('ava', () => all.store.editMessage(all.s.messages.at(-1).id, text)); assert.deepEqual([all.o.status, all.may('leo').includes('confirm')], ['proposed', true], text); await all.yes('leo', all.o); }
+  for (const text of ['stickers, everybody else cooks', 'stickers, 20 euros each']) { await change(all, text); assert.deepEqual([all.o.status, all.may('leo').includes('confirm')], ['proposed', true], text); await all.yes('leo', all.o); }
   const own = await missing(); // Leo's row is what he typed: nothing is settled by such a list, and nobody nods to it
   await own.line('stickers');
-  await own.as('ava', () => own.store.editMessage(own.s.messages.at(-1).id, 'stickers, and Leo pays the van'));
+  await change(own, 'stickers, and Leo pays the van');
   assert.deepEqual([own.o.status, own.o.confirmedBy.toSorted()], ['agreed', ['ava', 'leo', 'mia']]);
 });
 
