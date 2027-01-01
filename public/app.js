@@ -1,5 +1,5 @@
 import { calling, goes, once as remembered } from './answers.js';
-import { agoText, asksByName, asksOthers, asksSomething, asksTheSame, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, headMarkup, inOneLine, isAnswer, justYes, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asksTheSame, asMyOwn, bareName, calledAgent, capital, confides, eitherOn, escapeHtml, firstName, gistOf, headMarkup, inOneLine, isAnswer, justYes, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, saysNothing, sharedFirst, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom, withoutNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -123,7 +123,8 @@ const app = {
   wishes: new Map(), // what I have begun to write at a card that I want otherwise
   linkedTo: null, // the question of a friend's agent that stands under my field: what I send goes to it (strip)
   past: false, // but not this line, which is for somebody else there
-  saysOf: null, // whose AI answers first, which stands there else
+  saysOf: null, // whose AI answers first while they are away, and has my line as well (answersFirst)
+  notAlso: false, // tapped away for the line I am writing
   forThem: 0, // how far down the chat I have tapped such questions away: this line is for my friends, however often I begin it
   data: null,
   activeConversationId: null,
@@ -893,7 +894,7 @@ function readTicks(message) {
 // Who has read it: people first, never who has not. Then the agents that those here know to have it: mine, one that I answered, one that wrote about it. For whoever else here has one a grey sentence says what such a one sees.
 function openReaders(id) {
   const m = messageById(id), { c, others, hidden, read } = readState(m), had = Object.entries(m.had ?? {}), row = (uid, name, note = '') => `${avatarMarkup(userById(uid))}<span><strong>${escapeHtml(name)}</strong>${note && `<small>${escapeHtml(note)}</small>`}</span>`;
-  const how = (uid, by) => (ownerOf(uid) === app.data.currentUserId ? t('Given to it by you') : by === 'answer' ? t('Your answer to it') : t('Given to it by {name}', { name: calledBy(uid) }));
+  const how = (uid, by) => (ownerOf(uid) === app.data.currentUserId ? t('Given to it by you') : by === 'answer' ? t('Your answer to it') : by === 'sent' ? t('Sent to it by you') : t('Given to it by {name}', { name: calledBy(uid) }));
   const rest = c.memberIds.flatMap((uid) => app.data.agents.filter((a) => a.comes && a.ownerUid === uid && !keptAway(a.uid) && !had.some(([v]) => ownerOf(v) === uid)).map((a) => a.uid));
   const unknown = app.data.settings.readReceipts === false ? t('You turned off read receipts')
     : !read.length && hidden.length && t("You can't see whether {name} read it", { name: peopleIn(others) }); // not whose it is that hides it
@@ -1646,7 +1647,7 @@ function strip(away) {
   app.linkedTo = away || !c || !fieldFree() ? null : waitsUnder(c);
   app.saysOf = away || app.linkedTo ? null : answersFirst(c);
   app.placeKept = false;
-  app.past = !goesTo(app.linkedTo);
+  app.past = !stands();
   if (was !== [app.linkedTo, app.saysOf].join() || !elements.replyBanner.hidden) renderComposerBanner();
 }
 const waitsHere = (c) => Boolean(c?.asksMe?.some(({ until }) => !(Date.parse(until) <= serverNow())));
@@ -1659,28 +1660,39 @@ function goesTo(id) {
   const others = [...new Set([...c.memberIds, ...said.map((m) => ownerOf(m.senderId))])].filter((uid) => ![me, owner].includes(uid)).map((uid) => { const name = personName(uid); return called(`${uid}\0${name}`, () => calling([name, firstName(name), uid])); });
   return !mentions.some((uid) => uid !== owner) && goes(asks.text, text, { since: since.filter((m) => m.senderId !== asks.senderId && !(m.linked && m.replyToId === id)).map((m) => ({ text: m.text, attachments: m.attachments, own: m.senderId === me, owner: m.senderId === owner })), others, soon: serverNow() - Date.parse(went?.createdAt) <= 120_000 });
 }
+// Whether the strip stands over my line as it is: to the agent that asks me, or to one that answers first. That asks what the server does (standsAlso in src/agents.js).
+function stands() {
+  if (app.linkedTo) return goesTo(app.linkedTo);
+  const { text } = mentionsIn(elements.messageInput.value.trim(), app.saysOf ? mentionable(activeConversation()) : []);
+  return Boolean(app.saysOf) && asksSomething(text) && !confides(text);
+}
 // Asked with each letter, at once, for what I send before the strip stood does not go; not within a word that is still being put together from pinyin. Within a word of Latin letters it does not go for a moment, or it would blink: Thursday w.
 function checkStrip(now) {
   const { value, selectionStart } = elements.messageInput;
   clearTimeout(app.stripTimer);
-  if (!app.linkedTo || app.composing || app.past === !goesTo(app.linkedTo)) return;
+  if (!(app.linkedTo || app.saysOf) || app.composing || app.past === !stands()) return;
   if (!app.past && now !== true && /[a-z'’]$/i.test(value.slice(0, selectionStart))) return void (app.stripTimer = setTimeout(checkStrip, 400, true));
   app.past = !app.past;
   renderComposerBanner();
   if (!app.past) say(elements.replyText.textContent);
 }
-// The place that was kept is free with the next letter, unless an agent's question waits here still: then it stays for this line. And the words may name somebody now, or nobody any more.
+// The place that was kept is free with the next letter, unless an agent's question waits here still, or somebody's AI answers first: then it stays for this line. And the words may name somebody now, or nobody any more.
+// In a group it opens with the first @: after the name my finger is on its way to Send, which moves with it.
 function saysWho() {
-  const c = activeConversation(), says = app.linkedTo ? null : answersFirst(c), kept = Boolean(app.placeKept) && waitsHere(c);
+  const c = activeConversation(), says = app.linkedTo ? null : answersFirst(c), { value } = elements.messageInput, open = app.placeKept || Boolean(app.saysOf);
+  const kept = !says && (waitsHere(c) ? open : mayAlso(c) && (c.type === 'direct' ? open : Boolean(value) && (open || /[@＠]/.test(value))));
   if (Boolean(app.placeKept) === kept && says === app.saysOf) return;
   Object.assign(app, { placeKept: kept, saysOf: says });
   renderComposerBanner();
+  if (says && !app.past) say(elements.replyText.textContent);
 }
 // The question I have tapped away for the line I am writing: the message says so, for whoever sent that agent is told that it got nothing.
 const tappedAway = (c) => app.forThem && saidIn(c).find((m) => m.seq === app.forThem && m.senderId.includes('/'))?.id;
 const fieldFree = () => !app.goal && !app.replyToId && !app.editingMessageId && !app.attachment && !app.recording;
-// While somebody is away their AI gets the line that asks them something and answers first. Whoever writes to them reads that in the place of a strip before they send: in a chat of two with every line, in a group once they name them. Not while the question of an agent waits for them here: then no line goes that way.
-const answersFirst = (c) => (c?.awayFirst && !waitsHere(c) && fieldFree() && c.awayFirst.find((uid) => c.type === 'direct' || mentionsIn(elements.messageInput.value, mentionable(c)).mentions.includes(uid))) || null;
+// While somebody is away their AI gets the line that asks them something, and answers first. The strip stands over it whether they are there or not: else anybody could read off my field whether they are. So this one may promise more than happens, never less.
+// In a group it is the first whom I have named. Not while the question of an agent waits for me here: then no line goes that way.
+const mayAlso = (c) => Boolean(c?.awayFirst) && !waitsHere(c) && fieldFree();
+const answersFirst = (c) => (mayAlso(c) && !app.notAlso && c.awayFirst.find((uid) => c.type === 'direct' || mentionsIn(elements.messageInput.value, mentionable(c)).mentions.includes(uid))) || null;
 
 // The empty box says to my agent what it wants to know; in the chat it says nothing.
 function syncComposerHint() {
@@ -2249,20 +2261,20 @@ function togglePlus(open = elements.plusPanel.hidden) {
 function renderComposerBanner() {
   // What is over goes at once, and leaves its place empty, for the box moves only as my fingers go to the keys: a question whose card has come, that was taken back, or whose two minutes are gone.
   if (app.linkedTo && !waitsUnder(activeConversation(), app.linkedTo)) Object.assign(app, { linkedTo: null, placeKept: true });
-  if (app.linkedTo && !app.composing) app.past = !goesTo(app.linkedTo); // somebody may have written since
+  if (app.saysOf && app.saysOf !== answersFirst(activeConversation())) Object.assign(app, { saysOf: null, placeKept: true });
+  if ((app.linkedTo || app.saysOf) && !app.composing) app.past = !stands(); // somebody may have written since
   const { goal } = app, card = boxCard(), c = activeConversation(), about = goal ? brought() : messageById(app.replyToId ?? app.editingMessageId ?? app.linkedTo), linked = Boolean(about) && about.id === app.linkedTo && !goal && !app.replyToId && !app.editingMessageId;
   // Under the field, the message my words belong to: the one I reply to, that I am editing, that comes along with a goal, or that a friend's agent asks me with.
-  // Or it only says something: who would rather hear from me, or whose AI answers first.
-  const away = goal && !card && along().away, first = !goal && !about && c && (app.begun || app.saysOf ? c.awayFirst?.includes(app.saysOf) && app.saysOf : c.type === 'direct' && answersFirst(c));
-  const says = away ? t('{name} would rather hear it from you', { name: calledBy(away) }) : first ? t("When {name} is away, {name}'s AI answers first", { name: calledBy(first) }) : '', shows = Boolean(away || (first && app.saysOf));
-  if (about || card || shows) app.placeKept = false;
-  elements.replyBanner.classList.toggle('is-kept', app.placeKept || (linked && app.past));
-  elements.replyBanner.classList.toggle('is-said', shows);
-  elements.replyBanner.hidden = !about && !card && !app.placeKept && !shows;
+  // Or it says whose AI has my line as well, or who would rather hear it from me.
+  const away = goal && !card && along().away, whose = linked ? ownerOf(about.senderId) : !goal && !about ? app.saysOf : null;
+  if (about || card || away || whose) app.placeKept = false;
+  elements.replyBanner.classList.toggle('is-kept', app.placeKept || Boolean(whose && app.past));
+  elements.replyBanner.classList.toggle('is-said', Boolean(away));
+  elements.replyBanner.hidden = !about && !card && !app.placeKept && !away && !whose;
   const asks = boxAsks();
   // Whom an agent names before or after its question stands over there, in the chat.
   const said = (m) => (m.senderId.includes('/') && withoutNames(previewForMessage(m))) || previewForMessage(m);
-  elements.replyText.textContent = card ? headOf(card) : !about ? says : linked ? (app.past ? '' : t("Also to {name}'s AI", { name: calledBy(ownerOf(about.senderId)) })) : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
+  elements.replyText.textContent = card ? headOf(card) : whose ? (app.past ? '' : t("Also to {name}'s AI", { name: calledBy(whose) })) : !about ? (away ? t('{name} would rather hear it from you', { name: calledBy(away) }) : '') : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
     : goal && isMine(about) ? t('You: {text}', { text: said(about) }) : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: said(about) });
   if (linked) elements.replyText.dataset.jumpMessage = about.id;
   else delete elements.replyText.dataset.jumpMessage;
@@ -2271,7 +2283,7 @@ function renderComposerBanner() {
   tail.hidden = !answers.length;
   tail.textContent = answers.length ? t(answers.length > 1 ? 'and the {count} lines after it' : 'and the line after it', { count: answers.length }) : '';
   tail.dataset.lines = answers.join(' ');
-  element('cancel-reply').setAttribute('aria-label', t(card ? 'Leave this card out' : goal ? 'Leave this message out' : linked ? "Not to {name}'s AI" : 'Cancel reply', { name: linked && calledBy(ownerOf(about.senderId)) }));
+  element('cancel-reply').setAttribute('aria-label', t(card ? 'Leave this card out' : goal ? 'Leave this message out' : whose ? "Not to {name}'s AI" : 'Cancel reply', { name: whose && calledBy(whose) }));
   elements.messageForm.classList.toggle('is-private', Boolean(goal));
   const button = element('agent-button'), to = element('goal-to');
   draw(button.firstElementChild, icon(goal ? 'keyboard' : 'agent'));
@@ -3773,13 +3785,13 @@ async function submitMessage() {
     return wake(asked.uid, undefined, asked.words);
   }
   app.turned = null;
-  const linked = !replyToId && !attachment && !app.past && app.linkedTo, passed = !replyToId && !linked && tappedAway(conversation);
-  const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || linked || null, ...(linked && { linked: true }), ...(passed && { passed }), at: Date.now(), ...(replyToId && app.rowOf?.replyToId === replyToId && { line: app.rowOf.list }),
+  const stood = !replyToId && !attachment && !app.past, linked = stood && app.linkedTo, also = stood && !linked && app.saysOf, passed = !replyToId && !linked && tappedAway(conversation);
+  const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || linked || null, ...(linked && { linked: true }), ...(passed && { passed }), ...(also && { also }), notAlso: app.notAlso, at: Date.now(), ...(replyToId && app.rowOf?.replyToId === replyToId && { line: app.rowOf.list }),
     // Sent again, it carries the same name: if only the answer was lost, the server has it and does not take it twice.
     key: `${PAGE}${app.sentCount++}` };
   // So does one I took back and send as it was.
   const { taken } = app;
-  if (taken?.to === conversation.id && ['typed', 'attachment', 'answers'].every((k) => taken[k] === message[k])) message.key = taken.key;
+  if (taken?.to === conversation.id && ['typed', 'attachment', 'answers', 'also'].every((k) => taken[k] === message[k])) message.key = taken.key;
   app.taken = null;
   app.sentAt = Date.now();
   message.taken = new Promise((resolve) => { message.take = resolve; });
@@ -3840,7 +3852,7 @@ async function sendOut(id) {
       error = await api(`/api/conversations/${encodeURIComponent(id)}/messages`, {
         method: 'POST',
         signal: app.line.signal,
-        body: { text: message.text, replyToId: message.answers, linked: message.linked, passed: message.passed, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key, line: message.line },
+        body: { text: message.text, replyToId: message.answers, linked: message.linked, passed: message.passed, also: message.also, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key, line: message.line },
       }).then(() => null, (e) => e);
       message.leaving = false;
     }
@@ -3889,7 +3901,7 @@ function takeBack(id, message) {
   message.take?.();
   app.taken = { ...message, to: id };
   const draft = { text: [message.typed, now?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: now?.replyToId ?? message.replyToId,
-    linkedTo: now?.linkedTo ?? (message.linked && message.answers), forThem: now?.forThem || messageById(message.passed)?.seq, attachment: now?.attachment ?? message.attachment, goal: now?.goal, from: now?.from };
+    linkedTo: now?.linkedTo ?? (message.linked && message.answers), forThem: now?.forThem || messageById(message.passed)?.seq, notAlso: now?.notAlso || message.notAlso, attachment: now?.attachment ?? message.attachment, goal: now?.goal, from: now?.from };
   draftsFor().set(id, draft);
   saveDrafts();
   if (!app.editingMessageId) restoreBox(draft);
@@ -4183,10 +4195,10 @@ function saveDrafts() {
   // A message that waits with a file cannot outlive the page as it is: its words go to the draft.
   const chats = draftsFor(), words = [...new Set([...chats.keys(), ...app.outbox.keys()])].map((id) => {
     const draft = chats.get(id);
-    return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, linkedTo: draft?.linkedTo, forThem: draft?.forThem,
+    return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, linkedTo: draft?.linkedTo, forThem: draft?.forThem, notAlso: draft?.notAlso,
       from: draft?.from, goal: draft?.goal && { ...draft.goal, leaving: undefined } }];
   }).filter(([, d]) => d.text || d.goal);
-  const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, linked, passed, at, key, line }) => ({ typed, text, mentions, replyToId, answers, linked, passed, at, key, line }))])
+  const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, linked, passed, also, notAlso, at, key, line }) => ({ typed, text, mentions, replyToId, answers, linked, passed, also, notAlso, at, key, line }))])
     .filter(([, messages]) => messages.length));
   const drafts = { uid: app.drafts.uid, chats: Object.fromEntries(words), waiting }, saved = JSON.stringify(drafts);
   // Drawing passes here too: writing only a change keeps a late event from putting back what sign-out just cleared.
@@ -4206,7 +4218,7 @@ function saveDrafts() {
 function syncDraft() {
   const id = app.activeConversationId, { goal } = app;
   if (!app.data || !id || app.editingMessageId) return;
-  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, linkedTo: app.linkedTo, forThem: app.forThem, attachment: app.attachment, goal: draftsFor().get(id)?.goal, from: draftsFor().get(id)?.from };
+  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, linkedTo: app.linkedTo, forThem: app.forThem, notAlso: app.notAlso, attachment: app.attachment, goal: draftsFor().get(id)?.goal, from: draftsFor().get(id)?.from };
   if (!goal && draft.from && !text.trim()) {
     dropDraft(draft.from);
     delete draft.from;
@@ -4233,8 +4245,9 @@ function restoreBox(draft) {
   app.attachment = held.attachment || null;
   app.begun = Boolean(!goal && held.text?.trim());
   app.forThem = (app.begun && !held.linkedTo && held.forThem) || 0;
+  app.notAlso = Boolean(app.begun && held.notAlso);
   if (app.begun || to !== app.writesTo) Object.assign(app, { placeKept: false, past: false, linkedTo: app.begun && held.linkedTo ? waitsUnder(activeConversation(), held.linkedTo) : null });
-  if (!app.linkedTo) app.saysOf = app.begun ? answersFirst(activeConversation()) : null;
+  app.saysOf = !app.linkedTo && (app.begun || (app.saysOf && !goal && to === app.writesTo)) ? answersFirst(activeConversation()) : null; // sent, the place stays open for the next line
   checkStrip();
   elements.fileInput.value = '';
   if (to !== app.writesTo && elements.composer.contains(document.activeElement) && document.activeElement !== element('agent-button')) {
@@ -4931,7 +4944,7 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('input', () => {
     const typed = Boolean(elements.messageInput.value.trim());
     if (typed && !app.begun) strip();
-    else saysWho();
+    saysWho();
     app.begun = typed;
     checkStrip();
   });
@@ -4943,7 +4956,7 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('blur', () => setTimeout(() => {
     const empty = !elements.messageInput.value.trim();
     if (document.activeElement === elements.messageInput) return;
-    if (empty) app.forThem = 0;
+    if (empty) Object.assign(app, { forThem: 0, notAlso: false });
     if (keyboard && (app.placeKept || ((app.linkedTo || app.saysOf) && empty))) strip(true);
   }, 400));
   elements.composer.addEventListener('mousedown', (event) => { if (event.target === elements.composer || elements.replyBanner.contains(event.target)) event.preventDefault(); }); // the keyboard stays, also for a tap on the empty place
@@ -4977,7 +4990,7 @@ function bindStaticEvents() {
     submitMessage();
   });
   element('cancel-reply').addEventListener('click', () => {
-    const { linkedTo } = app;
+    const { linkedTo, saysOf } = app;
     // Whatever stood there, its place stays until the next letter or until the keyboard goes: closed at once, it would put Send under the finger, and a second tap would send half a sentence.
     const keep = () => { app.placeKept = true; renderComposerBanner(); };
     if (linkedTo && !app.goal && !app.replyToId && !app.editingMessageId) {
@@ -4985,6 +4998,7 @@ function bindStaticEvents() {
       void api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { passed: linkedTo } }).catch(() => {}); // offline it has one try more
       return keep();
     }
+    if (saysOf) return void (Object.assign(app, { saysOf: null, notAlso: true }), keep());
     if (!app.goal) { cancelComposerContext(); return keep(); }
     Object.assign(app.goal, { messageId: false, outcomeId: null }); // which the server is told: it is not about that
     app.turnedAt = performance.now();
