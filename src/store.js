@@ -23,7 +23,7 @@ const CALL_RECORD = "A call's line is its record in the chat. It cannot be edite
 // of whoever it is about, and neither they nor the owner of an agent it names may reword it or take it away.
 const CHAT_RECORD = "This line is the chat's own record. It cannot be edited or deleted.";
 // To the owner of an agent that somebody keeps away (see keptAway in src/agents.js).
-const HEAR_FROM_YOU = 'They would rather hear it from you.';
+const OUT_OF_REACH = 'Your agent cannot reach them.'; // whoever keeps it away: nothing is said in their name
 export const JUST_IN = 'Whoever came in by a link can sign others out and save a sign-in file after a day.';
 
 function clone(value) {
@@ -1033,14 +1033,14 @@ export class Store {
     });
   }
 
-  // Whoever wrote the message a goal is about would rather have its owner than the agent: the goal ends there, and its owner is told
-  // privately, in their language. Called inside commitAll by whoever that is.
+  // Whoever wrote the message a goal is about keeps the agent away from now on: the goal ends there, and its owner is told privately, in
+  // their language, that it cannot reach them. Called inside commitAll by whoever that is.
   sendBack(change, request) {
     const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId } = request.assist, owner = request.privateTo;
-    const asker = calledIn(this.state, c, this.viewer);
+    const asker = calledIn(this.state, c, this.viewer), { name } = this.state.agents.find((a) => a.uid === agentUid);
     change('message.updated', () => this.endGoal(request, 'returned'));
     change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId,
-      text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想听你自己说。`.replace(/(?<=\p{sc=Han}) /u, '') : `${asker} would rather hear it from you.` }));
+      text: this.setting(owner, 'language') === 'zh-CN' ? `${name} 找不了 ${asker}`.replace(/(?<=\p{sc=Han}) (?=\p{sc=Han})/gu, '') : `${name} can't reach ${asker}` }));
   }
 
   // All have agreed to a card while somebody's agent was still to bring another time for that matter: its goal is over, what it had brought them goes, and they alone
@@ -1389,7 +1389,7 @@ export class Store {
       // An agent that was revoked or taken out says nothing more in the chat, whoever sends it.
       if (!accessible(c, a)) throw new HttpError(409, 'This agent is gone, so this can only be discarded');
       // Nor to whoever wants to hear it from its owner by now: it is still the agent speaking.
-      if (wantsOwner(s, c, held)) throw new HttpError(403, HEAR_FROM_YOU);
+      if (wantsOwner(s, c, held)) throw new HttpError(403, OUT_OF_REACH);
     }
     this.deciding.add(held.id);
     let sent;
@@ -1445,13 +1445,13 @@ export class Store {
     const last = before && !before.assist ? s.messages.findLast((m) => m.assist && m.replyToId === before.id && !m.deleted) ?? first : first; // a question answered twice, on two devices
     const about = this.sharedMessage(c, before ? first?.assist.targetId ?? first?.assist.about ?? before.replyToId : input.messageId), lost = about && lostTo(s, a.uid, about), topic = lost || about?.system || about?.call ? null : about, text = typeof input.text === 'string' ? input.text.trim() : '';
     // Whoever wrote it keeps this agent away: it gets the message by no hand. What I say on what stands between the two of us it still gets, for me alone.
-    if (lost && !before) throw new HttpError(403, HEAR_FROM_YOU);
+    if (lost && !before) throw new HttpError(403, OUT_OF_REACH);
     if (![undefined, null, false].includes(input.messageId) && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
     // In a chat of two with somebody who keeps it away it asks nobody. What it thinks of for me alone it still may, and so my answer to what it had asked me before is that now.
     const away = c.type === 'direct' && keptAway(s, c.memberIds.find((uid) => uid !== me), a.uid);
     const { since, upTo, along, alone = lost || (away && Boolean(before)) || first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
-    if (away && !alone) throw new HttpError(403, HEAR_FROM_YOU);
+    if (away && !alone) throw new HttpError(403, OUT_OF_REACH);
     if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
     for (const [name, n] of Object.entries({ since, upTo })) if (n != null && !(Number.isSafeInteger(n) && n >= 0 && n <= (c.lastSeq || 0))) throw new HttpError(400, `Invalid ${name}`);
     if (along != null && !Array.isArray(along)) throw new HttpError(400, 'along must be the IDs of the lines that go along');

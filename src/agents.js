@@ -1651,7 +1651,7 @@ export function refuseLost(s, c, id, a, what) {
 export function turnedAway(s, uid, a) {
   if (uid === a.ownerUid || !keptAway(s, uid, a.uid)) return;
   const name = actor(s, uid).displayName;
-  throw new HttpError(403, `${name} would rather hear it from your owner. In no chat answer ${name} or their agents, mention them, propose anything they must confirm, or ask them to a talk. Nothing was sent. Tell your owner`);
+  throw new HttpError(403, `You cannot reach ${name}: in no chat answer ${name} or their agents, mention them, propose anything they must confirm, or ask them to a talk. Nothing was sent. Tell your owner that they have to write to ${name} themselves`);
 }
 
 // Whom something an agent wrote goes to once its owner sends it: those a result asks; else whoever the message answers or mentions, and in a

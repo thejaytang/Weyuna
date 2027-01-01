@@ -258,7 +258,7 @@ test('whoever keeps an agent away is asked nothing by it: no goal is given on wh
   // It goes back, and Mia reads the one sentence, about it.
   assert.equal((await f.ava('/blocks', 'POST', { uid: 'mia/dots' })).status, 200);
   assert.equal(f.requestFor(ask.id).assist.ended, 'returned');
-  assert.deepEqual(notes(), [['mia/dots', ask.id, 'Ava would rather hear it from you.']]);
+  assert.deepEqual(notes(), [['mia/dots', ask.id, "dots can't reach Ava"]]);
   assert.equal((await post(dots, 'chat-studio', { text: 'Would you like to, Ava?', replyToId: ask.id, clientMessageId: 'q1' })).status, 403);
   // Nothing of hers is handed to it from then on.
   const next = await f.say('ava', 'Mia, and who takes notes?', ['mia'], 'chat-studio');

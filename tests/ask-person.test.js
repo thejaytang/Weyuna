@@ -73,7 +73,7 @@ test('a line the chat keeps is stored without words: each app says it in its own
 const keep = (f, who, uid) => f[who]('/blocks', 'POST', { uid });
 const undo = (f, who, uid) => f[who](`/blocks/${encodeURIComponent(uid)}`, 'DELETE');
 const kept = async (f, who) => (await f.view(who)).agentBlocks.map((h) => h.uid);
-const WANTS_OWNER = /^Ava Chen would rather hear it from your owner\. .+ Tell your owner$/;
+const WANTS_OWNER = /^You cannot reach Ava Chen: .+ Tell your owner that they have to write to Ava Chen themselves$/;
 let sends = 0;
 const post = (agent, chat, body) => agent(`/conversations/${chat}/messages`, 'POST', { clientMessageId: `s${++sends}`, ...body });
 
@@ -92,8 +92,8 @@ test('an agent I keep away reaches me in no chat until I undo it, and toward eve
   const errand = await woken(f.store, 'mia/dots', 'chat-mia');
   assert.equal((await keep(f, 'ava', 'mia/dots')).status, 200);
   await keep(f, 'ava', 'mia/dots'); // twice, on two devices, is once
-  assert.deepEqual([f.store.state.messages.find((m) => m.id === errand.id).assist.ended, f.store.state.messages.at(-1).text, f.store.state.messages.at(-1).privateTo], ['returned', 'Ava would rather hear it from you.', 'mia']);
-  assert.equal(await text(await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'Ask her when' }), 403), 'They would rather hear it from you.');
+  assert.deepEqual([f.store.state.messages.find((m) => m.id === errand.id).assist.ended, f.store.state.messages.at(-1).text, f.store.state.messages.at(-1).privateTo], ['returned', "dots can't reach Ava", 'mia']);
+  assert.equal(await text(await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'Ask her when' }), 403), 'Your agent cannot reach them.');
   assert.equal((await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'How do I say no?', alone: true })).status, 201);
   // Nor has it anybody to ask with Mia's answer: that is between the two of them now.
   assert.deepEqual([(await (await wish({ text: 'Next week', messageId: which.id })).json()).message.assist.alone, (await wish({ text: 'Next week', messageId: which.id, alone: false })).status], [true, 403]);
@@ -356,7 +356,7 @@ test('no talk puts an agent across from whoever keeps it away: its side is refus
 
   // The agent asks her to a talk: refused, in words for its owner. Asking someone else is as before.
   const refusal = await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'The cabin keys' });
-  assert.deepEqual([refusal.isError, /^Mia Laurent would rather hear it from your owner\./.test(refusal.content[0].text)], [true, true]);
+  assert.deepEqual([refusal.isError, /^You cannot reach Mia Laurent:/.test(refusal.content[0].text)], [true, true]);
   assert.equal((await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['sora'], topic: 'The cabin keys' })).isError, false);
   // A goal of its owner's on what she wrote is refused, and one of hers on what that agent wrote is for her alone, until she undoes it.
   const begins = async (who, messageId, agentUid, words) => !!(await (await f[who]('/conversations/chat-trip/goals', 'POST', { messageId, agentUid, text: words })).json()).message?.assist.negotiationId;

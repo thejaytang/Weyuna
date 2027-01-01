@@ -965,7 +965,7 @@ function outcomeState(o, most) {
   const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me), mine = yes.length < o.confirmedBy.length && o.proposedBy !== me; // what I put up by hand I have asked, and said no yes to
   const names = capital(peopleIn(mine ? [me, ...yes] : yes, { pair: mine })), others = missingFrom(o, most), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: calledBy(uid) }));
   if (o.heldFor) {
-    if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(o.wantsOwner)].filter(Boolean).join(' · ');
+    if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(o.wantsOwner, o.proposedBy)].filter(Boolean).join(' · ');
     return o.reason ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) }) : firstState(chatOf(o), o);
   }
   if (o.wish) return who(o.wish.by, wishFor(o).mine, wishFor(o).theirs); // until another comes it stands, with every yes it has
@@ -1210,7 +1210,7 @@ function talkCard(n) {
   // I named the time and it will be my yes (`settles`): one line says so, and nothing else stands between my words and who sees this.
   const sure = n.settles && t('{agent} is asking {names}', who), first = n.first === true; // else it is the agent that goes first
   const state = held ? held.state : invited ? (at ? t("If you don't answer, {agent} takes it up at {time}", { agent, time: formatTime(at) }) : first ? t('Waiting for your yes') : wants)
-    : out ? (out === me ? t('You stopped it') : t(isGone(out) ? '{name} left the group' : n.wantsOwner ? '{name} would rather hear it from you' : '{name} no longer needs this', { name: calledBy(out) }))
+    : out ? (out === me ? t('You stopped it') : t(isGone(out) ? '{name} left the group' : n.wantsOwner ? "{agent} can't reach {name}" : '{name} no longer needs this', { agent, name: calledBy(out) }))
     : over ? (why ? t('No luck: {text}', { text: why }) : missing.length ? nobodyCame(n, missing) : t('No luck'))
     : !isLive(n) ? t('Agreed: {text}', { text: n.summary ?? '' }) // from before results had a card of their own
     : n.heldFor || n.status === 'pending' ? t('Waiting for {name}', { name: peopleIn(n.heldFor ?? missing, { pair: true }) })
@@ -1484,15 +1484,15 @@ function openShelf(c) {
     <div class="plans">${all.map((o) => `<button class="cell" type="button" data-open-card="${escapeHtml(o.id)}"><span>${escapeHtml(headOf(o))}<small>${escapeHtml([whenOf(o), outcomeState(o)].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`, () => openShelf(conversationById(c.id)));
 }
 
-// Why what my agent wrote can no longer go out, if so (the server holds to the same, see mayDo in src/agents.js): one of those it is for would rather hear it from me.
-const barred = (wants) => (wants ? t('{name} would rather hear it from you', { name: calledBy(wants) }) : '');
+// Why what my agent wrote can no longer go out, if so (the server holds to the same, see mayDo in src/agents.js): one of those it is for keeps it away. Nothing is said in their name.
+const barred = (wants, agentUid) => (wants ? t("{agent} can't reach {name}", { agent: agentLabel(agentUid), name: calledBy(wants) }) : '');
 
 // Held back until I have read it, as something of mine is in it: whom it would reach, what they would be asked, and why it cannot go
 // any more. The server takes no date more than a day old.
 function heldBack(m) {
   const c = conversationById(m.conversationId), me = app.data.currentUserId, talk = m.negotiationId && c.negotiations.find((n) => n.id === m.negotiationId), { due } = m.held;
   const people = [...new Set((talk ? talk.parties.map(ownerOf) : c.type === 'direct' ? c.memberIds : []).filter((uid) => uid !== me))];
-  const why = Date.parse(due) < Date.now() - 864e5 ? t('Its day is over') : talk ? '' : barred(m.wantsOwner);
+  const why = Date.parse(due) < Date.now() - 864e5 ? t('Its day is over') : talk ? '' : barred(m.wantsOwner, m.senderId);
   const act = (action, label) => `<button type="button" data-held="${action}" data-message-id="${escapeHtml(m.id)}">${t(label)}</button>`;
   return { lines: due ? [formatDue(due)] : [],
     state: why ? [t('This was not sent'), why].join(' · ') : people.length ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(m.held.reason), names: peopleIn(people) }) : t('It has {reason} in it, so nobody else got it yet', { reason: t(m.held.reason) }),
@@ -2289,7 +2289,7 @@ function renderComposerBanner() {
   if ((app.linkedTo || app.saysOf) && !app.composing) app.past = !stands(); // somebody may have written since
   const { goal } = app, card = boxCard(), c = activeConversation(), about = goal ? brought() : messageById(app.replyToId ?? app.editingMessageId ?? app.linkedTo), linked = Boolean(about) && about.id === app.linkedTo && !goal && !app.replyToId && !app.editingMessageId;
   // Under the field, the message my words belong to: the one I reply to, that I am editing, that comes along with a goal, or that a friend's agent asks me with.
-  // Or it says whose AI has my line as well, or who would rather hear it from me.
+  // Or it says whose AI has my line as well, or whom my agent cannot reach.
   const away = goal && !card && along().away, whose = linked ? ownerOf(about.senderId) : !goal && !about ? app.saysOf : null;
   if (about || card || away || whose) app.placeKept = false;
   elements.replyBanner.classList.toggle('is-kept', app.placeKept || Boolean(whose && app.past));
@@ -2298,7 +2298,7 @@ function renderComposerBanner() {
   const asks = boxAsks();
   // Whom an agent names before or after its question stands over there, in the chat.
   const said = (m) => (m.senderId.includes('/') && withoutNames(previewForMessage(m))) || previewForMessage(m);
-  elements.replyText.textContent = card ? headOf(card) : whose ? (app.past ? '' : t("Also to {name}'s AI", { name: calledBy(whose) })) : !about ? (away ? t('{name} would rather hear it from you', { name: calledBy(away) }) : '') : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
+  elements.replyText.textContent = card ? headOf(card) : whose ? (app.past ? '' : t("Also to {name}'s AI", { name: calledBy(whose) })) : !about ? barred(away, goal?.agentUid) : asks ? t('You: {text}', { text: asks.lines.map(previewForMessage).join(' ') })
     : goal && isMine(about) ? t('You: {text}', { text: said(about) }) : t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: said(about) });
   if (linked) elements.replyText.dataset.jumpMessage = about.id;
   else delete elements.replyText.dataset.jumpMessage;

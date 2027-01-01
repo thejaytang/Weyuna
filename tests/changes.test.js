@@ -405,7 +405,7 @@ test('a goal on what a friend wrote is its owner\'s alone, at its start and at e
   const again = await give('chat-studio', third);
   const wanted = await step('whoever wrote it keeps the agent away', () => as('ava', () => store.keepAway('mia/dots')), { exactly: PAIR });
   assert.deepEqual([ended(again), wanted.types.mia, wanted.types.ava], ['returned', ['message.created'], ['refresh']]);
-  assert.equal(store.state.messages.at(-1).text, 'Ava would rather hear it from you.');
+  assert.equal(store.state.messages.at(-1).text, "dots can't reach Ava");
   await as('ava', () => store.unblock('mia/dots'));
 
   // In their direct chat: she has no card until Mia sends it.

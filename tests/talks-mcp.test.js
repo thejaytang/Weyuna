@@ -199,7 +199,7 @@ test('the tools stand still, and whoever changes one does it on purpose', async 
   store.saidYes = true;
   const said = await list();
   assert.deepEqual(said.filter((v, i) => JSON.stringify(v) !== JSON.stringify(tools[i])).map((v) => [v.name, /word for word \(said\)$/.test(v.inputSchema.properties.text.description), 'said' in v.inputSchema.properties]), [['propose_outcome', true, true]]);
-  assert.equal(hash(said), '12a22df6e9befa15');
+  assert.equal(hash(said), 'b7ebd1a830814e55');
 });
 
 test('when a result happens is one moment for everyone: its time zone is asked for, kept and shown', async () => {

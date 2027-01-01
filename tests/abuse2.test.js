@@ -131,7 +131,7 @@ test('whoever keeps an agent away is not reached by what it wrote before that: h
   for (const id of toAva) {
     const refused = await send(id);
     // Its owner reads the refusal, so it is worded for her.
-    assert.deepEqual([refused.status, refused.body.error], [403, 'They would rather hear it from you.']);
+    assert.deepEqual([refused.status, refused.body.error], [403, 'Your agent cannot reach them.']);
   }
   assert.deepEqual([f.posted('mia/dots', 'chat-studio').length, f.posted('mia/dots', 'chat-mia'), f.unread('ava', 'chat-studio'), (await f.view('ava')).messages.some((m) => m.text.includes('555'))], [1, [], unread, false]);
   // What it wrote to someone else goes out as before, and hers can be discarded.

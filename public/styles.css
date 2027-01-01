@@ -607,7 +607,7 @@ div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens
 .reply-banner.is-kept small::before { content: '\200b'; } /* as high as the line that comes into it */
 .reply-banner:has(.strip-tail:not([hidden])) small { flex: 0 1 auto; }
 .strip-tail { flex: none; min-height: 30px; margin: 0 auto 0 8px; padding: 0; color: inherit; font: inherit; opacity: .85; border: 0; background: none; }
-/* It only says who would rather hear it from me. */
+/* It only says whom my agent cannot reach. */
 .reply-banner.is-said { padding-left: 0; background: none; }
 .reply-banner.is-said small { white-space: normal; }
 .reply-banner.is-said .icon-button { display: none; }

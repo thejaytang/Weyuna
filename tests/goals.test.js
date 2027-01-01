@@ -1718,7 +1718,7 @@ test('whoever keeps my agent away is not asked by it and not read by it: nothing
   const { message: note } = await dots.write('chat-mia', { text: 'May I say why?', replyToId: goal.id, private: true });
   assert.equal((await f.ava('/blocks', 'POST', { uid: 'mia/dots' })).status, 200);
   const refused = await f.goal({ text: 'Draft an answer', messageId: ask.id });
-  assert.deepEqual([refused.status, refused.error, (await dots.write('chat-mia', { text: 'Ava?', replyToId: ask.id })).status], [403, 'They would rather hear it from you.', 403]);
+  assert.deepEqual([refused.status, refused.error, (await dots.write('chat-mia', { text: 'Ava?', replyToId: ask.id })).status], [403, 'Your agent cannot reach them.', 403]);
   const other = await f.say('ava', 'chat-mia', { text: 'And the keys?' });
   assert.equal((await f.goal({ messageId: other.id })).status, 403);
   // What I say on what stands between the two of us it still gets, without her message and for me alone.
@@ -2400,7 +2400,7 @@ test('whoever keeps an agent away while it asks them something is told on by nob
   const waits = await asks(t, { mia: 'ask' }), { message } = await waits.ask(QUESTION), goal = () => waits.f.live(message.goalId ?? waits.f.live(message.id).goalId).assist;
   await waits.f.mia('/blocks', 'POST', { uid: 'leo/muse' });
   const notes = (w) => w.f.store.state.messages.filter((m) => m.privateTo === 'leo' && !m.assist).map((m) => [m.replyToId, m.text]);
-  assert.deepEqual([goal().ended, notes(waits)], ['returned', [[message.id, 'Mia would rather hear it from you.']]]);
+  assert.deepEqual([goal().ended, notes(waits)], ['returned', [[message.id, "muse can't reach Mia"]]]);
   assert.equal((await waits.muse.write('chat-studio', { text: 'And now, Mia?', replyToId: message.id, mentions: ['mia'] })).status, 403);
   // While the agents talk the card of the talk says it, and nothing beside it.
   const talking = await asks(t, { mia: 'now' });
